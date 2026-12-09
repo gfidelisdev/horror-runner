@@ -1,0 +1,4594 @@
+{
+  "schemaVersion": 2,
+  "id": "my_level",
+  "name": "My Custom Level",
+  "biome": "street",
+  "charForm": "boy",
+  "pursuer": "gang",
+  "timeLimit": 120,
+  "config": {
+    "biome": "street",
+    "goal": 1600,
+    "base": 14.5,
+    "hudLabel": "Distance to School",
+    "dead": "You collapsed before reaching the school.",
+    "winTtl": "At the School Gates",
+    "winSub": "You reached the school entrance with the weapon gripped tight in your hand.",
+    "hasWeapon": true,
+    "outroCutscene": "ch2_end",
+    "bg": 8295078,
+    "fog": 0.018,
+    "hemi": [
+      13622504,
+      4935754,
+      0.95
+    ],
+    "moon": 16770232,
+    "flash": 8295078,
+    "ground": 5527646,
+    "emissive": 1053204,
+    "trail": 3356477,
+    "side": 4147005,
+    "stone": 7238264,
+    "bark": 5127215,
+    "bone": 13946560,
+    "black": 1185050,
+    "eye": 1842206,
+    "sig": 8381380,
+    "cloak": 3887982,
+    "hood": 2833488,
+    "lamp": 16770728,
+    "daylight": true,
+    "noStorm": true,
+    "hasSky": false
+  },
+  "proceduralSpec": {
+    "totalDist": 1600,
+    "seed": 1083654690,
+    "stages": [
+      {
+        "weight": 15,
+        "biome": "street",
+        "texture": "sidewalk",
+        "lanes": 3,
+        "geometry": "mixed",
+        "obsDensity": "medium",
+        "buildings": [
+          "houses",
+          "buildings",
+          "lamps",
+          "trees",
+          "hospital",
+          "urban_props",
+          "rocks_bushes"
+        ],
+        "extraKeys": "",
+        "mods": {
+          "cracks": false,
+          "spiral": false,
+          "invertLR": false,
+          "invertUD": false
+        }
+      },
+      {
+        "weight": 25,
+        "biome": "woods",
+        "texture": "",
+        "lanes": 3,
+        "geometry": "curves",
+        "obsDensity": "medium",
+        "buildings": [
+          "trees",
+          "rocks_bushes",
+          "lamps"
+        ],
+        "extraKeys": "",
+        "mods": {
+          "cracks": false,
+          "spiral": false,
+          "invertLR": false,
+          "invertUD": false
+        }
+      },
+      {
+        "weight": 50,
+        "biome": "courtyard",
+        "texture": "",
+        "lanes": 3,
+        "geometry": "turns",
+        "obsDensity": "medium",
+        "buildings": [
+          "trees",
+          "lamps",
+          "hospital",
+          "rocks_bushes"
+        ],
+        "extraKeys": "",
+        "mods": {
+          "cracks": false,
+          "spiral": false,
+          "invertLR": false,
+          "invertUD": false
+        }
+      },
+      {
+        "weight": 10,
+        "biome": "swamp",
+        "texture": "",
+        "lanes": 3,
+        "geometry": "mixed",
+        "obsDensity": "medium",
+        "buildings": [
+          "trees",
+          "rocks_bushes",
+          "lamps"
+        ],
+        "extraKeys": "",
+        "mods": {
+          "cracks": false,
+          "spiral": false,
+          "invertLR": false,
+          "invertUD": false
+        }
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "role": "start"
+    },
+    {
+      "id": 2,
+      "x": 0,
+      "y": 0,
+      "z": -96,
+      "role": "fork"
+    },
+    {
+      "id": 4,
+      "x": 0,
+      "y": 0,
+      "z": -207,
+      "role": "join"
+    },
+    {
+      "id": 7,
+      "x": 0,
+      "y": 0,
+      "z": -240,
+      "role": "normal"
+    },
+    {
+      "id": 9,
+      "x": -34,
+      "y": 0,
+      "z": -329.8,
+      "role": "normal"
+    },
+    {
+      "id": 11,
+      "x": -72.1,
+      "y": 0,
+      "z": -417.9,
+      "role": "normal"
+    },
+    {
+      "id": 13,
+      "x": -52.7,
+      "y": 0,
+      "z": -511.9,
+      "role": "normal"
+    },
+    {
+      "id": 15,
+      "x": 13.2,
+      "y": 0,
+      "z": -581.7,
+      "role": "normal"
+    },
+    {
+      "id": 17,
+      "x": 94.7,
+      "y": 0,
+      "z": -632.4,
+      "role": "normal"
+    },
+    {
+      "id": 19,
+      "x": 94.7,
+      "y": 0,
+      "z": -728.4,
+      "role": "normal"
+    },
+    {
+      "id": 21,
+      "x": 190.7,
+      "y": 0,
+      "z": -728.4,
+      "role": "normal"
+    },
+    {
+      "id": 23,
+      "x": 190.7,
+      "y": 0,
+      "z": -824.4,
+      "role": "normal"
+    },
+    {
+      "id": 25,
+      "x": 94.7,
+      "y": 0,
+      "z": -824.4,
+      "role": "normal"
+    },
+    {
+      "id": 27,
+      "x": 94.7,
+      "y": 0,
+      "z": -920.4,
+      "role": "normal"
+    },
+    {
+      "id": 29,
+      "x": -1.3,
+      "y": 0,
+      "z": -920.4,
+      "role": "normal"
+    },
+    {
+      "id": 31,
+      "x": -1.3,
+      "y": 0,
+      "z": -1016.4,
+      "role": "normal"
+    },
+    {
+      "id": 33,
+      "x": -33.3,
+      "y": 0,
+      "z": -1016.4,
+      "role": "normal"
+    },
+    {
+      "id": 35,
+      "x": -33.3,
+      "y": 0,
+      "z": -1112.4,
+      "role": "normal"
+    },
+    {
+      "id": 37,
+      "x": -33.3,
+      "y": 0,
+      "z": -1176.4,
+      "role": "normal"
+    },
+    {
+      "id": 39,
+      "x": -33.3,
+      "y": 0,
+      "z": -1224.4,
+      "role": "haven"
+    }
+  ],
+  "edges": [
+    {
+      "id": 3,
+      "from": 1,
+      "to": 2,
+      "bi": false,
+      "biome": "street",
+      "texture": "sidewalk",
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 5,
+      "from": 2,
+      "to": 4,
+      "bi": false,
+      "biome": "street",
+      "texture": "sidewalk",
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "bezier",
+        "cp1": {
+          "x": -30.7,
+          "y": 0,
+          "z": -131.5
+        },
+        "cp2": {
+          "x": -30.7,
+          "y": 0,
+          "z": -171.5
+        }
+      }
+    },
+    {
+      "id": 6,
+      "from": 2,
+      "to": 4,
+      "bi": false,
+      "biome": "street",
+      "texture": "sidewalk",
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "bezier",
+        "cp1": {
+          "x": 30.7,
+          "y": 0,
+          "z": -131.5
+        },
+        "cp2": {
+          "x": 30.7,
+          "y": 0,
+          "z": -171.5
+        }
+      }
+    },
+    {
+      "id": 8,
+      "from": 4,
+      "to": 7,
+      "bi": false,
+      "biome": "street",
+      "texture": "sidewalk",
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 10,
+      "from": 7,
+      "to": 9,
+      "bi": false,
+      "biome": "woods",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "bezier",
+        "cp1": {
+          "x": 0,
+          "y": 0,
+          "z": -274.6
+        },
+        "cp2": {
+          "x": -11.1,
+          "y": 0,
+          "z": -303.9
+        }
+      }
+    },
+    {
+      "id": 12,
+      "from": 9,
+      "to": 11,
+      "bi": false,
+      "biome": "woods",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "bezier",
+        "cp1": {
+          "x": -56.9,
+          "y": 0,
+          "z": -355.7
+        },
+        "cp2": {
+          "x": -68.9,
+          "y": 0,
+          "z": -383.5
+        }
+      }
+    },
+    {
+      "id": 14,
+      "from": 11,
+      "to": 13,
+      "bi": false,
+      "biome": "woods",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "bezier",
+        "cp1": {
+          "x": -75.3,
+          "y": 0,
+          "z": -452.3
+        },
+        "cp2": {
+          "x": -69.2,
+          "y": 0,
+          "z": -481.5
+        }
+      }
+    },
+    {
+      "id": 16,
+      "from": 13,
+      "to": 15,
+      "bi": false,
+      "biome": "woods",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "bezier",
+        "cp1": {
+          "x": -36.2,
+          "y": 0,
+          "z": -542.3
+        },
+        "cp2": {
+          "x": -16.1,
+          "y": 0,
+          "z": -563.4
+        }
+      }
+    },
+    {
+      "id": 18,
+      "from": 15,
+      "to": 17,
+      "bi": false,
+      "biome": "courtyard",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 20,
+      "from": 17,
+      "to": 19,
+      "bi": false,
+      "biome": "courtyard",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 22,
+      "from": 19,
+      "to": 21,
+      "bi": false,
+      "biome": "courtyard",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 24,
+      "from": 21,
+      "to": 23,
+      "bi": false,
+      "biome": "courtyard",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 26,
+      "from": 23,
+      "to": 25,
+      "bi": false,
+      "biome": "courtyard",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 28,
+      "from": 25,
+      "to": 27,
+      "bi": false,
+      "biome": "courtyard",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 30,
+      "from": 27,
+      "to": 29,
+      "bi": false,
+      "biome": "courtyard",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 32,
+      "from": 29,
+      "to": 31,
+      "bi": false,
+      "biome": "courtyard",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 34,
+      "from": 31,
+      "to": 33,
+      "bi": false,
+      "biome": "courtyard",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 36,
+      "from": 33,
+      "to": 35,
+      "bi": false,
+      "biome": "swamp",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 38,
+      "from": 35,
+      "to": 37,
+      "bi": false,
+      "biome": "swamp",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    },
+    {
+      "id": 40,
+      "from": 37,
+      "to": 39,
+      "bi": false,
+      "biome": "swamp",
+      "texture": null,
+      "lanes": 3,
+      "mods": {
+        "cracks": false,
+        "spiral": false,
+        "invertLR": false,
+        "invertUD": false
+      },
+      "geometry": {
+        "kind": "straight"
+      }
+    }
+  ],
+  "props": [
+    {
+      "id": 41,
+      "key": "bld_large",
+      "x": -11.9,
+      "y": 0,
+      "z": -10,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 42,
+      "key": "tree_pine",
+      "x": 12.1,
+      "y": 0,
+      "z": -10,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 43,
+      "key": "bld_concrete",
+      "x": -11,
+      "y": 0,
+      "z": -24,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 44,
+      "key": "tree_pine",
+      "x": 11.9,
+      "y": 0,
+      "z": -24,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 45,
+      "key": "bld_concrete",
+      "x": -11.4,
+      "y": 0,
+      "z": -38,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 46,
+      "key": "bld_hangar",
+      "x": 13.6,
+      "y": 0,
+      "z": -38,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 47,
+      "key": "tree_oak_a",
+      "x": -12.3,
+      "y": 0,
+      "z": -52,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 48,
+      "key": "tree_rcypress",
+      "x": 11.3,
+      "y": 0,
+      "z": -52,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 49,
+      "key": "tree_dead",
+      "x": -10.7,
+      "y": 0,
+      "z": -66,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 50,
+      "key": "bld_stripes",
+      "x": 13.3,
+      "y": 0,
+      "z": -66,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 51,
+      "key": "bld_concrete",
+      "x": -12.7,
+      "y": 0,
+      "z": -80,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 52,
+      "key": "tree_dead",
+      "x": 10.5,
+      "y": 0,
+      "z": -80,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 53,
+      "key": "bush_weeds",
+      "x": 5.3,
+      "y": 0,
+      "z": -8,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 54,
+      "key": "rock_boulder",
+      "x": 6.6,
+      "y": 0,
+      "z": -17,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 55,
+      "key": "lamp_deco",
+      "x": 5.8,
+      "y": 0,
+      "z": -26,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 56,
+      "key": "wheelchair",
+      "x": 6.3,
+      "y": 0,
+      "z": -35,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 57,
+      "key": "wheelchair",
+      "x": -6.2,
+      "y": 0,
+      "z": -44,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 58,
+      "key": "lamp_deco",
+      "x": 6.6,
+      "y": 0,
+      "z": -53,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 59,
+      "key": "bush_weeds",
+      "x": -5.7,
+      "y": 0,
+      "z": -62,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 60,
+      "key": "urban_busstop",
+      "x": 6.6,
+      "y": 0,
+      "z": -71,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 61,
+      "key": "urban_busstop",
+      "x": 6.2,
+      "y": 0,
+      "z": -80,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 65,
+      "key": "bld_brick_alt",
+      "x": -15,
+      "y": 0,
+      "z": -97.5,
+      "rotY": 126,
+      "scale": 1
+    },
+    {
+      "id": 66,
+      "key": "tree_shade",
+      "x": 4.5,
+      "y": 0,
+      "z": -111.6,
+      "rotY": 306,
+      "scale": 1
+    },
+    {
+      "id": 67,
+      "key": "tree_rcypress",
+      "x": -24.2,
+      "y": 0,
+      "z": -110.1,
+      "rotY": 118,
+      "scale": 1
+    },
+    {
+      "id": 68,
+      "key": "tree_plane",
+      "x": -2.7,
+      "y": 0,
+      "z": -121.5,
+      "rotY": 298,
+      "scale": 1
+    },
+    {
+      "id": 69,
+      "key": "tree_oak_a",
+      "x": -29.8,
+      "y": 0,
+      "z": -125,
+      "rotY": 108,
+      "scale": 1
+    },
+    {
+      "id": 70,
+      "key": "tree_oak_a",
+      "x": -7,
+      "y": 0,
+      "z": -132.6,
+      "rotY": 288,
+      "scale": 1
+    },
+    {
+      "id": 71,
+      "key": "tree_cypress",
+      "x": -34.8,
+      "y": 0,
+      "z": -140.4,
+      "rotY": 98,
+      "scale": 1
+    },
+    {
+      "id": 72,
+      "key": "bld_large",
+      "x": -9.2,
+      "y": 0,
+      "z": -143.9,
+      "rotY": 278,
+      "scale": 1
+    },
+    {
+      "id": 73,
+      "key": "bld_lshape",
+      "x": -34.4,
+      "y": 0,
+      "z": -156.8,
+      "rotY": 86,
+      "scale": 1
+    },
+    {
+      "id": 74,
+      "key": "tree_bare",
+      "x": -10.9,
+      "y": 0,
+      "z": -155.3,
+      "rotY": 266,
+      "scale": 1
+    },
+    {
+      "id": 75,
+      "key": "bld_brick",
+      "x": -31.5,
+      "y": 0,
+      "z": -172.8,
+      "rotY": 75,
+      "scale": 1
+    },
+    {
+      "id": 76,
+      "key": "tree_pine",
+      "x": -8.1,
+      "y": 0,
+      "z": -166.6,
+      "rotY": 255,
+      "scale": 1
+    },
+    {
+      "id": 77,
+      "key": "tree_oak_a",
+      "x": -27.3,
+      "y": 0,
+      "z": -188.4,
+      "rotY": 65,
+      "scale": 1
+    },
+    {
+      "id": 78,
+      "key": "tree_pine",
+      "x": -6.2,
+      "y": 0,
+      "z": -178.6,
+      "rotY": 245,
+      "scale": 1
+    },
+    {
+      "id": 79,
+      "key": "bld_concrete_alt",
+      "x": -18.8,
+      "y": 0,
+      "z": -201.7,
+      "rotY": 57,
+      "scale": 1
+    },
+    {
+      "id": 80,
+      "key": "tree_shade",
+      "x": 1.2,
+      "y": 0,
+      "z": -188.5,
+      "rotY": 237,
+      "scale": 1
+    },
+    {
+      "id": 81,
+      "key": "lamp_deco",
+      "x": -0.4,
+      "y": 0,
+      "z": -105.7,
+      "rotY": 307,
+      "scale": 1
+    },
+    {
+      "id": 82,
+      "key": "wheelchair",
+      "x": -14.8,
+      "y": 0,
+      "z": -106.7,
+      "rotY": 122,
+      "scale": 1
+    },
+    {
+      "id": 83,
+      "key": "bush_reeds",
+      "x": -9.3,
+      "y": 0,
+      "z": -120.1,
+      "rotY": 297,
+      "scale": 1
+    },
+    {
+      "id": 84,
+      "key": "wheelchair",
+      "x": -24,
+      "y": 0,
+      "z": -123.5,
+      "rotY": 111,
+      "scale": 1
+    },
+    {
+      "id": 85,
+      "key": "bench_log",
+      "x": -15.1,
+      "y": 0,
+      "z": -135.7,
+      "rotY": 284,
+      "scale": 1
+    },
+    {
+      "id": 86,
+      "key": "lamp_real",
+      "x": -16.3,
+      "y": 0,
+      "z": -143.9,
+      "rotY": 277,
+      "scale": 1
+    },
+    {
+      "id": 87,
+      "key": "bench_log",
+      "x": -28.7,
+      "y": 0,
+      "z": -152.1,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 88,
+      "key": "wheelchair",
+      "x": -17,
+      "y": 0,
+      "z": -160.3,
+      "rotY": 262,
+      "scale": 1
+    },
+    {
+      "id": 89,
+      "key": "bush_weeds",
+      "x": -15.4,
+      "y": 0,
+      "z": -168.5,
+      "rotY": 255,
+      "scale": 1
+    },
+    {
+      "id": 90,
+      "key": "lamp_01",
+      "x": -22.8,
+      "y": 0,
+      "z": -180.4,
+      "rotY": 69,
+      "scale": 1
+    },
+    {
+      "id": 91,
+      "key": "lamp_01",
+      "x": -8.4,
+      "y": 0,
+      "z": -183.7,
+      "rotY": 243,
+      "scale": 1
+    },
+    {
+      "id": 92,
+      "key": "bush_reeds",
+      "x": -15.1,
+      "y": 0,
+      "z": -198,
+      "rotY": 57,
+      "scale": 1
+    },
+    {
+      "id": 97,
+      "key": "tree_oak_b",
+      "x": -4.7,
+      "y": 0,
+      "z": -111.7,
+      "rotY": 54,
+      "scale": 1
+    },
+    {
+      "id": 98,
+      "key": "tree_plane",
+      "x": 15.7,
+      "y": 0,
+      "z": -96.9,
+      "rotY": 234,
+      "scale": 1
+    },
+    {
+      "id": 99,
+      "key": "bld_large",
+      "x": 3.6,
+      "y": 0,
+      "z": -121,
+      "rotY": 62,
+      "scale": 1
+    },
+    {
+      "id": 100,
+      "key": "bld_lshape",
+      "x": 25.1,
+      "y": 0,
+      "z": -109.6,
+      "rotY": 242,
+      "scale": 1
+    },
+    {
+      "id": 101,
+      "key": "bld_brick",
+      "x": 7.2,
+      "y": 0,
+      "z": -132.5,
+      "rotY": 72,
+      "scale": 1
+    },
+    {
+      "id": 102,
+      "key": "bld_brick_alt",
+      "x": 29.9,
+      "y": 0,
+      "z": -124.9,
+      "rotY": 252,
+      "scale": 1
+    },
+    {
+      "id": 103,
+      "key": "tree_oak_b",
+      "x": 8.9,
+      "y": 0,
+      "z": -143.9,
+      "rotY": 82,
+      "scale": 1
+    },
+    {
+      "id": 104,
+      "key": "tree_shade",
+      "x": 34.1,
+      "y": 0,
+      "z": -140.5,
+      "rotY": 262,
+      "scale": 1
+    },
+    {
+      "id": 105,
+      "key": "tree_shade",
+      "x": 10.3,
+      "y": 0,
+      "z": -155.3,
+      "rotY": 94,
+      "scale": 1
+    },
+    {
+      "id": 106,
+      "key": "tree_rcypress",
+      "x": 33.8,
+      "y": 0,
+      "z": -156.8,
+      "rotY": 274,
+      "scale": 1
+    },
+    {
+      "id": 107,
+      "key": "tree_pine",
+      "x": 8.7,
+      "y": 0,
+      "z": -166.7,
+      "rotY": 105,
+      "scale": 1
+    },
+    {
+      "id": 108,
+      "key": "bld_concrete_alt",
+      "x": 32.6,
+      "y": 0,
+      "z": -173.1,
+      "rotY": 285,
+      "scale": 1
+    },
+    {
+      "id": 109,
+      "key": "tree_bare",
+      "x": 4.6,
+      "y": 0,
+      "z": -177.8,
+      "rotY": 115,
+      "scale": 1
+    },
+    {
+      "id": 110,
+      "key": "tree_cypress",
+      "x": 26.2,
+      "y": 0,
+      "z": -187.9,
+      "rotY": 295,
+      "scale": 1
+    },
+    {
+      "id": 111,
+      "key": "tree_oak_b",
+      "x": -0.2,
+      "y": 0,
+      "z": -189.1,
+      "rotY": 123,
+      "scale": 1
+    },
+    {
+      "id": 112,
+      "key": "bld_concrete_alt",
+      "x": 18.9,
+      "y": 0,
+      "z": -201.8,
+      "rotY": 303,
+      "scale": 1
+    },
+    {
+      "id": 113,
+      "key": "bench_log",
+      "x": 0.8,
+      "y": 0,
+      "z": -105.4,
+      "rotY": 53,
+      "scale": 1
+    },
+    {
+      "id": 114,
+      "key": "urban_busstop",
+      "x": 5.3,
+      "y": 0,
+      "z": -112.7,
+      "rotY": 58,
+      "scale": 1
+    },
+    {
+      "id": 115,
+      "key": "lamp_real",
+      "x": 19.8,
+      "y": 0,
+      "z": -114.8,
+      "rotY": 243,
+      "scale": 1
+    },
+    {
+      "id": 116,
+      "key": "lamp_deco",
+      "x": 24.4,
+      "y": 0,
+      "z": -123.3,
+      "rotY": 249,
+      "scale": 1
+    },
+    {
+      "id": 117,
+      "key": "lamp_real",
+      "x": 14.4,
+      "y": 0,
+      "z": -135.9,
+      "rotY": 76,
+      "scale": 1
+    },
+    {
+      "id": 118,
+      "key": "rock_boulder",
+      "x": 28.1,
+      "y": 0,
+      "z": -142.4,
+      "rotY": 263,
+      "scale": 1
+    },
+    {
+      "id": 119,
+      "key": "lamp_01",
+      "x": 16.9,
+      "y": 0,
+      "z": -152,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 120,
+      "key": "lamp_01",
+      "x": 16.6,
+      "y": 0,
+      "z": -160.3,
+      "rotY": 98,
+      "scale": 1
+    },
+    {
+      "id": 121,
+      "key": "wheelchair",
+      "x": 26.9,
+      "y": 0,
+      "z": -171.6,
+      "rotY": 285,
+      "scale": 1
+    },
+    {
+      "id": 122,
+      "key": "bench_log",
+      "x": 12.3,
+      "y": 0,
+      "z": -176.3,
+      "rotY": 111,
+      "scale": 1
+    },
+    {
+      "id": 123,
+      "key": "urban_busstop",
+      "x": 19.7,
+      "y": 0,
+      "z": -189.5,
+      "rotY": 297,
+      "scale": 1
+    },
+    {
+      "id": 124,
+      "key": "bush_reeds",
+      "x": 5,
+      "y": 0,
+      "z": -191.5,
+      "rotY": 123,
+      "scale": 1
+    },
+    {
+      "id": 129,
+      "key": "tree_oak_a",
+      "x": -11.8,
+      "y": 0,
+      "z": -217,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 130,
+      "key": "tree_lpine",
+      "x": 12,
+      "y": 0,
+      "z": -217,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 131,
+      "key": "urban_busstop",
+      "x": 6.7,
+      "y": 0,
+      "z": -215,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 132,
+      "key": "bench_log",
+      "x": -6.1,
+      "y": 0,
+      "z": -224,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 133,
+      "key": "tree_bare",
+      "x": -12.1,
+      "y": 0,
+      "z": -249.2,
+      "rotY": 94,
+      "scale": 1
+    },
+    {
+      "id": 134,
+      "key": "tree_cypress",
+      "x": 10.7,
+      "y": 0,
+      "z": -250.7,
+      "rotY": 274,
+      "scale": 1
+    },
+    {
+      "id": 135,
+      "key": "tree_shade",
+      "x": -13.3,
+      "y": 0,
+      "z": -262,
+      "rotY": 99,
+      "scale": 1
+    },
+    {
+      "id": 136,
+      "key": "tree_oak_b",
+      "x": 9.3,
+      "y": 0,
+      "z": -265.8,
+      "rotY": 279,
+      "scale": 1
+    },
+    {
+      "id": 137,
+      "key": "tree_oak_a",
+      "x": -15.8,
+      "y": 0,
+      "z": -274.5,
+      "rotY": 106,
+      "scale": 1
+    },
+    {
+      "id": 138,
+      "key": "tree_cypress",
+      "x": 6.3,
+      "y": 0,
+      "z": -280.7,
+      "rotY": 286,
+      "scale": 1
+    },
+    {
+      "id": 139,
+      "key": "tree_bare",
+      "x": -20.5,
+      "y": 0,
+      "z": -286.3,
+      "rotY": 112,
+      "scale": 1
+    },
+    {
+      "id": 140,
+      "key": "tree_rcypress",
+      "x": 2.5,
+      "y": 0,
+      "z": -295.7,
+      "rotY": 292,
+      "scale": 1
+    },
+    {
+      "id": 141,
+      "key": "tree_cypress",
+      "x": -26.9,
+      "y": 0,
+      "z": -297.3,
+      "rotY": 118,
+      "scale": 1
+    },
+    {
+      "id": 142,
+      "key": "tree_rcypress",
+      "x": -4.6,
+      "y": 0,
+      "z": -309.3,
+      "rotY": 298,
+      "scale": 1
+    },
+    {
+      "id": 143,
+      "key": "tree_shade",
+      "x": -33.9,
+      "y": 0,
+      "z": -307.7,
+      "rotY": 124,
+      "scale": 1
+    },
+    {
+      "id": 144,
+      "key": "tree_oak_a",
+      "x": -11.5,
+      "y": 0,
+      "z": -323.1,
+      "rotY": 304,
+      "scale": 1
+    },
+    {
+      "id": 145,
+      "key": "bush_weeds",
+      "x": 5.5,
+      "y": 0,
+      "z": -248.3,
+      "rotY": 273,
+      "scale": 1
+    },
+    {
+      "id": 146,
+      "key": "lamp_real",
+      "x": 5.5,
+      "y": 0,
+      "z": -257.7,
+      "rotY": 276,
+      "scale": 1
+    },
+    {
+      "id": 147,
+      "key": "bush_weeds",
+      "x": -8.2,
+      "y": 0,
+      "z": -264.8,
+      "rotY": 100,
+      "scale": 1
+    },
+    {
+      "id": 148,
+      "key": "bush_reeds",
+      "x": 2.2,
+      "y": 0,
+      "z": -276.3,
+      "rotY": 284,
+      "scale": 1
+    },
+    {
+      "id": 149,
+      "key": "bush_reeds",
+      "x": -12.2,
+      "y": 0,
+      "z": -281.5,
+      "rotY": 108,
+      "scale": 1
+    },
+    {
+      "id": 150,
+      "key": "lamp_deco",
+      "x": -15.2,
+      "y": 0,
+      "z": -289.5,
+      "rotY": 113,
+      "scale": 1
+    },
+    {
+      "id": 151,
+      "key": "bush_weeds",
+      "x": -18.9,
+      "y": 0,
+      "z": -297.2,
+      "rotY": 117,
+      "scale": 1
+    },
+    {
+      "id": 152,
+      "key": "bush_reeds",
+      "x": -23.1,
+      "y": 0,
+      "z": -304.7,
+      "rotY": 121,
+      "scale": 1
+    },
+    {
+      "id": 153,
+      "key": "rock_boulder",
+      "x": -18.1,
+      "y": 0,
+      "z": -318.6,
+      "rotY": 304,
+      "scale": 1
+    },
+    {
+      "id": 154,
+      "key": "bush_reeds",
+      "x": -33.1,
+      "y": 0,
+      "z": -318.7,
+      "rotY": 128,
+      "scale": 1
+    },
+    {
+      "id": 158,
+      "key": "tree_pine",
+      "x": -50.5,
+      "y": 0,
+      "z": -329.5,
+      "rotY": 128,
+      "scale": 1
+    },
+    {
+      "id": 159,
+      "key": "tree_plane",
+      "x": -32,
+      "y": 0,
+      "z": -344.1,
+      "rotY": 308,
+      "scale": 1
+    },
+    {
+      "id": 160,
+      "key": "tree_oak_b",
+      "x": -57.6,
+      "y": 0,
+      "z": -342.9,
+      "rotY": 123,
+      "scale": 1
+    },
+    {
+      "id": 161,
+      "key": "tree_oak_b",
+      "x": -39.4,
+      "y": 0,
+      "z": -354.9,
+      "rotY": 303,
+      "scale": 1
+    },
+    {
+      "id": 162,
+      "key": "tree_shade",
+      "x": -65.4,
+      "y": 0,
+      "z": -355.8,
+      "rotY": 118,
+      "scale": 1
+    },
+    {
+      "id": 163,
+      "key": "tree_oak_a",
+      "x": -44.6,
+      "y": 0,
+      "z": -366.8,
+      "rotY": 298,
+      "scale": 1
+    },
+    {
+      "id": 164,
+      "key": "tree_pine",
+      "x": -71.5,
+      "y": 0,
+      "z": -369.6,
+      "rotY": 112,
+      "scale": 1
+    },
+    {
+      "id": 165,
+      "key": "tree_oak_a",
+      "x": -50,
+      "y": 0,
+      "z": -378.3,
+      "rotY": 292,
+      "scale": 1
+    },
+    {
+      "id": 166,
+      "key": "tree_rcypress",
+      "x": -79,
+      "y": 0,
+      "z": -383,
+      "rotY": 106,
+      "scale": 1
+    },
+    {
+      "id": 167,
+      "key": "tree_pine",
+      "x": -55.6,
+      "y": 0,
+      "z": -389.9,
+      "rotY": 286,
+      "scale": 1
+    },
+    {
+      "id": 168,
+      "key": "tree_rcypress",
+      "x": -80.5,
+      "y": 0,
+      "z": -398.2,
+      "rotY": 101,
+      "scale": 1
+    },
+    {
+      "id": 169,
+      "key": "tree_pine",
+      "x": -57.1,
+      "y": 0,
+      "z": -402.8,
+      "rotY": 281,
+      "scale": 1
+    },
+    {
+      "id": 170,
+      "key": "rock_boulder",
+      "x": -43.5,
+      "y": 0,
+      "z": -332.4,
+      "rotY": 129,
+      "scale": 1
+    },
+    {
+      "id": 171,
+      "key": "rock_boulder",
+      "x": -39.8,
+      "y": 0,
+      "z": -346.6,
+      "rotY": 306,
+      "scale": 1
+    },
+    {
+      "id": 172,
+      "key": "lamp_01",
+      "x": -54.3,
+      "y": 0,
+      "z": -347.6,
+      "rotY": 123,
+      "scale": 1
+    },
+    {
+      "id": 173,
+      "key": "bush_reeds",
+      "x": -59.7,
+      "y": 0,
+      "z": -355.2,
+      "rotY": 119,
+      "scale": 1
+    },
+    {
+      "id": 174,
+      "key": "lamp_deco",
+      "x": -53.3,
+      "y": 0,
+      "z": -368.7,
+      "rotY": 295,
+      "scale": 1
+    },
+    {
+      "id": 175,
+      "key": "lamp_01",
+      "x": -56.5,
+      "y": 0,
+      "z": -376.7,
+      "rotY": 292,
+      "scale": 1
+    },
+    {
+      "id": 176,
+      "key": "bush_reeds",
+      "x": -71.2,
+      "y": 0,
+      "z": -380.9,
+      "rotY": 108,
+      "scale": 1
+    },
+    {
+      "id": 177,
+      "key": "lamp_01",
+      "x": -62.1,
+      "y": 0,
+      "z": -393,
+      "rotY": 285,
+      "scale": 1
+    },
+    {
+      "id": 178,
+      "key": "lamp_real",
+      "x": -76,
+      "y": 0,
+      "z": -399.1,
+      "rotY": 101,
+      "scale": 1
+    },
+    {
+      "id": 179,
+      "key": "bush_weeds",
+      "x": -64.6,
+      "y": 0,
+      "z": -410.1,
+      "rotY": 278,
+      "scale": 1
+    },
+    {
+      "id": 183,
+      "key": "tree_rcypress",
+      "x": -84.3,
+      "y": 0,
+      "z": -427.4,
+      "rotY": 92,
+      "scale": 1
+    },
+    {
+      "id": 184,
+      "key": "tree_cypress",
+      "x": -59.4,
+      "y": 0,
+      "z": -428.4,
+      "rotY": 272,
+      "scale": 1
+    },
+    {
+      "id": 185,
+      "key": "tree_oak_a",
+      "x": -85,
+      "y": 0,
+      "z": -442.4,
+      "rotY": 88,
+      "scale": 1
+    },
+    {
+      "id": 186,
+      "key": "tree_lpine",
+      "x": -60.4,
+      "y": 0,
+      "z": -441.4,
+      "rotY": 268,
+      "scale": 1
+    },
+    {
+      "id": 187,
+      "key": "tree_oak_b",
+      "x": -82.6,
+      "y": 0,
+      "z": -457.3,
+      "rotY": 82,
+      "scale": 1
+    },
+    {
+      "id": 188,
+      "key": "tree_rcypress",
+      "x": -60.2,
+      "y": 0,
+      "z": -454.3,
+      "rotY": 262,
+      "scale": 1
+    },
+    {
+      "id": 189,
+      "key": "tree_oak_b",
+      "x": -80.2,
+      "y": 0,
+      "z": -472.1,
+      "rotY": 77,
+      "scale": 1
+    },
+    {
+      "id": 190,
+      "key": "tree_bare",
+      "x": -57.8,
+      "y": 0,
+      "z": -467,
+      "rotY": 257,
+      "scale": 1
+    },
+    {
+      "id": 191,
+      "key": "tree_cypress",
+      "x": -78.2,
+      "y": 0,
+      "z": -487.3,
+      "rotY": 72,
+      "scale": 1
+    },
+    {
+      "id": 192,
+      "key": "tree_dead",
+      "x": -53,
+      "y": 0,
+      "z": -479,
+      "rotY": 252,
+      "scale": 1
+    },
+    {
+      "id": 193,
+      "key": "tree_plane",
+      "x": -70.4,
+      "y": 0,
+      "z": -500.5,
+      "rotY": 67,
+      "scale": 1
+    },
+    {
+      "id": 194,
+      "key": "tree_rcypress",
+      "x": -49.9,
+      "y": 0,
+      "z": -491.7,
+      "rotY": 247,
+      "scale": 1
+    },
+    {
+      "id": 195,
+      "key": "lamp_real",
+      "x": -66.1,
+      "y": 0,
+      "z": -426.2,
+      "rotY": 273,
+      "scale": 1
+    },
+    {
+      "id": 196,
+      "key": "lamp_deco",
+      "x": -78.2,
+      "y": 0,
+      "z": -434.9,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 197,
+      "key": "bush_weeds",
+      "x": -78.7,
+      "y": 0,
+      "z": -444.2,
+      "rotY": 87,
+      "scale": 1
+    },
+    {
+      "id": 198,
+      "key": "rock_concrete",
+      "x": -77.3,
+      "y": 0,
+      "z": -453.4,
+      "rotY": 84,
+      "scale": 1
+    },
+    {
+      "id": 199,
+      "key": "lamp_real",
+      "x": -64.6,
+      "y": 0,
+      "z": -460.7,
+      "rotY": 260,
+      "scale": 1
+    },
+    {
+      "id": 200,
+      "key": "lamp_01",
+      "x": -63.2,
+      "y": 0,
+      "z": -469.2,
+      "rotY": 257,
+      "scale": 1
+    },
+    {
+      "id": 201,
+      "key": "bush_weeds",
+      "x": -60.9,
+      "y": 0,
+      "z": -477.5,
+      "rotY": 253,
+      "scale": 1
+    },
+    {
+      "id": 202,
+      "key": "rock_boulder",
+      "x": -57.9,
+      "y": 0,
+      "z": -485.7,
+      "rotY": 250,
+      "scale": 1
+    },
+    {
+      "id": 203,
+      "key": "rock_boulder",
+      "x": -54.2,
+      "y": 0,
+      "z": -493.5,
+      "rotY": 247,
+      "scale": 1
+    },
+    {
+      "id": 204,
+      "key": "lamp_01",
+      "x": -61.7,
+      "y": 0,
+      "z": -506.8,
+      "rotY": 64,
+      "scale": 1
+    },
+    {
+      "id": 208,
+      "key": "tree_bare",
+      "x": -58.4,
+      "y": 0,
+      "z": -527,
+      "rotY": 59,
+      "scale": 1
+    },
+    {
+      "id": 209,
+      "key": "tree_shade",
+      "x": -37.1,
+      "y": 0,
+      "z": -514.2,
+      "rotY": 239,
+      "scale": 1
+    },
+    {
+      "id": 210,
+      "key": "tree_pine",
+      "x": -50,
+      "y": 0,
+      "z": -539.3,
+      "rotY": 55,
+      "scale": 1
+    },
+    {
+      "id": 211,
+      "key": "tree_cypress",
+      "x": -30,
+      "y": 0,
+      "z": -525.2,
+      "rotY": 235,
+      "scale": 1
+    },
+    {
+      "id": 212,
+      "key": "tree_dead",
+      "x": -42,
+      "y": 0,
+      "z": -552.1,
+      "rotY": 50,
+      "scale": 1
+    },
+    {
+      "id": 213,
+      "key": "tree_pine",
+      "x": -22,
+      "y": 0,
+      "z": -535.4,
+      "rotY": 230,
+      "scale": 1
+    },
+    {
+      "id": 214,
+      "key": "tree_rcypress",
+      "x": -31.6,
+      "y": 0,
+      "z": -563.1,
+      "rotY": 45,
+      "scale": 1
+    },
+    {
+      "id": 215,
+      "key": "tree_shade",
+      "x": -12.5,
+      "y": 0,
+      "z": -544.3,
+      "rotY": 225,
+      "scale": 1
+    },
+    {
+      "id": 216,
+      "key": "tree_lpine",
+      "x": -20.8,
+      "y": 0,
+      "z": -573.7,
+      "rotY": 41,
+      "scale": 1
+    },
+    {
+      "id": 217,
+      "key": "tree_dead",
+      "x": -4.1,
+      "y": 0,
+      "z": -554.3,
+      "rotY": 221,
+      "scale": 1
+    },
+    {
+      "id": 218,
+      "key": "tree_bare",
+      "x": -9.1,
+      "y": 0,
+      "z": -583,
+      "rotY": 36,
+      "scale": 1
+    },
+    {
+      "id": 219,
+      "key": "tree_shade",
+      "x": 5.4,
+      "y": 0,
+      "z": -563.4,
+      "rotY": 216,
+      "scale": 1
+    },
+    {
+      "id": 220,
+      "key": "rock_concrete",
+      "x": -44,
+      "y": 0,
+      "z": -516.1,
+      "rotY": 239,
+      "scale": 1
+    },
+    {
+      "id": 221,
+      "key": "bush_weeds",
+      "x": -49.5,
+      "y": 0,
+      "z": -530.1,
+      "rotY": 57,
+      "scale": 1
+    },
+    {
+      "id": 222,
+      "key": "lamp_01",
+      "x": -34.2,
+      "y": 0,
+      "z": -530.5,
+      "rotY": 234,
+      "scale": 1
+    },
+    {
+      "id": 223,
+      "key": "lamp_real",
+      "x": -29.2,
+      "y": 0,
+      "z": -537.6,
+      "rotY": 231,
+      "scale": 1
+    },
+    {
+      "id": 224,
+      "key": "bush_reeds",
+      "x": -32.6,
+      "y": 0,
+      "z": -552.4,
+      "rotY": 48,
+      "scale": 1
+    },
+    {
+      "id": 225,
+      "key": "lamp_deco",
+      "x": -17.2,
+      "y": 0,
+      "z": -550.2,
+      "rotY": 225,
+      "scale": 1
+    },
+    {
+      "id": 226,
+      "key": "lamp_01",
+      "x": -19.1,
+      "y": 0,
+      "z": -565.3,
+      "rotY": 42,
+      "scale": 1
+    },
+    {
+      "id": 227,
+      "key": "rock_concrete",
+      "x": -11.7,
+      "y": 0,
+      "z": -570.9,
+      "rotY": 39,
+      "scale": 1
+    },
+    {
+      "id": 228,
+      "key": "rock_concrete",
+      "x": 2.5,
+      "y": 0,
+      "z": -567.3,
+      "rotY": 216,
+      "scale": 1
+    },
+    {
+      "id": 229,
+      "key": "lamp_real",
+      "x": 2.9,
+      "y": 0,
+      "z": -582.4,
+      "rotY": 34,
+      "scale": 1
+    },
+    {
+      "id": 233,
+      "key": "tree_bare",
+      "x": 15.8,
+      "y": 0,
+      "z": -596.5,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 234,
+      "key": "tree_dead",
+      "x": 27.4,
+      "y": 0,
+      "z": -577.9,
+      "rotY": 212,
+      "scale": 1
+    },
+    {
+      "id": 235,
+      "key": "tree_shade",
+      "x": 27.4,
+      "y": 0,
+      "z": -604.3,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 236,
+      "key": "tree_dead",
+      "x": 40.6,
+      "y": 0,
+      "z": -583.1,
+      "rotY": 212,
+      "scale": 1
+    },
+    {
+      "id": 237,
+      "key": "tree_oak_b",
+      "x": 38.5,
+      "y": 0,
+      "z": -613,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 238,
+      "key": "tree_pine",
+      "x": 52.4,
+      "y": 0,
+      "z": -590.6,
+      "rotY": 212,
+      "scale": 1
+    },
+    {
+      "id": 239,
+      "key": "tree_plane",
+      "x": 50.2,
+      "y": 0,
+      "z": -620.7,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 240,
+      "key": "tree_pine",
+      "x": 63.3,
+      "y": 0,
+      "z": -599.5,
+      "rotY": 212,
+      "scale": 1
+    },
+    {
+      "id": 241,
+      "key": "tree_pine",
+      "x": 62.1,
+      "y": 0,
+      "z": -628,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 242,
+      "key": "tree_dead",
+      "x": 75.8,
+      "y": 0,
+      "z": -606,
+      "rotY": 212,
+      "scale": 1
+    },
+    {
+      "id": 243,
+      "key": "tree_bare",
+      "x": 74.2,
+      "y": 0,
+      "z": -635.1,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 244,
+      "key": "tree_shade",
+      "x": 87.5,
+      "y": 0,
+      "z": -613.8,
+      "rotY": 212,
+      "scale": 1
+    },
+    {
+      "id": 245,
+      "key": "wheelchair",
+      "x": 16.6,
+      "y": 0,
+      "z": -591.4,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 246,
+      "key": "lamp_01",
+      "x": 30.7,
+      "y": 0,
+      "z": -585.8,
+      "rotY": 212,
+      "scale": 1
+    },
+    {
+      "id": 247,
+      "key": "wheelchair",
+      "x": 32.1,
+      "y": 0,
+      "z": -600.5,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 248,
+      "key": "lamp_01",
+      "x": 40.1,
+      "y": 0,
+      "z": -604.7,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 249,
+      "key": "lamp_real",
+      "x": 47.4,
+      "y": 0,
+      "z": -609.9,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 250,
+      "key": "wheelchair",
+      "x": 55.2,
+      "y": 0,
+      "z": -614.5,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 251,
+      "key": "lamp_01",
+      "x": 62.4,
+      "y": 0,
+      "z": -620,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 252,
+      "key": "rock_concrete",
+      "x": 70.3,
+      "y": 0,
+      "z": -624.4,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 253,
+      "key": "bush_weeds",
+      "x": 78.2,
+      "y": 0,
+      "z": -628.6,
+      "rotY": 32,
+      "scale": 1
+    },
+    {
+      "id": 257,
+      "key": "tree_plane",
+      "x": 82.7,
+      "y": 0,
+      "z": -642.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 258,
+      "key": "tree_rcypress",
+      "x": 106.1,
+      "y": 0,
+      "z": -642.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 259,
+      "key": "tree_bare",
+      "x": 84.1,
+      "y": 0,
+      "z": -656.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 260,
+      "key": "tree_bare",
+      "x": 106.9,
+      "y": 0,
+      "z": -656.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 261,
+      "key": "tree_plane",
+      "x": 82,
+      "y": 0,
+      "z": -670.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 262,
+      "key": "tree_oak_b",
+      "x": 108.3,
+      "y": 0,
+      "z": -670.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 263,
+      "key": "tree_cypress",
+      "x": 81.3,
+      "y": 0,
+      "z": -684.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 264,
+      "key": "tree_bare",
+      "x": 106.4,
+      "y": 0,
+      "z": -684.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 265,
+      "key": "tree_plane",
+      "x": 81,
+      "y": 0,
+      "z": -698.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 266,
+      "key": "tree_pine",
+      "x": 105.6,
+      "y": 0,
+      "z": -698.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 267,
+      "key": "tree_bare",
+      "x": 82,
+      "y": 0,
+      "z": -712.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 268,
+      "key": "tree_pine",
+      "x": 108.3,
+      "y": 0,
+      "z": -712.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 269,
+      "key": "lamp_01",
+      "x": 100.4,
+      "y": 0,
+      "z": -640.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 270,
+      "key": "lamp_real",
+      "x": 100.4,
+      "y": 0,
+      "z": -649.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 271,
+      "key": "bush_weeds",
+      "x": 100.6,
+      "y": 0,
+      "z": -658.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 272,
+      "key": "lamp_01",
+      "x": 89,
+      "y": 0,
+      "z": -667.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 273,
+      "key": "wheelchair",
+      "x": 88.2,
+      "y": 0,
+      "z": -676.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 274,
+      "key": "bush_weeds",
+      "x": 89.2,
+      "y": 0,
+      "z": -685.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 275,
+      "key": "lamp_real",
+      "x": 88.5,
+      "y": 0,
+      "z": -694.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 276,
+      "key": "lamp_01",
+      "x": 101.3,
+      "y": 0,
+      "z": -703.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 277,
+      "key": "rock_boulder",
+      "x": 88.4,
+      "y": 0,
+      "z": -712.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 281,
+      "key": "tree_lpine",
+      "x": 104.7,
+      "y": 0,
+      "z": -741.3,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 282,
+      "key": "tree_lpine",
+      "x": 104.7,
+      "y": 0,
+      "z": -715.3,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 283,
+      "key": "tree_shade",
+      "x": 118.7,
+      "y": 0,
+      "z": -740.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 284,
+      "key": "tree_oak_a",
+      "x": 118.7,
+      "y": 0,
+      "z": -716.8,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 285,
+      "key": "tree_shade",
+      "x": 132.7,
+      "y": 0,
+      "z": -741.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 286,
+      "key": "tree_pine",
+      "x": 132.7,
+      "y": 0,
+      "z": -715.1,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 287,
+      "key": "tree_lpine",
+      "x": 146.7,
+      "y": 0,
+      "z": -739.8,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 288,
+      "key": "tree_cypress",
+      "x": 146.7,
+      "y": 0,
+      "z": -715.9,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 289,
+      "key": "tree_lpine",
+      "x": 160.7,
+      "y": 0,
+      "z": -742,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 290,
+      "key": "tree_rcypress",
+      "x": 160.7,
+      "y": 0,
+      "z": -715.2,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 291,
+      "key": "tree_bare",
+      "x": 174.7,
+      "y": 0,
+      "z": -741.9,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 292,
+      "key": "tree_plane",
+      "x": 174.7,
+      "y": 0,
+      "z": -716.9,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 293,
+      "key": "lamp_01",
+      "x": 102.7,
+      "y": 0,
+      "z": -721.8,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 294,
+      "key": "rock_boulder",
+      "x": 111.7,
+      "y": 0,
+      "z": -733.7,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 295,
+      "key": "rock_boulder",
+      "x": 120.7,
+      "y": 0,
+      "z": -735,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 296,
+      "key": "lamp_01",
+      "x": 129.7,
+      "y": 0,
+      "z": -722.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 297,
+      "key": "lamp_01",
+      "x": 138.7,
+      "y": 0,
+      "z": -734.2,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 298,
+      "key": "bush_weeds",
+      "x": 147.7,
+      "y": 0,
+      "z": -722.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 299,
+      "key": "lamp_real",
+      "x": 156.7,
+      "y": 0,
+      "z": -722.3,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 300,
+      "key": "lamp_01",
+      "x": 165.7,
+      "y": 0,
+      "z": -733.9,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 301,
+      "key": "lamp_01",
+      "x": 174.7,
+      "y": 0,
+      "z": -721.9,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 305,
+      "key": "tree_lpine",
+      "x": 179.8,
+      "y": 0,
+      "z": -738.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 306,
+      "key": "tree_lpine",
+      "x": 202,
+      "y": 0,
+      "z": -738.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 307,
+      "key": "tree_dead",
+      "x": 177.3,
+      "y": 0,
+      "z": -752.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 308,
+      "key": "tree_dead",
+      "x": 203.8,
+      "y": 0,
+      "z": -752.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 309,
+      "key": "tree_rcypress",
+      "x": 178.4,
+      "y": 0,
+      "z": -766.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 310,
+      "key": "tree_rcypress",
+      "x": 201.5,
+      "y": 0,
+      "z": -766.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 311,
+      "key": "tree_pine",
+      "x": 177.3,
+      "y": 0,
+      "z": -780.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 312,
+      "key": "tree_oak_a",
+      "x": 202.7,
+      "y": 0,
+      "z": -780.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 313,
+      "key": "tree_bare",
+      "x": 178.9,
+      "y": 0,
+      "z": -794.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 314,
+      "key": "tree_plane",
+      "x": 203.4,
+      "y": 0,
+      "z": -794.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 315,
+      "key": "tree_rcypress",
+      "x": 177.5,
+      "y": 0,
+      "z": -808.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 316,
+      "key": "tree_oak_b",
+      "x": 201.8,
+      "y": 0,
+      "z": -808.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 317,
+      "key": "lamp_01",
+      "x": 185.2,
+      "y": 0,
+      "z": -736.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 318,
+      "key": "bush_weeds",
+      "x": 185.2,
+      "y": 0,
+      "z": -745.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 319,
+      "key": "bush_weeds",
+      "x": 184.1,
+      "y": 0,
+      "z": -754.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 320,
+      "key": "wheelchair",
+      "x": 184.1,
+      "y": 0,
+      "z": -763.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 321,
+      "key": "wheelchair",
+      "x": 185.4,
+      "y": 0,
+      "z": -772.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 322,
+      "key": "lamp_01",
+      "x": 185.2,
+      "y": 0,
+      "z": -781.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 323,
+      "key": "bush_weeds",
+      "x": 196,
+      "y": 0,
+      "z": -790.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 324,
+      "key": "lamp_real",
+      "x": 197.3,
+      "y": 0,
+      "z": -799.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 325,
+      "key": "wheelchair",
+      "x": 184.3,
+      "y": 0,
+      "z": -808.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 329,
+      "key": "tree_rcypress",
+      "x": 180.7,
+      "y": 0,
+      "z": -813.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 330,
+      "key": "tree_lpine",
+      "x": 180.7,
+      "y": 0,
+      "z": -837.7,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 331,
+      "key": "tree_cypress",
+      "x": 166.7,
+      "y": 0,
+      "z": -812.2,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 332,
+      "key": "tree_shade",
+      "x": 166.7,
+      "y": 0,
+      "z": -836.2,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 333,
+      "key": "tree_shade",
+      "x": 152.7,
+      "y": 0,
+      "z": -811.2,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 334,
+      "key": "tree_bare",
+      "x": 152.7,
+      "y": 0,
+      "z": -836.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 335,
+      "key": "tree_dead",
+      "x": 138.7,
+      "y": 0,
+      "z": -812.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 336,
+      "key": "tree_plane",
+      "x": 138.7,
+      "y": 0,
+      "z": -836.1,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 337,
+      "key": "tree_lpine",
+      "x": 124.7,
+      "y": 0,
+      "z": -813.3,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 338,
+      "key": "tree_rcypress",
+      "x": 124.7,
+      "y": 0,
+      "z": -836.4,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 339,
+      "key": "tree_dead",
+      "x": 110.7,
+      "y": 0,
+      "z": -811.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 340,
+      "key": "tree_dead",
+      "x": 110.7,
+      "y": 0,
+      "z": -837.1,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 341,
+      "key": "lamp_real",
+      "x": 182.7,
+      "y": 0,
+      "z": -830.8,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 342,
+      "key": "bush_reeds",
+      "x": 173.7,
+      "y": 0,
+      "z": -818.8,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 343,
+      "key": "bush_reeds",
+      "x": 164.7,
+      "y": 0,
+      "z": -817.9,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 344,
+      "key": "wheelchair",
+      "x": 155.7,
+      "y": 0,
+      "z": -830.3,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 345,
+      "key": "lamp_01",
+      "x": 146.7,
+      "y": 0,
+      "z": -818.6,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 346,
+      "key": "rock_boulder",
+      "x": 137.7,
+      "y": 0,
+      "z": -818.2,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 347,
+      "key": "wheelchair",
+      "x": 128.7,
+      "y": 0,
+      "z": -830.9,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 348,
+      "key": "rock_concrete",
+      "x": 119.7,
+      "y": 0,
+      "z": -829.8,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 349,
+      "key": "bush_reeds",
+      "x": 110.7,
+      "y": 0,
+      "z": -831,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 353,
+      "key": "tree_shade",
+      "x": 83.8,
+      "y": 0,
+      "z": -834.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 354,
+      "key": "tree_oak_b",
+      "x": 106,
+      "y": 0,
+      "z": -834.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 355,
+      "key": "tree_bare",
+      "x": 81.8,
+      "y": 0,
+      "z": -848.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 356,
+      "key": "tree_dead",
+      "x": 107.3,
+      "y": 0,
+      "z": -848.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 357,
+      "key": "tree_cypress",
+      "x": 82.5,
+      "y": 0,
+      "z": -862.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 358,
+      "key": "tree_bare",
+      "x": 105.8,
+      "y": 0,
+      "z": -862.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 359,
+      "key": "tree_bare",
+      "x": 82.9,
+      "y": 0,
+      "z": -876.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 360,
+      "key": "tree_cypress",
+      "x": 105.2,
+      "y": 0,
+      "z": -876.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 361,
+      "key": "tree_bare",
+      "x": 83.2,
+      "y": 0,
+      "z": -890.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 362,
+      "key": "tree_cypress",
+      "x": 108,
+      "y": 0,
+      "z": -890.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 363,
+      "key": "tree_plane",
+      "x": 81.5,
+      "y": 0,
+      "z": -904.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 364,
+      "key": "tree_plane",
+      "x": 105.2,
+      "y": 0,
+      "z": -904.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 365,
+      "key": "bush_reeds",
+      "x": 88.5,
+      "y": 0,
+      "z": -832.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 366,
+      "key": "bush_reeds",
+      "x": 100.2,
+      "y": 0,
+      "z": -841.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 367,
+      "key": "bush_reeds",
+      "x": 100.2,
+      "y": 0,
+      "z": -850.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 368,
+      "key": "wheelchair",
+      "x": 88.6,
+      "y": 0,
+      "z": -859.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 369,
+      "key": "wheelchair",
+      "x": 100.8,
+      "y": 0,
+      "z": -868.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 370,
+      "key": "bush_weeds",
+      "x": 101.2,
+      "y": 0,
+      "z": -877.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 371,
+      "key": "lamp_01",
+      "x": 101.1,
+      "y": 0,
+      "z": -886.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 372,
+      "key": "bush_weeds",
+      "x": 100.1,
+      "y": 0,
+      "z": -895.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 373,
+      "key": "lamp_real",
+      "x": 100.1,
+      "y": 0,
+      "z": -904.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 377,
+      "key": "tree_rcypress",
+      "x": 84.7,
+      "y": 0,
+      "z": -908,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 378,
+      "key": "tree_cypress",
+      "x": 84.7,
+      "y": 0,
+      "z": -933.8,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 379,
+      "key": "tree_bare",
+      "x": 70.7,
+      "y": 0,
+      "z": -907.7,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 380,
+      "key": "tree_plane",
+      "x": 70.7,
+      "y": 0,
+      "z": -931.1,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 381,
+      "key": "tree_cypress",
+      "x": 56.7,
+      "y": 0,
+      "z": -906.9,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 382,
+      "key": "tree_shade",
+      "x": 56.7,
+      "y": 0,
+      "z": -933.8,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 383,
+      "key": "tree_plane",
+      "x": 42.7,
+      "y": 0,
+      "z": -908.1,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 384,
+      "key": "tree_bare",
+      "x": 42.7,
+      "y": 0,
+      "z": -933.3,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 385,
+      "key": "tree_oak_b",
+      "x": 28.7,
+      "y": 0,
+      "z": -906.8,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 386,
+      "key": "tree_oak_b",
+      "x": 28.7,
+      "y": 0,
+      "z": -930.9,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 387,
+      "key": "tree_lpine",
+      "x": 14.7,
+      "y": 0,
+      "z": -909.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 388,
+      "key": "tree_lpine",
+      "x": 14.7,
+      "y": 0,
+      "z": -933.1,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 389,
+      "key": "bush_reeds",
+      "x": 86.7,
+      "y": 0,
+      "z": -914.6,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 390,
+      "key": "bush_reeds",
+      "x": 77.7,
+      "y": 0,
+      "z": -926.7,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 391,
+      "key": "lamp_01",
+      "x": 68.7,
+      "y": 0,
+      "z": -926.9,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 392,
+      "key": "rock_boulder",
+      "x": 59.7,
+      "y": 0,
+      "z": -914.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 393,
+      "key": "lamp_01",
+      "x": 50.7,
+      "y": 0,
+      "z": -926.8,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 394,
+      "key": "rock_boulder",
+      "x": 41.7,
+      "y": 0,
+      "z": -914.6,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 395,
+      "key": "bush_weeds",
+      "x": 32.7,
+      "y": 0,
+      "z": -926.9,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 396,
+      "key": "lamp_01",
+      "x": 23.7,
+      "y": 0,
+      "z": -926.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 397,
+      "key": "lamp_01",
+      "x": 14.7,
+      "y": 0,
+      "z": -926.9,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 401,
+      "key": "tree_pine",
+      "x": -12,
+      "y": 0,
+      "z": -930.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 402,
+      "key": "tree_oak_b",
+      "x": 10.1,
+      "y": 0,
+      "z": -930.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 403,
+      "key": "tree_dead",
+      "x": -12.4,
+      "y": 0,
+      "z": -944.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 404,
+      "key": "tree_oak_b",
+      "x": 11,
+      "y": 0,
+      "z": -944.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 405,
+      "key": "tree_rcypress",
+      "x": -13.5,
+      "y": 0,
+      "z": -958.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 406,
+      "key": "tree_rcypress",
+      "x": 11.9,
+      "y": 0,
+      "z": -958.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 407,
+      "key": "tree_oak_a",
+      "x": -14.8,
+      "y": 0,
+      "z": -972.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 408,
+      "key": "tree_oak_b",
+      "x": 9.4,
+      "y": 0,
+      "z": -972.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 409,
+      "key": "tree_oak_b",
+      "x": -14.9,
+      "y": 0,
+      "z": -986.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 410,
+      "key": "tree_oak_a",
+      "x": 10,
+      "y": 0,
+      "z": -986.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 411,
+      "key": "tree_shade",
+      "x": -14.6,
+      "y": 0,
+      "z": -1000.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 412,
+      "key": "tree_bare",
+      "x": 11.9,
+      "y": 0,
+      "z": -1000.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 413,
+      "key": "lamp_01",
+      "x": 4.5,
+      "y": 0,
+      "z": -928.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 414,
+      "key": "bush_weeds",
+      "x": -7.9,
+      "y": 0,
+      "z": -937.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 415,
+      "key": "rock_boulder",
+      "x": 4.1,
+      "y": 0,
+      "z": -946.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 416,
+      "key": "rock_boulder",
+      "x": 5.3,
+      "y": 0,
+      "z": -955.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 417,
+      "key": "lamp_01",
+      "x": -7.8,
+      "y": 0,
+      "z": -964.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 418,
+      "key": "rock_concrete",
+      "x": -6.6,
+      "y": 0,
+      "z": -973.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 419,
+      "key": "lamp_deco",
+      "x": 4.1,
+      "y": 0,
+      "z": -982.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 420,
+      "key": "wheelchair",
+      "x": -6.9,
+      "y": 0,
+      "z": -991.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 421,
+      "key": "rock_boulder",
+      "x": -7,
+      "y": 0,
+      "z": -1000.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 425,
+      "key": "tree_cypress",
+      "x": -11.3,
+      "y": 0,
+      "z": -1002.9,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 426,
+      "key": "tree_oak_b",
+      "x": -11.3,
+      "y": 0,
+      "z": -1028.4,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 427,
+      "key": "bush_weeds",
+      "x": -9.3,
+      "y": 0,
+      "z": -1009.7,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 428,
+      "key": "wheelchair",
+      "x": -18.3,
+      "y": 0,
+      "z": -1009.9,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 429,
+      "key": "tree_pine",
+      "x": -45.4,
+      "y": 0,
+      "z": -1026.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 430,
+      "key": "tree_oak_b",
+      "x": -19.8,
+      "y": 0,
+      "z": -1026.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 431,
+      "key": "tree_pine",
+      "x": -46.1,
+      "y": 0,
+      "z": -1040.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 432,
+      "key": "tree_shade",
+      "x": -21.6,
+      "y": 0,
+      "z": -1040.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 433,
+      "key": "tree_oak_a",
+      "x": -46.5,
+      "y": 0,
+      "z": -1054.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 434,
+      "key": "tree_oak_b",
+      "x": -21.4,
+      "y": 0,
+      "z": -1054.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 435,
+      "key": "tree_pine",
+      "x": -46.7,
+      "y": 0,
+      "z": -1068.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 436,
+      "key": "tree_bare",
+      "x": -21.1,
+      "y": 0,
+      "z": -1068.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 437,
+      "key": "tree_rcypress",
+      "x": -45.2,
+      "y": 0,
+      "z": -1082.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 438,
+      "key": "tree_rcypress",
+      "x": -22.2,
+      "y": 0,
+      "z": -1082.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 439,
+      "key": "tree_rcypress",
+      "x": -44.9,
+      "y": 0,
+      "z": -1096.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 440,
+      "key": "tree_lpine",
+      "x": -22.6,
+      "y": 0,
+      "z": -1096.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 441,
+      "key": "bush_reeds",
+      "x": -27.2,
+      "y": 0,
+      "z": -1024.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 442,
+      "key": "rock_concrete",
+      "x": -27.2,
+      "y": 0,
+      "z": -1033.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 443,
+      "key": "lamp_deco",
+      "x": -27.4,
+      "y": 0,
+      "z": -1042.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 444,
+      "key": "rock_concrete",
+      "x": -27,
+      "y": 0,
+      "z": -1051.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 445,
+      "key": "lamp_01",
+      "x": -28,
+      "y": 0,
+      "z": -1060.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 446,
+      "key": "rock_boulder",
+      "x": -39.1,
+      "y": 0,
+      "z": -1069.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 447,
+      "key": "rock_concrete",
+      "x": -26.7,
+      "y": 0,
+      "z": -1078.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 448,
+      "key": "lamp_01",
+      "x": -26.6,
+      "y": 0,
+      "z": -1087.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 449,
+      "key": "lamp_01",
+      "x": -39.8,
+      "y": 0,
+      "z": -1096.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 453,
+      "key": "tree_bare",
+      "x": -43.9,
+      "y": 0,
+      "z": -1122.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 454,
+      "key": "tree_shade",
+      "x": -21.3,
+      "y": 0,
+      "z": -1122.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 455,
+      "key": "tree_oak_a",
+      "x": -44.9,
+      "y": 0,
+      "z": -1136.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 456,
+      "key": "tree_oak_a",
+      "x": -20.6,
+      "y": 0,
+      "z": -1136.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 457,
+      "key": "tree_dead",
+      "x": -44.8,
+      "y": 0,
+      "z": -1150.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 458,
+      "key": "tree_shade",
+      "x": -21.1,
+      "y": 0,
+      "z": -1150.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 459,
+      "key": "tree_shade",
+      "x": -44.6,
+      "y": 0,
+      "z": -1164.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 460,
+      "key": "tree_bare",
+      "x": -19.9,
+      "y": 0,
+      "z": -1164.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 461,
+      "key": "bush_weeds",
+      "x": -26.9,
+      "y": 0,
+      "z": -1120.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 462,
+      "key": "lamp_real",
+      "x": -27.9,
+      "y": 0,
+      "z": -1129.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 463,
+      "key": "bush_reeds",
+      "x": -39.3,
+      "y": 0,
+      "z": -1138.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 464,
+      "key": "bush_reeds",
+      "x": -39,
+      "y": 0,
+      "z": -1147.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 465,
+      "key": "lamp_deco",
+      "x": -27,
+      "y": 0,
+      "z": -1156.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 466,
+      "key": "lamp_real",
+      "x": -27.1,
+      "y": 0,
+      "z": -1165.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 469,
+      "key": "tree_plane",
+      "x": -44.2,
+      "y": 0,
+      "z": -1186.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 470,
+      "key": "tree_oak_b",
+      "x": -21.6,
+      "y": 0,
+      "z": -1186.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 471,
+      "key": "tree_pine",
+      "x": -45.7,
+      "y": 0,
+      "z": -1200.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 472,
+      "key": "tree_bare",
+      "x": -20.3,
+      "y": 0,
+      "z": -1200.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 473,
+      "key": "tree_dead",
+      "x": -44.8,
+      "y": 0,
+      "z": -1214.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 474,
+      "key": "tree_plane",
+      "x": -19.9,
+      "y": 0,
+      "z": -1214.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 475,
+      "key": "bush_weeds",
+      "x": -39.7,
+      "y": 0,
+      "z": -1184.4,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 476,
+      "key": "lamp_deco",
+      "x": -27.8,
+      "y": 0,
+      "z": -1193.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 477,
+      "key": "lamp_deco",
+      "x": -27.5,
+      "y": 0,
+      "z": -1202.4,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 478,
+      "key": "bush_weeds",
+      "x": -27,
+      "y": 0,
+      "z": -1211.4,
+      "rotY": 270,
+      "scale": 1
+    }
+  ],
+  "enemies": [
+    {
+      "id": 62,
+      "kind": "crate",
+      "x": 2.4,
+      "y": 0,
+      "z": -20,
+      "rotY": 0
+    },
+    {
+      "id": 63,
+      "kind": "bully",
+      "x": -2.4,
+      "y": 0,
+      "z": -46,
+      "rotY": 0
+    },
+    {
+      "id": 64,
+      "kind": "bully",
+      "x": 2.4,
+      "y": 0,
+      "z": -72,
+      "rotY": 0
+    },
+    {
+      "id": 93,
+      "kind": "crate",
+      "x": -11.7,
+      "y": 0,
+      "z": -112.2,
+      "rotY": 30
+    },
+    {
+      "id": 94,
+      "kind": "barrier",
+      "x": -19,
+      "y": 0,
+      "z": -136.7,
+      "rotY": 12
+    },
+    {
+      "id": 95,
+      "kind": "barrier",
+      "x": -24.6,
+      "y": 0,
+      "z": -162.4,
+      "rotY": 351
+    },
+    {
+      "id": 96,
+      "kind": "barrier",
+      "x": -11.9,
+      "y": 0,
+      "z": -185.5,
+      "rotY": 333
+    },
+    {
+      "id": 125,
+      "kind": "crate",
+      "x": 11.7,
+      "y": 0,
+      "z": -112.2,
+      "rotY": 330
+    },
+    {
+      "id": 126,
+      "kind": "bully",
+      "x": 21.3,
+      "y": 0,
+      "z": -136.2,
+      "rotY": 348
+    },
+    {
+      "id": 127,
+      "kind": "crate",
+      "x": 22.2,
+      "y": 0,
+      "z": -162.1,
+      "rotY": 9
+    },
+    {
+      "id": 128,
+      "kind": "crate",
+      "x": 11.9,
+      "y": 0,
+      "z": -185.5,
+      "rotY": 27
+    },
+    {
+      "id": 155,
+      "kind": "spider",
+      "x": 1.1,
+      "y": 0,
+      "z": -260.3,
+      "rotY": 8
+    },
+    {
+      "id": 156,
+      "kind": "stone",
+      "x": -7.3,
+      "y": 0,
+      "z": -285.2,
+      "rotY": 19
+    },
+    {
+      "id": 157,
+      "kind": "stone",
+      "x": -16.3,
+      "y": 0,
+      "z": -309.9,
+      "rotY": 31
+    },
+    {
+      "id": 180,
+      "kind": "monster",
+      "x": -48.3,
+      "y": 0,
+      "z": -344.1,
+      "rotY": 35
+    },
+    {
+      "id": 181,
+      "kind": "snake",
+      "x": -59.3,
+      "y": 0,
+      "z": -368,
+      "rotY": 25
+    },
+    {
+      "id": 182,
+      "kind": "arch",
+      "x": -67.8,
+      "y": 0,
+      "z": -392.5,
+      "rotY": 14
+    },
+    {
+      "id": 205,
+      "kind": "stone",
+      "x": -72.9,
+      "y": 0,
+      "z": -437.9,
+      "rotY": 359
+    },
+    {
+      "id": 206,
+      "kind": "spider",
+      "x": -70.3,
+      "y": 0,
+      "z": -463.7,
+      "rotY": 349
+    },
+    {
+      "id": 207,
+      "kind": "root",
+      "x": -63.3,
+      "y": 0,
+      "z": -488.7,
+      "rotY": 340
+    },
+    {
+      "id": 230,
+      "kind": "spider",
+      "x": -40.4,
+      "y": 0,
+      "z": -527.7,
+      "rotY": 326
+    },
+    {
+      "id": 231,
+      "kind": "root",
+      "x": -28.1,
+      "y": 0,
+      "z": -551.1,
+      "rotY": 317
+    },
+    {
+      "id": 232,
+      "kind": "stone",
+      "x": -5.8,
+      "y": 0,
+      "z": -565.3,
+      "rotY": 309
+    },
+    {
+      "id": 254,
+      "kind": "nurse",
+      "x": 31.4,
+      "y": 0,
+      "z": -590.2,
+      "rotY": 302
+    },
+    {
+      "id": 255,
+      "kind": "doc",
+      "x": 52.3,
+      "y": 0,
+      "z": -606,
+      "rotY": 302
+    },
+    {
+      "id": 256,
+      "kind": "nurse",
+      "x": 73.1,
+      "y": 0,
+      "z": -621.8,
+      "rotY": 302
+    },
+    {
+      "id": 278,
+      "kind": "arch",
+      "x": 94.7,
+      "y": 0,
+      "z": -652.4,
+      "rotY": 0
+    },
+    {
+      "id": 279,
+      "kind": "doc",
+      "x": 97.1,
+      "y": 0,
+      "z": -678.4,
+      "rotY": 0
+    },
+    {
+      "id": 280,
+      "kind": "nurse",
+      "x": 94.7,
+      "y": 0,
+      "z": -704.4,
+      "rotY": 0
+    },
+    {
+      "id": 302,
+      "kind": "doc",
+      "x": 114.7,
+      "y": 0,
+      "z": -730.8,
+      "rotY": 270
+    },
+    {
+      "id": 303,
+      "kind": "arch",
+      "x": 140.7,
+      "y": 0,
+      "z": -728.4,
+      "rotY": 270
+    },
+    {
+      "id": 304,
+      "kind": "arch",
+      "x": 166.7,
+      "y": 0,
+      "z": -728.4,
+      "rotY": 270
+    },
+    {
+      "id": 326,
+      "kind": "nurse",
+      "x": 193.1,
+      "y": 0,
+      "z": -748.4,
+      "rotY": 0
+    },
+    {
+      "id": 327,
+      "kind": "nurse",
+      "x": 188.3,
+      "y": 0,
+      "z": -774.4,
+      "rotY": 0
+    },
+    {
+      "id": 328,
+      "kind": "root",
+      "x": 190.7,
+      "y": 0,
+      "z": -800.4,
+      "rotY": 0
+    },
+    {
+      "id": 350,
+      "kind": "arch",
+      "x": 170.7,
+      "y": 0,
+      "z": -824.4,
+      "rotY": 90
+    },
+    {
+      "id": 351,
+      "kind": "arch",
+      "x": 144.7,
+      "y": 0,
+      "z": -824.4,
+      "rotY": 90
+    },
+    {
+      "id": 352,
+      "kind": "nurse",
+      "x": 118.7,
+      "y": 0,
+      "z": -826.8,
+      "rotY": 90
+    },
+    {
+      "id": 374,
+      "kind": "root",
+      "x": 92.3,
+      "y": 0,
+      "z": -844.4,
+      "rotY": 0
+    },
+    {
+      "id": 375,
+      "kind": "doc",
+      "x": 92.3,
+      "y": 0,
+      "z": -870.4,
+      "rotY": 0
+    },
+    {
+      "id": 376,
+      "kind": "root",
+      "x": 92.3,
+      "y": 0,
+      "z": -896.4,
+      "rotY": 0
+    },
+    {
+      "id": 398,
+      "kind": "nurse",
+      "x": 74.7,
+      "y": 0,
+      "z": -918,
+      "rotY": 90
+    },
+    {
+      "id": 399,
+      "kind": "arch",
+      "x": 48.7,
+      "y": 0,
+      "z": -920.4,
+      "rotY": 90
+    },
+    {
+      "id": 400,
+      "kind": "stone",
+      "x": 22.7,
+      "y": 0,
+      "z": -918,
+      "rotY": 90
+    },
+    {
+      "id": 422,
+      "kind": "arch",
+      "x": -1.3,
+      "y": 0,
+      "z": -940.4,
+      "rotY": 0
+    },
+    {
+      "id": 423,
+      "kind": "arch",
+      "x": -1.3,
+      "y": 0,
+      "z": -966.4,
+      "rotY": 0
+    },
+    {
+      "id": 424,
+      "kind": "stone",
+      "x": -1.3,
+      "y": 0,
+      "z": -992.4,
+      "rotY": 0
+    },
+    {
+      "id": 450,
+      "kind": "snake",
+      "x": -30.9,
+      "y": 0,
+      "z": -1036.4,
+      "rotY": 0
+    },
+    {
+      "id": 451,
+      "kind": "root",
+      "x": -35.7,
+      "y": 0,
+      "z": -1062.4,
+      "rotY": 0
+    },
+    {
+      "id": 452,
+      "kind": "spider",
+      "x": -35.7,
+      "y": 0,
+      "z": -1088.4,
+      "rotY": 0
+    },
+    {
+      "id": 467,
+      "kind": "spider",
+      "x": -30.9,
+      "y": 0,
+      "z": -1132.4,
+      "rotY": 0
+    },
+    {
+      "id": 468,
+      "kind": "snake",
+      "x": -33.3,
+      "y": 0,
+      "z": -1158.4,
+      "rotY": 0
+    }
+  ]
+}

@@ -1,0 +1,207 @@
+// Lightweight narrative cutscene overlay & sequencer
+
+const CUTSCENES = {
+  ch1_intro: {
+    act: 'ACT I — THE FALL',
+    title: 'Chapter 1: No Way Out',
+    body: 'Even in broad daylight, an ordinary afternoon offers no shelter. Navigate the neighborhood blocks and reach the far end before they cut off every street—do not get caught going in circles.',
+    btn: 'Run'
+  },
+  ch1_end: {
+    act: 'ACT I — TRAPPED',
+    title: 'Broken on the Concrete',
+    body: 'Cornered against the brick wall, they knocked you down and didn\'t stop until you could barely breathe. Bruised and shaking, you swear it will never happen again.',
+    btn: 'Continue to Chapter 2'
+  },
+  ch2_intro: {
+    act: 'ACT I — CHAPTER 2',
+    title: 'Cold Iron',
+    body: 'Hours later. Your hands are still trembling, gripping a compact rifle as you head straight for the school. Press F or Click to shoot bullies in your path (or line up with them to fire automatically).',
+    btn: 'Run to School (2 km)'
+  },
+  ch2_end: {
+    act: 'ACT I — SIGNAL LOST',
+    title: 'Static & Flesh',
+    body: 'Beyond the gates, your vision tears into violent static. Familiar faces twist into shrieking, tentacled monstrosities lunging through the interference—muzzle flashes strobe across warped silhouettes until the signal cuts dead.',
+    btn: 'Continue to Chapter 3'
+  },
+  ch3_intro: {
+    act: 'ACT I — CHAPTER 3',
+    title: 'Sirens in the Dusk',
+    body: 'Shots echoed. Now sirens wail behind the school walls. Late afternoon light stretches across the city streets—run toward the woods before they box you in.',
+    btn: 'Run (3 km)'
+  },
+  ch3_end: {
+    act: 'ACT I — CAPTURED',
+    title: 'Under Arrest',
+    body: 'Rain pours through the trees as you hit a dead end at the edge of the woods. Red and blue lights blind you. Cold steel clicks around your wrists.',
+    btn: 'Enter Act II: The Institute'
+  },
+  act2_0_intro: {
+    act: 'ACT II — THE PLUNGE',
+    title: 'Free Fall',
+    body: 'The floor vanishes beneath you. No harness, no parachute—only screaming wind and the wreckage of your life hurtling out of the fog. Steer with WASD or Arrow keys to stay aligned as you plummet.',
+    btn: 'Fall'
+  },
+  act2_1_intro: {
+    act: 'ACT II — EARLY INTERNMENT',
+    title: 'Heavy Sedation',
+    body: 'Too young for prison, they locked you in the ward instead. White coats, bitter pills, and straps—or are the walls really breathing? You cannot tell what they are doing to you from what is inside your head.',
+    btn: 'Endure the Nightmare (2.2 km)'
+  },
+  act2_1_end: {
+    act: 'ACT II — DOSAGE ADJUSTED',
+    title: 'Numbness',
+    body: 'Another injection. The violent trembling slows into a cold, foggy silence.',
+    btn: 'Continue to Phase 2'
+  },
+  act2_2_intro: {
+    act: 'ACT II — YEARS PASSING',
+    title: 'Frosted Glass',
+    body: 'The corridors feel quieter now, like an island wrapped in sea mist. Yet familiar faces still drift through the fog—half doctor, half aggressor.',
+    btn: 'Drift Deeper (2.2 km)'
+  },
+  act2_2_end: {
+    act: 'ACT II — DEEP SEDATION',
+    title: 'Dissolving',
+    body: 'They say you are finally responding to treatment. Your eyelids grow weightless.',
+    btn: 'Continue to Phase 3'
+  },
+  act2_3_intro: {
+    act: 'ACT II — THE CALM',
+    title: 'Walk in the Clouds',
+    body: 'No doors. No gravity. You drift freely through a sea of sunlit clouds. Use Arrow keys or WASD to fly up, down, left, and right—collect the cherubs and weave past celestial gates, stone walls, and imps.',
+    btn: 'Fly Through the Clouds (2 km)'
+  },
+  act2_3_end: {
+    act: 'ACT II — SOMETHING STIRS',
+    title: 'A Hairline Crack',
+    body: 'The sky is too bright, too still. Beneath the clouds, something locked away begins to knock.',
+    btn: 'Continue to Phase 4'
+  },
+  act2_4_intro: {
+    act: 'ACT II — BEFORE RELEASE',
+    title: 'Behind the Bars',
+    body: 'They call you cured. The dream starts calm and clean—yet every few steps the light fractures, revealing the madness pacing behind its cage.',
+    btn: 'Run Phase 4 (2.5 km)'
+  },
+  act2_4_end: {
+    act: 'ACT II — RELEASED',
+    title: 'Out Into the World',
+    body: 'Years later, as an adult, you walk out of the institute gates. To them, you are calm. Inside, the cage is already splintering.',
+    btn: 'Enter Act III: The Calling'
+  },
+  act3_1_intro: {
+    act: 'ACT III — THE OCCULT OBSESSION',
+    title: 'An Ordinary Walk',
+    body: 'You are free—an adult walking down a quiet city street in broad daylight. Yet the occult texts you read keep whispering. Something waits beyond the trees.',
+    btn: 'Walk Forward (3 km)'
+  },
+  act3_1_end: {
+    act: 'ACT III — THE PACT',
+    title: 'The Old One',
+    body: 'The city is gone. Rain-soaked woods gave way to a black nocturnal swamp—and rising from the mire is the ancient entity you dared to summon.',
+    btn: 'Flee Through the Swamp (3.2 km)'
+  },
+  act3_2_intro: {
+    act: 'ACT III — PURSUED',
+    title: 'The Price of Summoning',
+    body: 'It does not obey you. Run from the Old One through the dark swamp toward the foggy rural roads—anywhere with lights.',
+    btn: 'Run (3.2 km)'
+  },
+  act3_2_end: {
+    act: 'ACT III — BACK INSIDE',
+    title: 'The Madhouse Gates',
+    body: 'Out of the rural mist loom the iron gates of the Madhouse. Before you can turn back, orderlies and mad doctors seize your arms and drag you inside.',
+    btn: 'Begin Act IV: Madhouse Escape'
+  },
+  act4_1_intro: {
+    act: 'ACT IV — UPPER WARD',
+    title: 'Back in the Straitjacket',
+    body: 'Locked back inside the upper ward of the Madhouse, the heavy doors groan behind you as doctors and orderlies close in—and the Old One bleeds through the damp corridor walls. Break through to the iron exit door.',
+    btn: 'Run (3 km)'
+  },
+  act4_1_end: {
+    act: 'ACT IV — UPPER WARD',
+    title: 'Iron Door Shut',
+    body: 'You slammed the heavy iron door behind you—only to step into a deeper, twisted wing where the walls no longer obey reason.',
+    btn: 'Continue to Twisted Wing'
+  },
+  act4_2_intro: {
+    act: 'ACT IV — TWISTED WING',
+    title: 'The Twisted Wing',
+    body: 'The deeper corridors warp and tilt under heavy sedation. Reality fractures—the room spins, tremors invert your senses, and twisted staff stalk the halls. Push through to the outer exit doors.',
+    btn: 'Run (3.5 km)'
+  },
+  act4_2_end: {
+    act: 'ACT IV — TWISTED WING',
+    title: 'Outer Doors Breached',
+    body: 'You forced open the madhouse exit doors and stumbled out into the fog-choked asylum courtyard. The occult pact is already waiting outside.',
+    btn: 'Continue to Courtyard'
+  },
+  act4_3_intro: {
+    act: 'ACT IV — COURTYARD',
+    title: 'Fog-Choked Courtyard',
+    body: 'Cold night air hits your face outside the asylum walls, but the iron gates are four kilometers away through the mist—and both the staff and the Old One are closing in.',
+    btn: 'Run (4 km)'
+  },
+  act4_3_end: {
+    act: 'ACT IV — COURTYARD',
+    title: 'Beyond the Asylum Gates',
+    body: 'You slipped past the iron exit gates—straight into the edge of the nightmare wilderness, with the Old One surging out of the mist behind you.',
+    btn: 'Continue to Final Wilderness'
+  },
+  act4_finale_intro: {
+    act: 'ACT IV — THE FINAL RUN',
+    title: 'Into the Endless Wilderness',
+    body: 'You broke out of the wards, the twisted wing, and the courtyard. Five kilometers of nightmare wilderness lie ahead—and the Old One is right behind you.',
+    btn: 'Run (5 km)'
+  },
+  game_ending: {
+    act: 'THE END — ENDLESS SUFFERING',
+    title: 'No Mind Left',
+    body: 'Every road led back to the Madhouse gates. Monstrous nurses and mad doctors dragged you inside and strapped you to an iron bed in a straitjacket. As shock currents tear through your skull, there is no resistance left—only a hollow body trapped forever.',
+    btn: 'Return to Title'
+  },
+  game_ending_absorbed: {
+    act: 'THE END — CONSUMED',
+    title: 'Absorbed by the Old One',
+    body: 'Serpentine tentacles coiled around your limbs and tore you off the ground. Pulled screaming into the writhing vortex of the Old One, your body and mind dissolved into endless cosmic darkness.',
+    btn: 'Return to Title'
+  }
+};
+
+let activeCutsceneDone = null;
+
+function playCutscene(id, onDone) {
+  const cs = CUTSCENES[id];
+  if (!cs) {
+    if (onDone) onDone();
+    return;
+  }
+  state = 'cutscene';
+  $('ov').classList.add('off');
+  $('turnHint').classList.remove('on');
+  $('csAct').textContent = cs.act;
+  $('csTitle').textContent = cs.title;
+  $('csBody').textContent = cs.body;
+  $('csBtn').textContent = cs.btn;
+  activeCutsceneDone = () => {
+    $('cutscene').classList.remove('on');
+    const cb = activeCutsceneDone;
+    activeCutsceneDone = null;
+    if (onDone) onDone();
+  };
+  $('cutscene').classList.add('on');
+}
+
+function advanceCutscene() {
+  if (state !== 'cutscene' || !activeCutsceneDone) return;
+  const fn = activeCutsceneDone;
+  fn();
+}
+
+$('csBtn').onclick = () => {
+  if (document.activeElement) document.activeElement.blur();
+  advanceCutscene();
+};

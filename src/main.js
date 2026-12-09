@@ -1,0 +1,828 @@
+// Helper: project a 3D world position (x, z) onto the nearest track segment for GTA-style free roam
+function projectFreeRoamToTrack(wx, wz) {
+  let bestSeg = curSeg, bestS = segS, bestD2 = Infinity, bestSm = null;
+  for (let i = 0; i < segs.length; i++) {
+    const sg = segs[i];
+    if (sg.deadStub) continue;
+    const sp = sg.samples;
+    for (let j = 0; j < sp.length; j++) {
+      const dx = wx - sp[j].pos.x, dz = wz - sp[j].pos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestSeg = sg;
+        bestS = sp[j].s;
+      }
+    }
+  }
+  if (!bestSeg) return null;
+  // Refine s along the best segment locally
+  const smRough = bestSeg.sample(bestS);
+  const dx0 = wx - smRough.pos.x, dz0 = wz - smRough.pos.z;
+  const along = dx0 * smRough.fwd.x + dz0 * smRough.fwd.z;
+  bestS = Math.max(0, Math.min(bestSeg.len, bestS + along));
+  bestSm = bestSeg.sample(bestS);
+  const lat = (wx - bestSm.pos.x) * bestSm.right.x + (wz - bestSm.pos.z) * bestSm.right.z;
+  return { seg: bestSeg, s: bestS, lat, sm: bestSm };
+}
+
+// Main simulation loop (update), scene initialization, and animation frame driver
+function update(dt) {
+  if (typeof pollGamepad === 'function') pollGamepad();
+  if (curCfg().freefall && typeof updateFreefall === 'function') {
+    updateFreefall(dt);
+    return;
+  }
+  if (typeof updateMixers === 'function') updateMixers(dt);
+  const play = state === 'play';
+  const cfg = curCfg();
+  const baseSpd = cfg.biome === 'act3_calling' && dist < 350 ? 6.5 : cfg.base;
+  const maxBoost = cfg.maxBoost != null ? cfg.maxBoost : (cfg.biome === 'act4_finale' ? 19 : 16);
+  const target = play ? baseSpd + Math.min(maxBoost, t * .22) : state === 'title' ? 5 : 0;
+  const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
+  let mv = 0;
+  slow -= dt; inv -= dt;
+  shake = Math.max(0, shake - dt * 1.5);
+  flash = Math.max(0, flash - dt * 2.2);
+
+  if (cfg.freeRoam) {
+    if (play) {
+      t += dt;
+      const inFwd = (keysDown.w || keysDown.arrowup ? 1 : 0) - (keysDown.s || keysDown.arrowdown ? 1 : 0);
+      const inLat = (keysDown.d || keysDown.arrowright ? 1 : 0) - (keysDown.a || keysDown.arrowleft ? 1 : 0);
+      const moving = inFwd !== 0 || inLat !== 0;
+      crouching = !!keysDown.control && py < .05;
+      if (staminaExhausted && stamina >= .18) staminaExhausted = false;
+      const sprinting = !!keysDown.shift && !crouching && moving && !staminaExhausted && stamina > 0;
+      if (sprinting) {
+        stamina = Math.max(0, stamina - dt * .095);
+        if (stamina <= .001) staminaExhausted = true;
+      } else {
+        const regen = moving ? (crouching ? .026 : .016) : .034;
+        stamina = Math.min(1, stamina + dt * regen);
+      }
+
+      // GTA III / Vice City / San Andreas camera-relative 360-degree movement
+      const camF = fwdVec(frCamYaw), camR = rightVec(frCamYaw);
+      let mx = camF.x * inFwd + camR.x * inLat;
+      let mz = camF.z * inFwd + camR.z * inLat;
+      if (copGrabT > 0) copGrabT = Math.max(0, copGrabT - dt);
+      const mLen = Math.hypot(mx, mz);
+      // Desperate runner speeds: normal speed = old sprint (19.5 m/s), Shift sprint = blazing 27.5 m/s!
+      // If briefly held by a patrol officer (copGrabT > 0), movement is nearly pinned while breaking free
+      const maxSpd = copGrabT > 0
+        ? 1.4
+        : (crouching ? 10.0 : sprinting ? 27.5 : 19.5) * (slow > 0 ? .65 : 1);
+      const tVx = mLen > 0 ? (mx / mLen) * maxSpd : 0;
+      const tVz = mLen > 0 ? (mz / mLen) * maxSpd : 0;
+      frVx += (tVx - frVx) * Math.min(1, dt * (moving ? 12 : 14));
+      frVz += (tVz - frVz) * Math.min(1, dt * (moving ? 12 : 14));
+      speed = Math.hypot(frVx, frVz);
+
+      // Move freely in 3D world space (X, Z)
+      frX += frVx * dt;
+      frZ += frVz * dt;
+
+      // Rotate character smoothly toward 360° movement direction
+      if (mLen > .05) {
+        const targetYaw = Math.atan2(-mx, -mz);
+        let dYaw = targetYaw - frYaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        frYaw += dYaw * Math.min(1, dt * 13);
+
+        // Classic GTA camera auto-orbit when turning with A/D (unless manually orbiting with mouse)
+        const mouseActive = (document.pointerLockElement === $('c')) || (typeof frMouseDrag !== 'undefined' && frMouseDrag);
+        if (!mouseActive && inFwd >= 0) {
+          if (inLat !== 0) {
+            frCamYaw -= inLat * dt * 1.45;
+          } else {
+            let dC = frYaw - frCamYaw;
+            while (dC > Math.PI) dC -= Math.PI * 2;
+            while (dC < -Math.PI) dC += Math.PI * 2;
+            frCamYaw += dC * Math.min(1, dt * 2.0);
+          }
+        }
+      }
+
+      // Project world position onto road/woods corridor (supports 90-degree turns & forks seamlessly!)
+      const proj = projectFreeRoamToTrack(frX, frZ);
+      if (proj) {
+        const prevSeg = curSeg, prevS = segS;
+        curSeg = proj.seg;
+        segS = proj.s;
+        if (curSeg !== prevSeg) {
+          // If player walked naturally into one of prevSeg's branches, mark junction chosen & stream ahead
+          if (prevSeg && prevSeg.branches) {
+            for (const k in prevSeg.branches) {
+              if (prevSeg.branches[k] === curSeg) {
+                prevSeg.chosen = true;
+              }
+            }
+          }
+          ensureTrackAhead();
+        }
+        // Track progress forward along straight or branched routes
+        const isBranchFwd = prevSeg && prevSeg.branches && Object.values(prevSeg.branches).includes(curSeg);
+        const stepFwd = (curSeg === prevSeg)
+          ? (segS - prevS)
+          : (curSeg === prevSeg.next || isBranchFwd)
+            ? Math.max(0, prevSeg.len - prevS + segS)
+            : 0;
+        if (stepFwd > 0 && stepFwd < 35) dist = Math.min(GOAL, dist + stepFwd);
+        if (dist >= GOAL && curSeg.type !== 'haven' && !havenSpawned) ensureTrackAhead();
+        if (curSeg.type === 'haven' && segS >= curSeg.len * .52) win();
+
+        // Generous corridor bounds — open wide at 90-degree junctions/forks so turning feels completely smooth
+        const curBio = resolveBiome(cfg.biome, dist);
+        const isJunction = curSeg.type === 'turn' || curSeg.type === 'fork' || curSeg.type === 'yfork' || curSeg.type === 'sideexit' || curSeg.type === 'plaza';
+        const maxLat = isJunction ? 11.5 : (curBio === 'woods' ? 7.8 : 5.2);
+        if (Math.abs(proj.lat) > maxLat) {
+          const clampedLat = Math.sign(proj.lat) * maxLat;
+          frX = proj.sm.pos.x + proj.sm.right.x * clampedLat;
+          frZ = proj.sm.pos.z + proj.sm.right.z * clampedLat;
+          px = clampedLat;
+        } else {
+          px = proj.lat;
+        }
+      }
+
+      // Police pursuers only spend stamina once the 2.5s start grace period ends
+      if (t >= 2.5) {
+        if (copExhausted && copStamina >= .48) copExhausted = false;
+        copSprinting = !copExhausted && copStamina > 0 && (policeDist > 11 || sprinting);
+        if (copSprinting) {
+          copStamina = Math.max(0, copStamina - dt * .13);
+          if (copStamina <= .001) {
+            copExhausted = true;
+            copSprinting = false;
+          }
+        } else {
+          copStamina = Math.min(1, copStamina + dt * .14);
+        }
+      } else {
+        copSprinting = false;
+      }
+    } else {
+      frVx *= Math.max(0, 1 - dt * 8);
+      frVz *= Math.max(0, 1 - dt * 8);
+      speed = 0;
+    }
+  } else {
+    if (play && copGrabT > 0) copGrabT = Math.max(0, copGrabT - dt);
+    speed += (target - speed) * Math.min(1, dt * (frozen ? 5 : 2));
+    const v = copGrabT > 0 ? speed * .15 : speed * (slow > 0 ? .7 : 1);
+    mv = v * dt;
+    if (play) {
+      t += dt; dist += mv;
+      if (cfg.timeLimit && !immortal) {
+        timeLeft = Math.max(0, timeLeft - dt);
+        if (timeLeft <= 0) die('Time ran out—they cut off every street.');
+      }
+    }
+  }
+
+  if (!frozen && curSeg && !cfg.freeRoam) {
+    segS += mv;
+    if (curSeg.type === 'graph') {
+      const th = $('turnHint'), ex = curSeg.exits || {};
+      const hintZone = Math.max(4, curSeg.len - 18);
+      if (play && curSeg.isIntersection && segS >= hintZone && (ex.left || ex.right)) {
+        const opts = [];
+        if (ex.left) opts.push(curSeg.queuedTurn === -1 ? '[✓ LEFT]' : 'Q/Del/LB ← LEFT');
+        if (ex.straight) opts.push(!curSeg.queuedTurn ? '[STRAIGHT]' : 'STRAIGHT');
+        if (ex.right) opts.push(curSeg.queuedTurn === 1 ? '[✓ RIGHT]' : 'RIGHT → E/PgDn/RB');
+        th.textContent = opts.join(' | ');
+        th.classList.add('on');
+      } else th.classList.remove('on');
+      if (segS >= curSeg.len) {
+        let nxt = curSeg.queuedTurn === -1 ? ex.left : curSeg.queuedTurn === 1 ? ex.right : ex.straight;
+        if (!nxt) {
+          if (ex.left && ex.right) { if (play) hurt(); nxt = rnd() < .5 ? ex.left : ex.right; }
+          else nxt = ex.left || ex.right || ex.straight;
+        }
+        curSeg.queuedTurn = 0;
+        $('turnHint').classList.remove('on');
+        if (nxt) {
+          const prevSeg = curSeg;
+          segS -= curSeg.len;
+          curSeg = nxt;
+          curSeg.queuedTurn = 0;
+          clampLaneToSeg(curSeg, prevSeg);
+          ensureGraphObs(curSeg.exits && curSeg.exits.straight);
+          ensureGraphObs(curSeg.exits && curSeg.exits.left);
+          ensureGraphObs(curSeg.exits && curSeg.exits.right);
+        } else segS = curSeg.len;
+      }
+    } else if (curSeg.type === 'turn') {
+      $('turnHint').classList.remove('on');
+      if (segS >= 12 && !curSeg.chosen) commitTurn(curSeg.turnDir);
+    } else if (curSeg.type === 'fork' || curSeg.type === 'yfork') {
+      const th = $('turnHint'), endS = curSeg.type === 'yfork' ? 13.5 : 15.5;
+      if (play && segS >= 1.5 && segS < endS && !curSeg.chosen) {
+        const q = curSeg.queuedTurn || 0;
+        const lLbl = q === 1 ? '[✓ LEFT]' : 'Q/Del/LB ← LEFT';
+        const rLbl = q === -1 ? '[✓ RIGHT]' : 'RIGHT → E/PgDn/RB';
+        th.textContent = lLbl + '  |  ' + rLbl;
+        th.classList.add('on');
+      } else th.classList.remove('on');
+      if (segS >= endS - 2.2 && !curSeg.chosen && curSeg.queuedTurn) {
+        const q = curSeg.queuedTurn;
+        curSeg.queuedTurn = 0;
+        commitTurn(q);
+      } else if (segS >= endS && !curSeg.chosen) {
+        if (play) hurt();
+        commitTurn(rnd() < .5 ? 1 : -1);
+      }
+    } else if (curSeg.type === 'sideexit' || curSeg.type === 'plaza') {
+      const th = $('turnHint');
+      if (play && segS >= 1.5 && segS < curSeg.len - 2 && !curSeg.chosen) {
+        const q = curSeg.queuedTurn || 0;
+        if (curSeg.type === 'plaza') {
+          const lLbl = q === 1 ? '[✓ LEFT]' : 'Q/Del/LB ← LEFT';
+          const sLbl = !q ? '[STRAIGHT]' : 'STRAIGHT';
+          const rLbl = q === -1 ? '[✓ RIGHT]' : 'RIGHT → E/PgDn/RB';
+          th.textContent = lLbl + ' | ' + sLbl + ' | ' + rLbl;
+        } else {
+          th.textContent = curSeg.sideDir > 0
+            ? (q === 1 ? '[✓ SIDE EXIT LEFT]' : 'Q/Del/LB ← SIDE EXIT (OR STRAIGHT)')
+            : (q === -1 ? '[✓ SIDE EXIT RIGHT]' : '(OR STRAIGHT) SIDE EXIT → E/PgDn/RB');
+        }
+        th.classList.add('on');
+      } else th.classList.remove('on');
+      if (segS >= curSeg.len * .58 && !curSeg.chosen && curSeg.queuedTurn) {
+        const q = curSeg.queuedTurn;
+        curSeg.queuedTurn = 0;
+        commitTurn(q);
+      } else if (segS >= curSeg.len) {
+        if (curSeg.branches) for (const k in curSeg.branches) markSubtreeDead(curSeg.branches[k], true);
+        $('turnHint').classList.remove('on');
+        if (curSeg.next) { const prevSeg = curSeg; segS -= curSeg.len; curSeg = curSeg.next; clampLaneToSeg(curSeg, prevSeg); ensureTrackAhead(); } else segS = 0;
+      }
+    } else if (curSeg.type === 'haven' && segS >= curSeg.len * .52) {
+      // Stop cleanly in front of the wall/gate/monster (placed at seg.len * .72)
+      segS = curSeg.len * .52;
+      if (play) win();
+    } else if (segS >= curSeg.len) {
+      if (curSeg.type === 'haven') {
+        if (play) win();
+        segS = curSeg.len * .52;
+      } else if (curSeg.next) {
+        const prevSeg = curSeg;
+        segS -= curSeg.len; curSeg = curSeg.next; clampLaneToSeg(curSeg, prevSeg); ensureTrackAhead();
+      } else {
+        // Safety recovery: if a branch end has no next segment yet, spawn ahead immediately instead of looping
+        ensureTrackAhead();
+        if (curSeg.next) {
+          const prevSeg = curSeg;
+          segS -= curSeg.len; curSeg = curSeg.next; clampLaneToSeg(curSeg, prevSeg);
+        } else segS = 0;
+      }
+    }
+    if (play && dist >= GOAL && curSeg.type !== 'haven' && !havenSpawned) ensureTrackAhead();
+  }
+
+  const maxSegsKeep = cfg.freeRoam ? 20 : 14;
+  while (!cfg.graphMap && segs.length > maxSegsKeep && segs[0] !== curSeg && segs[1] !== curSeg && segs[2] !== curSeg) {
+    const old = segs.shift(); scene.remove(old.group);
+  }
+
+  const sm = curSeg.sample(segS);
+  let dyaw = sm.yaw - curYaw;
+  while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+  while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+  // Keep player & camera yaw locked together so curving never feels laggy or out of control
+  curYaw += dyaw * Math.min(1, dt * (cfg.freeRoam ? 7.5 : 10.5));
+  camYaw = curYaw;
+
+  if (play) {
+    let bot = py, top = py + (slide > 0 ? .75 : 1.9);
+    if (cfg.flight) {
+      const ix = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
+      const iy = (keysDown.arrowup || keysDown.w || keysDown[' '] ? 1 : 0) - (keysDown.arrowdown || keysDown.s ? 1 : 0);
+      flyVx += (ix * 11.5 - flyVx) * Math.min(1, dt * 7.5);
+      flyVy += (iy * 9.5 - flyVy) * Math.min(1, dt * 7.5);
+      px = Math.max(-5.4, Math.min(5.4, px + flyVx * dt));
+      py = Math.max(.9, Math.min(7.4, py + flyVy * dt));
+      bot = py - .55; top = py + .65;
+    } else if (cfg.freeRoam) {
+      vy -= 27 * dt; py += vy * dt;
+      if (py < 0) { py = 0; vy = 0; }
+      bot = py; top = py + (crouching ? .82 : 1.9);
+    } else {
+      const targetX = getCurrentLaneX();
+      const kLane = 220, cLane = 29.6; // crisp athletic sidestep (~0.15s, no skating glide)
+      pxVel += ((targetX - px) * kLane - pxVel * cLane) * dt;
+      px += pxVel * dt;
+      if (Math.abs(targetX - px) < 0.005 && Math.abs(pxVel) < 0.02) { px = targetX; pxVel = 0; }
+      vy -= 27 * dt; py += vy * dt;
+      if (py < 0) { py = 0; vy = 0; }
+      slide = Math.max(0, slide - dt);
+      bot = py; top = py + (slide > 0 ? .75 : 1.9);
+    }
+    for (let i = obs.length - 1; i >= 0; i--) {
+      const o = obs[i], ds = segDistFromPlayer(o.seg, o.s);
+      if (o.upd) o.upd(o, dt, ds);
+      if (cfg.freeRoam) {
+        // Oriented bounding box (OBB) 3D collision in obstacle's segment frame so cars, crates, and crouch shortcuts work accurately
+        if (ds < -26 || o.seg.deadStub) {
+          scene.remove(o.m); obs.splice(i, 1);
+          continue;
+        }
+        const osm = o.seg.sample(o.s);
+        const odx = frX - o.m.position.x, odz = frZ - o.m.position.z;
+        const relX = odx * osm.right.x + odz * osm.right.z;
+        const relZ = odx * osm.fwd.x + odz * osm.fwd.z;
+        if (!o.hit && Math.abs(relX) < o.hw + .3 && Math.abs(relZ) < o.hd + .3 && bot < o.yt && top > o.yb) {
+          o.hit = true;
+          if (inv <= 0) hurt(o.kind);
+        }
+      } else {
+        if (ds < -10 || o.seg.deadStub) {
+          scene.remove(o.m); obs.splice(i, 1);
+          if (cfg.graphMap && o.seg !== curSeg) o.seg.hasObs = false;
+          continue;
+        }
+        if (!o.hit && Math.abs(ds) < o.hd + .35 && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
+          o.hit = true;
+          if (inv <= 0) hurt(o.kind);
+        }
+      }
+    }
+    for (let i = sigs.length - 1; i >= 0; i--) {
+      const s = sigs[i], ds = segDistFromPlayer(s.seg, s.s);
+      s.m.rotation.y += dt * 2.6;
+      if (s.m.userData && s.m.userData.wings) {
+        const w = Math.sin(t * 10 + i) * .45;
+        s.m.userData.wings[0].rotation.z = .35 + w;
+        s.m.userData.wings[1].rotation.z = -.35 - w;
+      }
+      const sy = s.y != null ? s.y : 1.15;
+      const hitSig = cfg.flight
+        ? (Math.abs(ds) < 1.35 && Math.abs(s.x - px) < 1.35 && Math.abs(sy - py) < 1.35)
+        : (Math.abs(ds) < 1.1 && Math.abs(s.x - px) < .95 && py < 1.8 && top > .5);
+      if (hitSig) {
+        scene.remove(s.m); sigs.splice(i, 1);
+        dread = Math.max(0, dread - .2);
+        dist = Math.min(GOAL, dist + 20);
+      } else if (ds < -10 || s.seg.deadStub) {
+        scene.remove(s.m); sigs.splice(i, 1);
+      }
+    }
+    if (!cfg.freeRoam) {
+      const floor = Math.min(.4, .1 + dist / 8000);
+      dread = Math.max(floor, dread - dt * .03);
+    }
+    hb -= dt;
+    if (hb <= 0) {
+      thump(.1 + dread * .4);
+      setTimeout(() => thump(.07 + dread * .3), 160);
+      hb = 1.1 - dread * .7;
+    }
+  } else if (state === 'dead') {
+    deathT += dt;
+  } else if (state === 'capture') {
+    beatT += dt;
+    if (beatT >= 2.6) {
+      state = 'win';
+      playCutscene('act3_2_end', () => startAct4(1));
+    }
+  } else if (state === 'skid_turn') {
+    beatT += dt;
+    // Slide slightly forward while braking in front of the Old One, never crossing seg.len * .62
+    if (beatT < .85 && curSeg) {
+      segS = Math.min(curSeg.len * .60, segS + (1 - beatT / .85) * 3.5 * dt);
+    }
+    if (beatT >= .85 && beatT - dt < .85) {
+      shake = .55;
+      thump(.55);
+    }
+    if (beatT >= 2.75) {
+      state = 'win';
+      playCutscene('act3_1_end', () => startAct3(2));
+    }
+  } else if (state === 'absorbed') {
+    beatT += dt;
+    if (beatT >= nextHit && beatT < 3.0) {
+      nextHit += .45;
+      flash = .75;
+      shake = 1.0;
+      thump(.75);
+    }
+    if (beatT >= 3.4) {
+      state = 'dead';
+      playCutscene('game_ending_absorbed', () => {
+        P.scale.setScalar(1);
+        state = 'title';
+        $('ttl').textContent = LVC[LV].dead;
+        $('sub').textContent = 'You ran ' + Math.floor(dist).toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m before the Old One absorbed you.';
+        $('goNext').style.display = 'none';
+        $('ov').classList.remove('off');
+      });
+    }
+  } else if (state === 'finale_capture') {
+    beatT += dt;
+    if (beatT >= nextHit && beatT < 2.9) {
+      nextHit += .5;
+      flash = .7;
+      shake = .8;
+      thump(.6);
+    }
+    if (beatT >= 3.2) {
+      state = 'ending_bed';
+      beatT = 0;
+      nextHit = .35;
+      flash = 1.0;
+      thump(.8);
+    }
+  } else if (state === 'ending_bed') {
+    beatT += dt;
+    if (beatT >= nextHit && beatT < 4.2) {
+      nextHit += .42;
+      flash = .65;
+      shake = .9;
+      thump(.65);
+    }
+    if (beatT >= 4.5) {
+      state = 'win';
+      playCutscene('game_ending', () => {
+        bedGroup.visible = false;
+        state = 'title';
+        $('ttl').textContent = LVC[LV].winTtl;
+        $('sub').textContent = LVC[LV].winSub;
+        $('goNext').style.display = 'none';
+        $('ov').classList.remove('off');
+      });
+    }
+  } else if (state === 'ch2_static') {
+    beatT += dt;
+    const ch2Dur = typeof CH2_CUTSCENE_DUR !== 'undefined' ? CH2_CUTSCENE_DUR : 16.5;
+    if (beatT >= ch2Dur) {
+      state = 'win';
+      if (typeof resetCh2Static === 'function') resetCh2Static();
+      playCutscene('ch2_end', () => startChapter3());
+    }
+  } else if (state === 'arrest') {
+    beatT += dt;
+    if (beatT >= 2.6) {
+      state = 'win';
+      if (cfg.freeRoam) {
+        if ($('staminaHud')) $('staminaHud').style.display = 'none';
+        $('ttl').textContent = cfg.winTtl;
+        $('sub').textContent = cfg.winSub;
+        $('goNext').style.display = 'none';
+        $('ov').classList.remove('off');
+      } else {
+        playCutscene('ch3_end', () => startAct2(0));
+      }
+    }
+  } else if (state === 'beatdown') {
+    beatT += dt;
+    if (beatT >= nextHit && beatT < 3.2) {
+      nextHit += .38;
+      flash = .85;
+      shake = .85;
+      thump(.6);
+    }
+    if (beatT >= 3.4) {
+      state = 'win';
+      playCutscene('ch1_end', () => startChapter2());
+    }
+  }
+
+  // Player pose
+  phase += Math.max(speed, 3) * dt * .75;
+  const pWorld = cfg.freeRoam
+    ? new THREE.Vector3(frX, sm.pos.y, frZ)
+    : sm.pos.clone().addScaledVector(sm.right, px);
+  const fallen = state === 'dead' || state === 'beatdown' || state === 'finale_capture';
+  if (state !== 'absorbed') {
+    if (state === 'skid_turn') {
+      // Brake hard -> slip & fall -> scramble up and turn 180 deg away from the Old One
+      P.position.set(pWorld.x, pWorld.y, pWorld.z);
+      if (beatT < .85) {
+        P.rotation.y = curYaw;
+        P.rotation.x += (-.55 - P.rotation.x) * Math.min(1, dt * 10);
+      } else if (beatT < 1.65) {
+        P.rotation.y = curYaw;
+        P.rotation.x += (-1.45 - P.rotation.x) * Math.min(1, dt * 10);
+      } else {
+        const turnP = Math.min(1, (beatT - 1.65) / .65);
+        P.rotation.y = curYaw + Math.PI * turnP;
+        P.rotation.x += (0 - P.rotation.x) * Math.min(1, dt * 8);
+      }
+      legs[0].rotation.x = 0; legs[1].rotation.x = 0;
+      P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : 0;
+    } else if (cfg.flight) {
+      // Dragon Ball-style horizontal plank flight: head pointing forward (-Z), legs trailing behind (+Z)
+      P.rotation.order = 'YXZ';
+      P.position.set(pWorld.x, pWorld.y + py + Math.sin(t * 3.2) * .1, pWorld.z);
+      P.rotation.y = curYaw;
+      legs[0].rotation.x = Math.sin(t * 4) * .05;
+      legs[1].rotation.x = -Math.sin(t * 4) * .05;
+      const upDeg = flyVy >= 0 ? 30 + Math.min(1, flyVy / 9.5) * 30 : 30 - Math.min(1, -flyVy / 9.5) * 10;
+      const targetRx = -(90 - upDeg) * Math.PI / 180;
+      P.rotation.z += (-flyVx * .055 - P.rotation.z) * Math.min(1, dt * 10);
+      P.rotation.x += ((fallen ? -1.5 : targetRx) - P.rotation.x) * Math.min(1, dt * 10);
+    } else if (cfg.freeRoam) {
+      P.rotation.order = 'YXZ';
+      P.position.set(frX, sm.pos.y + py + (py < .01 && !fallen && speed > .5 ? Math.abs(Math.sin(phase)) * .06 : 0), frZ);
+      P.rotation.y = frYaw;
+      const walkSwing = speed > .4 ? Math.min(1, speed / 10) : 0;
+      legs[0].rotation.x = Math.sin(phase) * .9 * walkSwing;
+      legs[1].rotation.x = -Math.sin(phase) * .9 * walkSwing;
+      P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : 0;
+      crouchBlend += ((crouching ? 1 : 0) - crouchBlend) * Math.min(1, dt * 14);
+      P.scale.y += ((activePlayerModel ? 1.0 : crouching ? .72 : 1.0) - P.scale.y) * Math.min(1, dt * 14);
+      P.rotation.x += ((fallen ? -1.5 : (!activePlayerModel && crouching ? -.32 : 0)) - P.rotation.x) * Math.min(1, dt * 14);
+    } else {
+      P.rotation.order = 'XYZ';
+      crouchBlend += ((slide > 0 ? 1 : 0) - crouchBlend) * Math.min(1, dt * 16);
+      P.scale.y += ((activePlayerModel ? 1.0 : slide > 0 ? .72 : 1.0) - P.scale.y) * Math.min(1, dt * 16);
+      const stepLift = py < .01 && !fallen ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
+      P.position.set(pWorld.x, pWorld.y + py + stepLift + (py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .07 : 0), pWorld.z);
+      P.rotation.y = curYaw + Math.max(-0.12, Math.min(0.12, -pxVel * 0.016));
+      legs[0].rotation.x = Math.sin(phase) * .9 * (speed > 1);
+      legs[1].rotation.x = -Math.sin(phase) * .9 * (speed > 1);
+      P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.14, Math.min(0.14, -pxVel * 0.022));
+      P.rotation.x += ((fallen ? -1.5 : (!activePlayerModel && slide > 0 ? -.35 : 0)) - P.rotation.x) * Math.min(1, dt * (fallen ? 5 : 18));
+    }
+    if (activePlayerModel && activePlayerModel.userData.mixer) {
+      const stepBoost = !cfg.freeRoam ? Math.min(0.85, Math.abs(pxVel) * 0.07) : 0;
+      activePlayerModel.userData.mixer.timeScale = speed > .4 ? Math.max(.35, speed / 9 + stepBoost) : .02;
+    }
+    if (typeof applyPlayerCrouchPose === 'function' && !fallen && state !== 'skid_turn' && !cfg.flight) {
+      applyPlayerCrouchPose(crouchBlend);
+    }
+    if (typeof applyPlayerWeaponPose === 'function' && !fallen && state !== 'skid_turn' && !cfg.flight) {
+      applyPlayerWeaponPose();
+    }
+    P.visible = state !== 'ending_bed' && (FP || !(inv > 0 && play && Math.sin(t * 40) > 0));
+  }
+  lampL.intensity = cfg.daylight ? 0 : (2.0 + Math.sin(t * 23) * .25 + Math.sin(t * 7) * .2);
+
+  if (typeof updateWeapon === 'function') updateWeapon(dt);
+  if (state === 'beatdown') updateBeatdown(sm, beatT);
+  else if (state === 'ch2_static') updateCh2Static(sm, beatT, dt);
+  else if (state === 'arrest') updateArrest(sm, beatT);
+  else if (state === 'capture') updateCapture(sm, beatT);
+  else if (state === 'finale_capture') updateFinaleCapture(sm, beatT);
+  else if (state === 'ending_bed') updateEndingBed(sm, beatT);
+  else if (state === 'absorbed') updateAbsorbed(sm, beatT);
+  else updatePursuer(sm, dt);
+  skyGroup.position.set(pWorld.x, pWorld.y, pWorld.z);
+
+  const raining = cfg.rainFrom != null && dist >= cfg.rainFrom;
+  rainLines.visible = raining;
+  if (raining) {
+    rainLines.position.set(pWorld.x, pWorld.y, pWorld.z);
+    const rp = rainGeo.attributes.position.array;
+    for (let i = 0; i < rainN; i++) {
+      rp[i * 6 + 1] -= 22 * dt; rp[i * 6 + 4] -= 22 * dt;
+      if (rp[i * 6 + 4] < 0) {
+        const y = 14 + rnd() * 5;
+        rp[i * 6 + 1] = y; rp[i * 6 + 4] = y - .85;
+      }
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+
+  const mods = getActiveMods();
+  const mb = $('modBadge');
+  if (mb) {
+    const labels = [];
+    if (mods.invertLR) labels.push('⇄ INVERTED L/R');
+    if (mods.invertUD) labels.push('⇅ INVERTED U/D');
+    if (copGrabT > 0) labels.push('HELD BY OFFICER');
+    mb.style.display = play && labels.length ? '' : 'none';
+    if (labels.length) mb.textContent = labels.join(' · ');
+  }
+
+  // Per-edge atmosphere crossfade (~1.2s) for editor levels with mixed biomes
+  let effFog = cfg.fog;
+  let effNoStorm = cfg.noStorm;
+  if (cfg.editorLevel && curSeg && typeof BIOME_PRESETS !== 'undefined') {
+    const tb = BIOME_PRESETS[curSeg.edgeBiome || cfg.biome];
+    if (tb) {
+      const kAtm = Math.min(1, dt * 2.5);
+      _tmpColA.setHex(tb.bg);
+      bgBase.lerp(_tmpColA, kAtm);
+      _tmpColA.setHex(tb.flash);
+      bgFlash.lerp(_tmpColA, kAtm);
+      scene.fog.density += (tb.fog - scene.fog.density) * kAtm;
+      effFog = scene.fog.density;
+      _tmpColA.setHex(tb.hemi[0]);
+      hemi.color.lerp(_tmpColA, kAtm);
+      _tmpColA.setHex(tb.hemi[1]);
+      hemi.groundColor.lerp(_tmpColA, kAtm);
+      baseHemi += (tb.hemi[2] - baseHemi) * kAtm;
+      _tmpColA.setHex(tb.moon);
+      moonL.color.lerp(_tmpColA, kAtm);
+      _tmpColA.setHex(tb.lamp);
+      lampL.color.lerp(_tmpColA, kAtm);
+      skyGroup.visible = !tb.daylight && !!tb.hasSky;
+      lamp.visible = !tb.daylight;
+      effNoStorm = !!tb.noStorm;
+    }
+  }
+
+  // Irregular, intense inner-madness fractures (Act II.4 or per-edge cracks modifier) & Twisted Wing events
+  let crack = 0;
+  if (cfg.twistedEvents && play) {
+    if (twistedSpiralLeft > 0) twistedSpiralLeft = Math.max(0, twistedSpiralLeft - dt);
+    if (crackLeft > 0) {
+      crackLeft = Math.max(0, crackLeft - dt);
+      crack = Math.min(1, crackLeft * 1.4);
+      shake = Math.max(shake, .45 * crack);
+    }
+    if (twistedSpiralLeft <= 0 && crackLeft <= 0) {
+      if (!twistedComboDone && dist >= GOAL * .78) {
+        // Climax near the end of Twisted Wing: BOTH Heavy Sedation spin & tremor+inversion simultaneously (once)
+        twistedComboDone = true;
+        twistedSpiralLeft = 5.5;
+        crackLeft = 5.5;
+        crack = 1;
+        flash = .95;
+        shake = .95;
+        thump(.8);
+        nextTwistedEvent = 10 + rnd() * 5;
+      } else {
+        nextTwistedEvent -= dt;
+        if (nextTwistedEvent <= 0) {
+          // Separate events: alternate Heavy Sedation screen spin and 4-6s tremor with inverted controls
+          if (twistedLastKind === 'crack') {
+            twistedLastKind = 'spiral';
+            twistedSpiralLeft = 5.5 + rnd() * 2.0;
+          } else {
+            twistedLastKind = 'crack';
+            crackLeft = 4.0 + rnd() * 2.0;
+            crack = 1;
+            flash = .9;
+            shake = .9;
+            thump(.75);
+          }
+          nextTwistedEvent = 8 + rnd() * 5;
+        }
+      }
+    }
+  } else if (mods.cracks && play) {
+    if (crackLeft > 0) {
+      crackLeft = Math.max(0, crackLeft - dt);
+      crack = Math.min(1, crackLeft * 1.4);
+      shake = Math.max(shake, .45 * crack);
+    } else {
+      nextCrack -= dt;
+      if (nextCrack <= 0) {
+        crackLeft = 4.0 + rnd() * 2.0;
+        nextCrack = 10 + rnd() * 6;
+        flash = .9;
+        shake = .9;
+        thump(.75);
+      }
+    }
+  } else {
+    if (twistedSpiralLeft > 0) twistedSpiralLeft = Math.max(0, twistedSpiralLeft - dt * 2);
+    if (crackLeft > 0) {
+      crackLeft = Math.max(0, crackLeft - dt * 2);
+      crack = Math.min(1, crackLeft * 1.4);
+    }
+  }
+
+  // Dynamic daylight -> rainy woods -> dark nocturnal swamp in Act III.1
+  const isAct3Swamp = cfg.biome === 'act3_calling' && dist >= 2000;
+  if (effNoStorm && !isAct3Swamp) {
+    bolt = 0;
+    const dusk = cfg.biome === 'act3_calling' && dist >= 1000 ? Math.min(1, (dist - 1000) / 1000) : 0;
+    hemi.intensity = baseHemi * (raining ? .72 : 1) * (1 - dusk * .35) * (1 - crack * .55);
+    scene.background.copy(bgBase);
+    if (dusk > 0) scene.background.lerp(_tmpColB.setHex(0x1b2420), dusk * .85);
+    else if (raining) scene.background.lerp(_tmpColB.setHex(0x4b5866), .45);
+    if (crack > 0) scene.background.lerp(_tmpColC.setHex(0x280408), crack * .95);
+    scene.fog.density = effFog + dusk * .02 + crack * .035;
+  } else {
+    nextBolt -= dt;
+    if (nextBolt <= 0) { bolt = .4; nextBolt = 5 + rnd() * 9; }
+    if (!cfg.editorLevel && (cfg.biome === 'woods' || cfg.biome === 'act4_finale')) bgBase.setHex(cfg.bg).lerp(weirdC, weird() * .7);
+    if (isAct3Swamp) { bgBase.setHex(0x0c1412); scene.fog.density = .04; }
+    bolt = Math.max(0, bolt - dt);
+    const lv = bolt > 0 ? (Math.sin(bolt * 45) > 0 ? 1 : .25) * Math.min(1, bolt * 4) : 0;
+    hemi.intensity = (isAct3Swamp ? .58 : baseHemi) + lv * 2.2;
+    scene.background.copy(bgBase).lerp(bgFlash, lv * .55);
+    if (crack > 0) scene.background.lerp(_tmpColC.setHex(0x280408), crack * .95);
+  }
+  scene.fog.color.copy(scene.background);
+
+  camB += ((state === 'title' ? 0 : 1) - camB) * Math.min(1, dt * 1.8);
+  const e = camB * camB * (3 - 2 * camB);
+  eyeY += ((state === 'dead' || state === 'beatdown' ? .35 : (slide > 0 || crouching) ? .92 : 1.7) - eyeY) * Math.min(1, dt * 14);
+  if (state === 'ch2_static' && typeof ch2CamPos !== 'undefined') {
+    cam.position.copy(ch2CamPos);
+    cam.position.x += (rnd() - .5) * shake * .35;
+    cam.position.y += (rnd() - .5) * shake * .35;
+    cam.lookAt(ch2CamLook);
+  } else if (cfg.freeRoam) {
+    // True GTA III / Vice City / San Andreas 3rd-person (or 1st-person) orbital camera around world position (frX, frZ)
+    const cf = fwdVec(frCamYaw);
+    const camDist = FP ? 0 : 5.8;
+    const camH = FP ? (eyeY + py) : (1.9 + py * .55 + Math.sin(frCamPitch) * 4.2);
+    const backHoriz = FP ? -.15 : Math.cos(frCamPitch) * camDist;
+    const camPlayPos = new THREE.Vector3(
+      frX - cf.x * backHoriz,
+      sm.pos.y + camH,
+      frZ - cf.z * backHoriz
+    );
+    const lookPlay = new THREE.Vector3(
+      frX + cf.x * (FP ? 10 : 4.5),
+      sm.pos.y + (FP ? eyeY + py - Math.sin(frCamPitch - .2) * 3 : 1.55 + py * .5),
+      frZ + cf.z * (FP ? 10 : 4.5)
+    );
+    const camTitlePos = sm.pos.clone().addScaledVector(rightVec(curYaw), 2.5).addScaledVector(fwdVec(curYaw), 6.5).add(new THREE.Vector3(0, 2.3, 0));
+    const lookTitle = sm.pos.clone().addScaledVector(fwdVec(curYaw), -10).add(new THREE.Vector3(0, 4.2, 0));
+    cam.position.lerpVectors(camTitlePos, camPlayPos, e);
+    cam.position.x += (rnd() - .5) * shake * .5;
+    cam.position.y += (rnd() - .5) * shake * .5;
+    cam.lookAt(new THREE.Vector3().lerpVectors(lookTitle, lookPlay, e));
+  } else {
+    const cf = fwdVec(camYaw), cr = rightVec(camYaw);
+    const cxOff = cfg.flight ? (FP ? px : px * .8) : (FP ? px : px * .55);
+    const cyOff = cfg.flight ? (FP ? py + .25 : py + 1.35) : (FP ? eyeY + py + (py < .01 && state === 'play' ? Math.sin(phase * 2) * .04 : 0) : 3.3 + py * .3);
+    const czOff = cfg.flight ? (FP ? -.2 : 6.8) : (FP ? -.2 : 6.2);
+    const lxOff = cfg.flight ? (FP ? px : px * .65) : (FP ? px : px * .3);
+    const lyOff = cfg.flight ? (FP ? py + .12 : py + .15) : (FP ? eyeY + py - .12 : 1.4);
+    const camPlayPos = sm.pos.clone().addScaledVector(cr, cxOff).addScaledVector(cf, -czOff).add(new THREE.Vector3(0, cyOff, 0));
+    const camTitlePos = sm.pos.clone().addScaledVector(cr, 2.5).addScaledVector(cf, 6.5).add(new THREE.Vector3(0, 2.3, 0));
+    const lookPlay = sm.pos.clone().addScaledVector(cr, lxOff).addScaledVector(cf, 9).add(new THREE.Vector3(0, lyOff, 0));
+    const lookTitle = sm.pos.clone().addScaledVector(cf, -10).add(new THREE.Vector3(0, 4.2, 0));
+    cam.position.lerpVectors(camTitlePos, camPlayPos, e);
+    cam.position.x += (rnd() - .5) * shake * .5;
+    cam.position.y += (rnd() - .5) * shake * .5;
+    cam.lookAt(new THREE.Vector3().lerpVectors(lookTitle, lookPlay, e));
+  }
+  if (mods.spiral && play) {
+    // Periodic spiral gravity roll in Heavy Sedation, or active Twisted Wing sedation burst
+    const spiralPhase = Math.sin(t * .32);
+    const activeSpin = twistedSpiralLeft > 0 || spiralPhase > .55;
+    const targetRoll = activeSpin ? (t * 1.15) % (Math.PI * 2) : 0;
+    spiralRoll += (targetRoll - spiralRoll) * Math.min(1, dt * 2.5);
+    cam.rotateZ(spiralRoll);
+  } else if (Math.abs(spiralRoll) > .001) {
+    spiralRoll += (0 - spiralRoll) * Math.min(1, dt * 4);
+    if (Math.abs(spiralRoll) <= .001) spiralRoll = 0;
+    else cam.rotateZ(spiralRoll);
+  }
+  const baseFov = (cam.aspect < 1 ? 84 : 68) + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
+  const effFovWobble = cfg.fovWobble || (mods.cracks ? .02 : 0);
+  if ((effFovWobble || crack > 0) && play) {
+    cam.fov = baseFov + Math.sin(t * 2.1) * (effFovWobble * 120) + crack * 14;
+    cam.updateProjectionMatrix();
+    cam.rotateZ(Math.sin(t * 1.4) * effFovWobble + crack * .22 * Math.sin(t * 24));
+  } else if (Math.abs(cam.fov - baseFov) > .05) {
+    cam.fov += (baseFov - cam.fov) * Math.min(1, dt * 5);
+    cam.updateProjectionMatrix();
+  }
+  if (cfg.flight && play) cam.rotateZ(-flyVx * .018);
+  else if (FP) cam.rotateZ(Math.max(-0.08, Math.min(0.08, -pxVel * 0.015)));
+
+  if (cfg.timeLimit) {
+    const secs = Math.ceil(timeLeft), m = Math.floor(secs / 60), s = String(secs % 60).padStart(2, '0');
+    $('dist').textContent = m + ':' + s + ' · ' + Math.floor(dist).toLocaleString() + ' m';
+    $('pbar').style.width = (timeLeft / cfg.timeLimit * 100).toFixed(1) + '%';
+  } else {
+    const shown = Math.min(GOAL, Math.floor(dist));
+    $('dist').textContent = shown.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m';
+    $('pbar').style.width = (shown / GOAL * 100).toFixed(1) + '%';
+  }
+  $('bar').style.width = (dread * 100).toFixed(0) + '%';
+  if (cfg.freeRoam) {
+    const dl = $('dreadLabel');
+    if (dl) {
+      const copState = copSprinting ? ' · Sprinting' : copExhausted ? ' · Winded' : '';
+      dl.textContent = 'Police Proximity · ' + Math.max(0, Math.round(policeDist)) + ' m' + copState;
+    }
+    const sb = $('staminaBar'), sl = $('staminaLabel');
+    if (sb) {
+      sb.style.width = (stamina * 100).toFixed(1) + '%';
+      sb.style.background = staminaExhausted
+        ? 'linear-gradient(90deg, #b81d2c, #ff6a5c)'
+        : stamina < .3
+          ? 'linear-gradient(90deg, #d68a28, #f5c85c)'
+          : 'linear-gradient(90deg, #4cc99a, #a6f2d8)';
+    }
+    if (sl) sl.textContent = staminaExhausted ? 'Stamina (Exhausted)' : crouching ? 'Stamina · Crouching' : 'Stamina';
+  }
+  $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : .15 + dread * .85).toFixed(2);
+  $('hit').style.opacity = flash.toFixed(2);
+}
+
+// Initialize default scene & start loop
+applyLevel(0);
+initTrack();
+
+let last = performance.now();
+(function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(.05, (now - last) / 1000);
+  last = now;
+  update(dt);
+  R.render(scene, cam);
+})(last);

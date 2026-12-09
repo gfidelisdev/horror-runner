@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Level Editor — The Old One Hunts</title>
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#0a0f10; --panel:#11181a; --bone:#cfc8b0; --mist:#8fa6a0; --sigil:#7fe3c4; --blood:#c94252; --amber:#e8a850; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--bone); font-family:system-ui, -apple-system, sans-serif; font-size:13px; }
+    #wrap { display:flex; height:100%; width:100%; }
+    #side { width:310px; background:var(--panel); border-right:1px solid rgba(207,200,176,.18); overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:12px; z-index:5; }
+    #view { flex:1; position:relative; overflow:hidden; }
+    #c { width:100%; height:100%; display:block; }
+    h1 { font-family:"IM Fell English", Georgia, serif; font-size:1.45rem; font-weight:400; margin:0; }
+    h3 { margin:0 0 6px; font-size:.78rem; text-transform:uppercase; letter-spacing:.1em; color:var(--amber); }
+    .sec { background:rgba(0,0,0,.25); border:1px solid rgba(207,200,176,.14); border-radius:4px; padding:10px; }
+    .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+    label { display:flex; flex-direction:column; gap:3px; color:var(--mist); font-size:11px; flex:1; min-width:80px; }
+    input, select { background:#0b1113; color:var(--bone); border:1px solid rgba(207,200,176,.3); border-radius:3px; padding:5px 6px; font-size:12px; width:100%; }
+    button { background:#182326; color:var(--bone); border:1px solid rgba(207,200,176,.4); border-radius:3px; padding:6px 10px; cursor:pointer; font-size:12px; }
+    button:hover { background:var(--bone); color:var(--bg); }
+    button.active { background:var(--sigil); color:var(--bg); border-color:var(--sigil); font-weight:600; }
+    button.primary { border-color:var(--sigil); color:var(--sigil); }
+    button.primary:hover { background:var(--sigil); color:var(--bg); }
+    button.danger { border-color:var(--blood); color:var(--blood); }
+    button.danger:hover { background:var(--blood); color:#fff; }
+    #hudTop { position:absolute; top:10px; left:12px; right:12px; display:flex; justify-content:space-between; pointer-events:none; }
+    #hudTop > div { background:rgba(10,15,16,.82); border:1px solid rgba(207,200,176,.22); padding:6px 10px; border-radius:4px; pointer-events:auto; }
+    #selBox { position:absolute; border:1px solid var(--sigil); background:rgba(127,227,196,.16); pointer-events:none; display:none; z-index:4; }
+    #status { color:var(--sigil); font-size:12px; }
+    a { color:var(--sigil); text-decoration:none; }
+    .stageCard { background:rgba(255,255,255,.04); border:1px solid rgba(207,200,176,.2); border-radius:4px; padding:7px; margin-bottom:7px; display:flex; flex-direction:column; gap:5px; }
+    .stageHead { display:flex; justify-content:space-between; align-items:center; gap:4px; }
+    .stageHead strong { color:var(--sigil); font-size:11px; }
+    .stageHead button { padding:2px 6px; font-size:11px; }
+    .chipGrid { display:flex; flex-wrap:wrap; gap:4px 8px; font-size:11px; color:var(--mist); }
+    .chipGrid label { flex:0 0 auto; min-width:0; flex-direction:row; align-items:center; gap:3px; }
+    .chipGrid input { width:auto; }
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <aside id="side">
+    <div class="row" style="justify-content:space-between">
+      <h1>Level Editor</h1>
+      <a href="/">← Game</a>
+    </div>
+
+    <div class="sec">
+      <h3>Level File</h3>
+      <div class="row" style="margin-bottom:6px">
+        <select id="loadSel" style="flex:1"><option value="">-- Load Saved Level --</option></select>
+        <button id="btnLoad">Load</button>
+      </div>
+      <div class="row" style="margin-bottom:6px">
+        <label>ID<input id="lvId" value="my_level"></label>
+        <label>Name<input id="lvName" value="My Custom Level"></label>
+      </div>
+      <div class="row" style="margin-bottom:6px">
+        <label>Biome
+          <select id="lvBiome">
+            <option value="alley">Alley / City (Day)</option>
+            <option value="street">Urban Street</option>
+            <option value="ward">Madhouse Ward</option>
+            <option value="twisted">Twisted Wing</option>
+            <option value="courtyard">Asylum Courtyard</option>
+            <option value="woods">Nightmare Woods</option>
+            <option value="swamp">Nocturnal Swamp</option>
+            <option value="rural">Foggy Rural</option>
+            <option value="dream_jacob">Dream: Sedation Ward</option>
+            <option value="dream_shutter">Dream: Misty Island</option>
+            <option value="dream_clouds">Dream: Cloud Flight</option>
+            <option value="dream_cracks">Dream: Fractured Ward</option>
+          </select>
+        </label>
+        <label>Protagonist
+          <select id="lvChar">
+            <option value="boy">Boy</option>
+            <option value="adult">Adult</option>
+            <option value="hat">Hat (Occult)</option>
+            <option value="straitjacket">Straitjacket</option>
+          </select>
+        </label>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <label>Pursuer
+          <select id="lvPursuer">
+            <option value="gang">Bully Gang</option>
+            <option value="police">Police</option>
+            <option value="ward_shadow">Ward Shadow</option>
+            <option value="eldritch">The Old One</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label>Time Limit (s)<input id="lvTime" type="number" value="120" min="0" max="600"></label>
+      </div>
+      <div class="row">
+        <button id="btnSave" class="primary">Save</button>
+        <button id="btnPlay" class="primary">Save &amp; Play</button>
+        <button id="btnUndo" title="Shortcut: Ctrl+Z">↶ Undo</button>
+        <button id="btnNew">New</button>
+        <button id="btnDelLvl" class="danger">Del</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <details id="procDetails">
+        <summary style="cursor:pointer;font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--amber);font-weight:700">Procedural Level Generator</summary>
+        <div class="row" style="margin-top:8px;margin-bottom:6px">
+          <label>Total Distance (m)<input id="procDist" type="number" value="1600" min="200" max="6000" step="100"></label>
+          <label>Seed (optional)<input id="procSeed" placeholder="random"></label>
+        </div>
+        <div id="procStagesList"></div>
+        <div class="row" style="margin-bottom:6px">
+          <button id="btnAddStage" style="width:100%">+ Add Stretch (Trecho)</button>
+        </div>
+        <div class="row">
+          <button id="btnGenProc" class="primary" style="flex:1">Generate in Editor</button>
+          <button id="btnGenPlay" class="primary" style="flex:1">Generate &amp; Play</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="sec">
+      <h3>Camera &amp; Grid</h3>
+      <div class="row">
+        <button id="btnAerial" title="Shortcut: A">Lock Aerial View (Top-Down)</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label style="flex-direction:row;align-items:center;gap:6px">
+          <input id="optSnap" type="checkbox" checked style="width:auto"> Snap to Grid
+        </label>
+        <button id="btnResetCam">Reset Cam</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>Tools (Keys 1–5)</h3>
+      <div class="row">
+        <button class="toolBtn active" data-tool="select">1. Select/Move</button>
+        <button class="toolBtn" data-tool="path">2. Path Node</button>
+        <button class="toolBtn" data-tool="prop">3. Place Prop</button>
+        <button class="toolBtn" data-tool="enemy">4. Place Enemy</button>
+        <button class="toolBtn" data-tool="paint">5. Paint Edge</button>
+      </div>
+      <div id="pathOpts" style="display:none;margin-top:8px">
+        <div class="row" style="margin-bottom:6px">
+          <label>New Node Role
+            <select id="nodeRoleSel">
+              <option value="normal">Normal (Waypoint)</option>
+              <option value="fork">Fork (Path Splits)</option>
+              <option value="join">Join (Paths Merge — 1 Exit)</option>
+              <option value="start">Start</option>
+              <option value="haven">Haven (Goal / End)</option>
+            </select>
+          </label>
+        </div>
+        <label style="flex-direction:row;align-items:center;gap:6px">
+          <input id="optBi" type="checkbox" checked style="width:auto"> Bidirectional Road
+        </label>
+        <div style="color:var(--mist);font-size:11px;margin-top:4px">Click ground to add &amp; connect node. Click an existing node to connect. Fork splits paths; Join merges paths into a single exit.</div>
+      </div>
+      <div id="propOpts" style="display:none;margin-top:8px">
+        <label>Asset Model
+          <select id="propSel"></select>
+        </label>
+        <details style="margin-top:8px">
+          <summary style="cursor:pointer;color:var(--sigil);font-size:12px">+ Upload New .GLB Asset</summary>
+          <div class="row" style="margin-top:6px">
+            <label>Key<input id="newAssetKey" placeholder="e.g. church"></label>
+            <label>H (m)<input id="newAssetH" type="number" value="6" step="0.5"></label>
+            <label>W (m)<input id="newAssetW" type="number" value="6" step="0.5"></label>
+          </div>
+          <input id="newAssetFile" type="file" accept=".glb,.gltf" style="margin-top:6px">
+          <button id="btnUploadAsset" class="primary" style="margin-top:6px;width:100%">Upload &amp; Add Asset</button>
+        </details>
+      </div>
+      <div id="enemyOpts" style="display:none;margin-top:8px">
+        <label>Enemy / Hazard Type
+          <select id="enemySel">
+            <option value="bully">Bully (Jumping Teen)</option>
+            <option value="monster">Fast Stalker Monster</option>
+            <option value="doc">Mad Doctor</option>
+            <option value="tentdoc">Tentacled Doctor</option>
+            <option value="nurse">Monster Nurse</option>
+            <option value="infirmier">Surgeon</option>
+            <option value="car">Parked Car</option>
+            <option value="crate">Trashcan / Crate</option>
+            <option value="barrier">Road Barrier</option>
+            <option value="clothesline">Clothesline (Slide Under)</option>
+            <option value="spider">Giant Spider</option>
+            <option value="snake">Swamp Snake</option>
+            <option value="root">Twisted Root / Low Hazard</option>
+            <option value="stone">Boulder / Stone Obstacle</option>
+            <option value="arch">Low Arch (Slide Under)</option>
+          </select>
+        </label>
+      </div>
+      <div id="paintOpts" style="display:none;margin-top:8px">
+        <div class="row" style="margin-bottom:6px">
+          <label style="flex-direction:row;align-items:center;gap:6px;flex:0 0 85px">
+            <input id="paintChBiome" type="checkbox" checked style="width:auto"> Biome
+          </label>
+          <select id="paintBiome" style="flex:1"></select>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <label style="flex-direction:row;align-items:center;gap:6px;flex:0 0 85px">
+            <input id="paintChTex" type="checkbox" style="width:auto"> Texture
+          </label>
+          <select id="paintTex" style="flex:1"></select>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <label style="flex-direction:row;align-items:center;gap:6px;flex:0 0 85px">
+            <input id="paintChLanes" type="checkbox" checked style="width:auto"> Lanes
+          </label>
+          <select id="paintLanes" style="flex:1">
+            <option value="3">3 Lanes (Normal)</option>
+            <option value="2">2 Lanes (Narrow)</option>
+            <option value="1">1 Lane (Jump/Duck Only)</option>
+          </select>
+        </div>
+        <div style="margin-bottom:6px">
+          <label style="flex-direction:row;align-items:center;gap:6px;margin-bottom:4px">
+            <input id="paintChMods" type="checkbox" style="width:auto"> Modifiers
+          </label>
+          <div class="row" style="font-size:11px;color:var(--mist)">
+            <label style="flex-direction:row;align-items:center;gap:4px"><input id="paintModCracks" type="checkbox" style="width:auto"> Cracks Shake</label>
+            <label style="flex-direction:row;align-items:center;gap:4px"><input id="paintModSpiral" type="checkbox" style="width:auto"> Spiral Roll</label>
+            <label style="flex-direction:row;align-items:center;gap:4px"><input id="paintModInvLR" type="checkbox" style="width:auto"> Invert L/R</label>
+            <label style="flex-direction:row;align-items:center;gap:4px"><input id="paintModInvUD" type="checkbox" style="width:auto"> Invert U/D</label>
+          </div>
+        </div>
+        <div style="color:var(--mist);font-size:11px;margin-bottom:6px">Click or drag over road segments to paint checked channels.</div>
+        <details>
+          <summary style="cursor:pointer;color:var(--sigil);font-size:12px">+ Upload Road Texture (.png / .jpg / .glb)</summary>
+          <div class="row" style="margin-top:6px">
+            <label>Key<input id="newTexKey" placeholder="e.g. wet_brick"></label>
+            <label>Rot
+              <select id="newTexRot">
+                <option value="0">0°</option>
+                <option value="1.5707963">90°</option>
+              </select>
+            </label>
+          </div>
+          <input id="newTexFile" type="file" accept=".png,.jpg,.jpeg,.glb,.gltf" style="margin-top:6px">
+          <button id="btnUploadTex" class="primary" style="margin-top:6px;width:100%">Upload &amp; Add Texture</button>
+        </details>
+      </div>
+    </div>
+
+    <div class="sec" id="inspSec" style="display:none">
+      <h3>Selected Item</h3>
+      <div id="inspTitle" style="color:var(--bone);margin-bottom:6px;font-weight:600"></div>
+      <div class="row" id="inspPosRow" style="margin-bottom:6px">
+        <label>X<input id="inX" type="number" step="0.5"></label>
+        <label>Y<input id="inY" type="number" step="0.5"></label>
+        <label>Z<input id="inZ" type="number" step="0.5"></label>
+      </div>
+      <div class="row" id="inspRotRow" style="margin-bottom:6px">
+        <label>Rot Y (°)<input id="inRot" type="number" step="15"></label>
+        <label>Scale<input id="inScale" type="number" step="0.1" min="0.2" max="5"></label>
+      </div>
+      <div class="row" id="inspNodeRow" style="display:none;margin-bottom:6px">
+        <button id="btnSetNormal">Normal</button>
+        <button id="btnSetFork" style="border-color:var(--amber);color:var(--amber)">Fork (Split)</button>
+        <button id="btnSetJoin" style="border-color:#9b7cff;color:#9b7cff">Join (Merge)</button>
+        <button id="btnSetStart">Start</button>
+        <button id="btnSetHaven">Haven (End)</button>
+      </div>
+      <div id="inspEdgeRow" style="display:none;margin-bottom:6px">
+        <div class="row" style="margin-bottom:6px">
+          <label>Edge Biome<select id="edBiome"></select></label>
+          <label>Road Texture<select id="edTex"></select></label>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <label>Lanes
+            <select id="edLanes">
+              <option value="3">3 Lanes</option>
+              <option value="2">2 Lanes</option>
+              <option value="1">1 Lane</option>
+            </select>
+          </label>
+          <label style="flex-direction:row;align-items:center;gap:6px;margin-top:14px">
+            <input id="edBi" type="checkbox" style="width:auto"> Bidirectional
+          </label>
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <label>Curve
+            <select id="edCurve">
+              <option value="straight">Straight</option>
+              <option value="bezier">Bézier Curve</option>
+            </select>
+          </label>
+          <button id="btnResetCurve" style="margin-top:14px;display:none">Reset Curve</button>
+        </div>
+        <div class="row" style="font-size:11px;color:var(--mist)">
+          <label style="flex-direction:row;align-items:center;gap:4px"><input id="edModCracks" type="checkbox" style="width:auto"> Cracks Shake</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input id="edModSpiral" type="checkbox" style="width:auto"> Spiral Roll</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input id="edModInvLR" type="checkbox" style="width:auto"> Invert L/R</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input id="edModInvUD" type="checkbox" style="width:auto"> Invert U/D</label>
+        </div>
+      </div>
+      <div class="row">
+        <button id="btnRotL">↺ -45° (Q)</button>
+        <button id="btnRotR">↻ +45° (E)</button>
+        <button id="btnDelSel" class="danger">Delete (Del)</button>
+      </div>
+    </div>
+  </aside>
+
+  <main id="view">
+    <canvas id="c"></canvas>
+    <div id="selBox"></div>
+    <div id="hudTop">
+      <div id="status">Ready. Select a tool (1-4) or lock Aerial View (A).</div>
+      <div style="color:var(--mist);font-size:11px">Click/Drag: Move · Shift+Click / Shift+Drag: Multi-select · Right-drag: Pan · Ctrl+Z: Undo · Q/E: Rotate · Del: Delete</div>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="assets-data.js"></script>
+<script src="src/config.js?v=26"></script>
+<script src="src/textures.js?v=2"></script>
+<script src="src/editor.js?v=10"></script>
+</body>
+</html>

@@ -1,0 +1,2389 @@
+// Player, adaptive Pursuer (Eldritch / Bully Gang), and Obstacle builders
+
+// Player
+const P = new THREE.Group();
+scene.add(P);
+const pFallback = new THREE.Group();
+P.add(pFallback);
+const cloak = new THREE.Mesh(new THREE.ConeGeometry(.55, 1.4, 8), mCloak); cloak.position.y = 1;
+const hood = new THREE.Mesh(new THREE.ConeGeometry(.3, .55, 8), mHood); hood.position.y = 1.85;
+const head = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), mBone); head.position.y = 1.68;
+const legs = [-1, 1].map(s => {
+  const l = new THREE.Mesh(new THREE.BoxGeometry(.18, .5, .2), mBlack);
+  l.geometry.translate(0, -.25, 0); l.position.set(s * .17, .5, 0); pFallback.add(l); return l;
+});
+pFallback.add(cloak, hood, head);
+
+const playerModels = {};
+let activePlayerForm = 'boy';
+let activePlayerModel = null;
+
+function updatePlayerAppearance(form = activePlayerForm) {
+  activePlayerForm = form;
+  activePlayerModel = playerModels[form] || null;
+  for (const k in playerModels) {
+    playerModels[k].visible = !FP && k === form;
+  }
+  pFallback.visible = !FP && !activePlayerModel;
+}
+
+// Procedural skeletal crouch/duck overlay applied on top of the rigged AnimationMixer
+// Uses absolute (= base + delta) on non-keyframed bones so rotations NEVER accumulate across frames
+function applyPlayerCrouchPose(amt) {
+  if (!activePlayerModel) return;
+  let b = activePlayerModel.userData.rigBones;
+  if (!b) {
+    b = {};
+    activePlayerModel.traverse(o => {
+      if (o.isBone && o.name) {
+        b[o.name] = { bone: o, baseRx: o.rotation.x, baseY: o.position.y };
+      }
+    });
+    activePlayerModel.userData.rigBones = b;
+  }
+  const c = Math.max(0, Math.min(1, amt));
+  if (c <= 0.002 && !activePlayerModel.userData.wasCrouching) return;
+  activePlayerModel.userData.wasCrouching = c > 0.002;
+
+  // Drop hips cleanly (absolute from baseY so it never drifts)
+  if (b.Hips) b.Hips.bone.position.y = b.Hips.baseY - 0.30 * c;
+  // Slightly lean upper torso & duck head down (absolute from baseRx — zero accumulation, arms untouched)
+  if (b.Spine) b.Spine.bone.rotation.x = b.Spine.baseRx + 0.28 * c;
+  if (b.Spine1) b.Spine1.bone.rotation.x = b.Spine1.baseRx + 0.22 * c;
+  if (b.Neck) b.Neck.bone.rotation.x = b.Neck.baseRx + 0.18 * c;
+  if (b.Head) b.Head.bone.rotation.x = b.Head.baseRx + 0.22 * c;
+  // Bend legs on top of the Walk mixer (which overwrites leg bones every frame)
+  if (c > 0.002) {
+    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x -= 0.85 * c;
+    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x -= 0.85 * c;
+    if (b.LeftLeg) b.LeftLeg.bone.rotation.x += 1.22 * c;
+    if (b.RightLeg) b.RightLeg.bone.rotation.x += 1.22 * c;
+  }
+}
+
+const _wpnRH = new THREE.Vector3(), _wpnLH = new THREE.Vector3();
+let _wpnAimYaw = 0;
+// Forward-aiming two-handed rifle stance: walks pointing straight ahead (-Z) and subtly tracks enemies
+function applyPlayerWeaponPose() {
+  if (!weaponGroup.visible || !activePlayerModel || FP) return;
+  let b = activePlayerModel.userData.rigBones;
+  if (!b) {
+    b = {};
+    activePlayerModel.traverse(o => {
+      if (o.isBone && o.name) {
+        b[o.name] = { bone: o, baseRx: o.rotation.x, baseY: o.position.y };
+      }
+    });
+    activePlayerModel.userData.rigBones = b;
+  }
+
+  // Subtle horizontal aim tracking toward the closest live enemy ahead on the track
+  let targetYaw = 0;
+  if (state === 'play' && typeof obs !== 'undefined' && typeof segDistFromPlayer === 'function') {
+    let bestDs = 26;
+    for (let i = 0; i < obs.length; i++) {
+      const o = obs[i];
+      if ((o.kind !== 'bully' && o.kind !== 'monster') || o.downed || o.hit) continue;
+      const ds = segDistFromPlayer(o.seg, o.s);
+      if (ds > 2.0 && ds < bestDs) {
+        bestDs = ds;
+        targetYaw = Math.max(-0.32, Math.min(0.32, Math.atan2(-(o.x - px), ds)));
+      }
+    }
+  }
+  _wpnAimYaw += (targetYaw - _wpnAimYaw) * 0.18;
+
+  const kick = weaponRecoil;
+  const armTrack = _wpnAimYaw * 0.35;
+  // Right arm tucked near ribs/shoulder, right hand holding pistol grip & trigger
+  if (b.RightArm) b.RightArm.bone.rotation.set(-0.32 - kick * 0.14, 0.10 + armTrack, 0.62);
+  if (b.RightForeArm) b.RightForeArm.bone.rotation.set(-1.32 - kick * 0.18, 0.0, 0.58);
+  // Left arm raised forward & across to support the rifle forend/handguard ahead of right hand
+  if (b.LeftArm) b.LeftArm.bone.rotation.set(-1.18 - kick * 0.12, -0.35 + armTrack, -0.68);
+  if (b.LeftForeArm) b.LeftForeArm.bone.rotation.set(-0.22 - kick * 0.10, -0.22, -0.52);
+
+  if (b.RightHand) {
+    P.updateMatrixWorld(true);
+    b.RightHand.bone.getWorldPosition(_wpnRH);
+    P.worldToLocal(_wpnRH);
+    // Keep rifle barrel pointing forward (-Z in P space), anchored at right grip hand and tracking enemies
+    weaponGroup.position.set(_wpnRH.x - 0.04, _wpnRH.y + 0.04, _wpnRH.z + kick * 0.07);
+    weaponGroup.rotation.set(kick * 0.14, _wpnAimYaw, 0);
+  }
+}
+
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), mSig); lamp.position.set(.45, .95, -.3);
+const lampL = new THREE.PointLight(0x7fe3c4, 2.1, 22); lampL.position.set(.3, 1.5, -1.6);
+const weaponGroup = new THREE.Group();
+const wGrip = new THREE.Mesh(new THREE.BoxGeometry(.07, .16, .09), mBark); wGrip.position.set(0, -.06, .04); wGrip.rotation.x = .2;
+const wBarrel = new THREE.Mesh(new THREE.BoxGeometry(.06, .07, .32), mMetal); wBarrel.position.set(0, .03, -.1);
+weaponGroup.add(wGrip, wBarrel);
+const muzzleFlash = new THREE.Mesh(
+  new THREE.ConeGeometry(.14, .42, 6),
+  new THREE.MeshBasicMaterial({ color: 0xffe488, transparent: true, opacity: .95 })
+);
+muzzleFlash.rotation.x = -Math.PI / 2;
+muzzleFlash.position.set(0, .06, -.66);
+muzzleFlash.visible = false;
+const muzzleL = new THREE.PointLight(0xffcc66, 0, 12);
+muzzleL.position.set(0, .1, -.75);
+weaponGroup.add(muzzleFlash, muzzleL);
+weaponGroup.position.set(.38, 1.18, -.32);
+weaponGroup.visible = false;
+P.add(lamp, lampL, weaponGroup);
+let rifleModel = null, weaponCooldown = 0, weaponRecoil = 0, muzzleT = 0;
+const bulletTracers = [];
+
+// Pursuer root
+const D = new THREE.Group();
+scene.add(D);
+
+// Mode A: The Old One (vortex GLB when loaded + animated tentacles)
+const eldritchGroup = new THREE.Group();
+D.add(eldritchGroup);
+const eldritchFallback = new THREE.Group();
+eldritchGroup.add(eldritchFallback);
+const body = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mBlack);
+body.scale.set(5, 8, 4.5); body.position.y = 7; eldritchFallback.add(body);
+const horns = [];
+for (const s of [-1, 1]) {
+  const h = new THREE.Mesh(new THREE.ConeGeometry(.6, 8, 6), mBlack);
+  h.position.set(s * 3.4, 14, 0); h.rotation.z = -s * .55; eldritchFallback.add(h); horns.push(h);
+}
+for (let i = 0; i < 7; i++) {
+  const e = new THREE.Mesh(gEye, mEye); e.scale.setScalar(2.2);
+  e.position.set((i - 3) * 1.2, 9 + Math.sin(i * 2.3) * 2.5, -3.9); eldritchFallback.add(e);
+}
+let vortexModel = null;
+let vortexFaceModel = null;
+const tents = [-9, -6, -3.5, 3.5, 6, 9].map((x, i) => {
+  const m = new THREE.Mesh(gTent, mBlack), e = new THREE.Mesh(gEye, mEye);
+  e.scale.setScalar(2.4); eldritchGroup.add(m, e);
+  return { m, e, x, y: .4 + rnd() * 2.4, ph: i * 1.3 };
+});
+
+// Mode B: Bully Gang silhouettes (Chapter 1) with articulated reaching arms/hands
+const gangGroup = new THREE.Group();
+gangGroup.visible = false;
+D.add(gangGroup);
+const bullies = [-2.2, 0, 2.2].map((bx, i) => {
+  const bg = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.BoxGeometry(.78, 1.05, .44), mBully); tr.position.y = 1.2;
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.23, 8, 6), mBlack); hd.position.y = 1.92;
+  for (const ex of [-.08, .08]) {
+    const e = new THREE.Mesh(gEye, mEye); e.position.set(ex, 1.94, -.2); e.scale.setScalar(.65); bg.add(e);
+  }
+  const mkArm = sx => {
+    const piv = new THREE.Group();
+    piv.position.set(sx * .46, 1.55, -.1);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.16, .16, 1.0), mBully); arm.position.z = -.5;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.13, 6, 5), mBone); hand.position.z = -1.02;
+    piv.add(arm, hand);
+    bg.add(piv);
+    return piv;
+  };
+  const armL = mkArm(-1), armR = mkArm(1);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(.22, .68, .22), mBlack); legL.geometry.translate(0, -.34, 0); legL.position.set(-.18, .68, 0);
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(.22, .68, .22), mBlack); legR.geometry.translate(0, -.34, 0); legR.position.set(.18, .68, 0);
+  const fb = new THREE.Group();
+  fb.add(tr, hd, legL, legR);
+  bg.add(fb);
+  bg.position.set(bx, 0, i === 1 ? -1.2 : .8);
+  gangGroup.add(bg);
+  return { g: bg, fb, model: null, armL, armR, legL, legR, bx, ph: i * 1.7 };
+});
+
+function refreshEntityModels() {
+  const mcMap = { boy: 'mc_boy', adult: 'mc_adult', hat: 'mc_hat', straitjacket: 'mc_straitjacket' };
+  for (const form in mcMap) {
+    const key = mcMap[form];
+    if (!playerModels[form] && ASSETS[key]) {
+      const m = cloneAsset(key, 1.0, 'Walk');
+      if (m) {
+        m.rotation.y = Math.PI;
+        if (m.userData.mixer) MIXERS.find(x => x.root === m).keep = true;
+        P.add(m);
+        playerModels[form] = m;
+      }
+    }
+  }
+  updatePlayerAppearance(activePlayerForm);
+  if (!rifleModel && ASSETS.compact_rifle) {
+    const rm = cloneAsset('compact_rifle', 1.0);
+    if (rm) {
+      const rTex = typeof texLoader !== 'undefined' ? texLoader.load('assets/weapons/rifle_tex.png') : null;
+      rm.traverse(o => {
+        if (o.isMesh) {
+          o.material = new THREE.MeshStandardMaterial({
+            color: rTex ? 0xd4d0c8 : 0x3b4046,
+            map: rTex || null,
+            roughness: .55,
+            metalness: .35
+          });
+        }
+      });
+      // Compact rifle FBX is Z-up with barrel along +X -> rotate into Y-up with barrel pointing forward (-Z)
+      const wrap = new THREE.Group();
+      rm.rotation.x = -Math.PI / 2;
+      wrap.add(rm);
+      wrap.rotation.y = Math.PI / 2;
+      wrap.position.set(0, -.04, -.12);
+      weaponGroup.add(wrap);
+      rifleModel = wrap;
+      wGrip.visible = false;
+      wBarrel.visible = false;
+    }
+  }
+  if (!vortexModel && ASSETS.old_one_vortex) {
+    vortexModel = cloneAsset('old_one_vortex', 1.0);
+    if (vortexModel) {
+      vortexModel.position.set(0, 0, 0);
+      const vb = {};
+      vortexModel.traverse(o => {
+        if (o.isBone && o.name) vb[o.name] = o;
+      });
+      vortexModel.userData.bones = vb;
+      if (vortexModel.userData.mixer) {
+        const mx = MIXERS.find(x => x.root === vortexModel);
+        if (mx) mx.keep = true;
+      }
+      eldritchGroup.add(vortexModel);
+      eldritchFallback.visible = false;
+      for (const q of tents) {
+        q.m.visible = false;
+        q.e.visible = false;
+        if (q.head) q.head.visible = false;
+      }
+    }
+  }
+  if (!vortexFaceModel && ASSETS.vortex_face) {
+    vortexFaceModel = cloneAsset('vortex_face', 1.0);
+    if (vortexFaceModel) {
+      vortexFaceModel.visible = false;
+      eldritchGroup.add(vortexFaceModel);
+    }
+  }
+  if (ASSETS.tentacle_head && !vortexModel) {
+    for (const q of tents) {
+      if (!q.head) {
+        const th = cloneAsset('tentacle_head', 1.0);
+        if (th) {
+          eldritchGroup.add(th);
+          q.head = th;
+          q.e.visible = false;
+        }
+      }
+    }
+  }
+  if (ASSETS.delinquent_teen) {
+    for (const b of bullies) {
+      if (!b.model) {
+        const m = cloneAsset('delinquent_teen', 1.0);
+        if (m) {
+          m.rotation.y = Math.PI;
+          b.g.add(m);
+          b.model = m;
+          b.fb.visible = false;
+        }
+      }
+    }
+  }
+  if (typeof refreshFinaleStaffModels === 'function') refreshFinaleStaffModels();
+}
+
+// Mode C: Police Pursuers & Flashing Siren Lights (Chapter 3)
+const policeGroup = new THREE.Group();
+policeGroup.visible = false;
+D.add(policeGroup);
+const sirenRed = new THREE.PointLight(0xff2222, 0, 32); sirenRed.position.set(-1.4, 2.6, -2);
+const sirenBlue = new THREE.PointLight(0x2266ff, 0, 32); sirenBlue.position.set(1.4, 2.6, -2);
+policeGroup.add(sirenRed, sirenBlue);
+const cops = [-1.6, 1.6].map((cx, i) => {
+  const cg = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.BoxGeometry(.72, 1.0, .4), mBully); tr.position.y = 1.2;
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBone); hd.position.y = 1.9;
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(.38, .14, .42), mBlack); cap.position.set(0, 2.08, -.04);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legL.geometry.translate(0, -.32, 0); legL.position.set(-.16, .65, 0);
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legR.geometry.translate(0, -.32, 0); legR.position.set(.16, .65, 0);
+  cg.add(tr, hd, cap, legL, legR);
+  cg.position.set(cx, 0, i === 0 ? -.5 : .4);
+  policeGroup.add(cg);
+  return { g: cg, legL, legR, cx, ph: i * 1.5 };
+});
+
+// Mode D: Jacob's Ladder / Clinical Shadow Pursuer (Act II)
+const wardShadowGroup = new THREE.Group();
+wardShadowGroup.visible = false;
+D.add(wardShadowGroup);
+const wsBody = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.4, .9), mBlack); wsBody.position.y = 1.7;
+const wsHead = new THREE.Mesh(new THREE.SphereGeometry(.42, 8, 6), mBone); wsHead.position.y = 3.7;
+const wsArmL = new THREE.Group(); wsArmL.position.set(-.8, 2.8, -.2);
+const wsArmR = new THREE.Group(); wsArmR.position.set(.8, 2.8, -.2);
+for (const a of [wsArmL, wsArmR]) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(.22, .22, 1.2), mBlack); m.position.z = -.6;
+  const h = new THREE.Mesh(new THREE.SphereGeometry(.16, 6, 5), mBone); h.position.z = -1.2;
+  a.add(m, h);
+}
+wardShadowGroup.add(wsBody, wsHead, wsArmL, wsArmR);
+
+function setPursuerMode(mode) {
+  D.visible = mode !== 'none';
+  eldritchGroup.visible = mode === 'eldritch';
+  gangGroup.visible = mode === 'gang';
+  policeGroup.visible = mode === 'police';
+  wardShadowGroup.visible = mode === 'ward_shadow';
+}
+
+function updatePursuer(sm, dt) {
+  if (curCfg().pursuer === 'none') return;
+  const tt = performance.now() / 1000;
+
+  // True 3D world-space police pursuit in Free-Roam GTA mode
+  if (curCfg().freeRoam && curCfg().pursuer === 'police') {
+    if (!frCops || frCops.length !== cops.length) {
+      const f0 = fwdVec(frYaw), r0 = rightVec(frYaw);
+      frCops = cops.map((c, idx) => {
+        const off = c.cx != null ? c.cx : (idx === 0 ? -1.8 : 1.8);
+        return { x: frX - f0.x * 22 + r0.x * off, z: frZ - f0.z * 22 + r0.z * off, yaw: frYaw, off };
+      });
+    }
+    D.position.set(0, 0, 0);
+    D.rotation.set(0, 0, 0);
+    const fl = Math.sin(tt * 14) > 0;
+    sirenRed.intensity = fl ? 4.5 : .2;
+    sirenBlue.intensity = fl ? .2 : 4.5;
+    // 2.5s grace period at the start before the police begin chasing
+    const chaseActive = state === 'play' && t >= 2.5;
+    const copSpd = chaseActive
+      ? (copSprinting ? (21.2 + Math.min(1.4, dist / 2000)) : copExhausted ? 14.5 : 18.2)
+      : 0;
+    const copCadence = chaseActive ? (copSprinting ? 16 : copExhausted ? 10 : 13) : 0;
+    let minD = 999, avgX = 0, avgZ = 0;
+    const pRight = rightVec(frYaw);
+    for (let i = 0; i < cops.length; i++) {
+      const c = cops[i], fc = frCops[i];
+      // Slight flanking spread when far; converge directly onto player when close
+      const directD0 = Math.hypot(frX - fc.x, frZ - fc.z);
+      const spread = Math.min(1, Math.max(0, (directD0 - 4) / 10));
+      const tx = frX + pRight.x * (fc.off * .6 * spread);
+      const tz = frZ + pRight.z * (fc.off * .6 * spread);
+      const dx = tx - fc.x, dz = tz - fc.z;
+      const d = Math.hypot(dx, dz);
+      if (state === 'play' && d > .35) {
+        const step = Math.min(d, copSpd * dt);
+        fc.x += (dx / d) * step;
+        fc.z += (dz / d) * step;
+        const tYaw = Math.atan2(-dx, -dz);
+        let dy = tYaw - fc.yaw;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        fc.yaw += dy * Math.min(1, dt * 8);
+      }
+      // Only rubberband if impossibly far behind (> 44m)
+      const directD = Math.hypot(frX - fc.x, frZ - fc.z);
+      if (directD > 44 && state === 'play') {
+        const pull = (directD - 42) / directD;
+        fc.x += (frX - fc.x) * pull;
+        fc.z += (frZ - fc.z) * pull;
+      }
+      const finalD = Math.hypot(frX - fc.x, frZ - fc.z);
+      if (finalD < minD) minD = finalD;
+      avgX += fc.x; avgZ += fc.z;
+      c.g.position.set(fc.x, sm.pos.y + Math.abs(Math.sin(tt * copCadence + c.ph)) * (copExhausted ? .05 : .1), fc.z);
+      c.g.rotation.y = fc.yaw;
+      c.legL.rotation.x = Math.sin(tt * copCadence + c.ph) * (copExhausted ? .48 : .72);
+      c.legR.rotation.x = -Math.sin(tt * copCadence + c.ph) * (copExhausted ? .48 : .72);
+    }
+    avgX /= cops.length; avgZ /= cops.length;
+    sirenRed.position.set(avgX - 2.2, sm.pos.y + 3.2, avgZ);
+    sirenBlue.position.set(avgX + 2.2, sm.pos.y + 3.2, avgZ);
+    if (state === 'play') {
+      policeDist = minD;
+      dread = Math.max(0, Math.min(1, 1 - policeDist / 38));
+      if (policeDist <= 1.35 && !immortal) {
+        die('The police caught up and tackled you.');
+      }
+    }
+    return;
+  }
+
+  const bz = state === 'title' ? 15 : state === 'win' ? 36 : 10 + (1 - dread) * 20;
+  const fVec = fwdVec(curYaw);
+  const dPos = sm.pos.clone().addScaledVector(fVec, -bz);
+  D.position.set(dPos.x, sm.pos.y, dPos.z);
+  D.rotation.y = curYaw;
+
+  if (curCfg().pursuer === 'police') {
+    const fl = Math.sin(tt * 14) > 0;
+    sirenRed.intensity = fl ? 4.5 : .2;
+    sirenBlue.intensity = fl ? .2 : 4.5;
+    sirenRed.position.set(-2.5, 3.2, 2);
+    sirenBlue.position.set(2.5, 3.2, 2);
+    const cad = 11.5 + dread * 5.0;
+    for (let i = 0; i < cops.length; i++) {
+      const c = cops[i];
+      const targetX = Math.max(-3.0, Math.min(3.0, px * .55 + c.cx + Math.sin(tt * 2.2 + c.ph) * .45));
+      c.g.position.x += (targetX - c.g.position.x) * Math.min(1, dt * 5.0);
+      c.g.position.y = Math.abs(Math.sin(tt * cad + c.ph)) * .1;
+      c.g.position.z = i === 1 ? -.9 : .6;
+      c.g.rotation.y = (targetX - c.g.position.x) * .25;
+      c.legL.rotation.x = Math.sin(tt * cad + c.ph) * .72;
+      c.legR.rotation.x = -Math.sin(tt * cad + c.ph) * .72;
+    }
+  } else if (curCfg().pursuer === 'ward_shadow') {
+    const reach = lerp(.8, 4.8, dread);
+    wsHead.position.x = (rnd() - .5) * .35;
+    wsHead.rotation.z = (rnd() - .5) * 1.4;
+    wsArmL.scale.z = reach;
+    wsArmR.scale.z = reach;
+    wsArmL.rotation.x = Math.sin(tt * 8) * .25;
+    wsArmR.rotation.x = Math.cos(tt * 8) * .25;
+  } else if (curCfg().pursuer === 'gang') {
+    const reach = lerp(.7, 4.4, dread);
+    for (const b of bullies) {
+      b.legL.rotation.x = Math.sin(tt * 12 + b.ph) * .7;
+      b.legR.rotation.x = -Math.sin(tt * 12 + b.ph) * .7;
+      b.g.position.y = Math.abs(Math.sin(tt * 12 + b.ph)) * .1;
+      b.g.position.x = b.bx + Math.sin(tt * 1.8 + b.ph) * .35;
+      b.armL.scale.z = reach;
+      b.armR.scale.z = reach;
+      b.armL.rotation.x = Math.sin(tt * 7 + b.ph) * .22;
+      b.armR.rotation.x = Math.cos(tt * 7 + b.ph) * .22;
+    }
+  } else {
+    const tip = lerp(6, -9, dread), k = state === 'dead' ? Math.min(1, deathT / 1.2) : 0;
+    const smooth01 = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
+
+    // Rhythmic pursuit cycle: Overhead Vortex -> 4 Heads emerge one-by-one -> hold -> retract gradually -> calm -> repeat
+    // Higher dread (closer to fatal damage) shortens the calm window and makes heads linger longer
+    const cycleDur = lerp(23.0, 13.0, dread);
+    const cyc = state === 'play' ? ((t % cycleDur) / cycleDur) : 0;
+
+    // 1. Overhead Vortex window (0.00..0.28): descends from top, hovers briefly, retracts upward
+    let ahead = 0;
+    if (state === 'play') {
+      if (cyc < 0.11) ahead = smooth01(cyc / 0.11);
+      else if (cyc < 0.18) ahead = 1;
+      else if (cyc < 0.28) ahead = 1 - smooth01((cyc - 0.18) / 0.10);
+    }
+
+    // 2. Staggered 4-head emergence as the vortex exits (starting at 0.22), holding all 4, then gradually retracting
+    const armDefs = [
+      ['ArmUL', -1,  1, 0.22, 0.56],
+      ['ArmUR',  1,  1, 0.29, 0.62],
+      ['ArmLL', -1, -1, 0.36, 0.68],
+      ['ArmLR',  1, -1, 0.43, 0.74]
+    ];
+    const dreadHold = dread * 0.22; // heads stay out longer as dread approaches fatal
+    const dreadFloor = Math.max(0, (dread - 0.58) / 0.42); // near fatal damage, heads persist even during calm
+    const headAmts = [0, 0, 0, 0];
+    let maxHead = 0;
+    for (let i = 0; i < 4; i++) {
+      const enterAt = armDefs[i][3];
+      const exitAt = Math.min(0.94, armDefs[i][4] + dreadHold);
+      let h = 0;
+      if (state === 'dead') {
+        h = 1;
+      } else if (state === 'play') {
+        if (cyc >= enterAt && cyc < exitAt) {
+          h = smooth01((cyc - enterAt) / 0.065);
+        } else if (cyc >= exitAt && cyc < exitAt + 0.085) {
+          h = 1 - smooth01((cyc - exitAt) / 0.085);
+        }
+        // Near fatal damage, progressively keep more heads lingering around the player
+        const persist = Math.max(0, dreadFloor * (1.15 - i * 0.22));
+        h = Math.max(h, Math.min(1, persist));
+      }
+      headAmts[i] = h;
+      if (h > maxHead) maxHead = h;
+    }
+
+    if (vortexModel) {
+      for (const q of tents) {
+        q.m.visible = false;
+        q.e.visible = false;
+        if (q.head) q.head.visible = false;
+      }
+      vortexModel.visible = true;
+      // Bring the Ancient One closer behind the camera when heads emerge so all 4 rigged heads visibly flank the player
+      const basePull = dread * 2.4 + ahead * 2.8;
+      const headPull = Math.max(0, bz - lerp(9.2, 6.2, dread)) * maxHead;
+      const pullZ = -Math.max(basePull, headPull);
+      vortexModel.position.set(px * .32 + Math.sin(tt * .45) * .55, -.35, pullZ);
+      vortexModel.rotation.y = Math.PI + Math.sin(tt * .5) * .10;
+      vortexModel.rotation.z = Math.sin(tt * .75) * .04;
+
+      const vb = vortexModel.userData.bones;
+      if (vb) {
+        // Additive offsets on top of Idle clip (updateMixers runs earlier each frame, so no drift)
+        const arch = .18 + dread * .28 + ahead * .42 + maxHead * .30 + k * .35;
+        if (vb.Spine1) vb.Spine1.rotation.x += arch * .30;
+        if (vb.Spine2) vb.Spine2.rotation.x += arch * .36;
+        if (vb.Chest) vb.Chest.rotation.x += arch * .40;
+        if (vb.Neck) vb.Neck.rotation.x += arch * .25;
+        if (vb.Portal) vb.Portal.rotation.z += tt * .4;
+
+        // Drive each of the main model's 4 rigged tentacle-head arms independently (retracted behind vs lunging forward)
+        for (let i = 0; i < 4; i++) {
+          const [prefix, side, tier] = armDefs[i];
+          const h = headAmts[i];
+          const ph = side * 1.1 + tier * .9;
+          const a0 = vb[prefix + '_0'], a1 = vb[prefix + '_1'], a2 = vb[prefix + '_2'], a3 = vb[prefix + '_3'];
+          const hd = vb[prefix + '_head'], jw = vb[prefix + '_jaw'];
+          // Swing from tucked behind (-0.75) to reaching forward past the player's shoulders (+1.08)
+          const fwdYaw = -side * lerp(-0.75, 1.05 + dread * 0.16, h);
+          const armScale = lerp(0.55, 1.28 + dread * 0.22, h);
+          if (a0) {
+            a0.scale.setScalar(armScale);
+            a0.rotation.y += fwdYaw + Math.cos(tt * 2.2 + ph) * .12 * h;
+            a0.rotation.z += side * tier * lerp(-0.22, 0.24, h);
+            a0.rotation.x += lerp(-0.25, 0.18 - tier * 0.16, h) + Math.sin(tt * 2.5 + ph) * .12 * h;
+          }
+          if (a1) {
+            a1.rotation.y += -side * lerp(-0.2, 0.28, h) + Math.sin(tt * 2.8 + ph) * .16 * h;
+            a1.rotation.x += Math.cos(tt * 2.6 + ph) * .18 * h;
+          }
+          if (a2) a2.rotation.x += Math.sin(tt * 3.1 + ph) * .20 * h;
+          if (a3) a3.rotation.y += Math.cos(tt * 3.4 + ph) * .22 * h;
+          if (hd) {
+            hd.rotation.x += Math.sin(tt * 3.6 + ph) * .24 * h;
+            hd.rotation.y += Math.cos(tt * 3.0 + ph) * .32 * h;
+          }
+          if (jw) jw.rotation.x += Math.max(0, Math.sin(tt * 5.6 + ph)) * (.52 * h);
+        }
+      }
+    } else {
+      for (const q of tents) {
+        q.m.visible = true;
+        const len = Math.max(3, bz - tip + Math.sin(tt * 2.4 + q.ph) * 1.8);
+        const swayX = Math.sin(tt * 3.1 + q.ph) * 1.35;
+        const swayY = Math.cos(tt * 2.5 + q.ph) * .75;
+        const x = q.x * (1 - k * .9) + swayX;
+        const y = q.y + swayY;
+        q.m.scale.z = len;
+        q.m.position.set(x, y, -2);
+        q.m.rotation.set(Math.sin(tt * 2.8 + q.ph) * .08, Math.cos(tt * 3.1 + q.ph) * .12, 0);
+        q.e.position.set(x, y, -2 - len);
+        if (q.head) {
+          q.head.visible = true;
+          q.head.position.set(x + Math.sin(tt * 4.2 + q.ph) * .55, y - .85 + Math.cos(tt * 3.6 + q.ph) * .35, -2 - len);
+          q.head.rotation.set(
+            Math.sin(tt * 3.4 + q.ph) * .32,
+            Math.sin(tt * 3.1 + q.ph) * .65,
+            Math.cos(tt * 3.8 + q.ph) * .45
+          );
+        }
+      }
+    }
+
+    if (vortexFaceModel) {
+      // Compact vortex descends from the top of the screen when looming over, then retracts back up
+      vortexFaceModel.visible = ahead > .02;
+      if (vortexFaceModel.visible) {
+        const sc = .36 + ahead * .14;
+        vortexFaceModel.scale.setScalar(sc);
+        const vz = -(bz + 10.5 * ahead);
+        const vx = px * .35 + Math.sin(tt * .9) * 1.35 * ahead;
+        const vy = lerp(14.8, 7.1, ahead) + Math.sin(tt * 1.8) * .32 * ahead;
+        vortexFaceModel.position.set(vx, vy, vz);
+        vortexFaceModel.rotation.set(.18 * ahead, Math.sin(tt * .7) * .12, tt * 1.8);
+      }
+    }
+    body.scale.y = 8 + Math.sin(tt * .9) * .25;
+  }
+}
+
+// Explicit 3D beatdown animation at the end of Chapter 1
+function updateBeatdown(sm, bt) {
+  const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
+  D.visible = true;
+  eldritchGroup.visible = false;
+  gangGroup.visible = true;
+  D.position.set(pWorld.x, pWorld.y, pWorld.z);
+  D.rotation.y = curYaw;
+  // Bullies rush in from BEHIND the player (+Z) toward the player stopped at the brick wall
+  const spots = [[-.95, .75, -.65], [0, 1.15, 0], [.95, .75, .65]];
+  const approach = Math.min(1, bt / .65);
+  for (let i = 0; i < bullies.length; i++) {
+    const b = bullies[i], [ox, oz, ry] = spots[i];
+    b.g.position.set(lerp(b.bx * .55, ox, approach), 0, lerp(7.5, oz, approach));
+    b.g.rotation.y = lerp(0, ry, approach);
+    b.armL.scale.z = .95;
+    b.armR.scale.z = .95;
+    if (approach < 1) {
+      // Sprinting up from behind
+      const runCyc = bt * 14 + i * 1.7;
+      b.legL.rotation.x = Math.sin(runCyc) * .8;
+      b.legR.rotation.x = -Math.sin(runCyc) * .8;
+      b.armL.rotation.x = -Math.sin(runCyc) * .6;
+      b.armR.rotation.x = Math.sin(runCyc) * .6;
+    } else {
+      // Alternating punches and kicks onto the cornered player
+      const cyc = (bt - .65) * 9 + i * 2.1;
+      b.armL.rotation.x = -1.1 + Math.sin(cyc) * .85;
+      b.armR.rotation.x = -1.1 + Math.cos(cyc) * .85;
+      b.legL.rotation.x = Math.max(0, Math.sin(cyc * .8)) * 1.15;
+      b.legR.rotation.x = Math.max(0, Math.cos(cyc * .8)) * 1.15;
+    }
+  }
+}
+
+// Chapter 2 Ending Cutscene: Multi-floor 3D school rampage amid cinematic CCTV angles, VHS glitches & approaching sirens
+const CH2_CUTSCENE_DUR = 25.0;
+const ch2StaticGroup = new THREE.Group();
+ch2StaticGroup.visible = false;
+scene.add(ch2StaticGroup);
+
+const ch2CamPos = new THREE.Vector3();
+const ch2CamLook = new THREE.Vector3();
+let ch2SchoolBuilt = false, ch2SchoolPropsAttached = false;
+let ch2EntDoorL = null, ch2EntDoorR = null, ch2ExitDoorL = null, ch2ExitDoorR = null;
+let ch2SirenRed = null, ch2SirenBlue = null, _nextCh2Siren = 0;
+const ch2Fluorescents = [];
+const ch2HiddenSegs = [];
+
+function buildCh2SchoolInterior() {
+  if (ch2SchoolBuilt) return;
+  ch2SchoolBuilt = true;
+  const brickMat = typeof mBrickWall !== 'undefined' ? mBrickWall : mBrick;
+  const mTile = new THREE.MeshStandardMaterial({ color: 0x3a403d, roughness: .75, metalness: .08 });
+  const mWallIn = new THREE.MeshStandardMaterial({ color: 0x565c55, roughness: .9 });
+  const mCeil = new THREE.MeshStandardMaterial({ color: 0x2a2e2c, roughness: .95 });
+  const mDoor = new THREE.MeshStandardMaterial({ color: 0x4b2f24, roughness: .72 });
+  const mFrame = new THREE.MeshStandardMaterial({ color: 0x1a1e20, roughness: .6, metalness: .45 });
+  const mGlass = new THREE.MeshBasicMaterial({ color: 0x2a3b3c, transparent: true, opacity: .35 });
+  const mLocker = new THREE.MeshStandardMaterial({ color: 0x3b4d54, roughness: .6, metalness: .35 });
+  const mDesk = new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: .85 });
+  const mBoard = new THREE.MeshStandardMaterial({ color: 0x1a2c22, roughness: .9 });
+  const mStep = new THREE.MeshStandardMaterial({ color: 0x434846, roughness: .82 });
+  const mFluor = new THREE.MeshBasicMaterial({ color: 0xd8f0e4 });
+  const mExitSign = new THREE.MeshBasicMaterial({ color: 0x32ff7e });
+
+  const addBox = (w, h, d, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    ch2StaticGroup.add(m);
+    return m;
+  };
+
+  // Exterior entrance courtyard pad & portico steps (z in [-1.2, +10])
+  addBox(24, .12, 12, mSidewalk, 0, -.04, 4.6);
+  addBox(6.8, .14, 1.8, mStone, 0, .02, -.2);
+  // Open-doorway brick school front facade at z = -1.2 (REAL open hole x in [-1.65, 1.65], y in [0, 3.25])
+  addBox(9.2, 9.6, .55, brickMat, -6.25, 4.8, -1.2);
+  addBox(9.2, 9.6, .55, brickMat, 6.25, 4.8, -1.2);
+  addBox(3.5, 6.35, .55, brickMat, 0, 6.425, -1.2);
+  addBox(7.4, .55, 2.8, mStone, 0, 4.6, .2);
+  for (const cx of [-2.4, 2.4]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, 4.4, 8), mBone);
+    col.position.set(cx, 2.2, 1.3);
+    ch2StaticGroup.add(col);
+  }
+  addBox(.18, 3.3, .62, mFrame, -1.68, 1.65, -1.2);
+  addBox(.18, 3.3, .62, mFrame, 1.68, 1.65, -1.2);
+  addBox(3.54, .22, .62, mFrame, 0, 3.28, -1.2);
+  ch2EntDoorL = new THREE.Group(); ch2EntDoorL.position.set(-1.58, 0, -1.2);
+  const edL = new THREE.Mesh(new THREE.BoxGeometry(1.52, 3.16, .12), mDoor); edL.position.set(.76, 1.58, 0);
+  const edLg = new THREE.Mesh(new THREE.BoxGeometry(.85, 1.15, .14), mGlass); edLg.position.set(.76, 2.15, 0);
+  const edLh = new THREE.Mesh(new THREE.BoxGeometry(.08, .42, .22), mMetal); edLh.position.set(1.38, 1.4, 0);
+  ch2EntDoorL.add(edL, edLg, edLh);
+  ch2EntDoorR = new THREE.Group(); ch2EntDoorR.position.set(1.58, 0, -1.2);
+  const edR = new THREE.Mesh(new THREE.BoxGeometry(1.52, 3.16, .12), mDoor); edR.position.set(-.76, 1.58, 0);
+  const edRg = new THREE.Mesh(new THREE.BoxGeometry(.85, 1.15, .14), mGlass); edRg.position.set(-.76, 2.15, 0);
+  const edRh = new THREE.Mesh(new THREE.BoxGeometry(.08, .42, .22), mMetal); edRh.position.set(-1.38, 1.4, 0);
+  ch2EntDoorR.add(edR, edRg, edRh);
+  ch2StaticGroup.add(ch2EntDoorL, ch2EntDoorR);
+
+  // === FLOOR 1 (y = 0..4.5): Main hallway x in [-3.5, 3.5], z in [-1.2, -46.0] ===
+  addBox(7.4, .12, 45.0, mTile, 0, .02, -23.6);
+  addBox(7.4, .18, 45.0, mCeil, 0, 4.46, -23.6);
+  addBox(.28, 4.5, 45.0, mWallIn, -3.6, 2.25, -23.6);
+  // Right Floor-1 wall with Staircase A doorway (z in [-9.5, -13.5]) & Staircase B exit doorway (z in [-32.2, -36.2])
+  addBox(.28, 4.5, 8.4, mWallIn, 3.6, 2.25, -5.4);
+  addBox(.28, 1.15, 4.2, mWallIn, 3.6, 3.9, -11.5);
+  addBox(.28, 4.5, 18.8, mWallIn, 3.6, 2.25, -22.85);
+  addBox(.28, 1.15, 4.2, mWallIn, 3.6, 3.9, -34.2);
+  addBox(.28, 4.5, 10.0, mWallIn, 3.6, 2.25, -41.1);
+  for (let lz = -5; lz >= -42; lz -= 4.4) {
+    addBox(.55, 2.25, 1.85, mLocker, -3.15, 1.13, lz);
+  }
+
+  // === STAIRCASE A (UP: y = 0 -> 4.6) at x in [3.6, 8.6], z in [-9.5, -22.2] ===
+  addBox(5.2, .12, 4.2, mTile, 6.2, .02, -11.5); // lower entry landing
+  addBox(5.2, .18, 13.0, mCeil, 6.2, 9.05, -15.8); // stairwell ceiling
+  addBox(.28, 9.1, 13.0, mWallIn, 8.75, 4.55, -15.8); // outer right wall
+  addBox(5.2, 9.1, .28, mWallIn, 6.2, 4.55, -9.4); // front stairwell wall
+  addBox(5.2, 9.1, .28, mWallIn, 6.2, 4.55, -22.3); // back stairwell wall
+  const nStepsA = 14;
+  for (let i = 0; i < nStepsA; i++) {
+    const sy = ((i + 1) / nStepsA) * 4.6;
+    const sz = -13.4 - (i / nStepsA) * 5.2;
+    addBox(4.8, sy, .44, mStep, 6.2, sy * 0.5, sz);
+  }
+  addBox(5.2, .18, 3.8, mTile, 6.2, 4.55, -20.4); // upper landing at y = 4.6
+
+  // === FLOOR 2 (y = 4.6..9.1): Upper hallway x in [-3.5, 3.5], z in [-17.5, -31.5] ===
+  addBox(7.4, .18, 14.4, mTile, 0, 4.56, -24.5);
+  addBox(7.4, .18, 14.4, mCeil, 0, 9.05, -24.5);
+  addBox(7.4, 4.6, .28, mWallIn, 0, 6.8, -17.4);
+  addBox(7.4, 4.6, .28, mWallIn, 0, 6.8, -31.6);
+  // Right Floor-2 wall with openings for Staircase A (z in [-18.4, -22.2]) and Staircase B (z in [-26.4, -30.2])
+  addBox(.28, 4.6, 4.4, mWallIn, 3.6, 6.8, -24.3);
+  addBox(.28, 1.15, 4.0, mWallIn, 3.6, 8.5, -20.3);
+  addBox(.28, 1.15, 4.0, mWallIn, 3.6, 8.5, -28.3);
+  // Left Floor-2 wall with doorway into 2F Classroom at z in [-21.0, -26.0]
+  addBox(.28, 4.6, 3.8, mWallIn, -3.6, 6.8, -19.2);
+  addBox(.28, 4.6, 5.8, mWallIn, -3.6, 6.8, -28.8);
+  addBox(.28, 1.15, 5.2, mWallIn, -3.6, 8.5, -23.5);
+  addBox(.55, 2.25, 1.85, mLocker, -3.15, 5.73, -19.1);
+  addBox(.55, 2.25, 1.85, mLocker, -3.15, 5.73, -29.2);
+
+  // === 2ND-FLOOR CLASSROOM / LIBRARY: x in [-14.2, -3.6], z in [-18.4, -28.6], y = 4.6 ===
+  addBox(11.0, .18, 10.6, mTile, -8.9, 4.56, -23.5);
+  addBox(11.0, .18, 10.6, mCeil, -8.9, 9.05, -23.5);
+  addBox(11.0, 4.6, .28, mWallIn, -8.9, 6.8, -18.3);
+  addBox(11.0, 4.6, .28, mWallIn, -8.9, 6.8, -28.7);
+  addBox(.28, 4.6, 10.6, mWallIn, -14.3, 6.8, -23.5);
+  addBox(.12, 1.65, 5.2, mBoard, -14.08, 6.6, -23.5); // chalkboard
+  for (const dz of [-20.0, -27.0]) {
+    for (const dx of [-7.2, -10.8]) {
+      addBox(1.15, .75, .75, mDesk, dx, 4.98, dz);
+    }
+  }
+
+  // === STAIRCASE B (DOWN: y = 4.6 -> 0) at x in [3.6, 8.6], z in [-26.2, -36.5] ===
+  addBox(5.2, .18, 4.0, mTile, 6.2, 4.55, -28.2); // upper entry landing
+  addBox(5.2, .18, 10.8, mCeil, 6.2, 9.05, -31.4); // stairwell B ceiling
+  addBox(.28, 9.1, 10.8, mWallIn, 8.75, 4.55, -31.4);
+  addBox(5.2, 9.1, .28, mWallIn, 6.2, 4.55, -26.1);
+  addBox(5.2, 9.1, .28, mWallIn, 6.2, 4.55, -36.6);
+  const nStepsB = 14;
+  for (let i = 0; i < nStepsB; i++) {
+    const sy = (1 - (i + 1) / nStepsB) * 4.6;
+    const sz = -29.8 - (i / nStepsB) * 4.4;
+    if (sy > .1) addBox(4.8, sy, .38, mStep, 6.2, sy * 0.5, sz);
+  }
+  addBox(5.2, .12, 2.8, mTile, 6.2, .02, -35.2); // lower landing at y = 0
+
+  // === OPPOSITE REAR EXIT WALL at z = -46.0 (REAL open hole x in [-1.65, 1.65], y in [0, 3.25]) ===
+  addBox(9.2, 8.6, .55, brickMat, -6.25, 4.3, -46.0);
+  addBox(9.2, 8.6, .55, brickMat, 6.25, 4.3, -46.0);
+  addBox(3.5, 5.35, .55, brickMat, 0, 5.925, -46.0);
+  addBox(1.1, .34, .12, mExitSign, 0, 3.62, -45.62);
+  addBox(.18, 3.3, .62, mFrame, -1.68, 1.65, -46.0);
+  addBox(.18, 3.3, .62, mFrame, 1.68, 1.65, -46.0);
+  addBox(3.54, .22, .62, mFrame, 0, 3.28, -46.0);
+  ch2ExitDoorL = new THREE.Group(); ch2ExitDoorL.position.set(-1.58, 0, -46.0);
+  const xdL = new THREE.Mesh(new THREE.BoxGeometry(1.52, 3.16, .12), mDoor); xdL.position.set(.76, 1.58, 0);
+  const xdLg = new THREE.Mesh(new THREE.BoxGeometry(.85, 1.1, .14), mGlass); xdLg.position.set(.76, 2.15, 0);
+  const xdLb = new THREE.Mesh(new THREE.BoxGeometry(1.15, .1, .16), mMetal); xdLb.position.set(.76, 1.15, .08);
+  ch2ExitDoorL.add(xdL, xdLg, xdLb);
+  ch2ExitDoorR = new THREE.Group(); ch2ExitDoorR.position.set(1.58, 0, -46.0);
+  const xdR = new THREE.Mesh(new THREE.BoxGeometry(1.52, 3.16, .12), mDoor); xdR.position.set(-.76, 1.58, 0);
+  const xdRg = new THREE.Mesh(new THREE.BoxGeometry(.85, 1.1, .14), mGlass); xdRg.position.set(-.76, 2.15, 0);
+  const xdRb = new THREE.Mesh(new THREE.BoxGeometry(1.15, .1, .16), mMetal); xdRb.position.set(-.76, 1.15, .08);
+  ch2ExitDoorR.add(xdR, xdRg, xdRb);
+  ch2StaticGroup.add(ch2ExitDoorL, ch2ExitDoorR);
+
+  // Exterior rear landing, sidewalk, street & parked police cruisers beyond z = -46.0
+  addBox(28, .12, 26, mSidewalk, 0, -.04, -59.0);
+  addBox(34, .10, 14, mAsphalt, 0, -.02, -59.9);
+  addBox(6.8, .12, 2.2, mStone, 0, .01, -47.2);
+  if (typeof buildPoliceCruiser === 'function') {
+    const cL = buildPoliceCruiser(); cL.position.set(-5.2, 0, -57.5); cL.rotation.y = .45;
+    const cR = buildPoliceCruiser(); cR.position.set(5.4, 0, -58.0); cR.rotation.y = -.52;
+    ch2StaticGroup.add(cL, cR);
+  }
+
+  // Overhead flickering fluorescent light bars + point lights on both floors & stairwells
+  const lightCoords = [
+    [0, 4.32, -8], [6.2, 8.85, -16], [0, 8.85, -24], [-8.9, 8.85, -23.5],
+    [6.2, 8.85, -31], [0, 4.32, -39]
+  ];
+  for (const [lx, ly, lz] of lightCoords) {
+    addBox(1.6, .08, .28, mFluor, lx, ly, lz);
+    const pl = new THREE.PointLight(0xcbe8dc, 1.45, 18);
+    pl.position.set(lx, ly - .45, lz);
+    ch2StaticGroup.add(pl);
+    ch2Fluorescents.push(pl);
+  }
+
+  // Police siren lights outside the opposite school exit & spilling through upper/lower exits
+  ch2SirenRed = new THREE.PointLight(0xff2233, 0, 38);
+  ch2SirenRed.position.set(-3.4, 3.2, -51.0);
+  ch2SirenBlue = new THREE.PointLight(0x2266ff, 0, 38);
+  ch2SirenBlue.position.set(3.4, 3.2, -51.0);
+  ch2StaticGroup.add(ch2SirenRed, ch2SirenBlue);
+}
+
+// 9 monsters across both floors: 1 entrance hallway, 1 top of Staircase A, 4 in 2F classroom, 3 in F1 exit corridor
+const ch2StaticTargets = [
+  // Beat 1: Floor 1 entrance hallway
+  { bx: 0.25, by: 0.0, bz: -9.8, activeAt: 1.0, downAt: 2.65, faceYaw: 0, moveDir: [0, 1] },
+  // Beat 2: Top of Staircase A on Floor 2
+  { bx: 2.4, by: 4.6, bz: -20.5, activeAt: 5.2, downAt: 7.15, faceYaw: -Math.PI / 2, moveDir: [1, 0] },
+  // Beat 3: 4 monsters inside 2nd-floor classroom
+  { bx: -8.6, by: 4.6, bz: -21.5, activeAt: 8.2, downAt: 9.45, faceYaw: Math.PI / 2, moveDir: [1, 0] },
+  { bx: -11.2, by: 4.6, bz: -23.0, activeAt: 8.2, downAt: 10.35, faceYaw: Math.PI / 2, moveDir: [1, 0] },
+  { bx: -9.4, by: 4.6, bz: -25.4, activeAt: 8.2, downAt: 11.25, faceYaw: Math.PI / 2, moveDir: [1, 0] },
+  { bx: -12.0, by: 4.6, bz: -24.6, activeAt: 8.2, downAt: 12.15, faceYaw: Math.PI / 2, moveDir: [1, 0] },
+  // Beat 5: 3 monsters along Floor 1 rear corridor toward the opposite exit
+  { bx: -1.1, by: 0.0, bz: -38.0, activeAt: 17.6, downAt: 19.35, faceYaw: 0, moveDir: [0, 1] },
+  { bx: 1.1, by: 0.0, bz: -40.8, activeAt: 18.2, downAt: 20.65, faceYaw: 0, moveDir: [0, 1] },
+  { bx: -0.2, by: 0.0, bz: -43.2, activeAt: 19.0, downAt: 22.05, faceYaw: 0, moveDir: [0, 1] }
+].map((cfg, idx) => {
+  const root = new THREE.Group();
+  const fb = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.BoxGeometry(.72, 1.08, .4), mBully); tr.position.y = 1.18;
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.23, 8, 6), mBlack); hd.position.y = 1.9;
+  fb.add(tr, hd);
+  root.add(fb);
+
+  const mut = new THREE.Group();
+  mut.visible = false;
+  const mutTents = [];
+  for (let j = 0; j < 4; j++) {
+    const tnt = new THREE.Mesh(gTent, mBlack);
+    tnt.position.set((j - 1.5) * .28, 1.25 + (j % 2) * .32, -.1);
+    tnt.scale.set(.7, .7, 1.8);
+    mut.add(tnt);
+    mutTents.push(tnt);
+  }
+  for (const sx of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(.1, .85, 5), mBlack);
+    horn.position.set(sx * .22, 2.25, 0);
+    horn.rotation.z = -sx * .48;
+    mut.add(horn);
+  }
+  for (let eIdx = 0; eIdx < 5; eIdx++) {
+    const ey = new THREE.Mesh(gEye, mEye);
+    ey.scale.setScalar(.72);
+    ey.position.set((eIdx - 2) * .11, 1.88 + (eIdx % 2) * .14, .26);
+    mut.add(ey);
+  }
+  root.add(mut);
+  ch2StaticGroup.add(root);
+  return { root, fb, mut, mutTents, teenGlb: null, stalkerGlb: null, mats: [], ...cfg, ph: idx * 1.7, shotDone: false };
+});
+
+function attachCh2StaticModels() {
+  buildCh2SchoolInterior();
+  if (!ch2SchoolPropsAttached && typeof ASSETS !== 'undefined') {
+    if (ASSETS.school_lockers) {
+      for (const [lx, ly, lz] of [[-2.9, 0, -7], [-2.9, 0, -24], [-2.9, 0, -39], [-2.9, 4.6, -19.2]]) {
+        const lk = cloneAsset('school_lockers', 0.85);
+        if (lk) { lk.position.set(lx, ly, lz); lk.rotation.y = Math.PI / 2; ch2StaticGroup.add(lk); }
+      }
+      ch2SchoolPropsAttached = true;
+    }
+    if (ASSETS.school_library || ASSETS.school_classroom) {
+      const key = ASSETS.school_library ? 'school_library' : 'school_classroom';
+      const cr = cloneAsset(key, 0.78);
+      if (cr) { cr.position.set(-10.8, 4.6, -20.5); cr.rotation.y = Math.PI / 2; ch2StaticGroup.add(cr); }
+    }
+  }
+  for (const tObj of ch2StaticTargets) {
+    if (!tObj.teenGlb && typeof ASSETS !== 'undefined' && ASSETS.delinquent_teen) {
+      const m = cloneAsset('delinquent_teen', 1.0);
+      if (m) {
+        const mats = [];
+        m.traverse(o => {
+          if (o.isMesh && o.material) {
+            o.material = o.material.clone();
+            mats.push({ mat: o.material, baseCol: o.material.color ? o.material.color.clone() : new THREE.Color(0xffffff) });
+          }
+        });
+        tObj.mats = mats;
+        tObj.teenGlb = m;
+        tObj.root.add(m);
+        tObj.fb.visible = false;
+      }
+    }
+    if (!tObj.stalkerGlb && typeof ASSETS !== 'undefined' && ASSETS.monster_stalker) {
+      const sm = cloneAsset('monster_stalker', 1.02);
+      if (sm) {
+        sm.visible = false;
+        tObj.stalkerGlb = sm;
+        tObj.root.add(sm);
+      }
+    }
+  }
+}
+
+let _tvCtx = null, _tvImg = null, _nextStaticSfx = 0, _nextStaticShot = 0;
+function renderTvStatic(intensity, signalDrop, bt = 0, totalDur = CH2_CUTSCENE_DUR, camLabel = '') {
+  const cv = $('tvStatic');
+  if (!cv) return;
+  cv.style.display = 'block';
+  const endStart = totalDur - 0.65;
+  const endBlackout = bt > endStart;
+  const effOpacity = endBlackout
+    ? Math.min(0.96, 0.52 + (bt - endStart) * 0.9)
+    : Math.min(0.76, signalDrop ? 0.68 : intensity);
+  cv.style.opacity = effOpacity.toFixed(3);
+  if (!_tvCtx || _tvImg.width !== cv.width || _tvImg.height !== cv.height) {
+    _tvCtx = cv.getContext('2d');
+    _tvImg = _tvCtx.createImageData(cv.width, cv.height);
+  }
+  const w = cv.width, h = cv.height, data = _tvImg.data;
+  const now = performance.now() * 0.001;
+  // Slow rolling VHS tracking band + occasional thin horizontal tape tear
+  const trackY = Math.floor(((now * 26) % (h + 24)) - 12);
+  const trackH = signalDrop ? 14 : 6;
+  const tearY = Math.floor(rnd() * h), tearH = signalDrop ? 5 + Math.floor(rnd() * 8) : 2 + Math.floor(rnd() * 3);
+  const headSwitchY = h - 7;
+
+  for (let y = 0; y < h; y++) {
+    const isScanline = (y & 1) === 1;
+    const inTrack = y >= trackY && y < trackY + trackH;
+    const inTear = y >= tearY && y < tearY + tearH;
+    const inHeadSwitch = y >= headSwitchY;
+    const darkSync = (signalDrop || endBlackout) && ((y + Math.floor(now * 95)) % 26 < (endBlackout ? 18 : 7));
+    const rowJitter = inTrack || inTear ? Math.floor((rnd() - 0.5) * 40) : 0;
+
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      if (endBlackout && darkSync) {
+        data[idx] = 4; data[idx + 1] = 5; data[idx + 2] = 6; data[idx + 3] = 235;
+      } else if (darkSync) {
+        // Dark horizontal VHS sync loss band
+        const g = 8 + Math.floor(rnd() * 14);
+        data[idx] = g; data[idx + 1] = g; data[idx + 2] = g + 2; data[idx + 3] = 185;
+      } else if (inTrack || inHeadSwitch) {
+        // Analog tracking static streak with subtle chroma bleed
+        const streak = rnd() > 0.72 ? 155 + Math.floor(rnd() * 70) : 25 + Math.floor(rnd() * 55);
+        data[idx] = Math.min(255, Math.max(0, streak + (inTrack ? 22 : 0) + rowJitter));
+        data[idx + 1] = Math.min(255, Math.max(0, streak - 6));
+        data[idx + 2] = Math.min(255, Math.max(0, streak + (inHeadSwitch ? 18 : 10)));
+        data[idx + 3] = signalDrop ? 150 : 92;
+      } else if (inTear) {
+        // Subtle chromatic horizontal tear
+        const n = 45 + Math.floor(rnd() * 95);
+        data[idx] = Math.min(255, n + 34);
+        data[idx + 1] = n;
+        data[idx + 2] = Math.min(255, n + 14);
+        data[idx + 3] = signalDrop ? 140 : 78;
+      } else if (isScanline) {
+        // Soft CRT scanline darkening
+        data[idx] = 6; data[idx + 1] = 10; data[idx + 2] = 9;
+        data[idx + 3] = signalDrop ? 95 : 58;
+      } else {
+        // Subtle muted analog film/VHS grain (never blinding white snow)
+        const n = 22 + Math.floor(rnd() * 68);
+        data[idx] = n;
+        data[idx + 1] = n + 3;
+        data[idx + 2] = n + 2;
+        data[idx + 3] = signalDrop ? Math.floor(55 + rnd() * 55) : Math.floor(18 + rnd() * 34);
+      }
+    }
+  }
+  _tvCtx.putImageData(_tvImg, 0, 0);
+
+  // CRT corner vignette for degraded camcorder/tape feel
+  const vg = _tvCtx.createRadialGradient(w * 0.5, h * 0.5, h * 0.28, w * 0.5, h * 0.5, w * 0.65);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(3,5,4,0.62)');
+  _tvCtx.fillStyle = vg;
+  _tvCtx.fillRect(0, 0, w, h);
+
+  // Analog Horror VHS On-Screen Display (OSD)
+  _tvCtx.save();
+  _tvCtx.font = 'bold 9px monospace';
+  _tvCtx.textBaseline = 'top';
+  const jitterX = signalDrop ? (rnd() - 0.5) * 4 : 0;
+  const jitterY = signalDrop ? (rnd() - 0.5) * 2 : 0;
+  _tvCtx.fillStyle = 'rgba(220, 232, 224, 0.78)';
+  _tvCtx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+  _tvCtx.shadowBlur = 2;
+
+  // Top-left: PLAY / blinking REC
+  const blink = Math.floor(now * 2.4) % 2 === 0;
+  if (signalDrop) {
+    _tvCtx.fillText('TRACKING', 12 + jitterX, 10 + jitterY);
+  } else {
+    _tvCtx.fillText('PLAY \u25B6', 12 + jitterX, 10 + jitterY);
+    if (blink) {
+      _tvCtx.fillStyle = 'rgba(210, 42, 42, 0.85)';
+      _tvCtx.fillRect(58, 12, 4, 4);
+      _tvCtx.fillStyle = 'rgba(220, 232, 224, 0.78)';
+      _tvCtx.fillText('REC', 65, 10);
+    }
+  }
+  // Top-right: security camera feed label + tape mode
+  _tvCtx.fillText(camLabel ? `${camLabel}  SP` : 'SP', w - (camLabel ? 116 : 24), 10);
+
+  // Bottom-left: degraded date & timecode
+  const sec = Math.floor(18 + bt);
+  const frm = String(Math.floor((bt % 1) * 30)).padStart(2, '0');
+  const tc = signalDrop ? 'OCT 14 1994  --:--:--' : `OCT 14 1994  07:42:${String(sec).padStart(2, '0')}:${frm}`;
+  _tvCtx.fillText(tc, 12 + jitterX, h - 18 + jitterY);
+  _tvCtx.restore();
+}
+
+function hideTvStatic() {
+  const cv = $('tvStatic');
+  if (cv) { cv.style.display = 'none'; cv.style.opacity = '0'; }
+}
+
+let _ch2CurYawLoc = 0;
+
+function resetCh2Static() {
+  ch2StaticGroup.visible = false;
+  hideTvStatic();
+  while (ch2HiddenSegs.length) {
+    const s = ch2HiddenSegs.pop();
+    if (s && s.group) s.group.visible = true;
+  }
+  _nextStaticSfx = 0;
+  _nextStaticShot = 1.45;
+  _nextCh2Siren = 12.8;
+  _ch2CurYawLoc = 0;
+  if (ch2EntDoorL) ch2EntDoorL.rotation.y = 0;
+  if (ch2EntDoorR) ch2EntDoorR.rotation.y = 0;
+  if (ch2ExitDoorL) ch2ExitDoorL.rotation.y = 0;
+  if (ch2ExitDoorR) ch2ExitDoorR.rotation.y = 0;
+  if (ch2SirenRed) ch2SirenRed.intensity = 0;
+  if (ch2SirenBlue) ch2SirenBlue.intensity = 0;
+  for (const tObj of ch2StaticTargets) {
+    tObj.shotDone = false;
+    tObj.root.rotation.set(0, tObj.faceYaw || 0, 0);
+    tObj.root.scale.set(1, 1, 1);
+    tObj.root.position.set(tObj.bx, tObj.by || 0, tObj.bz);
+    tObj.mut.visible = false;
+    if (tObj.stalkerGlb) tObj.stalkerGlb.visible = false;
+    if (tObj.teenGlb) tObj.teenGlb.visible = true;
+    for (const m of tObj.mats) {
+      if (m.mat.color) m.mat.color.copy(m.baseCol);
+      if (m.mat.emissive) m.mat.emissive.setHex(0x000000);
+    }
+  }
+}
+
+// Multi-floor waypoints (x, y, z) through entrance -> Staircase A -> 2F Classroom -> Staircase B -> opposite exit
+const CH2_PATH = [
+  { t: 0.0,  x:  0.0, y: 0.0, z:  1.8 }, // Outside portico, entering front doors
+  { t: 1.4,  x:  0.0, y: 0.0, z: -4.8 }, // Inside Floor 1 hallway -> faces Monster #1
+  { t: 3.1,  x:  0.0, y: 0.0, z: -5.5 }, // Eliminates Monster #1
+  { t: 4.1,  x:  0.0, y: 0.0, z: -11.5 }, // Reaches Staircase A doorway
+  { t: 4.9,  x:  6.1, y: 0.0, z: -12.2 }, // Enters Staircase A base
+  { t: 6.4,  x:  6.1, y: 4.6, z: -20.2 }, // Climbs Staircase A to Floor 2 landing
+  { t: 7.4,  x:  4.2, y: 4.6, z: -20.5 }, // Eliminates Monster #2 at top of stairs
+  { t: 8.6,  x: -4.8, y: 4.6, z: -23.5 }, // Crosses Floor 2 hallway into 2F Classroom
+  { t: 12.6, x: -5.6, y: 4.6, z: -23.5 }, // Eliminates 4 monsters inside 2F Classroom
+  { t: 14.1, x: -5.2, y: 4.6, z: -23.5 }, // Hears police sirens & turns to flee
+  { t: 15.5, x:  0.8, y: 4.6, z: -27.8 }, // Exits classroom across Floor 2 to Staircase B
+  { t: 16.3, x:  6.1, y: 4.6, z: -29.2 }, // Top of Staircase B
+  { t: 18.0, x:  6.1, y: 0.0, z: -34.8 }, // Descends Staircase B to Floor 1 rear landing
+  { t: 18.8, x:  0.4, y: 0.0, z: -34.6 }, // Enters Floor 1 rear corridor
+  { t: 22.6, x:  0.0, y: 0.0, z: -43.0 }, // Pushes down corridor eliminating 3 monsters
+  { t: 25.0, x:  0.0, y: 0.0, z: -51.5 }  // Bursts out opposite rear exit into police sirens
+];
+
+function sampleCh2Path(bt) {
+  for (let i = 0; i < CH2_PATH.length - 1; i++) {
+    const a = CH2_PATH[i], b = CH2_PATH[i + 1];
+    if (bt <= b.t || i === CH2_PATH.length - 2) {
+      const u = Math.max(0, Math.min(1, (bt - a.t) / Math.max(0.001, b.t - a.t)));
+      const x = lerp(a.x, b.x, u), y = lerp(a.y, b.y, u), z = lerp(a.z, b.z, u);
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const spd = Math.hypot(dx, dz) / Math.max(0.001, b.t - a.t);
+      const moveYaw = spd > 0.35 ? Math.atan2(-dx, -dz) : null;
+      return { x, y, z, spd, moveYaw };
+    }
+  }
+  const last = CH2_PATH[CH2_PATH.length - 1];
+  return { x: last.x, y: last.y, z: last.z, spd: 0, moveYaw: 0 };
+}
+
+function updateCh2Static(sm, bt, dt) {
+  attachCh2StaticModels();
+  if (!ch2HiddenSegs.length && typeof segs !== 'undefined') {
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (s && s.group && s.group.visible && (s.type === 'haven' || s.special === 'school_entrance')) {
+        s.group.visible = false;
+        ch2HiddenSegs.push(s);
+      }
+    }
+  }
+  const originWorld = sm.pos.clone().addScaledVector(sm.right, px);
+  D.visible = false;
+  ch2StaticGroup.visible = true;
+  ch2StaticGroup.position.set(originWorld.x, originWorld.y, originWorld.z);
+  ch2StaticGroup.rotation.y = curYaw;
+  ch2StaticGroup.updateMatrixWorld(true);
+
+  // Entrance doors swing INWARD (-Z); opposite rear exit doors burst OUTWARD (-Z)
+  const entOpen = Math.min(1, bt / 0.65);
+  const entAng = lerp(0.32, 1.48, entOpen);
+  if (ch2EntDoorL) ch2EntDoorL.rotation.y = entAng;
+  if (ch2EntDoorR) ch2EntDoorR.rotation.y = -entAng;
+  const exitOpen = Math.max(0, Math.min(1, (bt - 22.0) / 0.75));
+  const exitAng = exitOpen * 1.52;
+  if (ch2ExitDoorL) ch2ExitDoorL.rotation.y = exitAng;
+  if (ch2ExitDoorR) ch2ExitDoorR.rotation.y = -exitAng;
+
+  // Flickering institutional fluorescent lights
+  for (let i = 0; i < ch2Fluorescents.length; i++) {
+    const flk = Math.sin(bt * (17 + i * 5) + i * 2.1) > -0.78 ? 1 : 0.25;
+    ch2Fluorescents[i].intensity = 1.45 * flk;
+  }
+
+  // Police sirens begin at 12.8s while finishing the 2F classroom & escalate toward the rear exit
+  const sirensOn = bt >= 12.8;
+  if (sirensOn) {
+    const fl = Math.sin(bt * 13) > 0;
+    const prox = Math.min(1, (bt - 12.8) / 10.5);
+    const sInt = lerp(2.5, 9.5, prox);
+    if (ch2SirenRed) ch2SirenRed.intensity = fl ? sInt : 0.2;
+    if (ch2SirenBlue) ch2SirenBlue.intensity = fl ? 0.2 : sInt;
+    if (bt >= _nextCh2Siren && bt < CH2_CUTSCENE_DUR - 0.5) {
+      _nextCh2Siren = bt + 2.35;
+      if (typeof playPoliceSiren === 'function') {
+        playPoliceSiren(2.2, lerp(0.06, 0.14, prox), bt < 22.0);
+      }
+    }
+  }
+
+  // Cinematic camera cuts + corresponding VHS tracking glitches & CCTV labels
+  let camLabel = 'CAM 01';
+  let signalDrop = bt > CH2_CUTSCENE_DUR - 0.65;
+  const cutTimes = [3.2, 6.8, 10.4, 14.5, 18.0, 22.6];
+  for (const ct of cutTimes) {
+    if (bt >= ct - 0.08 && bt <= ct + 0.14) signalDrop = true;
+  }
+  if (bt > 12.8 && bt < 13.08) signalDrop = true;
+
+  const pt = sampleCh2Path(bt);
+
+  // Update all 9 monsters across Floor 1 and Floor 2
+  let activeTarget = null;
+  for (let i = 0; i < ch2StaticTargets.length; i++) {
+    const tObj = ch2StaticTargets[i];
+    const active = bt >= tObj.activeAt;
+    const downed = bt >= tObj.downAt;
+    const prog = active ? Math.min(1, (bt - tObj.activeAt) / Math.max(0.5, tObj.downAt - tObj.activeAt)) : 0;
+    const adv = prog * 1.75;
+    const jtr = active && !downed ? (rnd() - .5) * .14 : 0;
+    const mx = tObj.bx + tObj.moveDir[0] * adv + (tObj.moveDir[1] !== 0 ? jtr : 0);
+    const my = tObj.by || 0;
+    const mz = tObj.bz + tObj.moveDir[1] * adv + (tObj.moveDir[0] !== 0 ? jtr : 0);
+    tObj.root.position.set(mx, my, mz);
+
+    if (active) {
+      tObj.mut.visible = true;
+      const swapMonster = !downed && !!tObj.stalkerGlb && (Math.sin(bt * 29 + tObj.ph) > .56);
+      if (tObj.stalkerGlb) tObj.stalkerGlb.visible = swapMonster;
+      if (tObj.teenGlb) tObj.teenGlb.visible = !swapMonster;
+      for (const m of tObj.mats) {
+        if (m.mat.color) m.mat.color.setHex(0x12070c);
+        if (m.mat.emissive) m.mat.emissive.setHex(0x28050d);
+      }
+      tObj.root.scale.set(1.12 + Math.sin(bt * 18 + tObj.ph) * .05, 1.24, 1.12);
+      for (let j = 0; j < tObj.mutTents.length; j++) {
+        const tn = tObj.mutTents[j];
+        tn.rotation.set(Math.sin(bt * 14 + j) * .55, Math.cos(bt * 11 + j) * .65, Math.sin(bt * 17 + j) * .4);
+      }
+    }
+
+    if (downed) {
+      if (!tObj.shotDone) {
+        tObj.shotDone = true;
+        flash = .35;
+        shake = .45;
+      }
+      const dp = Math.min(1, (bt - tObj.downAt) * 6.5);
+      tObj.root.rotation.set(-dp * (Math.PI / 2), tObj.faceYaw || 0, 0);
+      tObj.root.position.y = my + .12;
+    } else {
+      tObj.root.rotation.set(0, tObj.faceYaw || 0, active ? Math.sin(bt * 21 + tObj.ph) * .14 : 0);
+      if (active && !activeTarget) activeTarget = { tObj, x: mx, y: my, z: mz };
+    }
+  }
+
+  // Protagonist facing yaw
+  let desiredYawLoc = _ch2CurYawLoc;
+  if (bt >= 12.75 && bt < 14.1) {
+    desiredYawLoc = -Math.PI * 0.52; // looks back out classroom doorway at sound of sirens
+  } else if (activeTarget && (pt.spd < 1.2 || bt >= 18.8)) {
+    desiredYawLoc = Math.atan2(-(activeTarget.x - pt.x), -(activeTarget.z - pt.z));
+  } else if (pt.moveYaw != null) {
+    desiredYawLoc = pt.moveYaw;
+  }
+  let dY = desiredYawLoc - _ch2CurYawLoc;
+  while (dY > Math.PI) dY -= Math.PI * 2;
+  while (dY < -Math.PI) dY += Math.PI * 2;
+  _ch2CurYawLoc += dY * Math.min(1, dt * 8.5);
+
+  // Move & animate protagonist in world space (including Y climb on stairs)
+  const bobY = pt.spd > 0.35 ? Math.abs(Math.sin(bt * 9.5)) * 0.05 : 0;
+  const pWorldPos = ch2StaticGroup.localToWorld(new THREE.Vector3(pt.x, pt.y + bobY, pt.z));
+  P.position.copy(pWorldPos);
+  P.rotation.set(0, curYaw + _ch2CurYawLoc, 0);
+  if (activePlayerModel && activePlayerModel.userData.mixer) {
+    activePlayerModel.userData.mixer.timeScale = pt.spd > 0.35 ? Math.max(0.55, pt.spd / 5.0) : 0.02;
+  }
+  if (typeof applyPlayerWeaponPose === 'function') applyPlayerWeaponPose();
+
+  // Fire bursts during combat windows
+  const inCombatWindow =
+    (bt >= 1.45 && bt <= 2.75) ||
+    (bt >= 6.25 && bt <= 7.25) ||
+    (bt >= 8.75 && bt <= 12.25) ||
+    (bt >= 18.65 && bt <= 22.15);
+  if (activeTarget && inCombatWindow && bt >= _nextStaticShot) {
+    _nextStaticShot = bt + .27 + rnd() * .13;
+    weaponRecoil = 1.0;
+    muzzleT = .075;
+    muzzleFlash.visible = true;
+    muzzleFlash.rotation.z = rnd() * 6.28;
+    muzzleL.intensity = 7.5;
+    shake = Math.max(shake, .32);
+    if (typeof playGunshot === 'function') playGunshot();
+
+    const mPos = new THREE.Vector3();
+    muzzleFlash.getWorldPosition(mPos);
+    const tWorld = ch2StaticGroup.localToWorld(new THREE.Vector3(
+      activeTarget.x + (rnd() - .5) * .35,
+      (activeTarget.y || 0) + 1.25 + (rnd() - .5) * .35,
+      activeTarget.z + (rnd() - .5) * .35
+    ));
+    const tGeo = new THREE.BufferGeometry().setFromPoints([mPos, tWorld]);
+    const tLine = new THREE.Line(tGeo, new THREE.LineBasicMaterial({ color: 0xffe49c, transparent: true, opacity: .92 }));
+    scene.add(tLine);
+    bulletTracers.push({ line: tLine, life: .09 });
+  }
+
+  // Cinematic Camera Director (7 distinct fixed/dolly security & thriller angles)
+  const camLoc = new THREE.Vector3();
+  const lookLoc = new THREE.Vector3();
+  if (bt < 3.2) {
+    // Shot 1: High-corner hallway CCTV watching front doors swing open & first kill
+    camLabel = 'CAM 01 · ENTRY';
+    const u = bt / 3.2;
+    camLoc.set(-2.9, 3.65, lerp(-11.8, -10.5, u));
+    lookLoc.set(pt.x, 1.35, lerp(pt.z, pt.z - 2.5, u));
+  } else if (bt < 6.8) {
+    // Shot 2: Low-angle stairwell tracking shot ascending Staircase A beside/below player
+    camLabel = 'CAM 04 · STAIR A';
+    const u = (bt - 3.2) / 3.6;
+    camLoc.set(lerp(2.6, 8.1, Math.min(1, u * 1.4)), lerp(1.6, 6.2, u), lerp(-10.2, -14.8, u));
+    lookLoc.set(pt.x, pt.y + 1.4, pt.z - 1.2);
+  } else if (bt < 10.4) {
+    // Shot 3: Far-corner 2F classroom CCTV looking back toward doorway as he sweeps in firing
+    camLabel = 'CAM 07 · RM 204';
+    const u = (bt - 6.8) / 3.6;
+    camLoc.set(-13.2, 8.15, lerp(-27.6, -26.4, u));
+    lookLoc.set(lerp(pt.x, -8.5, 0.35), 5.9, lerp(pt.z, -23.0, 0.35));
+  } else if (bt < 14.5) {
+    // Shot 4: Tight dramatic side-angle inside classroom as he clears room & hears sirens
+    camLabel = 'CAM 07 · RM 204';
+    const u = (bt - 10.4) / 4.1;
+    camLoc.set(lerp(-4.2, -5.0, u), 6.25, -19.2);
+    lookLoc.set(lerp(-9.5, -5.2, Math.max(0, (u - 0.6) * 2.5)), 5.85, -24.0);
+  } else if (bt < 18.0) {
+    // Shot 5: High stairwell B CCTV watching him rush down from Floor 2 back to Floor 1
+    camLabel = 'CAM 09 · STAIR B';
+    const u = (bt - 14.5) / 3.5;
+    camLoc.set(8.15, lerp(8.35, 3.8, u), lerp(-27.0, -34.2, u));
+    lookLoc.set(pt.x, pt.y + 1.25, pt.z - 0.8);
+  } else if (bt < 22.6) {
+    // Shot 6: Low-angle reverse dolly ahead of player near rear EXIT door as he guns down 3 monsters toward camera
+    camLabel = 'CAM 11 · CORRIDOR';
+    const u = (bt - 18.0) / 4.6;
+    camLoc.set(lerp(1.9, -1.6, u), 1.45, lerp(-44.6, -45.2, u));
+    lookLoc.set(pt.x, 1.45, pt.z);
+  } else {
+    // Shot 7: Exterior wide shot behind police cruisers watching rear exit burst open into flashing sirens
+    camLabel = 'CAM 12 · EXIT';
+    const u = (bt - 22.6) / 2.4;
+    camLoc.set(lerp(4.6, 5.4, u), 2.35, -55.8);
+    lookLoc.set(pt.x, 1.55, lerp(-45.5, pt.z, u));
+  }
+
+  ch2CamPos.copy(camLoc);
+  ch2StaticGroup.localToWorld(ch2CamPos);
+  ch2CamLook.copy(lookLoc);
+  ch2StaticGroup.localToWorld(ch2CamLook);
+
+  const staticAmt = lerp(.26, .44, Math.min(1, bt / CH2_CUTSCENE_DUR));
+  renderTvStatic(staticAmt, signalDrop, bt, CH2_CUTSCENE_DUR, camLabel);
+
+  if (bt >= _nextStaticSfx) {
+    _nextStaticSfx = bt + (signalDrop ? .28 : .75 + rnd() * .42);
+    if (typeof playStaticBurst === 'function') playStaticBurst(signalDrop ? .18 : .12, signalDrop ? .09 : .045);
+  }
+}
+
+// Explicit 3D arrest sequence at the end of Chapter 3
+function updateArrest(sm, at) {
+  const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
+  D.visible = true;
+  eldritchGroup.visible = false;
+  gangGroup.visible = false;
+  policeGroup.visible = true;
+  D.position.set(pWorld.x, pWorld.y, pWorld.z);
+  D.rotation.y = curYaw;
+  const tt = performance.now() / 1000, fl = Math.sin(tt * 14) > 0;
+  sirenRed.intensity = fl ? 5 : .3;
+  sirenBlue.intensity = fl ? .3 : 5;
+  const approach = Math.min(1, at / .7);
+  for (let i = 0; i < cops.length; i++) {
+    const c = cops[i], tx = i === 0 ? -1.05 : 1.05;
+    c.g.position.set(lerp(c.cx, tx, approach), 0, lerp(-8, -.8, approach));
+    c.g.rotation.y = i === 0 ? .7 : -.7;
+    c.legL.rotation.x = approach < 1 ? Math.sin(tt * 12 + c.ph) * .6 : 0;
+    c.legR.rotation.x = approach < 1 ? -Math.sin(tt * 12 + c.ph) * .6 : 0;
+  }
+}
+
+// Explicit 3D Madhouse gate capture (Act III.2)
+function updateCapture(sm, ct) {
+  const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
+  D.visible = true;
+  eldritchGroup.visible = false;
+  gangGroup.visible = false;
+  policeGroup.visible = false;
+  wardShadowGroup.visible = true;
+  D.position.set(pWorld.x, pWorld.y, pWorld.z);
+  D.rotation.y = curYaw;
+  const ap = Math.min(1, ct / .7);
+  wardShadowGroup.position.set(0, 0, lerp(-7, -1.3, ap));
+  wsArmL.scale.z = 1.6;
+  wsArmR.scale.z = 1.6;
+  wsHead.rotation.z = Math.sin(ct * 18) * .4;
+}
+
+// Explicit 3D Absorption Ending (losing the Final Chapter to The Old One)
+function updateAbsorbed(sm, at) {
+  const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
+  const fVec = fwdVec(curYaw);
+  D.visible = true;
+  eldritchGroup.visible = true;
+  gangGroup.visible = false;
+  policeGroup.visible = false;
+  wardShadowGroup.visible = false;
+  D.position.set(pWorld.x + fVec.x * 4.5, pWorld.y, pWorld.z + fVec.z * 4.5);
+  D.rotation.y = curYaw + Math.PI;
+
+  const p = Math.min(1, at / 3.0);
+  const tt = performance.now() / 1000;
+  if (vortexModel) {
+    vortexModel.position.set(0, .5, 0);
+    vortexModel.rotation.y = tt * 1.4;
+    vortexModel.rotation.z = Math.sin(tt * 3) * .15;
+  }
+  // Lift and spiral the protagonist directly into the vortex
+  P.visible = p < .95;
+  P.position.set(
+    lerp(pWorld.x, D.position.x, p * p),
+    pWorld.y + lerp(0, 4.8, p),
+    lerp(pWorld.z, D.position.z, p * p)
+  );
+  P.rotation.set(p * 3.5, curYaw + p * 10, p * 2.2);
+  P.scale.setScalar(Math.max(.04, 1 - p * .96));
+
+  // All 6 serpentine tentacles coil tightly around the lifted player
+  for (let i = 0; i < tents.length; i++) {
+    const q = tents[i], ang = (i / tents.length) * Math.PI * 2 + tt * 3.5;
+    const rad = lerp(4.2, .45, p);
+    const tx = Math.cos(ang) * rad, ty = lerp(1.0, 4.6, p) + Math.sin(tt * 5 + q.ph) * .4;
+    q.m.scale.z = lerp(6, 2.5, p);
+    q.m.position.set(tx, ty, 2);
+    if (q.head) {
+      q.head.position.set(tx, ty - .4, lerp(4.5, .2, p));
+      q.head.rotation.set(Math.sin(tt * 6 + q.ph) * .6, ang, Math.cos(tt * 5 + q.ph) * .5);
+    }
+  }
+}
+
+// Explicit 3D Finale Stage 1: Monstrous Nurses & Mad Doctors capturing & restraining the player
+const finaleCaptureGroup = new THREE.Group();
+finaleCaptureGroup.visible = false;
+scene.add(finaleCaptureGroup);
+
+function mkMonstrousNurse() {
+  const g = new THREE.Group();
+  const fb = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.BoxGeometry(.58, 1.0, .34), mNurse); tr.position.y = 1.15;
+  const ap = new THREE.Mesh(new THREE.BoxGeometry(.5, .7, .36), mBlood); ap.position.y = 1.0;
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBone); hd.position.y = 1.82;
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(.34, .14, .18), mCoat); cap.position.set(0, 2.04, -.02);
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(.15, .72, .15), mNurse); armL.position.set(-.4, 1.3, .25); armL.rotation.x = -1.3;
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(.15, .72, .15), mNurse); armR.position.set(.4, 1.3, .25); armR.rotation.x = -1.3;
+  const ntents = [];
+  for (let i = 0; i < 3; i++) {
+    const tm = new THREE.Mesh(gTent, mBlack); tm.scale.set(.2, .2, 1.5);
+    tm.position.set((i - 1) * .25, 1.3, -.18); fb.add(tm); ntents.push(tm);
+  }
+  fb.add(tr, ap, hd, cap, armL, armR);
+  g.add(fb);
+  g.userData = { fb, hd, ntents, armL, armR, model: null };
+  return g;
+}
+
+const fcNurses = [mkMonstrousNurse(), mkMonstrousNurse()];
+const fcDocs = [new THREE.Group(), new THREE.Group()];
+for (const d of fcDocs) {
+  const fb = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.BoxGeometry(.65, 1.1, .38), mCoat); tr.position.y = 1.2;
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBone); hd.position.y = 1.9;
+  fb.add(tr, hd);
+  d.add(fb);
+  d.userData.fb = fb;
+  finaleCaptureGroup.add(d);
+}
+for (const n of fcNurses) finaleCaptureGroup.add(n);
+
+function updateFinaleCapture(sm, ct) {
+  const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
+  D.visible = false;
+  bedGroup.visible = false;
+  finaleCaptureGroup.visible = true;
+  finaleCaptureGroup.position.set(pWorld.x, pWorld.y, pWorld.z);
+  finaleCaptureGroup.rotation.y = curYaw;
+  const ap = Math.min(1, ct / .9);
+  const tt = performance.now() / 1000;
+  // Monstrous nurses close in from left & right front
+  const nPos = [[-1.05, -.75, .95], [1.05, -.75, -.95]];
+  for (let i = 0; i < 2; i++) {
+    const n = fcNurses[i], [tx, tz, ry] = nPos[i];
+    n.position.set(lerp(tx * 4.5, tx, ap), 0, lerp(-5, tz, ap));
+    n.rotation.y = ry;
+    n.userData.hd.rotation.z = Math.sin(tt * 24 + i * 2) * .45;
+    n.userData.armL.rotation.x = -1.2 + Math.sin(tt * 10 + i) * .35;
+    n.userData.armR.rotation.x = -1.2 + Math.cos(tt * 10 + i) * .35;
+    for (let j = 0; j < n.userData.ntents.length; j++) {
+      n.userData.ntents[j].rotation.y = Math.sin(tt * 5 + j * 1.5) * .6;
+    }
+  }
+  // Mad doctors close in from behind/sides to bind the player
+  const dPos = [[-1.1, .85, 2.3], [1.1, .85, -2.3]];
+  for (let i = 0; i < 2; i++) {
+    const d = fcDocs[i], [tx, tz, ry] = dPos[i];
+    d.position.set(lerp(tx * 4.5, tx, ap), 0, lerp(5, tz, ap));
+    d.rotation.y = ry;
+    d.position.y = ap < 1 ? Math.abs(Math.sin(tt * 11 + i)) * .08 : 0;
+  }
+}
+
+// Explicit 3D Finale Stage 2: Strapped to hospital bed in straitjacket + electroshock
+const bedGroup = new THREE.Group();
+bedGroup.visible = false;
+scene.add(bedGroup);
+const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.4, .22, 2.6), mMetal); bedFrame.position.y = .72;
+const bedMat = new THREE.Mesh(new THREE.BoxGeometry(1.25, .24, 2.45), mCoat); bedMat.position.y = .9;
+const bedBody = new THREE.Mesh(new THREE.BoxGeometry(.65, .36, 1.55), mBone); bedBody.position.set(0, 1.15, .1);
+const bedHead = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBone); bedHead.position.set(0, 1.2, -.85);
+const strap1 = new THREE.Mesh(new THREE.BoxGeometry(.72, .08, .16), mBlack); strap1.position.set(0, 1.34, -.2);
+const strap2 = new THREE.Mesh(new THREE.BoxGeometry(.72, .08, .16), mBlack); strap2.position.set(0, 1.34, .45);
+const shockL = new THREE.PointLight(0x88ccff, 0, 18); shockL.position.set(0, 2.2, -.6);
+bedGroup.add(bedFrame, bedMat, bedBody, bedHead, strap1, strap2, shockL);
+const bedDocs = [-1.25, 1.25].map(sx => {
+  const doc = new THREE.Group();
+  const fb = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.BoxGeometry(.65, 1.1, .38), mCoat); tr.position.y = 1.2;
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBone); hd.position.y = 1.9;
+  fb.add(tr, hd);
+  doc.add(fb);
+  doc.userData.fb = fb;
+  doc.position.set(sx, 0, -.3);
+  doc.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+  bedGroup.add(doc);
+  return doc;
+});
+const bedNurse = mkMonstrousNurse();
+bedNurse.position.set(0, 0, -1.65);
+bedGroup.add(bedNurse);
+
+function refreshFinaleStaffModels() {
+  const docKey = ASSETS.mad_doctor_v2 ? 'mad_doctor_v2' : ASSETS.mad_doctor ? 'mad_doctor' : null;
+  if (docKey) {
+    for (const d of [...fcDocs, ...bedDocs]) {
+      if (!d.userData.model) {
+        const m = cloneAsset(docKey, 1.0);
+        if (m) {
+          d.add(m);
+          d.userData.model = m;
+          if (d.userData.fb) d.userData.fb.visible = false;
+        }
+      }
+    }
+  }
+  if (ASSETS.monster_nurse) {
+    for (const n of [...fcNurses, bedNurse]) {
+      if (!n.userData.model) {
+        const m = cloneAsset('monster_nurse', 1.0);
+        if (m) {
+          n.add(m);
+          n.userData.model = m;
+          if (n.userData.fb) n.userData.fb.visible = false;
+        }
+      }
+    }
+  }
+  if (!bedGroup.userData.sj && ASSETS.mc_straitjacket) {
+    const sj = cloneAsset('mc_straitjacket', 1.0, 'Struggle');
+    if (sj) {
+      sj.rotation.x = -Math.PI / 2;
+      sj.position.set(0, 1.05, .85);
+      bedGroup.add(sj);
+      bedGroup.userData.sj = sj;
+      bedBody.visible = false;
+      bedHead.visible = false;
+    }
+  }
+}
+
+function updateEndingBed(sm, bt) {
+  const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
+  D.visible = false;
+  P.visible = false;
+  finaleCaptureGroup.visible = false;
+  bedGroup.visible = true;
+  bedGroup.position.set(pWorld.x, pWorld.y, pWorld.z);
+  bedGroup.rotation.y = curYaw;
+  const zap = Math.sin(bt * 26) > .55;
+  shockL.intensity = zap ? 6.8 : .4;
+  bedHead.position.x = zap ? (rnd() - .5) * .12 : 0;
+  bedBody.position.y = 1.15 + (zap ? .05 : 0);
+  bedNurse.userData.hd.rotation.z = Math.sin(bt * 22) * .4;
+  for (let j = 0; j < bedNurse.userData.ntents.length; j++) {
+    bedNurse.userData.ntents[j].rotation.y = Math.sin(bt * 5 + j * 1.4) * .55;
+  }
+}
+
+// Floating winged Cherub / Angel collectible (Act II.3 Cloud Walk)
+function mkCherub() {
+  const g = new THREE.Group();
+  const robe = new THREE.Mesh(new THREE.ConeGeometry(.22, .52, 7), mBone); robe.position.y = -.05;
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.14, 7, 6), mBone); hd.position.y = .28;
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(.14, .022, 5, 12), mSig); halo.rotation.x = Math.PI / 2; halo.position.y = .46;
+  const wL = new THREE.Mesh(new THREE.BoxGeometry(.36, .16, .04), mSig); wL.position.set(-.24, .14, -.06); wL.rotation.z = .35;
+  const wR = new THREE.Mesh(new THREE.BoxGeometry(.36, .16, .04), mSig); wR.position.set(.24, .14, -.06); wR.rotation.z = -.35;
+  g.add(robe, hd, halo, wL, wR);
+  g.userData.wings = [wL, wR];
+  return g;
+}
+
+// Obstacles & Sigils
+const obs = [], sigs = [];
+
+function placeOnSeg(obj, seg, s, lat) {
+  const sm = seg.sample(s);
+  obj.position.copy(sm.pos).addScaledVector(sm.right, lat);
+  obj.rotation.y = sm.yaw;
+}
+
+function addObs(g, seg, s, lat, o) {
+  o.seg = seg; o.s = s; o.x = lat; o.m = g;
+  placeOnSeg(g, seg, s, lat);
+  scene.add(g); obs.push(o);
+}
+
+function eyes(g, n, hx, y0, y1) {
+  for (let i = 0; i < n; i++) {
+    const e = new THREE.Mesh(gEye, mEye);
+    e.position.set((rnd() - .5) * hx, y0 + rnd() * (y1 - y0), .5);
+    e.scale.setScalar(1.2 + rnd() * 1.2);
+    g.add(e);
+  }
+}
+
+function mkRoot(seg, s, x) {
+  const g = new THREE.Group(), b = new THREE.Mesh(gRoot, mBark); b.position.y = .25; g.add(b);
+  const w = weird(), n = 3 + Math.floor(w * 5);
+  for (let i = 0; i < n; i++) {
+    const c = new THREE.Mesh(gSpike, mBone);
+    c.position.set(-.8 + 1.6 * i / (n - 1), .65, 0); c.rotation.z = (rnd() - .5) * .5; c.scale.y = 1 + w * rnd() * .4; g.add(c);
+  }
+  eyes(g, Math.floor(w * 3), 1.6, .2, .8);
+  addObs(g, seg, s, x, { hw: .95, hd: .55, yb: 0, yt: 1 + .25 * w });
+}
+
+function mkStone(seg, s, x) {
+  const biome = curCfg().biome;
+  const g = new THREE.Group(), m = (biome === 'woods' || biome === 'courtyard') ? pickAsset(['rock_boulder', 'rock_concrete'], 1.0) : null;
+  if (m) { g.add(m); }
+  else {
+    const b = new THREE.Mesh(gStone, mStone); b.position.y = 1.7; b.rotation.z = (rnd() - .5) * .08;
+    const gl = new THREE.Mesh(gGlyph, mSig); gl.position.set(0, 1.9, .52); g.add(b, gl);
+  }
+  eyes(g, Math.floor(weird() * 5), 1.2, .6, 2.4);
+  addObs(g, seg, s, x, { hw: .8, hd: .55, yb: 0, yt: 2.8 });
+}
+
+function mkArch(seg, s) {
+  const halfW = ((LANE_WALK_WIDTH[(seg && seg.lanes) || 3] || 8) * .5) - .1;
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, halfW * 2 + .4, 6), mBark);
+  b.rotation.z = Math.PI / 2; b.position.y = 1.75; g.add(b);
+  for (const sx of [-halfW, halfW]) { const p = new THREE.Mesh(gObsPost, mBark); p.position.set(sx, 1.4, 0); g.add(p); }
+  const w = weird(), biome = (seg && seg.edgeBiome) || curCfg().biome;
+  for (let i = 0; i < (biome !== 'woods' ? 5 : Math.floor(w * 8)); i++) {
+    const e = new THREE.Mesh(gEye, mEye); e.position.set((rnd() - .5) * halfW * 1.5, 1.3, .2); e.scale.setScalar(1.5); g.add(e);
+  }
+  if (biome === 'woods') {
+    const cnt = Math.max(3, Math.floor(halfW * 2.2));
+    for (let i = 0; i < cnt; i++) {
+      const x = -halfW + .3 + (i / Math.max(1, cnt - 1)) * (halfW * 2 - .6);
+      const tw = new THREE.Mesh(gTwig, mBark); tw.position.set(x, 1.5, 0); tw.rotation.z = (rnd() - .5) * .4; g.add(tw);
+      if (rnd() < .5) { const m = new THREE.Mesh(gSph, mFoliage); m.position.set(x, 1.95, 0); m.scale.set(.5, .3, .5); g.add(m); }
+    }
+  }
+  addObs(g, seg, s, 0, { hw: halfW + .3, hd: .45, yb: 1.35, yt: 2.2 });
+}
+
+function mkFallenLog(seg, s, x) {
+  const g = new THREE.Group(), w = weird();
+  // Solid fallen tree trunk lying across the lane (jumpable physical obstacle)
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.36, .44, 2.05, 8), mBark);
+  trunk.rotation.z = Math.PI / 2;
+  trunk.position.y = .40;
+  g.add(trunk);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(.26, .30, 2.08, 8), mBone);
+  core.rotation.z = Math.PI / 2;
+  core.position.y = .40;
+  g.add(core);
+  for (const [bx, rz, ry] of [[-.55, .65, .3], [.15, -.55, -.4], [.68, .75, .5]]) {
+    const stub = new THREE.Mesh(gTwig, mBark);
+    stub.position.set(bx, .72, 0);
+    stub.rotation.set(.2, ry, rz);
+    g.add(stub);
+  }
+  for (let i = 0; i < 3; i++) {
+    const moss = new THREE.Mesh(gSph, mFoliage);
+    moss.position.set((i - 1) * .55, .74, (rnd() - .5) * .2);
+    moss.scale.set(.32, .10, .24);
+    g.add(moss);
+  }
+  eyes(g, Math.floor(w * 3), 1.4, .25, .75);
+  addObs(g, seg, s, x, { hw: .95, hd: .48, yb: 0, yt: .88 });
+}
+
+function mkSpider(seg, s, x) {
+  const g = new THREE.Group(), sp = new THREE.Group(), w = weird(), ph = rnd() * 6, sc = 1 + w * .8, per = 4 + Math.floor(w * 3);
+  const bd = new THREE.Mesh(gSph, mSpider); bd.scale.set(.5, .4, .55);
+  const ab = new THREE.Mesh(gSph, mSpider); ab.scale.set(.6, .55, .75); ab.position.set(0, .05, -.75); sp.add(bd, ab);
+  for (const sd of [0, Math.PI]) for (let j = 0; j < per; j++) {
+    const p = new THREE.Group(); p.rotation.y = sd + (j - (per - 1) / 2) * (1.9 / per); p.add(new THREE.Mesh(gLegS, mSpider)); sp.add(p);
+  }
+  for (let i = 0; i < 4 + Math.floor(w * 5); i++) {
+    const e = new THREE.Mesh(gEye, mEye); e.position.set((rnd() - .5) * .5, .05 + rnd() * .25, .4); e.scale.setScalar(.7 + rnd() * .5); sp.add(e);
+  }
+  sp.scale.setScalar(sc); const th = new THREE.Mesh(gThread, mBone); g.add(sp, th);
+  addObs(g, seg, s, x, {
+    hw: .6 * sc, hd: .55, yb: 1, yt: 2,
+    upd(o) {
+      const y = 1.9 + Math.sin(performance.now() / 1000 * 3 + ph) * .6;
+      sp.position.y = y; th.position.y = y; th.scale.y = 9 - y; o.yb = y - .4 * sc; o.yt = y + .35 * sc;
+    }
+  });
+}
+
+function mkSnake(seg, s, tx) {
+  const g = new THREE.Group(), w = weird(), sd = rnd() < .5 ? -1 : 1, md = -sd, N = 9 + Math.floor(w * 7), sg = [], hx = md * (N - 1) / 2 * .3;
+  for (let i = 0; i < N; i++) {
+    const sp = new THREE.Mesh(gSph, mSnake); sp.scale.setScalar(i ? .22 - .1 * i / N : .3);
+    sp.position.set(md * ((N - 1) / 2 - i) * .3, .22, 0); sp.userData.i = i; g.add(sp); sg.push(sp);
+  }
+  for (const e of [-.12, .12]) { const m = new THREE.Mesh(gEye, mEye); m.position.set(hx + md * .15, .38, e); g.add(m); }
+  if (w > .4) {
+    const h = new THREE.Mesh(gSph, mSnake); h.scale.setScalar(.3); h.position.set(-hx, .22, 0); g.add(h);
+    const m = new THREE.Mesh(gEye, mEye); m.position.set(-hx - md * .15, .38, 0); g.add(m);
+  }
+  addObs(g, seg, s, sd * 5, {
+    hw: N * .15 + .1, hd: .45, yb: 0, yt: .55,
+    upd(o, dt, ds) {
+      if (!o.go && ds < 45) { o.go = 1; o.vx = (tx - o.x) / Math.max(.6, ds / Math.max(speed, 6)); }
+      if (o.go && Math.sign(tx - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
+      placeOnSeg(o.m, o.seg, o.s, o.x);
+      const tt = performance.now() / 1000;
+      for (const sp of sg) sp.position.z = Math.sin(tt * 9 - sp.userData.i * .8) * .18;
+    }
+  });
+}
+
+// Madhouse & Courtyard Staff (uses monster_nurse, surgeon, and mad doctor GLBs)
+function mkStaff(seg, s, tx, kind = 'doc') {
+  const isDoc = kind === 'doc' || kind === 'tentdoc', isTent = kind === 'tentdoc', isNurse = kind === 'nurse';
+  const g = new THREE.Group();
+  const docModel = isDoc
+    ? pickAsset(['mad_doctor_v2', 'mad_doctor_v2', 'mad_doctor', 'mad_doctor_2', 'mad_doctor_heavy'])
+    : isNurse
+      ? cloneAsset('monster_nurse', 1.0)
+      : cloneAsset('surgeon', 1.0, 'Walk');
+  let hd = null, armR = null, legL = null, legR = null;
+  if (docModel) {
+    g.add(docModel);
+  } else {
+    const mat = isNurse ? mNurse : isDoc ? mCoat : mScrub;
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(isNurse ? .55 : .65, .95, isNurse ? .3 : .36), mat);
+    torso.position.y = 1.15; g.add(torso);
+    if (isDoc || isNurse) {
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(.48, .68, .38), mBlood); apron.position.y = 1.02; g.add(apron);
+    }
+    hd = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBone); hd.position.y = 1.82; g.add(hd);
+    for (const ex of [-.08, .08]) {
+      const e = new THREE.Mesh(gEye, mEye); e.position.set(ex, 1.84, .19); e.scale.setScalar(.75); g.add(e);
+    }
+    if (isDoc) {
+      const ref = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .04, 8), mMetal);
+      ref.rotation.x = Math.PI / 2; ref.position.set(0, 1.94, .2); g.add(ref);
+    }
+    if (isNurse) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(.34, .14, .18), mCoat); cap.position.set(0, 2.04, -.02); g.add(cap);
+    }
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(.15, .68, .15), mat); armL.position.set(-.4, 1.25, .15); armL.rotation.x = -.9;
+    armR = new THREE.Mesh(new THREE.BoxGeometry(.15, .68, .15), mat); armR.position.set(.4, 1.25, .25); armR.rotation.x = -1.2;
+    const tool = new THREE.Mesh(new THREE.BoxGeometry(.05, .08, isDoc ? .68 : .48), mMetal); tool.position.set(0, -.35, .32); armR.add(tool);
+    g.add(armL, armR);
+    legL = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legL.position.set(-.16, .32, 0);
+    legR = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legR.position.set(.16, .32, 0);
+    g.add(legL, legR);
+  }
+  const staffTents = [];
+  if (isTent) {
+    for (let i = 0; i < 4; i++) {
+      const tm = new THREE.Mesh(gTent, mBlack); tm.scale.set(.25, .25, 1.6);
+      tm.position.set((i - 1.5) * .22, 1.25, -.2); g.add(tm); staffTents.push(tm);
+    }
+  }
+  const ph = rnd() * 6.28, lunge = !isDoc || isTent, startX = lunge ? (rnd() < .5 ? -3.4 : 3.4) : tx;
+  addObs(g, seg, s, startX, {
+    hw: isTent ? .7 : .55, hd: .55, yb: 0, yt: 2.15,
+    upd(o, dt, ds) {
+      const tt = performance.now() / 1000;
+      if (lunge && !o.go && ds < 38) { o.go = 1; o.vx = (tx - o.x) / Math.max(.5, ds / Math.max(speed, 6)); }
+      if (o.go && Math.sign(tx - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
+      placeOnSeg(o.m, o.seg, o.s, o.x);
+      if (docModel) {
+        docModel.rotation.z = Math.sin(tt * 12 + ph) * .08;
+        docModel.position.y = Math.abs(Math.sin(tt * 8 + ph)) * .08;
+      } else {
+        hd.rotation.z = Math.sin(tt * (isNurse ? 22 : 14) + ph) * (isNurse ? .48 : .25);
+        armR.rotation.x = -1.2 + Math.sin(tt * 11 + ph) * .55;
+        legL.rotation.x = Math.sin(tt * 10 + ph) * .55; legR.rotation.x = -Math.sin(tt * 10 + ph) * .55;
+      }
+      for (let i = 0; i < staffTents.length; i++) {
+        staffTents[i].rotation.y = Math.sin(tt * 4 + i * 1.4) * .55;
+        staffTents[i].rotation.x = Math.cos(tt * 3.5 + i) * .35;
+      }
+    }
+  });
+}
+
+// Chapter 1 Obstacles: Crates/Dumpsters, Alley Barriers, Hanging Pipes, Lunging Bullies
+function mkCrate(seg, s, x) {
+  const g = new THREE.Group();
+  const m = cloneAsset('urban_trashcan', 1.0);
+  if (m) {
+    g.add(m);
+  } else {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.35, 1.0), mScrub); box.position.y = .675;
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.58, .12, 1.06), mBlack); lid.position.y = 1.38;
+    g.add(box, lid);
+  }
+  addObs(g, seg, s, x, { hw: .8, hd: .52, yb: 0, yt: 1.45 });
+}
+
+function mkFenceBar(seg, s, x) {
+  const g = new THREE.Group();
+  const m = pickAsset(['urban_barrier', 'urban_jersey'], 1.0);
+  if (m) {
+    g.add(m);
+  } else {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.9, .75, .25), mBark); bar.position.y = .45;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.92, .16, .27), mAmber); stripe.position.y = .65;
+    g.add(bar, stripe);
+  }
+  addObs(g, seg, s, x, { hw: .95, hd: .45, yb: 0, yt: .92 });
+}
+
+function mkClothesline(seg, s) {
+  const halfW = ((LANE_WALK_WIDTH[(seg && seg.lanes) || 3] || 8) * .5) - .1;
+  const g = new THREE.Group();
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, halfW * 2 + .4, 6), mMetal);
+  pipe.rotation.z = Math.PI / 2; pipe.position.y = 1.65; g.add(pipe);
+  for (const sx of [-halfW, halfW]) {
+    const p = new THREE.Mesh(gObsPost, mMetal); p.position.set(sx, 1.4, 0); g.add(p);
+  }
+  addObs(g, seg, s, 0, { hw: halfW + .3, hd: .4, yb: 1.35, yt: 2.15 });
+}
+
+function fireWeapon() {
+  if (state !== 'play' || !curCfg().hasWeapon || weaponCooldown > 0) return false;
+  weaponCooldown = .42 + rnd() * .14;
+  weaponRecoil = 1.0;
+  muzzleT = .075;
+  muzzleFlash.visible = true;
+  muzzleFlash.rotation.z = rnd() * 6.28;
+  muzzleL.intensity = 6.5;
+  shake = Math.max(shake, .28);
+  if (typeof playGunshot === 'function') playGunshot();
+
+  // Compute muzzle world position & forward aim along current lane
+  const muzzlePos = new THREE.Vector3();
+  muzzleFlash.getWorldPosition(muzzlePos);
+  const fVec = fwdVec(curYaw), rVec = rightVec(curYaw);
+  let targetBully = null, bestDs = 24;
+  for (let i = 0; i < obs.length; i++) {
+    const o = obs[i];
+    if (o.kind !== 'bully' || o.downed || o.hit) continue;
+    const ds = segDistFromPlayer(o.seg, o.s);
+    if (ds > 1.2 && ds < bestDs && Math.abs(o.x - px) < 1.55) {
+      bestDs = ds;
+      targetBully = o;
+    }
+  }
+
+  // Inexperienced teen: ~38% of shots miss wide due to trembling hands & recoil!
+  const missed = rnd() < .38;
+  let endPos;
+  if (targetBully && !missed) {
+    endPos = targetBully.m.position.clone().add(new THREE.Vector3((rnd() - .5) * .22, 1.15 + (rnd() - .5) * .25, 0));
+  } else {
+    const missSide = (rnd() < .5 ? -1 : 1) * (1.15 + rnd() * 1.6);
+    const missUp = (rnd() - .25) * 1.5;
+    const distAim = targetBully ? bestDs : 22;
+    endPos = muzzlePos.clone()
+      .addScaledVector(fVec, distAim)
+      .addScaledVector(rVec, missSide)
+      .add(new THREE.Vector3(0, missUp, 0));
+  }
+
+  // Brief bright tracer streak from rifle barrel
+  const tGeo = new THREE.BufferGeometry().setFromPoints([muzzlePos, endPos]);
+  const tLine = new THREE.Line(tGeo, new THREE.LineBasicMaterial({
+    color: (targetBully && !missed) ? 0xffe49c : 0xffb870,
+    transparent: true,
+    opacity: .9
+  }));
+  scene.add(tLine);
+  bulletTracers.push({ line: tLine, life: .09 });
+
+  if (targetBully && !missed) {
+    targetBully.hit = true;
+    targetBully.downed = true;
+    targetBully.downT = 0;
+    dread = Math.max(.08, dread - .06);
+  }
+  return true;
+}
+
+function updateWeapon(dt) {
+  weaponCooldown = Math.max(0, weaponCooldown - dt);
+  weaponRecoil = Math.max(0, weaponRecoil - dt * 6.5);
+  if (muzzleT > 0) {
+    muzzleT = Math.max(0, muzzleT - dt);
+    muzzleL.intensity = (muzzleT / .075) * 6.5;
+    if (muzzleT <= 0) { muzzleFlash.visible = false; muzzleL.intensity = 0; }
+  }
+  // Fallback weapon transform when in first-person or before rig loads
+  if (weaponGroup.visible && (FP || !activePlayerModel)) {
+    weaponGroup.position.set(.34, 1.24 + weaponRecoil * .04, -.38 + weaponRecoil * .14);
+    weaponGroup.rotation.set(weaponRecoil * .22, 0, 0);
+  }
+  // Fade & clean up bullet tracers
+  for (let i = bulletTracers.length - 1; i >= 0; i--) {
+    const bt = bulletTracers[i];
+    bt.life -= dt;
+    if (bt.life <= 0) {
+      scene.remove(bt.line);
+      bt.line.geometry.dispose();
+      bulletTracers.splice(i, 1);
+    } else {
+      bt.line.material.opacity = bt.life / .09;
+    }
+  }
+  // Reactive auto-shot when running straight toward a bully in Chapter 2 (may miss, forcing a dodge or follow-up!)
+  if (state === 'play' && curCfg().hasWeapon && weaponCooldown <= 0) {
+    for (let i = 0; i < obs.length; i++) {
+      const o = obs[i];
+      if (o.kind !== 'bully' || o.downed || o.hit) continue;
+      const ds = segDistFromPlayer(o.seg, o.s);
+      if (ds > 5.0 && ds < 17.5 && Math.abs(o.x - px) < 1.25) {
+        fireWeapon();
+        break;
+      }
+    }
+  }
+}
+
+function mkBully(seg, s, tx) {
+  const g = new THREE.Group();
+  const teenModel = cloneAsset('delinquent_teen', 1.0);
+  let legL = null, legR = null;
+  if (teenModel) {
+    g.add(teenModel);
+  } else {
+    const tr = new THREE.Mesh(new THREE.BoxGeometry(.65, .95, .36), mBully); tr.position.y = 1.15;
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(.21, 8, 6), mBlack); hd.position.y = 1.82;
+    const bat = new THREE.Mesh(new THREE.CylinderGeometry(.035, .055, .9, 5), mBark);
+    bat.position.set(.42, 1.15, .2); bat.rotation.x = .9;
+    for (const ex of [-.07, .07]) {
+      const e = new THREE.Mesh(gEye, mEye); e.position.set(ex, 1.84, .18); e.scale.setScalar(.65); g.add(e);
+    }
+    legL = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legL.position.set(-.16, .32, 0);
+    legR = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legR.position.set(.16, .32, 0);
+    g.add(tr, hd, bat, legL, legR);
+  }
+  const ph = rnd() * 6.28, startX = rnd() < .5 ? -3.8 : 3.8;
+  addObs(g, seg, s, startX, {
+    kind: 'bully', hw: .6, hd: .55, yb: 0, yt: 2.05,
+    upd(o, dt, ds) {
+      if (o.downed) {
+        o.downT = (o.downT || 0) + dt;
+        placeOnSeg(o.m, o.seg, o.s, o.x);
+        o.m.rotation.x = -Math.min(Math.PI / 2, o.downT * 8.5);
+        o.m.position.y = .15;
+        return;
+      }
+      const tt = performance.now() / 1000;
+      const aggr = !!curCfg().hasWeapon;
+      if (!o.go && ds < (aggr ? 32 : 28)) {
+        o.go = 1;
+        const aimX = aggr ? px : tx;
+        o.vx = (aimX - o.x) / Math.max(.22, (ds - 2) / Math.max(speed, 8));
+        o.vy = 6.2;
+        o.y = 0;
+      }
+      if (o.go) {
+        if (aggr && ds > 7.2) {
+          // Aggressive bullies in Chapter 2 charge forward and track the player's lane until 7.2 m away!
+          const diff = px - o.x;
+          if (Math.abs(diff) > .18) o.x += Math.sign(diff) * Math.min(Math.abs(diff), 4.6 * dt);
+          o.s = Math.max(1.5, o.s - dt * 3.8);
+        } else if (aggr && ds > -1.0) {
+          o.s = Math.max(1.0, o.s - dt * 4.5);
+        } else if (Math.sign(tx - o.x) === Math.sign(o.vx)) {
+          o.x += o.vx * dt;
+        }
+        o.vy -= 19 * dt;
+        o.y = Math.max(0, o.y + o.vy * dt);
+        if (o.y <= 0) o.vy = 0;
+      }
+      placeOnSeg(o.m, o.seg, o.s, o.x);
+      o.m.position.y += o.y || 0;
+      if (teenModel) {
+        teenModel.rotation.z = Math.sin(tt * 14 + ph) * .12;
+      } else {
+        legL.rotation.x = Math.sin(tt * 14 + ph) * .65;
+        legR.rotation.x = -Math.sin(tt * 14 + ph) * .65;
+      }
+    }
+  });
+}
+
+// Fast, unpredictable reflex-dodge scenario monster (monstro_lowpoly.glb)
+function mkMonster(seg, s, tx) {
+  const g = new THREE.Group();
+  const monModel = cloneAsset('monster_stalker', 1.0);
+  if (monModel) {
+    g.add(monModel);
+  } else {
+    const bd = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.5, .7), mBlack); bd.position.y = 1.05;
+    g.add(bd);
+    eyes(g, 3, .6, 1.3, 1.7);
+  }
+  const ph = rnd() * 6.28, startX = rnd() < .5 ? -4.0 : 4.0;
+  addObs(g, seg, s, startX, {
+    hw: .68, hd: .58, yb: 0, yt: 2.2,
+    upd(o, dt, ds) {
+      const tt = performance.now() / 1000;
+      if (!o.go && ds < 27) {
+        o.go = 1;
+        // Targets player's current lane unpredictably for reflex dodge
+        const curLX = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
+        o.tx = rnd() < .7 ? curLX : tx;
+        o.vx = (o.tx - o.x) / Math.max(.20, (ds - 3) / Math.max(speed, 10));
+        o.vy = 6.8;
+        o.y = 0;
+      }
+      if (o.go) {
+        // Sudden unpredictable feint/correction mid-attack
+        if (!o.feint && ds < 12 && rnd() < .35) {
+          o.feint = 1;
+          o.tx = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
+          o.vx = (o.tx - o.x) * 4.2;
+        }
+        if (Math.sign(o.tx - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
+        o.vy -= 22 * dt;
+        o.y = Math.max(0, o.y + o.vy * dt);
+        if (o.y <= 0) o.vy = 0;
+      }
+      placeOnSeg(o.m, o.seg, o.s, o.x);
+      o.m.position.y += o.y || 0;
+      if (monModel) {
+        monModel.rotation.z = Math.sin(tt * 20 + ph) * .18;
+      }
+    }
+  });
+}
+
+function mkCar(seg, s, x) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.85, .85, 3.2), mStone); body.position.y = .62;
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.55, .62, 1.65), mBlack); cab.position.set(0, 1.32, -.15);
+  g.add(body, cab);
+  addObs(g, seg, s, x, { hw: .95, hd: 1.5, yb: 0, yt: 1.65 });
+}
+
+function mkCloud(seg, s, x) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const c = new THREE.Mesh(gSph, mBone);
+    c.position.set((i - 1) * .45, .42, 0);
+    c.scale.set(.62, .45, .55);
+    g.add(c);
+  }
+  addObs(g, seg, s, x, { hw: .95, hd: .55, yb: 0, yt: .88 });
+}
+
+function mkDreamArch(seg, s) {
+  const g = new THREE.Group();
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(8.0, .45, .45), mSig); bar.position.y = 1.65;
+  g.add(bar);
+  for (const sx of [-3.9, 3.9]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(.4, 2.8, .4), mBone); p.position.set(sx, 1.4, 0); g.add(p);
+  }
+  addObs(g, seg, s, 0, { hw: 4.2, hd: .45, yb: 1.35, yt: 2.15 });
+}
+
+// Aerial Cloud-Flight Obstacles (Act II.3 NiGHTS-style free flight)
+function mkCelestialGate(seg, s, x, y) {
+  const g = new THREE.Group();
+  for (const sx of [-1.8, 1.8]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(.48, 2.7, .48), mBone); pil.position.set(sx, y, 0);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.3, 7, 5), mSig); cap.position.set(sx, y + 1.45, 0);
+    g.add(pil, cap);
+  }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(4.2, .45, .52), mSig); top.position.set(0, y + 1.25, 0);
+  const bot = new THREE.Mesh(new THREE.BoxGeometry(4.2, .35, .52), mStone); bot.position.set(0, y - 1.25, 0);
+  for (let bx = -1.2; bx <= 1.2; bx += .6) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 2.3, 5), mSig); bar.position.set(bx, y, 0); g.add(bar);
+  }
+  g.add(top, bot);
+  addObs(g, seg, s, x, { hw: 2.0, hd: .55, yb: y - 1.35, yt: y + 1.35 });
+}
+
+function mkSkyWall(seg, s, x, y) {
+  const g = new THREE.Group();
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, .65), mStone); wall.position.y = y;
+  const trimT = new THREE.Mesh(new THREE.BoxGeometry(4.4, .22, .78), mBone); trimT.position.y = y + 1.3;
+  const trimB = new THREE.Mesh(new THREE.BoxGeometry(4.4, .22, .78), mBone); trimB.position.y = y - 1.3;
+  g.add(wall, trimT, trimB);
+  addObs(g, seg, s, x, { hw: 2.1, hd: .55, yb: y - 1.35, yt: y + 1.35 });
+}
+
+function mkImp(seg, s, tx, ty) {
+  const g = new THREE.Group();
+  const bd = new THREE.Mesh(new THREE.SphereGeometry(.34, 8, 6), mBlood); bd.scale.set(.9, 1.15, .8);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.24, 7, 5), mBlood); hd.position.y = .46;
+  for (const sx of [-.12, .12]) {
+    const hn = new THREE.Mesh(new THREE.ConeGeometry(.05, .24, 4), mBlack);
+    hn.position.set(sx, .68, 0); hn.rotation.z = -sx * 2.2; g.add(hn);
+    const e = new THREE.Mesh(gEye, mEye); e.position.set(sx * .7, .48, .2); e.scale.setScalar(.55); g.add(e);
+  }
+  const wL = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wL.position.set(-.42, .22, -.08);
+  const wR = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wR.position.set(.42, .22, -.08);
+  g.add(bd, hd, wL, wR);
+  const ph = rnd() * 6.28, ampX = 1.4 + rnd() * 1.4, ampY = .8 + rnd() * .9;
+  addObs(g, seg, s, tx, {
+    hw: .65, hd: .55, yb: ty - .6, yt: ty + .65,
+    upd(o) {
+      const tt = performance.now() / 1000;
+      o.x = Math.max(-4.8, Math.min(4.8, tx + Math.sin(tt * 2.6 + ph) * ampX));
+      const cy = Math.max(1.2, Math.min(7.0, ty + Math.cos(tt * 3.1 + ph) * ampY));
+      placeOnSeg(o.m, o.seg, o.s, o.x);
+      o.m.position.y += cy;
+      o.yb = cy - .6; o.yt = cy + .65;
+      const fl = Math.sin(tt * 16 + ph) * .55;
+      wL.rotation.z = .25 + fl; wR.rotation.z = -.25 - fl;
+    }
+  });
+}
+
+// Active patrolling/intercepting Police Officer obstacle (Free-Roam Police Escape)
+const _mCopUni = new THREE.MeshStandardMaterial({ color: 0x1a2844, roughness: .85, flatShading: true });
+const _mCopBadge = new THREE.MeshBasicMaterial({ color: 0xf0c850 });
+function mkPatrolCop(seg, s, x) {
+  const g = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.BoxGeometry(.72, 1.02, .4), _mCopUni); tr.position.y = 1.22;
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBone); hd.position.y = 1.9;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.25, .23, .14, 8), _mCopUni); cap.position.y = 2.08;
+  const badge = new THREE.Mesh(new THREE.BoxGeometry(.11, .11, .04), _mCopBadge); badge.position.set(.16, 1.44, .22);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(.2, .68, .22), mBlack); legL.geometry.translate(0, -.34, 0); legL.position.set(-.17, .7, 0);
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(.2, .68, .22), mBlack); legR.geometry.translate(0, -.34, 0); legR.position.set(.17, .7, 0);
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(.15, .62, .16), _mCopUni); armL.geometry.translate(0, -.28, 0); armL.position.set(-.45, 1.56, 0);
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(.15, .62, .16), _mCopUni); armR.geometry.translate(0, -.28, 0); armR.position.set(.45, 1.56, 0);
+  const flashBeam = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.8, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: .28, side: THREE.DoubleSide }));
+  flashBeam.rotation.x = -Math.PI / 2;
+  flashBeam.position.set(.45, 1.25, 1.1);
+  g.add(tr, hd, cap, badge, legL, legR, armL, armR, flashBeam);
+  const dirInit = x >= 0 ? -1 : 1;
+  const ph = rnd() * 6.28;
+  const spd = 2.25 + rnd() * 1.1;
+  addObs(g, seg, s, x, {
+    kind: 'patrol_cop', hw: .55, hd: .55, yb: 0, yt: 2.15, dir: dirInit, ph, spd, locked: false, targetX: x,
+    upd(o, dt, ds) {
+      let moveX = 0;
+      let lunging = false;
+      if (ds > 5.8 && ds < 24) {
+        // Actively closes in on the player's lane and steps forward to cut them off
+        if (!o.locked) o.targetX = Math.max(-3.3, Math.min(3.3, px));
+        const diff = o.targetX - o.x;
+        if (Math.abs(diff) > .2) moveX = Math.sign(diff) * (o.spd * 1.18);
+        o.s = Math.max(1.5, o.s - dt * 3.4);
+      } else if (ds <= 5.8 && ds > -1.2) {
+        // Committed aggressive lunge toward locked spot as player passes — still dodgeable with a late cut or sprint!
+        o.locked = true;
+        lunging = true;
+        const diff = o.targetX - o.x;
+        if (Math.abs(diff) > .15) moveX = Math.sign(diff) * (o.spd * 1.48);
+        o.s = Math.max(1.0, o.s - dt * 4.2);
+      } else {
+        // Patrol back and forth across the street
+        moveX = o.dir * o.spd;
+        if (o.x > 3.1) o.dir = -1;
+        else if (o.x < -3.1) o.dir = 1;
+      }
+      o.x = Math.max(-3.5, Math.min(3.5, o.x + moveX * dt));
+      placeOnSeg(o.m, o.seg, o.s, o.x);
+      if (Math.abs(moveX) > .1) o.m.rotation.y += (moveX > 0 ? -.52 : .52);
+      const runPh = t * (lunging ? 15 : Math.abs(moveX) > .2 ? 11 : 4) + o.ph;
+      const amp = lunging ? .78 : Math.abs(moveX) > .2 ? .65 : .18;
+      legL.rotation.x = Math.sin(runPh) * amp;
+      legR.rotation.x = -Math.sin(runPh) * amp;
+      // Reach arms forward when lunging to grab the passing player
+      armL.rotation.x = lunging ? -1.35 : -Math.sin(runPh) * amp * .75;
+      armR.rotation.x = lunging ? -1.35 : Math.sin(runPh) * amp * .75;
+      o.m.position.y += Math.abs(Math.sin(runPh)) * (amp * .1);
+    }
+  });
+}
+
+// Urban crouch shortcut: chain-link / street fence with a torn hole at the bottom (side sidewalk shortcut)
+function mkFenceShortcut(seg, s, side) {
+  const lat = side * 3.15;
+  const g = new THREE.Group();
+  // Side posts framing the fence gap
+  for (const px0 of [-1.25, 1.25]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, 2.55, 6), mMetal);
+    post.position.set(px0, 1.28, 0);
+    g.add(post);
+  }
+  // Upper chain-link fence panel above the torn crouch hole (gap from y=0 to y=1.12)
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.55, .12, .12), mMetal);
+  topBar.position.set(0, 2.48, 0);
+  const midBar = new THREE.Mesh(new THREE.BoxGeometry(2.55, .1, .1), mMetal);
+  midBar.position.set(0, 1.15, 0);
+  const meshPanel = new THREE.Mesh(
+    new THREE.BoxGeometry(2.45, 1.28, .06),
+    new THREE.MeshStandardMaterial({ color: 0x626c72, roughness: .6, metalness: .45, wireframe: true })
+  );
+  meshPanel.position.set(0, 1.82, 0);
+  // Torn/bent wire edges hinting at the crawl-through hole
+  for (let i = -3; i <= 3; i++) {
+    const sn = new THREE.Mesh(new THREE.ConeGeometry(.04, .22, 4), mMetal);
+    sn.position.set(i * .32, 1.06, 0);
+    sn.rotation.x = Math.PI;
+    sn.rotation.z = (i % 2 === 0 ? .28 : -.28);
+    g.add(sn);
+  }
+  // Subtle amber marker on the ground showing the shortcut path under the fence
+  const mark = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.4), new THREE.MeshBasicMaterial({ color: 0xe8a850, transparent: true, opacity: .18, side: THREE.DoubleSide }));
+  mark.rotation.x = -Math.PI / 2;
+  mark.position.set(0, .06, 0);
+  g.add(topBar, midBar, meshPanel, mark);
+  // Standing player (top=1.9) hits the upper fence; crouching player (top=0.82) crawls cleanly underneath!
+  addObs(g, seg, s, lat, { hw: 1.25, hd: .35, yb: 1.02, yt: 2.6 });
+  // Place a parked car or barrier partially blocking the main street so the crouch hole feels like a real shortcut
+  mkCar(seg, s, -side * .7);
+}
+
+// Forest crouch shortcut: elevated gnarled root arch on a secondary side path
+function mkRootTunnelShortcut(seg, s, side) {
+  const lat = side * 4.2;
+  const g = new THREE.Group();
+  // Two thick root trunks anchoring into the forest floor
+  for (const rx of [-1.45, 1.45]) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.26, .42, 2.1, 6), mBark);
+    trunk.position.set(rx, .95, 0);
+    trunk.rotation.z = rx > 0 ? .28 : -.28;
+    g.add(trunk);
+  }
+  // Overarching root / fallen log creating a low natural tunnel (clearance 0..1.05m)
+  const archLog = new THREE.Mesh(new THREE.CylinderGeometry(.32, .36, 3.2, 7), mBark);
+  archLog.rotation.z = Math.PI / 2;
+  archLog.position.set(0, 1.52, 0);
+  // Hanging moss / tangled roots framing the low opening
+  for (let i = -2; i <= 2; i++) {
+    const twig = new THREE.Mesh(new THREE.ConeGeometry(.09, .45, 5), mFoliage);
+    twig.position.set(i * .48, 1.18, .12);
+    twig.rotation.x = Math.PI;
+    g.add(twig);
+  }
+  // Soft dirt shortcut strip underneath the roots
+  const dirt = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 3.4), new THREE.MeshBasicMaterial({ color: 0x7fe3c4, transparent: true, opacity: .14, side: THREE.DoubleSide }));
+  dirt.rotation.x = -Math.PI / 2;
+  dirt.position.set(0, .06, 0);
+  g.add(archLog, dirt);
+  addObs(g, seg, s, lat, { hw: 1.45, hd: .55, yb: 1.02, yt: 2.7 });
+  // Obstruction on main trail so ducking under the side roots is a rewarding shortcut
+  mkStone(seg, s, -side * .8);
+}
+
+function spawnOnSeg(seg) {
+  if (seg.type === 'haven' || seg.type === 'turn' || seg.type === 'fork' || seg.type === 'yfork' || seg.type === 'sideexit' || seg.type === 'plaza') return;
+  if (seg.special === 'school_gate' || seg.special === 'school_courtyard' || seg.special === 'school_start' || seg.special === 'clearing' || seg.special === 'clearing_entry') return;
+  const s = seg.len * .5, segLanes = (typeof getSegLanes === 'function' ? getSegLanes(seg) : LANES);
+  const ls = segLanes.map((_, idx) => idx).sort(() => rnd() - .5), r = rnd(), rawBiome = curCfg().biome;
+  // Act III.1 starts as a peaceful walk on a city street with zero hazards for first 350 m
+  if (rawBiome === 'act3_calling' && nextSegDist < 350) return;
+  const biome = resolveBiome(rawBiome, nextSegDist);
+  if (biome === 'alley') {
+    if (segLanes.length === 1) {
+      // 1-lane alley funnel: only jumpable/duckable hazards so it is always fair
+      if (r < .55) mkCrate(seg, s, segLanes[0]);
+      else mkClothesline(seg, s);
+    } else if (segLanes.length === 2) {
+      if (r < .35) mkCrate(seg, s, segLanes[ls[0]]);
+      else if (r < .65) mkFenceBar(seg, s, segLanes[ls[0]]);
+      else if (r < .85) mkClothesline(seg, s);
+      else mkBully(seg, s, segLanes[ls[0]]);
+    } else {
+      if (r < .24) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkCrate(seg, s, segLanes[ls[i]]); }
+      else if (r < .48) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkFenceBar(seg, s, segLanes[ls[i]]); }
+      else if (r < .65) mkClothesline(seg, s);
+      else mkBully(seg, s, segLanes[ls[0]]);
+    }
+  } else if (biome === 'street') {
+    if (curCfg().freeRoam) {
+      // Free-Roam urban layout: dodgeable patrol cops, cars, jumpable barriers/crates, and fence-hole crouch shortcuts
+      if (r < .20) {
+        mkPatrolCop(seg, s, LANES[ls[0]]);
+      } else if (r < .46) {
+        mkFenceShortcut(seg, s, rnd() < .5 ? -1 : 1);
+      } else if (r < .66) {
+        mkCar(seg, s, LANES[ls[0]]);
+      } else if (r < .84) {
+        const n = 1 + Math.floor(rnd() * 2);
+        for (let i = 0; i < n; i++) mkFenceBar(seg, s, LANES[ls[i]]);
+      } else mkCrate(seg, s, LANES[ls[0]]);
+    } else if (rawBiome === 'city_to_woods') {
+      // Standard runner Police Escape: include patrolling officers ahead alongside urban hazards
+      if (r < .22) mkPatrolCop(seg, s, LANES[ls[0]]);
+      else if (r < .44) mkCar(seg, s, LANES[ls[0]]);
+      else if (r < .66) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkFenceBar(seg, s, LANES[ls[i]]); }
+      else if (r < .82) mkClothesline(seg, s);
+      else mkCrate(seg, s, LANES[ls[0]]);
+    } else if (curCfg().hasWeapon && rawBiome === 'street') {
+      // Chapter 2 (To School): more frequent & aggressive bullies so missed shots force quick reactions
+      if (r < .42) {
+        mkBully(seg, s, LANES[ls[0]]);
+        if (rnd() < .35) mkBully(seg, Math.min(seg.len - 3, s + 6.5), LANES[ls[1]]);
+      }
+      else if (r < .60) mkCar(seg, s, LANES[ls[0]]);
+      else if (r < .76) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkFenceBar(seg, s, LANES[ls[i]]); }
+      else if (r < .89) mkClothesline(seg, s);
+      else mkCrate(seg, s, LANES[ls[0]]);
+    } else {
+      if (r < .24) mkCar(seg, s, LANES[ls[0]]);
+      else if (r < .48) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkFenceBar(seg, s, LANES[ls[i]]); }
+      else if (r < .68) mkClothesline(seg, s);
+      else if (r < .85) mkCrate(seg, s, LANES[ls[0]]);
+      else if (rawBiome !== 'act3_calling') mkBully(seg, s, LANES[ls[0]]);
+      else mkCar(seg, s, LANES[ls[0]]);
+    }
+  } else if (biome === 'swamp' || biome === 'rural') {
+    if (r < .16) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .30) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkFallenLog(seg, s, LANES[ls[i]]); }
+    else if (r < .44) mkStone(seg, s, LANES[ls[0]]);
+    else if (r < .58) mkArch(seg, s);
+    else if (r < .74) mkMonster(seg, s, LANES[ls[0]]);
+    else if (r < .87) mkSpider(seg, s, LANES[ls[0]]);
+    else if (biome === 'rural' && rawBiome === 'act4_finale') mkStaff(seg, s, LANES[ls[0]], 'tentdoc');
+    else mkSnake(seg, s, LANES[ls[0]]);
+  } else if (biome === 'dream_jacob') {
+    if (r < .24) mkStone(seg, s, LANES[ls[0]]);
+    else if (r < .46) mkArch(seg, s);
+    else if (r < .65) mkSpider(seg, s, LANES[ls[0]]);
+    else mkStaff(seg, s, LANES[ls[0]], rnd() < .5 ? 'tentdoc' : 'nurse');
+  } else if (biome === 'dream_shutter') {
+    if (r < .24) mkStone(seg, s, LANES[ls[0]]);
+    else if (r < .44) mkArch(seg, s);
+    else if (r < .72) mkStaff(seg, s, LANES[ls[0]], rnd() < .5 ? 'doc' : 'infirmier');
+    else mkBully(seg, s, LANES[ls[0]]);
+  } else if (biome === 'dream_clouds') {
+    const rx = (rnd() - .5) * 7.6, ry = 1.8 + rnd() * 4.6;
+    if (r < .35) mkSkyWall(seg, s, rx, ry);
+    else if (r < .68) mkCelestialGate(seg, s, rx, ry);
+    else {
+      mkImp(seg, s, rx, ry);
+      if (rnd() < .55) mkImp(seg, Math.min(seg.len - 2, s + 6), -rx * .8, 2.0 + rnd() * 4.2);
+    }
+    // NiGHTS-style sweeping arc of 3 Cherubs to fly through
+    const ax = (rnd() - .5) * 6.5, ay = 2.0 + rnd() * 4.2;
+    for (let i = 0; i < 3; i++) {
+      const ch = mkCherub();
+      const ss = Math.max(2, Math.min(seg.len - 2, s - 6 + i * 6));
+      const lat = Math.max(-4.6, Math.min(4.6, ax + (i - 1) * 1.1));
+      const sy = Math.max(1.3, Math.min(6.8, ay + Math.sin(i * 1.2) * 1.1));
+      const sm = seg.sample(ss);
+      ch.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, sy, 0));
+      scene.add(ch);
+      sigs.push({ m: ch, seg, s: ss, x: lat, y: sy });
+    }
+    return;
+  } else if (biome === 'dream_cracks') {
+    const frac = Math.min(1, dist / GOAL);
+    if (r < .42 - frac * .2) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkCloud(seg, s, LANES[ls[i]]); }
+    else if (r < .68 - frac * .15) mkDreamArch(seg, s);
+    else if (r < .84) mkStone(seg, s, LANES[ls[0]]);
+    else mkStaff(seg, s, LANES[ls[0]], frac > .5 ? 'tentdoc' : 'doc');
+  } else if (biome === 'ward' || biome === 'twisted') {
+    if (r < .25) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
+    else if (r < .48) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .66) mkArch(seg, s);
+    else if (biome === 'twisted' && r < .80) mkSpider(seg, s, LANES[ls[0]]);
+    else {
+      const kind = biome === 'twisted' ? (rnd() < .4 ? 'tentdoc' : rnd() < .7 ? 'nurse' : 'infirmier') : (rnd() < .45 ? 'doc' : 'infirmier');
+      mkStaff(seg, s, LANES[ls[0]], kind);
+    }
+  } else if (biome === 'courtyard') {
+    if (r < .20) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
+    else if (r < .36) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .48) mkArch(seg, s);
+    else if (r < .68) mkMonster(seg, s, LANES[ls[0]]);
+    else {
+      const kind = r < .80 ? 'tentdoc' : r < .90 ? 'nurse' : 'infirmier';
+      mkStaff(seg, s, LANES[ls[0]], kind);
+    }
+  } else {
+    if (curCfg().freeRoam && rawBiome === 'city_to_woods') {
+      // Free-Roam forest layout: patrol cops, root-tunnel side shortcuts (crouch), fallen logs, roots, stones
+      if (r < .18) mkPatrolCop(seg, s, LANES[ls[0]]);
+      else if (r < .44) mkRootTunnelShortcut(seg, s, rnd() < .5 ? -1 : 1);
+      else if (r < .64) mkFallenLog(seg, s, LANES[ls[0]]);
+      else if (r < .82) mkRoot(seg, s, LANES[ls[0]]);
+      else mkStone(seg, s, LANES[ls[0]]);
+    } else if (rawBiome === 'city_to_woods' && r < .18) {
+      mkPatrolCop(seg, s, LANES[ls[0]]);
+    } else {
+      const w = weird();
+      let k = r < .18 ? 'stone' : r < .33 ? 'root' : r < .48 ? 'log' : r < .60 ? 'limb' : r < .74 ? 'spider' : r < .86 ? 'snake' : 'monster';
+      if (k === 'spider' && dist < 120) k = 'log';
+      if ((k === 'snake' || k === 'monster') && dist < 180) k = 'root';
+      const n = 1 + Math.floor(rnd() * (k === 'stone' ? 2 : 3)), cnt = k === 'monster' ? 1 : k === 'snake' ? 1 + (w > .5 ? 1 : 0) : k === 'spider' ? Math.min(n, 2) : n;
+      if (k === 'limb') mkArch(seg, s);
+      else for (let i = 0; i < cnt; i++) ({ stone: mkStone, root: mkRoot, log: mkFallenLog, spider: mkSpider, snake: mkSnake, monster: mkMonster })[k](seg, s, LANES[ls[i]]);
+    }
+  }
+  if (rnd() < .32) {
+    const m = biome === 'dream_clouds' ? mkCherub() : new THREE.Mesh(gRing, mSig);
+    const lat = segLanes[Math.floor(rnd() * segLanes.length)], ss = Math.min(seg.len - 2, s + 6);
+    const sm = seg.sample(ss); m.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, 1.15, 0));
+    scene.add(m); sigs.push({ m, seg, s: ss, x: lat });
+  }
+}

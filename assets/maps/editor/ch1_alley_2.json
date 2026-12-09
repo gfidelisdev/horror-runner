@@ -1,0 +1,4973 @@
+{
+  "id": "ch1_alley_2",
+  "name": "ch1_alley_2",
+  "biome": "alley",
+  "charForm": "boy",
+  "pursuer": "gang",
+  "timeLimit": 115,
+  "nodes": [
+    {
+      "id": 1,
+      "x": 0,
+      "z": -96,
+      "role": "start"
+    },
+    {
+      "id": 2,
+      "x": 0,
+      "z": -192,
+      "role": "normal"
+    },
+    {
+      "id": 3,
+      "x": -192,
+      "z": -192,
+      "role": "normal"
+    },
+    {
+      "id": 4,
+      "x": 192,
+      "z": -192,
+      "role": "normal"
+    },
+    {
+      "id": 5,
+      "x": -192,
+      "z": -384,
+      "role": "normal"
+    },
+    {
+      "id": 6,
+      "x": 0,
+      "z": -384,
+      "role": "normal"
+    },
+    {
+      "id": 7,
+      "x": 192,
+      "z": -384,
+      "role": "normal"
+    },
+    {
+      "id": 8,
+      "x": -192,
+      "z": -576,
+      "role": "normal"
+    },
+    {
+      "id": 9,
+      "x": 0,
+      "z": -576,
+      "role": "normal"
+    },
+    {
+      "id": 10,
+      "x": 192,
+      "z": -576,
+      "role": "normal"
+    },
+    {
+      "id": 11,
+      "x": -192,
+      "z": -768,
+      "role": "normal"
+    },
+    {
+      "id": 12,
+      "x": 0,
+      "z": -768,
+      "role": "normal"
+    },
+    {
+      "id": 13,
+      "x": 192,
+      "z": -768,
+      "role": "normal"
+    },
+    {
+      "id": 14,
+      "x": 0,
+      "z": -864,
+      "role": "haven"
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "bi": false
+    },
+    {
+      "from": 3,
+      "to": 2,
+      "bi": true
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "bi": true
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "bi": true
+    },
+    {
+      "from": 6,
+      "to": 7,
+      "bi": true
+    },
+    {
+      "from": 8,
+      "to": 9,
+      "bi": true
+    },
+    {
+      "from": 9,
+      "to": 10,
+      "bi": true
+    },
+    {
+      "from": 11,
+      "to": 12,
+      "bi": true
+    },
+    {
+      "from": 12,
+      "to": 13,
+      "bi": true
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "bi": true
+    },
+    {
+      "from": 5,
+      "to": 8,
+      "bi": true
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "bi": true
+    },
+    {
+      "from": 2,
+      "to": 6,
+      "bi": true
+    },
+    {
+      "from": 6,
+      "to": 9,
+      "bi": true
+    },
+    {
+      "from": 4,
+      "to": 7,
+      "bi": true
+    },
+    {
+      "from": 7,
+      "to": 10,
+      "bi": true
+    },
+    {
+      "from": 10,
+      "to": 13,
+      "bi": true
+    },
+    {
+      "from": 12,
+      "to": 14,
+      "bi": false
+    }
+  ],
+  "props": [
+    {
+      "id": 1000,
+      "key": "bld_brick_alt",
+      "x": -12.5,
+      "y": 0,
+      "z": -110,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1001,
+      "key": "bld_lbrick",
+      "x": 12.5,
+      "y": 0,
+      "z": -110,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1002,
+      "key": "urban_busstop",
+      "x": 5.6,
+      "y": 0,
+      "z": -110,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1003,
+      "key": "bld_stripes",
+      "x": -12.5,
+      "y": 0,
+      "z": -134,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1004,
+      "key": "bench_log",
+      "x": -5.6,
+      "y": 0,
+      "z": -134,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1005,
+      "key": "bld_concrete_alt",
+      "x": 12.5,
+      "y": 0,
+      "z": -134,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1006,
+      "key": "urban_trashcan",
+      "x": 5.6,
+      "y": 0,
+      "z": -134,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1007,
+      "key": "bld_hangar",
+      "x": -12.5,
+      "y": 0,
+      "z": -158,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1008,
+      "key": "tree_oak_a",
+      "x": -5.6,
+      "y": 0,
+      "z": -158,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1009,
+      "key": "bld_brick_alt",
+      "x": 12.5,
+      "y": 0,
+      "z": -158,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1010,
+      "key": "lamp_real",
+      "x": 5.6,
+      "y": 0,
+      "z": -158,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1013,
+      "key": "bld_concrete",
+      "x": -178,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1014,
+      "key": "bench_log",
+      "x": -178,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1015,
+      "key": "bld_large",
+      "x": -178,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1016,
+      "key": "urban_trashcan",
+      "x": -178,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1017,
+      "key": "bld_brick",
+      "x": -154,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1018,
+      "key": "tree_oak_a",
+      "x": -154,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1019,
+      "key": "bld_lbrick",
+      "x": -154,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1020,
+      "key": "lamp_real",
+      "x": -154,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1021,
+      "key": "bld_stripes",
+      "x": -130,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1022,
+      "key": "urban_busstop",
+      "x": -130,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1023,
+      "key": "bld_concrete_alt",
+      "x": -130,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1024,
+      "key": "bench_log",
+      "x": -130,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1025,
+      "key": "bld_hangar",
+      "x": -106,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1026,
+      "key": "urban_trashcan",
+      "x": -106,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1027,
+      "key": "bld_brick_alt",
+      "x": -106,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1028,
+      "key": "tree_oak_a",
+      "x": -106,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1029,
+      "key": "bld_lshape",
+      "x": -82,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1030,
+      "key": "lamp_real",
+      "x": -82,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1031,
+      "key": "bld_concrete",
+      "x": -82,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1032,
+      "key": "urban_busstop",
+      "x": -82,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1033,
+      "key": "bld_large",
+      "x": -58,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1034,
+      "key": "bench_log",
+      "x": -58,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1035,
+      "key": "bld_brick",
+      "x": -58,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1036,
+      "key": "urban_trashcan",
+      "x": -58,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1037,
+      "key": "bld_lbrick",
+      "x": -34,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1038,
+      "key": "tree_oak_a",
+      "x": -34,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1039,
+      "key": "bld_stripes",
+      "x": -34,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1040,
+      "key": "lamp_real",
+      "x": -34,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1045,
+      "key": "bld_brick_alt",
+      "x": 14,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1046,
+      "key": "urban_trashcan",
+      "x": 14,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1047,
+      "key": "bld_lshape",
+      "x": 14,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1048,
+      "key": "tree_oak_a",
+      "x": 14,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1049,
+      "key": "bld_concrete",
+      "x": 38,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1050,
+      "key": "lamp_real",
+      "x": 38,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1051,
+      "key": "bld_large",
+      "x": 38,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1052,
+      "key": "urban_busstop",
+      "x": 38,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1053,
+      "key": "bld_brick",
+      "x": 62,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1054,
+      "key": "bench_log",
+      "x": 62,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1055,
+      "key": "bld_lbrick",
+      "x": 62,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1056,
+      "key": "urban_trashcan",
+      "x": 62,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1057,
+      "key": "bld_stripes",
+      "x": 86,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1058,
+      "key": "tree_oak_a",
+      "x": 86,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1059,
+      "key": "bld_concrete_alt",
+      "x": 86,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1060,
+      "key": "lamp_real",
+      "x": 86,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1061,
+      "key": "bld_hangar",
+      "x": 110,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1062,
+      "key": "urban_busstop",
+      "x": 110,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1063,
+      "key": "bld_brick_alt",
+      "x": 110,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1064,
+      "key": "bench_log",
+      "x": 110,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1065,
+      "key": "bld_lshape",
+      "x": 134,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1066,
+      "key": "urban_trashcan",
+      "x": 134,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1067,
+      "key": "bld_concrete",
+      "x": 134,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1068,
+      "key": "tree_oak_a",
+      "x": 134,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1069,
+      "key": "bld_large",
+      "x": 158,
+      "y": 0,
+      "z": -204.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1070,
+      "key": "lamp_real",
+      "x": 158,
+      "y": 0,
+      "z": -197.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1071,
+      "key": "bld_brick",
+      "x": 158,
+      "y": 0,
+      "z": -179.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1072,
+      "key": "urban_busstop",
+      "x": 158,
+      "y": 0,
+      "z": -186.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1077,
+      "key": "bld_concrete_alt",
+      "x": -178,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1078,
+      "key": "tree_oak_a",
+      "x": -178,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1079,
+      "key": "bld_hangar",
+      "x": -178,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1080,
+      "key": "lamp_real",
+      "x": -178,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1081,
+      "key": "bld_brick_alt",
+      "x": -154,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1082,
+      "key": "urban_busstop",
+      "x": -154,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1083,
+      "key": "bld_lshape",
+      "x": -154,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1084,
+      "key": "bench_log",
+      "x": -154,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1085,
+      "key": "bld_concrete",
+      "x": -130,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1086,
+      "key": "urban_trashcan",
+      "x": -130,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1087,
+      "key": "bld_large",
+      "x": -130,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1088,
+      "key": "tree_oak_a",
+      "x": -130,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1089,
+      "key": "bld_brick",
+      "x": -106,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1090,
+      "key": "lamp_real",
+      "x": -106,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1091,
+      "key": "bld_lbrick",
+      "x": -106,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1092,
+      "key": "urban_busstop",
+      "x": -106,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1093,
+      "key": "bld_stripes",
+      "x": -82,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1094,
+      "key": "bench_log",
+      "x": -82,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1095,
+      "key": "bld_concrete_alt",
+      "x": -82,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1096,
+      "key": "urban_trashcan",
+      "x": -82,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1097,
+      "key": "bld_hangar",
+      "x": -58,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1098,
+      "key": "tree_oak_a",
+      "x": -58,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1099,
+      "key": "bld_brick_alt",
+      "x": -58,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1100,
+      "key": "lamp_real",
+      "x": -58,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1101,
+      "key": "bld_lshape",
+      "x": -34,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1102,
+      "key": "urban_busstop",
+      "x": -34,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1103,
+      "key": "bld_concrete",
+      "x": -34,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1104,
+      "key": "bench_log",
+      "x": -34,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1109,
+      "key": "bld_lbrick",
+      "x": 14,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1110,
+      "key": "lamp_real",
+      "x": 14,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1111,
+      "key": "bld_stripes",
+      "x": 14,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1112,
+      "key": "urban_busstop",
+      "x": 14,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1113,
+      "key": "bld_concrete_alt",
+      "x": 38,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1114,
+      "key": "bench_log",
+      "x": 38,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1115,
+      "key": "bld_hangar",
+      "x": 38,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1116,
+      "key": "urban_trashcan",
+      "x": 38,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1117,
+      "key": "bld_brick_alt",
+      "x": 62,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1118,
+      "key": "tree_oak_a",
+      "x": 62,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1119,
+      "key": "bld_lshape",
+      "x": 62,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1120,
+      "key": "lamp_real",
+      "x": 62,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1121,
+      "key": "bld_concrete",
+      "x": 86,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1122,
+      "key": "urban_busstop",
+      "x": 86,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1123,
+      "key": "bld_large",
+      "x": 86,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1124,
+      "key": "bench_log",
+      "x": 86,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1125,
+      "key": "bld_brick",
+      "x": 110,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1126,
+      "key": "urban_trashcan",
+      "x": 110,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1127,
+      "key": "bld_lbrick",
+      "x": 110,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1128,
+      "key": "tree_oak_a",
+      "x": 110,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1129,
+      "key": "bld_stripes",
+      "x": 134,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1130,
+      "key": "lamp_real",
+      "x": 134,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1131,
+      "key": "bld_concrete_alt",
+      "x": 134,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1132,
+      "key": "urban_busstop",
+      "x": 134,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1133,
+      "key": "bld_hangar",
+      "x": 158,
+      "y": 0,
+      "z": -396.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1134,
+      "key": "bench_log",
+      "x": 158,
+      "y": 0,
+      "z": -389.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1135,
+      "key": "bld_brick_alt",
+      "x": 158,
+      "y": 0,
+      "z": -371.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1136,
+      "key": "urban_trashcan",
+      "x": 158,
+      "y": 0,
+      "z": -378.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1141,
+      "key": "bld_large",
+      "x": -178,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1142,
+      "key": "urban_busstop",
+      "x": -178,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1143,
+      "key": "bld_brick",
+      "x": -178,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1144,
+      "key": "bench_log",
+      "x": -178,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1145,
+      "key": "bld_lbrick",
+      "x": -154,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1146,
+      "key": "urban_trashcan",
+      "x": -154,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1147,
+      "key": "bld_stripes",
+      "x": -154,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1148,
+      "key": "tree_oak_a",
+      "x": -154,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1149,
+      "key": "bld_concrete_alt",
+      "x": -130,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1150,
+      "key": "lamp_real",
+      "x": -130,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1151,
+      "key": "bld_hangar",
+      "x": -130,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1152,
+      "key": "urban_busstop",
+      "x": -130,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1153,
+      "key": "bld_brick_alt",
+      "x": -106,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1154,
+      "key": "bench_log",
+      "x": -106,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1155,
+      "key": "bld_lshape",
+      "x": -106,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1156,
+      "key": "urban_trashcan",
+      "x": -106,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1157,
+      "key": "bld_concrete",
+      "x": -82,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1158,
+      "key": "tree_oak_a",
+      "x": -82,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1159,
+      "key": "bld_large",
+      "x": -82,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1160,
+      "key": "lamp_real",
+      "x": -82,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1161,
+      "key": "bld_brick",
+      "x": -58,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1162,
+      "key": "urban_busstop",
+      "x": -58,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1163,
+      "key": "bld_lbrick",
+      "x": -58,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1164,
+      "key": "bench_log",
+      "x": -58,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1165,
+      "key": "bld_stripes",
+      "x": -34,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1166,
+      "key": "urban_trashcan",
+      "x": -34,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1167,
+      "key": "bld_concrete_alt",
+      "x": -34,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1168,
+      "key": "tree_oak_a",
+      "x": -34,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1173,
+      "key": "bld_lshape",
+      "x": 14,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1174,
+      "key": "bench_log",
+      "x": 14,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1175,
+      "key": "bld_concrete",
+      "x": 14,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1176,
+      "key": "urban_trashcan",
+      "x": 14,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1177,
+      "key": "bld_large",
+      "x": 38,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1178,
+      "key": "tree_oak_a",
+      "x": 38,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1179,
+      "key": "bld_brick",
+      "x": 38,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1180,
+      "key": "lamp_real",
+      "x": 38,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1181,
+      "key": "bld_lbrick",
+      "x": 62,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1182,
+      "key": "urban_busstop",
+      "x": 62,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1183,
+      "key": "bld_stripes",
+      "x": 62,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1184,
+      "key": "bench_log",
+      "x": 62,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1185,
+      "key": "bld_concrete_alt",
+      "x": 86,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1186,
+      "key": "urban_trashcan",
+      "x": 86,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1187,
+      "key": "bld_hangar",
+      "x": 86,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1188,
+      "key": "tree_oak_a",
+      "x": 86,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1189,
+      "key": "bld_brick_alt",
+      "x": 110,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1190,
+      "key": "lamp_real",
+      "x": 110,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1191,
+      "key": "bld_lshape",
+      "x": 110,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1192,
+      "key": "urban_busstop",
+      "x": 110,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1193,
+      "key": "bld_concrete",
+      "x": 134,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1194,
+      "key": "bench_log",
+      "x": 134,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1195,
+      "key": "bld_large",
+      "x": 134,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1196,
+      "key": "urban_trashcan",
+      "x": 134,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1197,
+      "key": "bld_brick",
+      "x": 158,
+      "y": 0,
+      "z": -588.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1198,
+      "key": "tree_oak_a",
+      "x": 158,
+      "y": 0,
+      "z": -581.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1199,
+      "key": "bld_lbrick",
+      "x": 158,
+      "y": 0,
+      "z": -563.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1200,
+      "key": "lamp_real",
+      "x": 158,
+      "y": 0,
+      "z": -570.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1205,
+      "key": "bld_hangar",
+      "x": -178,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1206,
+      "key": "urban_trashcan",
+      "x": -178,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1207,
+      "key": "bld_brick_alt",
+      "x": -178,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1208,
+      "key": "tree_oak_a",
+      "x": -178,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1209,
+      "key": "bld_lshape",
+      "x": -154,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1210,
+      "key": "lamp_real",
+      "x": -154,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1211,
+      "key": "bld_concrete",
+      "x": -154,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1212,
+      "key": "urban_busstop",
+      "x": -154,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1213,
+      "key": "bld_large",
+      "x": -130,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1214,
+      "key": "bench_log",
+      "x": -130,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1215,
+      "key": "bld_brick",
+      "x": -130,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1216,
+      "key": "urban_trashcan",
+      "x": -130,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1217,
+      "key": "bld_lbrick",
+      "x": -106,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1218,
+      "key": "tree_oak_a",
+      "x": -106,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1219,
+      "key": "bld_stripes",
+      "x": -106,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1220,
+      "key": "lamp_real",
+      "x": -106,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1221,
+      "key": "bld_concrete_alt",
+      "x": -82,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1222,
+      "key": "urban_busstop",
+      "x": -82,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1223,
+      "key": "bld_hangar",
+      "x": -82,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1224,
+      "key": "bench_log",
+      "x": -82,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1225,
+      "key": "bld_brick_alt",
+      "x": -58,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1226,
+      "key": "urban_trashcan",
+      "x": -58,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1227,
+      "key": "bld_lshape",
+      "x": -58,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1228,
+      "key": "tree_oak_a",
+      "x": -58,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1229,
+      "key": "bld_concrete",
+      "x": -34,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1230,
+      "key": "lamp_real",
+      "x": -34,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1231,
+      "key": "bld_large",
+      "x": -34,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1232,
+      "key": "urban_busstop",
+      "x": -34,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1237,
+      "key": "bld_stripes",
+      "x": 14,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1238,
+      "key": "tree_oak_a",
+      "x": 14,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1239,
+      "key": "bld_concrete_alt",
+      "x": 14,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1240,
+      "key": "lamp_real",
+      "x": 14,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1241,
+      "key": "bld_hangar",
+      "x": 38,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1242,
+      "key": "urban_busstop",
+      "x": 38,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1243,
+      "key": "bld_brick_alt",
+      "x": 38,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1244,
+      "key": "bench_log",
+      "x": 38,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1245,
+      "key": "bld_lshape",
+      "x": 62,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1246,
+      "key": "urban_trashcan",
+      "x": 62,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1247,
+      "key": "bld_concrete",
+      "x": 62,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1248,
+      "key": "tree_oak_a",
+      "x": 62,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1249,
+      "key": "bld_large",
+      "x": 86,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1250,
+      "key": "lamp_real",
+      "x": 86,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1251,
+      "key": "bld_brick",
+      "x": 86,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1252,
+      "key": "urban_busstop",
+      "x": 86,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1253,
+      "key": "bld_lbrick",
+      "x": 110,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1254,
+      "key": "bench_log",
+      "x": 110,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1255,
+      "key": "bld_stripes",
+      "x": 110,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1256,
+      "key": "urban_trashcan",
+      "x": 110,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1257,
+      "key": "bld_concrete_alt",
+      "x": 134,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1258,
+      "key": "tree_oak_a",
+      "x": 134,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1259,
+      "key": "bld_hangar",
+      "x": 134,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1260,
+      "key": "lamp_real",
+      "x": 134,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1261,
+      "key": "bld_brick_alt",
+      "x": 158,
+      "y": 0,
+      "z": -780.5,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1262,
+      "key": "urban_busstop",
+      "x": 158,
+      "y": 0,
+      "z": -773.6,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 1263,
+      "key": "bld_lshape",
+      "x": 158,
+      "y": 0,
+      "z": -755.5,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1264,
+      "key": "bench_log",
+      "x": 158,
+      "y": 0,
+      "z": -762.4,
+      "rotY": 180,
+      "scale": 1
+    },
+    {
+      "id": 1269,
+      "key": "bld_brick",
+      "x": -204.5,
+      "y": 0,
+      "z": -206,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1270,
+      "key": "lamp_real",
+      "x": -197.6,
+      "y": 0,
+      "z": -206,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1271,
+      "key": "bld_lbrick",
+      "x": -179.5,
+      "y": 0,
+      "z": -206,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1272,
+      "key": "urban_busstop",
+      "x": -186.4,
+      "y": 0,
+      "z": -206,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1273,
+      "key": "bld_stripes",
+      "x": -204.5,
+      "y": 0,
+      "z": -230,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1274,
+      "key": "bench_log",
+      "x": -197.6,
+      "y": 0,
+      "z": -230,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1275,
+      "key": "bld_concrete_alt",
+      "x": -179.5,
+      "y": 0,
+      "z": -230,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1276,
+      "key": "urban_trashcan",
+      "x": -186.4,
+      "y": 0,
+      "z": -230,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1277,
+      "key": "bld_hangar",
+      "x": -204.5,
+      "y": 0,
+      "z": -254,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1278,
+      "key": "tree_oak_a",
+      "x": -197.6,
+      "y": 0,
+      "z": -254,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1279,
+      "key": "bld_brick_alt",
+      "x": -179.5,
+      "y": 0,
+      "z": -254,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1280,
+      "key": "lamp_real",
+      "x": -186.4,
+      "y": 0,
+      "z": -254,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1281,
+      "key": "bld_lshape",
+      "x": -204.5,
+      "y": 0,
+      "z": -278,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1282,
+      "key": "urban_busstop",
+      "x": -197.6,
+      "y": 0,
+      "z": -278,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1283,
+      "key": "bld_concrete",
+      "x": -179.5,
+      "y": 0,
+      "z": -278,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1284,
+      "key": "bench_log",
+      "x": -186.4,
+      "y": 0,
+      "z": -278,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1285,
+      "key": "bld_large",
+      "x": -204.5,
+      "y": 0,
+      "z": -302,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1286,
+      "key": "urban_trashcan",
+      "x": -197.6,
+      "y": 0,
+      "z": -302,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1287,
+      "key": "bld_brick",
+      "x": -179.5,
+      "y": 0,
+      "z": -302,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1288,
+      "key": "tree_oak_a",
+      "x": -186.4,
+      "y": 0,
+      "z": -302,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1289,
+      "key": "bld_lbrick",
+      "x": -204.5,
+      "y": 0,
+      "z": -326,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1290,
+      "key": "lamp_real",
+      "x": -197.6,
+      "y": 0,
+      "z": -326,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1291,
+      "key": "bld_stripes",
+      "x": -179.5,
+      "y": 0,
+      "z": -326,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1292,
+      "key": "urban_busstop",
+      "x": -186.4,
+      "y": 0,
+      "z": -326,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1293,
+      "key": "bld_concrete_alt",
+      "x": -204.5,
+      "y": 0,
+      "z": -350,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1294,
+      "key": "bench_log",
+      "x": -197.6,
+      "y": 0,
+      "z": -350,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1295,
+      "key": "bld_hangar",
+      "x": -179.5,
+      "y": 0,
+      "z": -350,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1296,
+      "key": "urban_trashcan",
+      "x": -186.4,
+      "y": 0,
+      "z": -350,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1301,
+      "key": "bld_concrete",
+      "x": -204.5,
+      "y": 0,
+      "z": -398,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1302,
+      "key": "urban_busstop",
+      "x": -197.6,
+      "y": 0,
+      "z": -398,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1303,
+      "key": "bld_large",
+      "x": -179.5,
+      "y": 0,
+      "z": -398,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1304,
+      "key": "bench_log",
+      "x": -186.4,
+      "y": 0,
+      "z": -398,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1305,
+      "key": "bld_brick",
+      "x": -204.5,
+      "y": 0,
+      "z": -422,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1306,
+      "key": "urban_trashcan",
+      "x": -197.6,
+      "y": 0,
+      "z": -422,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1307,
+      "key": "bld_lbrick",
+      "x": -179.5,
+      "y": 0,
+      "z": -422,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1308,
+      "key": "tree_oak_a",
+      "x": -186.4,
+      "y": 0,
+      "z": -422,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1309,
+      "key": "bld_stripes",
+      "x": -204.5,
+      "y": 0,
+      "z": -446,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1310,
+      "key": "lamp_real",
+      "x": -197.6,
+      "y": 0,
+      "z": -446,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1311,
+      "key": "bld_concrete_alt",
+      "x": -179.5,
+      "y": 0,
+      "z": -446,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1312,
+      "key": "urban_busstop",
+      "x": -186.4,
+      "y": 0,
+      "z": -446,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1313,
+      "key": "bld_hangar",
+      "x": -204.5,
+      "y": 0,
+      "z": -470,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1314,
+      "key": "bench_log",
+      "x": -197.6,
+      "y": 0,
+      "z": -470,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1315,
+      "key": "bld_brick_alt",
+      "x": -179.5,
+      "y": 0,
+      "z": -470,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1316,
+      "key": "urban_trashcan",
+      "x": -186.4,
+      "y": 0,
+      "z": -470,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1317,
+      "key": "bld_lshape",
+      "x": -204.5,
+      "y": 0,
+      "z": -494,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1318,
+      "key": "tree_oak_a",
+      "x": -197.6,
+      "y": 0,
+      "z": -494,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1319,
+      "key": "bld_concrete",
+      "x": -179.5,
+      "y": 0,
+      "z": -494,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1320,
+      "key": "lamp_real",
+      "x": -186.4,
+      "y": 0,
+      "z": -494,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1321,
+      "key": "bld_large",
+      "x": -204.5,
+      "y": 0,
+      "z": -518,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1322,
+      "key": "urban_busstop",
+      "x": -197.6,
+      "y": 0,
+      "z": -518,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1323,
+      "key": "bld_brick",
+      "x": -179.5,
+      "y": 0,
+      "z": -518,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1324,
+      "key": "bench_log",
+      "x": -186.4,
+      "y": 0,
+      "z": -518,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1325,
+      "key": "bld_lbrick",
+      "x": -204.5,
+      "y": 0,
+      "z": -542,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1326,
+      "key": "urban_trashcan",
+      "x": -197.6,
+      "y": 0,
+      "z": -542,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1327,
+      "key": "bld_stripes",
+      "x": -179.5,
+      "y": 0,
+      "z": -542,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1328,
+      "key": "tree_oak_a",
+      "x": -186.4,
+      "y": 0,
+      "z": -542,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1333,
+      "key": "bld_brick_alt",
+      "x": -204.5,
+      "y": 0,
+      "z": -590,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1334,
+      "key": "bench_log",
+      "x": -197.6,
+      "y": 0,
+      "z": -590,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1335,
+      "key": "bld_lshape",
+      "x": -179.5,
+      "y": 0,
+      "z": -590,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1336,
+      "key": "urban_trashcan",
+      "x": -186.4,
+      "y": 0,
+      "z": -590,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1337,
+      "key": "bld_concrete",
+      "x": -204.5,
+      "y": 0,
+      "z": -614,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1338,
+      "key": "tree_oak_a",
+      "x": -197.6,
+      "y": 0,
+      "z": -614,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1339,
+      "key": "bld_large",
+      "x": -179.5,
+      "y": 0,
+      "z": -614,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1340,
+      "key": "lamp_real",
+      "x": -186.4,
+      "y": 0,
+      "z": -614,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1341,
+      "key": "bld_brick",
+      "x": -204.5,
+      "y": 0,
+      "z": -638,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1342,
+      "key": "urban_busstop",
+      "x": -197.6,
+      "y": 0,
+      "z": -638,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1343,
+      "key": "bld_lbrick",
+      "x": -179.5,
+      "y": 0,
+      "z": -638,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1344,
+      "key": "bench_log",
+      "x": -186.4,
+      "y": 0,
+      "z": -638,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1345,
+      "key": "bld_stripes",
+      "x": -204.5,
+      "y": 0,
+      "z": -662,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1346,
+      "key": "urban_trashcan",
+      "x": -197.6,
+      "y": 0,
+      "z": -662,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1347,
+      "key": "bld_concrete_alt",
+      "x": -179.5,
+      "y": 0,
+      "z": -662,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1348,
+      "key": "tree_oak_a",
+      "x": -186.4,
+      "y": 0,
+      "z": -662,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1349,
+      "key": "bld_hangar",
+      "x": -204.5,
+      "y": 0,
+      "z": -686,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1350,
+      "key": "lamp_real",
+      "x": -197.6,
+      "y": 0,
+      "z": -686,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1351,
+      "key": "bld_brick_alt",
+      "x": -179.5,
+      "y": 0,
+      "z": -686,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1352,
+      "key": "urban_busstop",
+      "x": -186.4,
+      "y": 0,
+      "z": -686,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1353,
+      "key": "bld_lshape",
+      "x": -204.5,
+      "y": 0,
+      "z": -710,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1354,
+      "key": "bench_log",
+      "x": -197.6,
+      "y": 0,
+      "z": -710,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1355,
+      "key": "bld_concrete",
+      "x": -179.5,
+      "y": 0,
+      "z": -710,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1356,
+      "key": "urban_trashcan",
+      "x": -186.4,
+      "y": 0,
+      "z": -710,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1357,
+      "key": "bld_large",
+      "x": -204.5,
+      "y": 0,
+      "z": -734,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1358,
+      "key": "tree_oak_a",
+      "x": -197.6,
+      "y": 0,
+      "z": -734,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1359,
+      "key": "bld_brick",
+      "x": -179.5,
+      "y": 0,
+      "z": -734,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1360,
+      "key": "lamp_real",
+      "x": -186.4,
+      "y": 0,
+      "z": -734,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1365,
+      "key": "bld_concrete_alt",
+      "x": -12.5,
+      "y": 0,
+      "z": -206,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1366,
+      "key": "urban_trashcan",
+      "x": -5.6,
+      "y": 0,
+      "z": -206,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1367,
+      "key": "bld_hangar",
+      "x": 12.5,
+      "y": 0,
+      "z": -206,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1368,
+      "key": "tree_oak_a",
+      "x": 5.6,
+      "y": 0,
+      "z": -206,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1369,
+      "key": "bld_brick_alt",
+      "x": -12.5,
+      "y": 0,
+      "z": -230,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1370,
+      "key": "lamp_real",
+      "x": -5.6,
+      "y": 0,
+      "z": -230,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1371,
+      "key": "bld_lshape",
+      "x": 12.5,
+      "y": 0,
+      "z": -230,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1372,
+      "key": "urban_busstop",
+      "x": 5.6,
+      "y": 0,
+      "z": -230,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1373,
+      "key": "bld_concrete",
+      "x": -12.5,
+      "y": 0,
+      "z": -254,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1374,
+      "key": "bench_log",
+      "x": -5.6,
+      "y": 0,
+      "z": -254,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1375,
+      "key": "bld_large",
+      "x": 12.5,
+      "y": 0,
+      "z": -254,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1376,
+      "key": "urban_trashcan",
+      "x": 5.6,
+      "y": 0,
+      "z": -254,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1377,
+      "key": "bld_brick",
+      "x": -12.5,
+      "y": 0,
+      "z": -278,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1378,
+      "key": "tree_oak_a",
+      "x": -5.6,
+      "y": 0,
+      "z": -278,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1379,
+      "key": "bld_lbrick",
+      "x": 12.5,
+      "y": 0,
+      "z": -278,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1380,
+      "key": "lamp_real",
+      "x": 5.6,
+      "y": 0,
+      "z": -278,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1381,
+      "key": "bld_stripes",
+      "x": -12.5,
+      "y": 0,
+      "z": -302,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1382,
+      "key": "urban_busstop",
+      "x": -5.6,
+      "y": 0,
+      "z": -302,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1383,
+      "key": "bld_concrete_alt",
+      "x": 12.5,
+      "y": 0,
+      "z": -302,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1384,
+      "key": "bench_log",
+      "x": 5.6,
+      "y": 0,
+      "z": -302,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1385,
+      "key": "bld_hangar",
+      "x": -12.5,
+      "y": 0,
+      "z": -326,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1386,
+      "key": "urban_trashcan",
+      "x": -5.6,
+      "y": 0,
+      "z": -326,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1387,
+      "key": "bld_brick_alt",
+      "x": 12.5,
+      "y": 0,
+      "z": -326,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1388,
+      "key": "tree_oak_a",
+      "x": 5.6,
+      "y": 0,
+      "z": -326,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1389,
+      "key": "bld_lshape",
+      "x": -12.5,
+      "y": 0,
+      "z": -350,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1390,
+      "key": "lamp_real",
+      "x": -5.6,
+      "y": 0,
+      "z": -350,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1391,
+      "key": "bld_concrete",
+      "x": 12.5,
+      "y": 0,
+      "z": -350,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1392,
+      "key": "urban_busstop",
+      "x": 5.6,
+      "y": 0,
+      "z": -350,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1397,
+      "key": "bld_lbrick",
+      "x": -12.5,
+      "y": 0,
+      "z": -398,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1398,
+      "key": "tree_oak_a",
+      "x": -5.6,
+      "y": 0,
+      "z": -398,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1399,
+      "key": "bld_stripes",
+      "x": 12.5,
+      "y": 0,
+      "z": -398,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1400,
+      "key": "lamp_real",
+      "x": 5.6,
+      "y": 0,
+      "z": -398,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1401,
+      "key": "bld_concrete_alt",
+      "x": -12.5,
+      "y": 0,
+      "z": -422,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1402,
+      "key": "urban_busstop",
+      "x": -5.6,
+      "y": 0,
+      "z": -422,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1403,
+      "key": "bld_hangar",
+      "x": 12.5,
+      "y": 0,
+      "z": -422,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1404,
+      "key": "bench_log",
+      "x": 5.6,
+      "y": 0,
+      "z": -422,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1405,
+      "key": "bld_brick_alt",
+      "x": -12.5,
+      "y": 0,
+      "z": -446,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1406,
+      "key": "urban_trashcan",
+      "x": -5.6,
+      "y": 0,
+      "z": -446,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1407,
+      "key": "bld_lshape",
+      "x": 12.5,
+      "y": 0,
+      "z": -446,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1408,
+      "key": "tree_oak_a",
+      "x": 5.6,
+      "y": 0,
+      "z": -446,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1409,
+      "key": "bld_concrete",
+      "x": -12.5,
+      "y": 0,
+      "z": -470,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1410,
+      "key": "lamp_real",
+      "x": -5.6,
+      "y": 0,
+      "z": -470,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1411,
+      "key": "bld_large",
+      "x": 12.5,
+      "y": 0,
+      "z": -470,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1412,
+      "key": "urban_busstop",
+      "x": 5.6,
+      "y": 0,
+      "z": -470,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1413,
+      "key": "bld_brick",
+      "x": -12.5,
+      "y": 0,
+      "z": -494,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1414,
+      "key": "bench_log",
+      "x": -5.6,
+      "y": 0,
+      "z": -494,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1415,
+      "key": "bld_lbrick",
+      "x": 12.5,
+      "y": 0,
+      "z": -494,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1416,
+      "key": "urban_trashcan",
+      "x": 5.6,
+      "y": 0,
+      "z": -494,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1417,
+      "key": "bld_stripes",
+      "x": -12.5,
+      "y": 0,
+      "z": -518,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1418,
+      "key": "tree_oak_a",
+      "x": -5.6,
+      "y": 0,
+      "z": -518,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1419,
+      "key": "bld_concrete_alt",
+      "x": 12.5,
+      "y": 0,
+      "z": -518,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1420,
+      "key": "lamp_real",
+      "x": 5.6,
+      "y": 0,
+      "z": -518,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1421,
+      "key": "bld_hangar",
+      "x": -12.5,
+      "y": 0,
+      "z": -542,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1422,
+      "key": "urban_busstop",
+      "x": -5.6,
+      "y": 0,
+      "z": -542,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1423,
+      "key": "bld_brick_alt",
+      "x": 12.5,
+      "y": 0,
+      "z": -542,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1424,
+      "key": "bench_log",
+      "x": 5.6,
+      "y": 0,
+      "z": -542,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1429,
+      "key": "bld_large",
+      "x": 179.5,
+      "y": 0,
+      "z": -206,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1430,
+      "key": "lamp_real",
+      "x": 186.4,
+      "y": 0,
+      "z": -206,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1431,
+      "key": "bld_brick",
+      "x": 204.5,
+      "y": 0,
+      "z": -206,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1432,
+      "key": "urban_busstop",
+      "x": 197.6,
+      "y": 0,
+      "z": -206,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1433,
+      "key": "bld_lbrick",
+      "x": 179.5,
+      "y": 0,
+      "z": -230,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1434,
+      "key": "bench_log",
+      "x": 186.4,
+      "y": 0,
+      "z": -230,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1435,
+      "key": "bld_stripes",
+      "x": 204.5,
+      "y": 0,
+      "z": -230,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1436,
+      "key": "urban_trashcan",
+      "x": 197.6,
+      "y": 0,
+      "z": -230,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1437,
+      "key": "bld_concrete_alt",
+      "x": 179.5,
+      "y": 0,
+      "z": -254,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1438,
+      "key": "tree_oak_a",
+      "x": 186.4,
+      "y": 0,
+      "z": -254,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1439,
+      "key": "bld_hangar",
+      "x": 204.5,
+      "y": 0,
+      "z": -254,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1440,
+      "key": "lamp_real",
+      "x": 197.6,
+      "y": 0,
+      "z": -254,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1441,
+      "key": "bld_brick_alt",
+      "x": 179.5,
+      "y": 0,
+      "z": -278,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1442,
+      "key": "urban_busstop",
+      "x": 186.4,
+      "y": 0,
+      "z": -278,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1443,
+      "key": "bld_lshape",
+      "x": 204.5,
+      "y": 0,
+      "z": -278,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1444,
+      "key": "bench_log",
+      "x": 197.6,
+      "y": 0,
+      "z": -278,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1445,
+      "key": "bld_concrete",
+      "x": 179.5,
+      "y": 0,
+      "z": -302,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1446,
+      "key": "urban_trashcan",
+      "x": 186.4,
+      "y": 0,
+      "z": -302,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1447,
+      "key": "bld_large",
+      "x": 204.5,
+      "y": 0,
+      "z": -302,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1448,
+      "key": "tree_oak_a",
+      "x": 197.6,
+      "y": 0,
+      "z": -302,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1449,
+      "key": "bld_brick",
+      "x": 179.5,
+      "y": 0,
+      "z": -326,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1450,
+      "key": "lamp_real",
+      "x": 186.4,
+      "y": 0,
+      "z": -326,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1451,
+      "key": "bld_lbrick",
+      "x": 204.5,
+      "y": 0,
+      "z": -326,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1452,
+      "key": "urban_busstop",
+      "x": 197.6,
+      "y": 0,
+      "z": -326,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1453,
+      "key": "bld_stripes",
+      "x": 179.5,
+      "y": 0,
+      "z": -350,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1454,
+      "key": "bench_log",
+      "x": 186.4,
+      "y": 0,
+      "z": -350,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1455,
+      "key": "bld_concrete_alt",
+      "x": 204.5,
+      "y": 0,
+      "z": -350,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1456,
+      "key": "urban_trashcan",
+      "x": 197.6,
+      "y": 0,
+      "z": -350,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1461,
+      "key": "bld_lshape",
+      "x": 179.5,
+      "y": 0,
+      "z": -398,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1462,
+      "key": "urban_busstop",
+      "x": 186.4,
+      "y": 0,
+      "z": -398,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1463,
+      "key": "bld_concrete",
+      "x": 204.5,
+      "y": 0,
+      "z": -398,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1464,
+      "key": "bench_log",
+      "x": 197.6,
+      "y": 0,
+      "z": -398,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1465,
+      "key": "bld_large",
+      "x": 179.5,
+      "y": 0,
+      "z": -422,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1466,
+      "key": "urban_trashcan",
+      "x": 186.4,
+      "y": 0,
+      "z": -422,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1467,
+      "key": "bld_brick",
+      "x": 204.5,
+      "y": 0,
+      "z": -422,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1468,
+      "key": "tree_oak_a",
+      "x": 197.6,
+      "y": 0,
+      "z": -422,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1469,
+      "key": "bld_lbrick",
+      "x": 179.5,
+      "y": 0,
+      "z": -446,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1470,
+      "key": "lamp_real",
+      "x": 186.4,
+      "y": 0,
+      "z": -446,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1471,
+      "key": "bld_stripes",
+      "x": 204.5,
+      "y": 0,
+      "z": -446,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1472,
+      "key": "urban_busstop",
+      "x": 197.6,
+      "y": 0,
+      "z": -446,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1473,
+      "key": "bld_concrete_alt",
+      "x": 179.5,
+      "y": 0,
+      "z": -470,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1474,
+      "key": "bench_log",
+      "x": 186.4,
+      "y": 0,
+      "z": -470,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1475,
+      "key": "bld_hangar",
+      "x": 204.5,
+      "y": 0,
+      "z": -470,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1476,
+      "key": "urban_trashcan",
+      "x": 197.6,
+      "y": 0,
+      "z": -470,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1477,
+      "key": "bld_brick_alt",
+      "x": 179.5,
+      "y": 0,
+      "z": -494,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1478,
+      "key": "tree_oak_a",
+      "x": 186.4,
+      "y": 0,
+      "z": -494,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1479,
+      "key": "bld_lshape",
+      "x": 204.5,
+      "y": 0,
+      "z": -494,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1480,
+      "key": "lamp_real",
+      "x": 197.6,
+      "y": 0,
+      "z": -494,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1481,
+      "key": "bld_concrete",
+      "x": 179.5,
+      "y": 0,
+      "z": -518,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1482,
+      "key": "urban_busstop",
+      "x": 186.4,
+      "y": 0,
+      "z": -518,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1483,
+      "key": "bld_large",
+      "x": 204.5,
+      "y": 0,
+      "z": -518,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1484,
+      "key": "bench_log",
+      "x": 197.6,
+      "y": 0,
+      "z": -518,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1485,
+      "key": "bld_brick",
+      "x": 179.5,
+      "y": 0,
+      "z": -542,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1486,
+      "key": "urban_trashcan",
+      "x": 186.4,
+      "y": 0,
+      "z": -542,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1487,
+      "key": "bld_lbrick",
+      "x": 204.5,
+      "y": 0,
+      "z": -542,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1488,
+      "key": "tree_oak_a",
+      "x": 197.6,
+      "y": 0,
+      "z": -542,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1493,
+      "key": "bld_hangar",
+      "x": 179.5,
+      "y": 0,
+      "z": -590,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1494,
+      "key": "bench_log",
+      "x": 186.4,
+      "y": 0,
+      "z": -590,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1495,
+      "key": "bld_brick_alt",
+      "x": 204.5,
+      "y": 0,
+      "z": -590,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1496,
+      "key": "urban_trashcan",
+      "x": 197.6,
+      "y": 0,
+      "z": -590,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1497,
+      "key": "bld_lshape",
+      "x": 179.5,
+      "y": 0,
+      "z": -614,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1498,
+      "key": "tree_oak_a",
+      "x": 186.4,
+      "y": 0,
+      "z": -614,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1499,
+      "key": "bld_concrete",
+      "x": 204.5,
+      "y": 0,
+      "z": -614,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1500,
+      "key": "lamp_real",
+      "x": 197.6,
+      "y": 0,
+      "z": -614,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1501,
+      "key": "bld_large",
+      "x": 179.5,
+      "y": 0,
+      "z": -638,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1502,
+      "key": "urban_busstop",
+      "x": 186.4,
+      "y": 0,
+      "z": -638,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1503,
+      "key": "bld_brick",
+      "x": 204.5,
+      "y": 0,
+      "z": -638,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1504,
+      "key": "bench_log",
+      "x": 197.6,
+      "y": 0,
+      "z": -638,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1505,
+      "key": "bld_lbrick",
+      "x": 179.5,
+      "y": 0,
+      "z": -662,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1506,
+      "key": "urban_trashcan",
+      "x": 186.4,
+      "y": 0,
+      "z": -662,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1507,
+      "key": "bld_stripes",
+      "x": 204.5,
+      "y": 0,
+      "z": -662,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1508,
+      "key": "tree_oak_a",
+      "x": 197.6,
+      "y": 0,
+      "z": -662,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1509,
+      "key": "bld_concrete_alt",
+      "x": 179.5,
+      "y": 0,
+      "z": -686,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1510,
+      "key": "lamp_real",
+      "x": 186.4,
+      "y": 0,
+      "z": -686,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1511,
+      "key": "bld_hangar",
+      "x": 204.5,
+      "y": 0,
+      "z": -686,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1512,
+      "key": "urban_busstop",
+      "x": 197.6,
+      "y": 0,
+      "z": -686,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1513,
+      "key": "bld_brick_alt",
+      "x": 179.5,
+      "y": 0,
+      "z": -710,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1514,
+      "key": "bench_log",
+      "x": 186.4,
+      "y": 0,
+      "z": -710,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1515,
+      "key": "bld_lshape",
+      "x": 204.5,
+      "y": 0,
+      "z": -710,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1516,
+      "key": "urban_trashcan",
+      "x": 197.6,
+      "y": 0,
+      "z": -710,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1517,
+      "key": "bld_concrete",
+      "x": 179.5,
+      "y": 0,
+      "z": -734,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1518,
+      "key": "tree_oak_a",
+      "x": 186.4,
+      "y": 0,
+      "z": -734,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1519,
+      "key": "bld_large",
+      "x": 204.5,
+      "y": 0,
+      "z": -734,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1520,
+      "key": "lamp_real",
+      "x": 197.6,
+      "y": 0,
+      "z": -734,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1525,
+      "key": "bld_stripes",
+      "x": -12.5,
+      "y": 0,
+      "z": -782,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1526,
+      "key": "urban_trashcan",
+      "x": -5.6,
+      "y": 0,
+      "z": -782,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1527,
+      "key": "bld_concrete_alt",
+      "x": 12.5,
+      "y": 0,
+      "z": -782,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1528,
+      "key": "tree_oak_a",
+      "x": 5.6,
+      "y": 0,
+      "z": -782,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1529,
+      "key": "bld_hangar",
+      "x": -12.5,
+      "y": 0,
+      "z": -806,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1530,
+      "key": "lamp_real",
+      "x": -5.6,
+      "y": 0,
+      "z": -806,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1531,
+      "key": "bld_brick_alt",
+      "x": 12.5,
+      "y": 0,
+      "z": -806,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1532,
+      "key": "urban_busstop",
+      "x": 5.6,
+      "y": 0,
+      "z": -806,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1533,
+      "key": "bld_lshape",
+      "x": -12.5,
+      "y": 0,
+      "z": -830,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1534,
+      "key": "bench_log",
+      "x": -5.6,
+      "y": 0,
+      "z": -830,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 1535,
+      "key": "bld_concrete",
+      "x": 12.5,
+      "y": 0,
+      "z": -830,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 1536,
+      "key": "urban_trashcan",
+      "x": 5.6,
+      "y": 0,
+      "z": -830,
+      "rotY": 270,
+      "scale": 1
+    }
+  ],
+  "enemies": [
+    {
+      "id": 1011,
+      "kind": "crate",
+      "x": -2.2,
+      "y": 0,
+      "z": -124,
+      "rotY": 0
+    },
+    {
+      "id": 1012,
+      "kind": "barrier",
+      "x": 0,
+      "y": 0,
+      "z": -162,
+      "rotY": 0
+    },
+    {
+      "id": 1041,
+      "kind": "crate",
+      "x": -164,
+      "y": 0,
+      "z": -194.2,
+      "rotY": 270
+    },
+    {
+      "id": 1042,
+      "kind": "barrier",
+      "x": -126,
+      "y": 0,
+      "z": -192,
+      "rotY": 270
+    },
+    {
+      "id": 1043,
+      "kind": "bully",
+      "x": -88,
+      "y": 0,
+      "z": -189.8,
+      "rotY": 270
+    },
+    {
+      "id": 1044,
+      "kind": "crate",
+      "x": -50,
+      "y": 0,
+      "z": -194.2,
+      "rotY": 270
+    },
+    {
+      "id": 1073,
+      "kind": "bully",
+      "x": 28,
+      "y": 0,
+      "z": -189.8,
+      "rotY": 270
+    },
+    {
+      "id": 1074,
+      "kind": "crate",
+      "x": 66,
+      "y": 0,
+      "z": -194.2,
+      "rotY": 270
+    },
+    {
+      "id": 1075,
+      "kind": "barrier",
+      "x": 104,
+      "y": 0,
+      "z": -192,
+      "rotY": 270
+    },
+    {
+      "id": 1076,
+      "kind": "bully",
+      "x": 142,
+      "y": 0,
+      "z": -189.8,
+      "rotY": 270
+    },
+    {
+      "id": 1105,
+      "kind": "barrier",
+      "x": -164,
+      "y": 0,
+      "z": -384,
+      "rotY": 270
+    },
+    {
+      "id": 1106,
+      "kind": "bully",
+      "x": -126,
+      "y": 0,
+      "z": -381.8,
+      "rotY": 270
+    },
+    {
+      "id": 1107,
+      "kind": "crate",
+      "x": -88,
+      "y": 0,
+      "z": -386.2,
+      "rotY": 270
+    },
+    {
+      "id": 1108,
+      "kind": "barrier",
+      "x": -50,
+      "y": 0,
+      "z": -384,
+      "rotY": 270
+    },
+    {
+      "id": 1137,
+      "kind": "crate",
+      "x": 28,
+      "y": 0,
+      "z": -386.2,
+      "rotY": 270
+    },
+    {
+      "id": 1138,
+      "kind": "barrier",
+      "x": 66,
+      "y": 0,
+      "z": -384,
+      "rotY": 270
+    },
+    {
+      "id": 1139,
+      "kind": "bully",
+      "x": 104,
+      "y": 0,
+      "z": -381.8,
+      "rotY": 270
+    },
+    {
+      "id": 1140,
+      "kind": "crate",
+      "x": 142,
+      "y": 0,
+      "z": -386.2,
+      "rotY": 270
+    },
+    {
+      "id": 1169,
+      "kind": "bully",
+      "x": -164,
+      "y": 0,
+      "z": -573.8,
+      "rotY": 270
+    },
+    {
+      "id": 1170,
+      "kind": "crate",
+      "x": -126,
+      "y": 0,
+      "z": -578.2,
+      "rotY": 270
+    },
+    {
+      "id": 1171,
+      "kind": "barrier",
+      "x": -88,
+      "y": 0,
+      "z": -576,
+      "rotY": 270
+    },
+    {
+      "id": 1172,
+      "kind": "bully",
+      "x": -50,
+      "y": 0,
+      "z": -573.8,
+      "rotY": 270
+    },
+    {
+      "id": 1201,
+      "kind": "barrier",
+      "x": 28,
+      "y": 0,
+      "z": -576,
+      "rotY": 270
+    },
+    {
+      "id": 1202,
+      "kind": "bully",
+      "x": 66,
+      "y": 0,
+      "z": -573.8,
+      "rotY": 270
+    },
+    {
+      "id": 1203,
+      "kind": "crate",
+      "x": 104,
+      "y": 0,
+      "z": -578.2,
+      "rotY": 270
+    },
+    {
+      "id": 1204,
+      "kind": "barrier",
+      "x": 142,
+      "y": 0,
+      "z": -576,
+      "rotY": 270
+    },
+    {
+      "id": 1233,
+      "kind": "crate",
+      "x": -164,
+      "y": 0,
+      "z": -770.2,
+      "rotY": 270
+    },
+    {
+      "id": 1234,
+      "kind": "barrier",
+      "x": -126,
+      "y": 0,
+      "z": -768,
+      "rotY": 270
+    },
+    {
+      "id": 1235,
+      "kind": "bully",
+      "x": -88,
+      "y": 0,
+      "z": -765.8,
+      "rotY": 270
+    },
+    {
+      "id": 1236,
+      "kind": "crate",
+      "x": -50,
+      "y": 0,
+      "z": -770.2,
+      "rotY": 270
+    },
+    {
+      "id": 1265,
+      "kind": "bully",
+      "x": 28,
+      "y": 0,
+      "z": -765.8,
+      "rotY": 270
+    },
+    {
+      "id": 1266,
+      "kind": "crate",
+      "x": 66,
+      "y": 0,
+      "z": -770.2,
+      "rotY": 270
+    },
+    {
+      "id": 1267,
+      "kind": "barrier",
+      "x": 104,
+      "y": 0,
+      "z": -768,
+      "rotY": 270
+    },
+    {
+      "id": 1268,
+      "kind": "bully",
+      "x": 142,
+      "y": 0,
+      "z": -765.8,
+      "rotY": 270
+    },
+    {
+      "id": 1297,
+      "kind": "barrier",
+      "x": -192,
+      "y": 0,
+      "z": -220,
+      "rotY": 0
+    },
+    {
+      "id": 1298,
+      "kind": "bully",
+      "x": -189.8,
+      "y": 0,
+      "z": -258,
+      "rotY": 0
+    },
+    {
+      "id": 1299,
+      "kind": "crate",
+      "x": -194.2,
+      "y": 0,
+      "z": -296,
+      "rotY": 0
+    },
+    {
+      "id": 1300,
+      "kind": "barrier",
+      "x": -192,
+      "y": 0,
+      "z": -334,
+      "rotY": 0
+    },
+    {
+      "id": 1329,
+      "kind": "crate",
+      "x": -194.2,
+      "y": 0,
+      "z": -412,
+      "rotY": 0
+    },
+    {
+      "id": 1330,
+      "kind": "barrier",
+      "x": -192,
+      "y": 0,
+      "z": -450,
+      "rotY": 0
+    },
+    {
+      "id": 1331,
+      "kind": "bully",
+      "x": -189.8,
+      "y": 0,
+      "z": -488,
+      "rotY": 0
+    },
+    {
+      "id": 1332,
+      "kind": "crate",
+      "x": -194.2,
+      "y": 0,
+      "z": -526,
+      "rotY": 0
+    },
+    {
+      "id": 1361,
+      "kind": "bully",
+      "x": -189.8,
+      "y": 0,
+      "z": -604,
+      "rotY": 0
+    },
+    {
+      "id": 1362,
+      "kind": "crate",
+      "x": -194.2,
+      "y": 0,
+      "z": -642,
+      "rotY": 0
+    },
+    {
+      "id": 1363,
+      "kind": "barrier",
+      "x": -192,
+      "y": 0,
+      "z": -680,
+      "rotY": 0
+    },
+    {
+      "id": 1364,
+      "kind": "bully",
+      "x": -189.8,
+      "y": 0,
+      "z": -718,
+      "rotY": 0
+    },
+    {
+      "id": 1393,
+      "kind": "barrier",
+      "x": 0,
+      "y": 0,
+      "z": -220,
+      "rotY": 0
+    },
+    {
+      "id": 1394,
+      "kind": "bully",
+      "x": 2.2,
+      "y": 0,
+      "z": -258,
+      "rotY": 0
+    },
+    {
+      "id": 1395,
+      "kind": "crate",
+      "x": -2.2,
+      "y": 0,
+      "z": -296,
+      "rotY": 0
+    },
+    {
+      "id": 1396,
+      "kind": "barrier",
+      "x": 0,
+      "y": 0,
+      "z": -334,
+      "rotY": 0
+    },
+    {
+      "id": 1425,
+      "kind": "crate",
+      "x": -2.2,
+      "y": 0,
+      "z": -412,
+      "rotY": 0
+    },
+    {
+      "id": 1426,
+      "kind": "barrier",
+      "x": 0,
+      "y": 0,
+      "z": -450,
+      "rotY": 0
+    },
+    {
+      "id": 1427,
+      "kind": "bully",
+      "x": 2.2,
+      "y": 0,
+      "z": -488,
+      "rotY": 0
+    },
+    {
+      "id": 1428,
+      "kind": "crate",
+      "x": -2.2,
+      "y": 0,
+      "z": -526,
+      "rotY": 0
+    },
+    {
+      "id": 1457,
+      "kind": "bully",
+      "x": 194.2,
+      "y": 0,
+      "z": -220,
+      "rotY": 0
+    },
+    {
+      "id": 1458,
+      "kind": "crate",
+      "x": 189.8,
+      "y": 0,
+      "z": -258,
+      "rotY": 0
+    },
+    {
+      "id": 1459,
+      "kind": "barrier",
+      "x": 192,
+      "y": 0,
+      "z": -296,
+      "rotY": 0
+    },
+    {
+      "id": 1460,
+      "kind": "bully",
+      "x": 194.2,
+      "y": 0,
+      "z": -334,
+      "rotY": 0
+    },
+    {
+      "id": 1489,
+      "kind": "barrier",
+      "x": 192,
+      "y": 0,
+      "z": -412,
+      "rotY": 0
+    },
+    {
+      "id": 1490,
+      "kind": "bully",
+      "x": 194.2,
+      "y": 0,
+      "z": -450,
+      "rotY": 0
+    },
+    {
+      "id": 1491,
+      "kind": "crate",
+      "x": 189.8,
+      "y": 0,
+      "z": -488,
+      "rotY": 0
+    },
+    {
+      "id": 1492,
+      "kind": "barrier",
+      "x": 192,
+      "y": 0,
+      "z": -526,
+      "rotY": 0
+    },
+    {
+      "id": 1521,
+      "kind": "crate",
+      "x": 189.8,
+      "y": 0,
+      "z": -604,
+      "rotY": 0
+    },
+    {
+      "id": 1522,
+      "kind": "barrier",
+      "x": 192,
+      "y": 0,
+      "z": -642,
+      "rotY": 0
+    },
+    {
+      "id": 1523,
+      "kind": "bully",
+      "x": 194.2,
+      "y": 0,
+      "z": -680,
+      "rotY": 0
+    },
+    {
+      "id": 1524,
+      "kind": "crate",
+      "x": 189.8,
+      "y": 0,
+      "z": -718,
+      "rotY": 0
+    },
+    {
+      "id": 1537,
+      "kind": "barrier",
+      "x": 0,
+      "y": 0,
+      "z": -796,
+      "rotY": 0
+    },
+    {
+      "id": 1538,
+      "kind": "bully",
+      "x": 2.2,
+      "y": 0,
+      "z": -834,
+      "rotY": 0
+    }
+  ]
+}

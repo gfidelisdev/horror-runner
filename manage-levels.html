@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage Levels — The Old One Hunts</title>
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#0a0f10; --panel:#11181a; --bone:#cfc8b0; --mist:#8fa6a0; --sigil:#7fe3c4; --blood:#b83848; --amber:#e8a850; }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:28px 24px 60px; background:var(--bg); color:var(--bone); font-family:"IM Fell English", Georgia, serif; max-width:1080px; margin-inline:auto; }
+    a { color:var(--sigil); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid rgba(207,200,176,.2); padding-bottom:16px; margin-bottom:24px; }
+    h1 { margin:0; font-weight:400; font-size:2.2rem; }
+    h2 { font-weight:400; font-size:1.5rem; margin:28px 0 12px; color:var(--amber); }
+    p.note { color:var(--mist); margin:0 0 16px; line-height:1.5; }
+    .card { background:var(--panel); border:1px solid rgba(207,200,176,.18); border-radius:4px; padding:18px; margin-bottom:22px; }
+    table { width:100%; border-collapse:collapse; font-size:1rem; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid rgba(207,200,176,.12); }
+    th { color:var(--mist); font-weight:400; font-style:italic; }
+    .badge { display:inline-block; padding:2px 8px; font-size:.82rem; border-radius:2px; border:1px solid rgba(207,200,176,.3); color:var(--mist); }
+    .badge.custom { border-color:var(--sigil); color:var(--sigil); }
+    button { font:inherit; font-size:.95rem; color:var(--bone); background:transparent; border:1px solid rgba(207,200,176,.55); padding:6px 14px; cursor:pointer; border-radius:2px; }
+    button:hover { background:var(--bone); color:var(--bg); }
+    button.primary { border-color:var(--sigil); color:var(--sigil); }
+    button.primary:hover { background:var(--sigil); color:var(--bg); }
+    button.danger { border-color:var(--blood); color:var(--blood); }
+    button.danger:hover { background:var(--blood); color:#fff; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .form-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px; margin-bottom:16px; }
+    label { display:flex; flex-direction:column; gap:5px; font-size:.95rem; color:var(--mist); }
+    input, select { font:inherit; font-size:1rem; padding:8px 10px; background:#0b1113; color:var(--bone); border:1px solid rgba(207,200,176,.35); border-radius:2px; }
+    #status { margin-top:12px; min-height:1.4em; color:var(--sigil); font-style:italic; }
+    #c { display:none; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <header>
+    <div>
+      <h1>Level Manager (Blender .GLB)</h1>
+      <p class="note" style="margin:4px 0 0">Export any game level to <code>.glb</code> for Blender, replace an existing level's 3D map, or upload a brand-new level.</p>
+    </div>
+    <a href="/">← Back to Game</a>
+  </header>
+
+  <section class="card">
+    <h2 style="margin-top:0">Available Levels</h2>
+    <p class="note">
+      Exports are <b>merged by material</b> into ~10–15 clean objects so Blender opens them in &lt;1 second.
+      Use <b>.GLB</b> (with materials) or <b>.OBJ</b> (fastest native import in Blender).
+    </p>
+    <label style="flex-direction:row;align-items:center;gap:8px;margin-bottom:12px;color:var(--bone)">
+      <input id="optLight" type="checkbox" checked style="width:auto">
+      Lightweight blockout mode (replace high-poly props with exact bounding-box proxies &amp; merge meshes — loads in &lt;1s in Blender)
+    </label>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Biome / Preset</th>
+          <th>Goal</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="lvlRows"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">Upload New Level or Replace Existing</h2>
+    <form id="uploadForm">
+      <div class="form-grid">
+        <label>Mode
+          <select id="uMode">
+            <option value="replace">Replace Existing Level</option>
+            <option value="new">Create New Custom Level</option>
+          </select>
+        </label>
+        <label id="lblTarget">Target Existing Level
+          <select id="uTarget"></select>
+        </label>
+        <label id="lblNewId" style="display:none">New Level ID (a-z, 0-9, _)
+          <input id="uNewId" placeholder="e.g. asylum_basement">
+        </label>
+        <label id="lblNewName" style="display:none">Display Name
+          <input id="uNewName" placeholder="e.g. Asylum Basement">
+        </label>
+        <label id="lblBiome" style="display:none">Lighting / Biome Preset
+          <select id="uBiome">
+            <option value="alley">Daylight Alley / City</option>
+            <option value="street">Urban Street</option>
+            <option value="ward">Madhouse Ward</option>
+            <option value="twisted">Twisted Wing</option>
+            <option value="courtyard">Asylum Courtyard</option>
+            <option value="woods">Nightmare Wilderness</option>
+            <option value="swamp">Nocturnal Swamp</option>
+          </select>
+        </label>
+        <label id="lblChar" style="display:none">Protagonist Form
+          <select id="uChar">
+            <option value="boy">Boy / Teen</option>
+            <option value="adult">Adult</option>
+            <option value="hat">Hat (Occult)</option>
+            <option value="straitjacket">Straitjacket</option>
+          </select>
+        </label>
+        <label id="lblPursuer" style="display:none">Pursuer
+          <select id="uPursuer">
+            <option value="eldritch">The Old One (Vortex + Tentacles)</option>
+            <option value="gang">Bully Gang</option>
+            <option value="police">Police</option>
+            <option value="ward_shadow">Ward Shadow</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label id="lblGoal" style="display:none">Goal Distance (m)
+          <input id="uGoal" type="number" value="2000" min="500" max="10000" step="100">
+        </label>
+        <label>Blender .GLB File
+          <input id="uFile" type="file" accept=".glb,.gltf" required>
+        </label>
+      </div>
+      <button type="submit" class="primary">Upload .GLB Level</button>
+      <div id="status"></div>
+    </form>
+  </section>
+
+  <!-- Hidden DOM stubs so game modules initialize cleanly for export -->
+  <div style="display:none">
+    <div id="turnHint"></div><div id="hudLabel"></div><div id="dist"></div>
+    <div id="pbar"></div><div id="bar"></div><div id="vig"></div><div id="hit"></div>
+    <div id="ov"></div><div id="ttl"></div><div id="sub"></div><button id="goNext"></button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/OBJExporter.js"></script>
+  <script src="assets-data.js"></script>
+  <script src="src/config.js?v=22"></script>
+  <script src="src/state.js?v=21"></script>
+  <script src="src/assets.js?v=28"></script>
+  <script src="src/textures.js?v=2"></script>
+  <script src="src/scenery.js?v=17"></script>
+  <script src="src/track/geometry.js?v=1"></script>
+  <script src="src/track/setpieces.js?v=1"></script>
+  <script src="src/track/meshes.js?v=1"></script>
+  <script src="src/track/graph.js?v=1"></script>
+  <script src="src/track.js?v=32"></script>
+  <script src="src/entities.js?v=24"></script>
+  <script>
+    let manifest = { overrides: {}, custom: [] };
+    const setStatus = (msg, err = false) => {
+      const el = $('status');
+      el.textContent = msg;
+      el.style.color = err ? 'var(--blood)' : 'var(--sigil)';
+    };
+
+    function applyPaletteForExport(n) {
+      LV = n;
+      const c = LVC[n];
+      GOAL = c.goal;
+      mGround.color.setHex(c.ground); mGround.emissive.setHex(c.emissive);
+      mTrail.color.setHex(c.trail); mTrail.emissive.setHex(c.emissive);
+      mSide.color.setHex(c.side); mStone.color.setHex(c.stone);
+      mBark.color.setHex(c.bark); mBone.color.setHex(c.bone);
+      mBlack.color.setHex(c.black); mEye.color.setHex(c.eye);
+      mSig.color.setHex(c.sig);
+    }
+
+    // Merge meshes by material; in lightweight mode, replace high-poly GLB meshes (>300 verts) with exact bounding-box proxies
+    function mergeByMaterial(root, lightweight) {
+      root.updateMatrixWorld(true);
+      const buckets = new Map();
+      const box = new THREE.Box3(), sz = new THREE.Vector3(), ctr = new THREE.Vector3();
+
+      root.traverse(obj => {
+        if (!obj.isMesh || !obj.geometry || !obj.visible) return;
+        const srcMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+        const colHex = (srcMat && srcMat.color) ? srcMat.color.getHex() : 0x888888;
+        const key = lightweight ? String(colHex) : (srcMat ? srcMat.uuid : String(colHex));
+        const srcPos = obj.geometry.attributes.position;
+        if (!srcPos) return;
+
+        let g;
+        if (lightweight && srcPos.count > 300) {
+          // Replace dense GLB prop with an exact world-space bounding box proxy
+          box.setFromObject(obj);
+          if (box.isEmpty()) return;
+          box.getSize(sz); box.getCenter(ctr);
+          g = new THREE.BoxGeometry(Math.max(.1, sz.x), Math.max(.1, sz.y), Math.max(.1, sz.z)).toNonIndexed();
+          g.translate(ctr.x, ctr.y, ctr.z);
+        } else {
+          g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
+          g.applyMatrix4(obj.matrixWorld);
+        }
+        const pos = g.attributes.position;
+        if (!pos) return;
+        if (!g.attributes.normal) g.computeVertexNormals();
+        const norm = g.attributes.normal;
+        if (!buckets.has(key)) {
+          const mat = lightweight
+            ? new THREE.MeshStandardMaterial({ color: colHex, roughness: .9, flatShading: true })
+            : srcMat;
+          buckets.set(key, { mat, pos: [], norm: [], colHex });
+        }
+        const b = buckets.get(key);
+        const pa = pos.array, na = norm.array;
+        for (let i = 0; i < pa.length; i++) { b.pos.push(pa[i]); b.norm.push(na[i]); }
+        g.dispose();
+      });
+
+      const merged = new THREE.Group();
+      merged.name = root.name;
+      let idx = 0;
+      for (const [, b] of buckets) {
+        const bg = new THREE.BufferGeometry();
+        bg.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+        bg.setAttribute('normal', new THREE.Float32BufferAttribute(b.norm, 3));
+        const m = new THREE.Mesh(bg, b.mat);
+        m.name = `Part_${++idx}_${b.colHex.toString(16)}`;
+        merged.add(m);
+      }
+      return merged;
+    }
+
+    // Chunked OBJ serializer (avoids V8 Invalid string length on large meshes)
+    function exportOBJBlob(group) {
+      const chunks = [];
+      let vOff = 1;
+      for (const m of group.children) {
+        if (!m.isMesh || !m.geometry) continue;
+        const pos = m.geometry.attributes.position.array;
+        const count = pos.length / 3;
+        chunks.push(`o ${m.name}\n`);
+        let buf = '';
+        for (let i = 0; i < pos.length; i += 3) {
+          buf += `v ${pos[i].toFixed(3)} ${pos[i + 1].toFixed(3)} ${pos[i + 2].toFixed(3)}\n`;
+          if (buf.length > 65536) { chunks.push(buf); buf = ''; }
+        }
+        for (let i = 0; i < count; i += 3) {
+          const a = vOff + i;
+          buf += `f ${a} ${a + 1} ${a + 2}\n`;
+          if (buf.length > 65536) { chunks.push(buf); buf = ''; }
+        }
+        if (buf) chunks.push(buf);
+        vOff += count;
+      }
+      return new Blob(chunks, { type: 'text/plain' });
+    }
+
+    function buildExportScene(lvIndex, levelId) {
+      applyPaletteForExport(lvIndex);
+      clearTrack();
+      if (LVC[lvIndex].graphMap) {
+        buildAlleyGraph();
+      } else {
+        curSeg = makeSeg('straight', new THREE.Vector3(0, 0, 12), 0, { len: TL });
+        nextSegDist = TL;
+        let tail = curSeg;
+        for (let i = 0; i < 7; i++) {
+          const n = makeSeg(i % 3 === 1 ? 'curve' : 'straight', tail.endPos, tail.endYaw, i % 3 === 1 ? { dYaw: .32 } : {});
+          nextSegDist += n.len;
+          tail.next = n; tail = n;
+        }
+        makeSeg('haven', tail.endPos, tail.endYaw, { len: TL });
+      }
+      const raw = new THREE.Group();
+      raw.name = `Level_${levelId}`;
+      for (const s of segs) {
+        if (s.group.children.length) raw.add(s.group);
+      }
+      return mergeByMaterial(raw, $('optLight').checked);
+    }
+
+    function downloadBlob(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function exportLevel(lvIndex, levelId, fmt) {
+      setStatus(`Optimizing & exporting "${levelId}.${fmt}"...`);
+      setTimeout(() => {
+        try {
+          const exportGroup = buildExportScene(lvIndex, levelId);
+          const count = exportGroup.children.length;
+          if (fmt === 'obj') {
+            const blob = exportOBJBlob(exportGroup);
+            downloadBlob(blob, `${levelId}.obj`);
+            setStatus(`Exported ${levelId}.obj (${(blob.size / 1024).toFixed(1)} KB, ${count} merged objects) — opens instantly in Blender!`);
+          } else {
+            new THREE.GLTFExporter().parse(
+              exportGroup,
+              result => {
+                const blob = new Blob([result], { type: 'model/gltf-binary' });
+                downloadBlob(blob, `${levelId}.glb`);
+                setStatus(`Exported ${levelId}.glb (${(blob.size / 1024).toFixed(1)} KB, ${count} merged objects) — opens fast in Blender!`);
+              },
+              { binary: true }
+            );
+          }
+        } catch (err) {
+          setStatus(`Export error: ${err.message}`, true);
+        }
+      }, 30);
+    }
+
+    async function fetchManifest() {
+      const res = await fetch('/api/levels');
+      manifest = await res.json();
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = $('lvlRows');
+      const sel = $('uTarget');
+      tbody.innerHTML = '';
+      sel.innerHTML = '';
+
+      LVC.forEach((c, idx) => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `${c.id} (${c.biome})`;
+        sel.appendChild(opt);
+
+        const ov = manifest.overrides[c.id];
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><b>${c.id}</b></td>
+          <td>${c.biome}</td>
+          <td>${c.goal.toLocaleString()} m</td>
+          <td>${ov ? `<span class="badge custom">Custom .GLB (${(ov.bytes / 1024).toFixed(0)} KB)</span>` : '<span class="badge">Procedural</span>'}</td>
+          <td class="actions">
+            <button onclick="exportLevel(${idx}, '${c.id}', 'glb')">Export .GLB</button>
+            <button onclick="exportLevel(${idx}, '${c.id}', 'obj')">Export .OBJ</button>
+            <button class="primary" onclick="selectReplace('${c.id}')">Replace</button>
+            ${ov ? `<button class="danger" onclick="deleteCustom('${c.id}')">Revert</button>` : ''}
+          </td>`;
+        tbody.appendChild(tr);
+      });
+
+      for (const cm of (manifest.custom || [])) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><b>${cm.id}</b> <span style="color:var(--mist)">(${cm.name})</span></td>
+          <td>${cm.biome}</td>
+          <td>${Number(cm.goal).toLocaleString()} m</td>
+          <td><span class="badge custom">New Custom .GLB (${(cm.bytes / 1024).toFixed(0)} KB)</span></td>
+          <td class="actions">
+            <a href="/${cm.url}" download="${cm.id}.glb"><button>Download .GLB</button></a>
+            <button class="danger" onclick="deleteCustom('${cm.id}')">Delete</button>
+          </td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    window.selectReplace = id => {
+      $('uMode').value = 'replace';
+      toggleModeFields();
+      $('uTarget').value = id;
+      $('uFile').focus();
+      setStatus(`Ready to replace "${id}" — choose your edited .glb file and click Upload.`);
+    };
+
+    window.deleteCustom = async id => {
+      const res = await fetch(`/api/levels/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (res.ok) {
+        setStatus(`Removed custom .glb for "${id}".`);
+        await fetchManifest();
+      }
+    };
+
+    function toggleModeFields() {
+      const isNew = $('uMode').value === 'new';
+      $('lblTarget').style.display = isNew ? 'none' : '';
+      for (const k of ['lblNewId', 'lblNewName', 'lblBiome', 'lblChar', 'lblPursuer', 'lblGoal']) {
+        $(k).style.display = isNew ? '' : 'none';
+      }
+    }
+    $('uMode').onchange = toggleModeFields;
+
+    $('uploadForm').onsubmit = async e => {
+      e.preventDefault();
+      const file = $('uFile').files[0];
+      if (!file) return setStatus('Please choose a .glb file first.', true);
+      const mode = $('uMode').value;
+      const id = mode === 'new' ? $('uNewId').value.trim() : $('uTarget').value;
+      if (!id) return setStatus('Please provide a valid level ID.', true);
+
+      const params = new URLSearchParams({
+        mode, id,
+        name: $('uNewName').value.trim() || id,
+        biome: $('uBiome').value,
+        charForm: $('uChar').value,
+        pursuer: $('uPursuer').value,
+        goal: $('uGoal').value
+      });
+      setStatus(`Uploading ${file.name} (${(file.size / 1024).toFixed(1)} KB)...`);
+      const res = await fetch(`/api/levels/upload?${params.toString()}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file
+      });
+      const data = await res.json();
+      if (!res.ok) return setStatus(data.error || 'Upload failed.', true);
+      setStatus(`Saved "${data.id}" to ${data.url}! Reload the game to play it.`);
+      $('uFile').value = '';
+      await fetchManifest();
+    };
+
+    fetchManifest();
+  </script>
+</body>
+</html>

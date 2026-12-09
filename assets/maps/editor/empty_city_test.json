@@ -1,0 +1,510 @@
+{
+  "id": "empty_city_test",
+  "name": "Test",
+  "biome": "rural",
+  "charForm": "boy",
+  "pursuer": "gang",
+  "timeLimit": 120,
+  "nodes": [
+    {
+      "id": 1,
+      "x": 0,
+      "z": 240,
+      "role": "start"
+    },
+    {
+      "id": 2,
+      "x": 0,
+      "z": 216,
+      "role": "normal"
+    },
+    {
+      "id": 4,
+      "x": 24,
+      "z": 192,
+      "role": "normal"
+    },
+    {
+      "id": 5,
+      "x": 72,
+      "z": 192,
+      "role": "normal"
+    },
+    {
+      "id": 6,
+      "x": 96,
+      "z": 168,
+      "role": "normal"
+    },
+    {
+      "id": 7,
+      "x": 96,
+      "z": 132,
+      "role": "normal"
+    },
+    {
+      "id": 8,
+      "x": 120,
+      "z": 132,
+      "role": "normal"
+    },
+    {
+      "id": 9,
+      "x": 72,
+      "z": 132,
+      "role": "normal"
+    },
+    {
+      "id": 10,
+      "x": 72,
+      "z": 96,
+      "role": "normal"
+    },
+    {
+      "id": 11,
+      "x": 72,
+      "z": 84,
+      "role": "normal"
+    },
+    {
+      "id": 12,
+      "x": 60,
+      "z": 72,
+      "role": "normal"
+    },
+    {
+      "id": 13,
+      "x": 48,
+      "z": 72,
+      "role": "normal"
+    },
+    {
+      "id": 14,
+      "x": 36,
+      "z": 60,
+      "role": "normal"
+    },
+    {
+      "id": 15,
+      "x": 24,
+      "z": 48,
+      "role": "normal"
+    },
+    {
+      "id": 16,
+      "x": 12,
+      "z": 36,
+      "role": "normal"
+    },
+    {
+      "id": 20,
+      "x": -36,
+      "z": 192,
+      "role": "normal"
+    },
+    {
+      "id": 21,
+      "x": -36,
+      "z": 120,
+      "role": "normal"
+    },
+    {
+      "id": 22,
+      "x": -84,
+      "z": 60,
+      "role": "normal"
+    },
+    {
+      "id": 23,
+      "x": -144,
+      "z": -60,
+      "role": "normal"
+    },
+    {
+      "id": 24,
+      "x": -108,
+      "z": -84,
+      "role": "normal"
+    },
+    {
+      "id": 25,
+      "x": -60,
+      "z": -168,
+      "role": "normal"
+    },
+    {
+      "id": 26,
+      "x": -60,
+      "z": -240,
+      "role": "normal"
+    },
+    {
+      "id": 27,
+      "x": 0,
+      "z": -72,
+      "role": "normal"
+    },
+    {
+      "id": 28,
+      "x": 60,
+      "z": -132,
+      "role": "normal"
+    },
+    {
+      "id": 29,
+      "x": 60,
+      "z": -240,
+      "role": "haven"
+    },
+    {
+      "id": 30,
+      "x": 156,
+      "z": 84,
+      "role": "normal"
+    },
+    {
+      "id": 31,
+      "x": 120,
+      "z": 48,
+      "role": "normal"
+    },
+    {
+      "id": 32,
+      "x": 168,
+      "z": 12,
+      "role": "normal"
+    },
+    {
+      "id": 33,
+      "x": 120,
+      "z": -36,
+      "role": "normal"
+    },
+    {
+      "id": 34,
+      "x": 144,
+      "z": -84,
+      "role": "normal"
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "bi": true
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "bi": true
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "bi": true
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "bi": true
+    },
+    {
+      "from": 6,
+      "to": 7,
+      "bi": true
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "bi": true
+    },
+    {
+      "from": 8,
+      "to": 7,
+      "bi": true
+    },
+    {
+      "from": 7,
+      "to": 9,
+      "bi": true
+    },
+    {
+      "from": 9,
+      "to": 10,
+      "bi": true
+    },
+    {
+      "from": 10,
+      "to": 11,
+      "bi": true
+    },
+    {
+      "from": 11,
+      "to": 12,
+      "bi": true
+    },
+    {
+      "from": 12,
+      "to": 13,
+      "bi": true
+    },
+    {
+      "from": 13,
+      "to": 14,
+      "bi": true
+    },
+    {
+      "from": 14,
+      "to": 15,
+      "bi": true
+    },
+    {
+      "from": 15,
+      "to": 16,
+      "bi": true
+    },
+    {
+      "from": 2,
+      "to": 20,
+      "bi": true
+    },
+    {
+      "from": 20,
+      "to": 21,
+      "bi": true
+    },
+    {
+      "from": 21,
+      "to": 22,
+      "bi": true
+    },
+    {
+      "from": 22,
+      "to": 23,
+      "bi": true
+    },
+    {
+      "from": 23,
+      "to": 24,
+      "bi": true
+    },
+    {
+      "from": 24,
+      "to": 25,
+      "bi": true
+    },
+    {
+      "from": 25,
+      "to": 26,
+      "bi": true
+    },
+    {
+      "from": 16,
+      "to": 27,
+      "bi": true
+    },
+    {
+      "from": 27,
+      "to": 25,
+      "bi": true
+    },
+    {
+      "from": 27,
+      "to": 28,
+      "bi": true
+    },
+    {
+      "from": 28,
+      "to": 29,
+      "bi": true
+    },
+    {
+      "from": 29,
+      "to": 26,
+      "bi": true
+    },
+    {
+      "from": 8,
+      "to": 30,
+      "bi": true
+    },
+    {
+      "from": 30,
+      "to": 31,
+      "bi": true
+    },
+    {
+      "from": 31,
+      "to": 32,
+      "bi": true
+    },
+    {
+      "from": 32,
+      "to": 33,
+      "bi": true
+    },
+    {
+      "from": 33,
+      "to": 34,
+      "bi": true
+    },
+    {
+      "from": 34,
+      "to": 29,
+      "bi": true
+    }
+  ],
+  "props": [
+    {
+      "id": 39,
+      "key": "lamp_01",
+      "x": -2,
+      "y": 0,
+      "z": 204,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 40,
+      "key": "lamp_01",
+      "x": 70,
+      "y": 0,
+      "z": 184,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 41,
+      "key": "lamp_01",
+      "x": 124,
+      "y": 0,
+      "z": 136,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 42,
+      "key": "urban_barrier",
+      "x": -28,
+      "y": 0,
+      "z": 200,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 43,
+      "key": "urban_barrier",
+      "x": -34,
+      "y": 0,
+      "z": 170,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 44,
+      "key": "bld_concrete",
+      "x": -46,
+      "y": 0,
+      "z": 184,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 45,
+      "key": "bld_concrete_alt",
+      "x": -28,
+      "y": 0,
+      "z": 166,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 46,
+      "key": "bld_large",
+      "x": 51,
+      "y": 0,
+      "z": 184,
+      "rotY": 0,
+      "scale": 1
+    },
+    {
+      "id": 48,
+      "key": "urban_busstop",
+      "x": 32,
+      "y": 0,
+      "z": 188,
+      "rotY": 270,
+      "scale": 1
+    },
+    {
+      "id": 49,
+      "key": "urban_jersey",
+      "x": 22,
+      "y": 0,
+      "z": 196,
+      "rotY": 135,
+      "scale": 1
+    },
+    {
+      "id": 50,
+      "key": "urban_jersey",
+      "x": 56,
+      "y": 0,
+      "z": 190,
+      "rotY": 90,
+      "scale": 1
+    },
+    {
+      "id": 51,
+      "key": "urban_jersey",
+      "x": 79,
+      "y": 0,
+      "z": 187,
+      "rotY": 135,
+      "scale": 1
+    },
+    {
+      "id": 56,
+      "key": "bld_brick_alt",
+      "x": 96,
+      "y": 0,
+      "z": 125,
+      "rotY": 0,
+      "scale": 1
+    }
+  ],
+  "enemies": [
+    {
+      "id": 52,
+      "kind": "monster",
+      "x": 98,
+      "y": 0,
+      "z": 148,
+      "rotY": 0
+    },
+    {
+      "id": 53,
+      "kind": "nurse",
+      "x": 8,
+      "y": 0,
+      "z": 0,
+      "rotY": 0
+    },
+    {
+      "id": 54,
+      "kind": "barrier",
+      "x": -56,
+      "y": 0,
+      "z": 96,
+      "rotY": 0
+    },
+    {
+      "id": 55,
+      "kind": "snake",
+      "x": -34,
+      "y": 0,
+      "z": 144,
+      "rotY": 0
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>The Old One Hunts</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ctext y='8.5' font-size='9'%3E%F0%9F%91%81%3C/text%3E%3C/svg%3E">
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles/main.css?v=6">
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="uwTint"></div>
+  <div id="bloodPressure"></div>
+  <div id="solarGlare"></div>
+  <div id="vig"></div>
+  <div id="hit"></div>
+  <canvas id="tvStatic" width="320" height="180"></canvas>
+  <div id="eyelids"><div class="lid top"></div><div class="lid bot"></div></div>
+  <div id="airHud">
+    <span>Air</span>
+    <i><u id="airBar"></u></i>
+  </div>
+  <div id="staminaHud">
+    <span id="staminaLabel">Stamina</span>
+    <i><u id="staminaBar"></u></i>
+    <small>WASD / Arrows: Move 360° · Mouse: Look · Shift: Sprint · Space: Jump · Ctrl: Crouch</small>
+  </div>
+
+  <div id="hud">
+    <div>
+      <span id="hudLabel">Distance to Safety</span>
+      <b id="dist">0 / 3,000 m</b>
+      <div class="pr"><u id="pbar"></u></div>
+    </div>
+    <div class="dr">
+      <span id="dreadLabel">Dread</span>
+      <i><u id="bar"></u></i>
+      <button id="vw">View: third person</button>
+      <span id="immBadge" style="display:none;color:var(--sigil);font-style:normal;font-size:.8rem;letter-spacing:.12em;margin-top:4px">IMMORTAL MODE</span>
+      <span id="modBadge" style="display:none;color:var(--amber);font-style:normal;font-size:.82rem;letter-spacing:.1em;margin-top:4px;font-weight:700"></span>
+    </div>
+  </div>
+
+  <div id="turnHint"></div>
+
+  <div id="ov">
+    <h1 id="ttl">The Old One Hunts</h1>
+    <p id="sub">Begin the story in Act I, or jump into any of the classic nightmare scenarios below.</p>
+    <div class="menu-label">Story Campaign</div>
+    <div id="btns">
+      <button id="goNext" style="display:none;border-color:var(--sigil);color:var(--sigil)"></button>
+      <button id="goCh1" class="primary">Act I · Ch. 1: The Bullies (1.8 km)</button>
+      <button id="goCh2">Act I · Ch. 2: To School (2 km)</button>
+      <button id="goCh3">Act I · Ch. 3: Sirens (3 km)</button>
+    </div>
+    <div class="menu-label">Act II · Medicated Nightmares</div>
+    <div id="act2Btns" style="display:flex;gap:10px;flex-wrap:wrap">
+      <button id="goA2_0">II.1: Free Fall</button>
+      <button id="goA2_1">II.2: Heavy Sedation (2.2 km)</button>
+      <button id="goA2_2">II.3: Frosted Glass (2.2 km)</button>
+      <button id="goA2_3">II.4: Cloud Walk (2 km)</button>
+      <button id="goA2_4">II.5: Cracks (2.5 km)</button>
+    </div>
+    <div class="menu-label">Act III · The Return</div>
+    <div id="act3Btns" style="display:flex;gap:10px;flex-wrap:wrap">
+      <button id="goA3_1">III.1: The Calling (3 km)</button>
+      <button id="goA3_2">III.2: Swamp to Madhouse (3.2 km)</button>
+    </div>
+    <div class="menu-label">Act IV · Madhouse Escape &amp; Finale</div>
+    <div id="act4Btns" style="display:flex;gap:10px;flex-wrap:wrap">
+      <button id="goA4_1">IV.1: Madhouse I (3 km)</button>
+      <button id="goA4_2">IV.2: Twisted Wing (3.5 km)</button>
+      <button id="goA4_3">IV.3: Courtyard (4 km)</button>
+      <button id="goA4_F">IV.4: Finale — Wilderness (5 km)</button>
+    </div>
+    <div class="menu-label">Classic Scenarios</div>
+    <div id="classicBtns">
+      <button id="go">Wilderness (3 km)</button>
+      <button id="go2">Madhouse I (3 km)</button>
+      <button id="go3">Twisted Wing (3.5 km)</button>
+      <button id="go4">Courtyard (4 km)</button>
+    </div>
+    <div class="menu-label">Extra / Test Modes</div>
+    <div id="extraBtns" style="display:flex;gap:10px;flex-wrap:wrap">
+      <button id="goCh3Alt" style="border-color:var(--amber);color:var(--amber)">Act I · Ch. 3 Alt: Free-Roam Police Escape (3D Controls)</button>
+    </div>
+    <div id="customWrap" style="display:none">
+      <div class="menu-label">Custom Blender Levels</div>
+      <div id="customBtns" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+    </div>
+    <div id="keys">← → / A D change lane · Q / E (WASD), Del / PgDn (Arrows) or LB / RB (Gamepad) choose path at forks<br>↑ / W / Space jump low obstacles · ↓ / S slide under hanging ones<br>Touch: swipe. M mutes. V switches the view. · <a href="/level-editor" style="color:var(--sigil)">3D Level Editor</a> · <a href="/manage-levels" style="color:var(--sigil)">Manage / Export Levels</a></div>
+  </div>
+
+  <div id="cutscene">
+    <div id="csAct"></div>
+    <h2 id="csTitle"></h2>
+    <p id="csBody"></p>
+    <button id="csBtn">Continue</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+  <script src="assets-data.js"></script>
+  <script src="src/config.js?v=26"></script>
+  <script src="src/state.js?v=21"></script>
+  <script src="src/textures.js?v=2"></script>
+  <script src="src/assets.js?v=28"></script>
+  <script src="src/audio.js?v=6"></script>
+  <script src="src/scenery.js?v=17"></script>
+  <script src="src/track/geometry.js?v=1"></script>
+  <script src="src/track/setpieces.js?v=1"></script>
+  <script src="src/track/meshes.js?v=1"></script>
+  <script src="src/track/graph.js?v=1"></script>
+  <script src="src/track.js?v=32"></script>
+  <script src="src/entities.js?v=24"></script>
+  <script src="src/cutscenes.js?v=21"></script>
+  <script src="src/freefall.js?v=1"></script>
+  <script src="src/game/flow.js?v=2"></script>
+  <script src="src/game/input.js?v=2"></script>
+  <script src="src/main.js?v=31"></script>
+  <script src="src/game/custom-loader.js?v=1"></script>
+  <script src="src/exporter.js?v=1"></script>
+</body>
+</html>
