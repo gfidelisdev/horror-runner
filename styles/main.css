@@ -72,6 +72,86 @@ canvas {
   transition: opacity .25s ease;
 }
 
+#pauseOv {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(4, 7, 9, .80);
+  backdrop-filter: blur(4px);
+}
+
+#pauseOv.on {
+  display: flex;
+}
+
+#pauseOv h2 {
+  margin: 0;
+  font-size: 2.2rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--bone);
+}
+
+#pauseOv p {
+  margin: 0 0 8px;
+  color: var(--mist);
+  font-size: .95rem;
+}
+
+#pauseOv .pause-btns {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+#pauseOv button {
+  padding: 11px 28px;
+  background: rgba(14, 20, 22, .88);
+  color: var(--bone);
+  border: 1px solid rgba(143, 166, 160, .45);
+  font-family: inherit;
+  font-size: 1.05rem;
+  letter-spacing: .08em;
+  cursor: pointer;
+}
+
+#pauseOv button.primary {
+  border-color: var(--sigil);
+  color: var(--sigil);
+}
+
+#pauseOv button:hover {
+  background: rgba(30, 44, 46, .95);
+}
+
+.lang-switch {
+  display: inline-flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.lang-switch button {
+  padding: 5px 12px !important;
+  font-size: .78rem !important;
+  letter-spacing: .12em;
+  background: rgba(12, 18, 20, .82);
+  color: var(--mist);
+  border: 1px solid rgba(143, 166, 160, .35);
+  cursor: pointer;
+}
+
+.lang-switch button.active {
+  border-color: var(--sigil) !important;
+  color: var(--sigil) !important;
+  background: rgba(24, 42, 40, .92);
+}
+
 #bloodPressure {
   position: fixed;
   inset: 0;

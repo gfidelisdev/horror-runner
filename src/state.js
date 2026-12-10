@@ -10,6 +10,7 @@ let LV = 0;
 let GOAL = 3000;
 let baseHemi = .75;
 let state = 'title'; // 'title' | 'cutscene' | 'play' | 'dead' | 'win'
+let paused = false;
 let t = 0, dist = 0, dread = .3, speed = 8, best = 0;
 let lane = 1, px = 0, pxVel = 0, py = 0, vy = 0, slide = 0, inv = 0, shake = 0, flash = 0, slow = 0, camB = 0, deathT = 0;
 let bolt = 0, nextBolt = 4, hb = 0, phase = 0, muted = false, immortal = false;
@@ -18,6 +19,13 @@ let stamina = 1, staminaExhausted = false, crouching = false, crouchBlend = 0, p
 let frX = 0, frZ = 0, frYaw = 0, frCamYaw = 0, frCamPitch = .26, frCops = [];
 let copStamina = 1, copExhausted = false, copSprinting = false, copGrabT = 0;
 const keysDown = {};
+// Procedural vortex tuning (edit here to test):
+//   coreRadius: visual vortex size in screen-height fraction (min 0.06 .. max 0.20)
+//   distortRadius: outer cutoff radius of space warping around vortex (min 0.14 .. max 0.40; 0.22 ≈ 20% of screen)
+//   twistStrength: spiral swirl intensity inside distortRadius (min 1.0 .. max 5.0)
+//   pullStrength: gravitational inward lensing strength (min 0.08 .. max 0.45)
+const VORTEX_CFG = { coreRadius: 0.31, distortRadius: 0.4, twistStrength: 3.5, pullStrength: 0.32 };
+const vortexFx = { amt: 0, x: 0.5, y: 1.18, time: 0, dread: 0, scale: 1.0, useWorld: false, worldPos: new THREE.Vector3() };
 let curSeg = null, segS = 0, nextSegDist = 0, havenSpawned = false, segId = 0, curYaw = 0, camYaw = 0;
 
 // Three.js core
@@ -139,7 +147,9 @@ const mCoat = M(0xc8c4b4);
 const mScrub = M(0x4b646b);
 const mNurse = M(0xd2c8bc);
 const mMetal = M(0x6e787a, 0, { map: txMetalTex, bumpMap: txMetalTex, bumpScale: .06, metalness: .55, roughness: .42 });
-const mBlood = M(0x5c141c);
+const mRustHook = M(0x522518, 0x0a0302, { map: txMetalTex, bumpMap: txMetalTex, bumpScale: .12, metalness: .72, roughness: .58 });
+const mChainIron = M(0x302420, 0, { map: txMetalTex, bumpMap: txMetalTex, bumpScale: .08, metalness: .66, roughness: .55 });
+const mBlood = M(0x5c141c, 0x100204, { roughness: .28, metalness: .15 });
 const mBrick = M(0x382422, 0x0c0606, { bumpMap: txBrickWall, bumpScale: .12, roughness: .88 });
 const mBully = M(0x181c24);
 const mEye = B(0xd6f06a);

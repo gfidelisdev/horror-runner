@@ -816,7 +816,7 @@ function attachFFModels() {
   }
   // Attach GLB models to vortex, bite head, psychiatrist, and orderly if loaded
   if (FF.vortexMesh && !FF.vortexMesh.userData.glb && typeof ASSETS !== 'undefined') {
-    const key = ASSETS.old_one_vortex ? 'old_one_vortex' : ASSETS.vortex_face ? 'vortex_face' : null;
+    const key = ASSETS.old_one_vortex ? 'old_one_vortex' : null;
     if (key) {
       const m = cloneAsset(key, 2.2);
       if (m) {
@@ -1521,7 +1521,7 @@ function updateFFUnderwater(dt, play) {
     cam.lookAt(FF.uwX + Math.sin(t * 0.9) * 1.4, FF.uwY + Math.sin(lookPitch) * 10, FF.uwZ - 10);
     cam.rotateZ(Math.sin(t * 1.5) * 0.08);
 
-    $('hudLabel').textContent = 'Depth';
+    $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudDepth') : 'Depth';
     $('dist').textContent = Math.abs(Math.floor(FF.uwY)) + ' m';
     $('pbar').style.width = '100%';
     $('vig').style.opacity = '0.45';
@@ -1537,7 +1537,7 @@ function updateFFUnderwater(dt, play) {
 
   if (FF.subPhase === 'swim') {
     const th = $('turnHint');
-    th.textContent = '↑ SWIM TO THE SURFACE (W / ↑ / SPACE)';
+    th.textContent = typeof tUI === 'function' ? tUI('hintSwimUp') : '↑ SWIM TO THE SURFACE (W / ↑ / SPACE)';
     th.classList.add('on');
 
     if (play) {
@@ -1580,7 +1580,7 @@ function updateFFUnderwater(dt, play) {
     cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * 0.06);
 
     updateAirHud();
-    $('hudLabel').textContent = 'Depth';
+    $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudDepth') : 'Depth';
     $('dist').textContent = Math.abs(Math.floor(FF.uwY)) + ' m';
     $('pbar').style.width = Math.max(0, Math.min(100, (1 - Math.abs(FF.uwY) / 48) * 100)).toFixed(1) + '%';
     $('vig').style.opacity = (0.35 + (1 - FF.air) * 0.55).toFixed(2);
@@ -1600,7 +1600,7 @@ function updateFFUnderwater(dt, play) {
 
     cam.position.set(FF.uwX, FF.uwY + Math.sin(FF.subT * 8) * 0.05, FF.uwZ);
     cam.lookAt(FF.uwX, FF.uwY + 2.4, FF.uwZ - 10);
-    $('hudLabel').textContent = 'Surface';
+    $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudSurface') : 'Surface';
     $('dist').textContent = '0 m';
     $('pbar').style.width = '100%';
     $('vig').style.opacity = '0.18';
@@ -1626,7 +1626,7 @@ function updateFFUnderwater(dt, play) {
     const p = Math.min(1, FF.subT / DRAG_DUR);
     const th = $('turnHint');
     if (FF.subT < 14.5) {
-      th.textContent = 'STRUGGLE — WASD / SPACE';
+      th.textContent = typeof tUI === 'function' ? tUI('hintStruggle') : 'STRUGGLE — WASD / SPACE';
       th.classList.add('on');
     } else {
       th.classList.remove('on');
@@ -1759,8 +1759,8 @@ function enterBedCutscene() {
   FF.bedFluid.scale.y = 1.0;
   FF.bedFluid.position.y = -0.02;
 
-  $('hudLabel').textContent = 'Ward 4B';
-  $('dist').textContent = 'Restrained';
+  $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudWard4B') : 'Ward 4B';
+  $('dist').textContent = typeof tUI === 'function' ? tUI('hudRestrained') : 'Restrained';
   $('pbar').style.width = '100%';
   setEyelids(1);
 }

@@ -23,7 +23,7 @@ const CUTSCENES = {
     act: 'ACT I — SIGNAL LOST',
     title: 'Static & Flesh',
     body: 'Beyond the gates, your vision tears into violent static. Familiar faces twist into shrieking, tentacled monstrosities lunging through the interference—muzzle flashes strobe across warped silhouettes until the signal cuts dead.',
-    btn: 'Continue to Chapter 3'
+    btn: 'Enter the School'
   },
   ch3_intro: {
     act: 'ACT I — CHAPTER 3',
@@ -174,7 +174,7 @@ const CUTSCENES = {
 let activeCutsceneDone = null;
 
 function playCutscene(id, onDone) {
-  const cs = CUTSCENES[id];
+  const cs = (typeof tCutscene === 'function' && tCutscene(id)) || CUTSCENES[id];
   if (!cs) {
     if (onDone) onDone();
     return;

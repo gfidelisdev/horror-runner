@@ -68,7 +68,7 @@ const duck = () => { if (state !== 'play') return; if (py > .01) vy = -16; else 
 function setView(v) {
   FP = v;
   updatePlayerAppearance(activePlayerForm);
-  $('vw').textContent = 'View: ' + (v ? 'first person' : 'third person');
+  $('vw').textContent = typeof tUI === 'function' ? tUI(v ? 'viewFirst' : 'viewThird') : ('View: ' + (v ? 'first person' : 'third person'));
   try { localStorage.setItem('oldone-fp', v ? 1 : 0); } catch (e) {}
 }
 
@@ -92,11 +92,30 @@ $('go2').onclick = () => start(1);
 $('go3').onclick = () => start(2);
 $('go4').onclick = () => start(3);
 if ($('goCh3Alt')) $('goCh3Alt').onclick = () => startCh3FreeRoam();
+if ($('btnResume')) $('btnResume').onclick = () => resumeGame();
+if ($('btnExitGame')) $('btnExitGame').onclick = () => exitToMenu();
+for (const lb of document.querySelectorAll('[data-lang]')) {
+  lb.onclick = e => {
+    if (typeof setLang === 'function') setLang(lb.dataset.lang);
+    e.currentTarget.blur();
+  };
+}
 $('vw').onclick = e => { setView(!FP); e.currentTarget.blur(); };
 try { if (localStorage.getItem('oldone-fp') === '1') setView(true); } catch (e) {}
 
 addEventListener('keydown', e => {
   const k = e.key;
+  if (k === 'Escape') {
+    if (state === 'play' || paused) {
+      e.preventDefault();
+      togglePause();
+    }
+    return;
+  }
+  if (paused) {
+    if (k === 'Enter') { e.preventDefault(); resumeGame(); }
+    return;
+  }
   if (e.ctrlKey && (k === 'i' || k === 'I')) {
     e.preventDefault();
     immortal = !immortal;
@@ -162,8 +181,17 @@ function pollGamepad() {
   const right = btn(15) || axX > .45;
   const up = btn(12) || axY < -.45;
   const down = btn(13) || axY > .45;
-  const lb = btn(4), rb = btn(5), aBtn = btn(0), bBtn = btn(1);
+  const lb = btn(4), rb = btn(5), aBtn = btn(0), bBtn = btn(1), startBtn = btn(9);
 
+  if (edge('start', startBtn) && (state === 'play' || paused)) {
+    togglePause();
+    return;
+  }
+  if (paused) {
+    if (edge('a', aBtn)) resumeGame();
+    else if (edge('b', bBtn)) exitToMenu();
+    return;
+  }
   if (state === 'cutscene') {
     if (edge('a', aBtn)) advanceCutscene();
     return;

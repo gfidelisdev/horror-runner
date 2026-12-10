@@ -73,6 +73,77 @@ function scenery(k) {
   return g;
 }
 
+const _gChainLink = new THREE.TorusGeometry(.075, .022, 5, 10);
+const _gHookCurve = new THREE.TorusGeometry(.24, .042, 6, 12, Math.PI * 1.25);
+const _gHookTip = new THREE.ConeGeometry(.048, .26, 5);
+const _gHookBarb = new THREE.ConeGeometry(.032, .16, 4);
+
+// Hellraiser-style rusted iron torture hook suspended by interlocking chains from the ceiling (y = 6.5)
+function buildChainHookMesh(tipY = 2.6, withTwinBarb = false) {
+  const g = new THREE.Group();
+  const rust = typeof mRustHook !== 'undefined' ? mRustHook : mMetal;
+  const chMat = typeof mChainIron !== 'undefined' ? mChainIron : mMetal;
+  const ceilY = 6.5;
+
+  // Ceiling bolt plate & anchor ring
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(.36, .08, .36), chMat);
+  plate.position.y = ceilY - .04;
+  const anchor = new THREE.Mesh(_gChainLink, chMat);
+  anchor.position.y = ceilY - .14;
+  g.add(plate, anchor);
+
+  // Interlocking rusted chain links descending from ceiling to hook swivel
+  const shackleY = tipY + .72;
+  let linkIdx = 0;
+  for (let y = ceilY - .26; y >= shackleY; y -= .145) {
+    const lk = new THREE.Mesh(_gChainLink, linkIdx % 3 === 0 ? rust : chMat);
+    lk.position.y = y;
+    lk.scale.set(.78, 1.18, .78);
+    if (linkIdx % 2 === 1) lk.rotation.y = Math.PI / 2;
+    g.add(lk);
+    linkIdx++;
+  }
+
+  // Heavy forged swivel shackle + hook shank
+  const swivel = new THREE.Mesh(new THREE.CylinderGeometry(.065, .055, .18, 6), rust);
+  swivel.position.y = shackleY - .08;
+  const shank = new THREE.Mesh(new THREE.CylinderGeometry(.044, .044, .38, 6), rust);
+  shank.position.y = shackleY - .34;
+  g.add(swivel, shank);
+
+  // Curved J-hook body with razor tip, backward torture barb & dried blood stain
+  const curve = new THREE.Mesh(_gHookCurve, rust);
+  curve.position.set(.21, shackleY - .54, 0);
+  curve.rotation.z = Math.PI * .92;
+  g.add(curve);
+
+  const tip = new THREE.Mesh(_gHookTip, mBlood);
+  tip.position.set(.44, shackleY - .44, 0);
+  tip.rotation.z = -.24;
+  g.add(tip);
+
+  const barb = new THREE.Mesh(_gHookBarb, mBlood);
+  barb.position.set(.38, shackleY - .54, 0);
+  barb.rotation.z = 2.45;
+  g.add(barb);
+
+  if (withTwinBarb) {
+    // Cruel opposite-facing secondary hook (for deeper Twisted Wing madhouse corridors)
+    const curve2 = new THREE.Mesh(_gHookCurve, rust);
+    curve2.scale.setScalar(.74);
+    curve2.position.set(-.16, shackleY - .48, 0);
+    curve2.rotation.y = Math.PI;
+    curve2.rotation.z = Math.PI * .92;
+    const tip2 = new THREE.Mesh(_gHookTip, mBlood);
+    tip2.scale.setScalar(.74);
+    tip2.position.set(-.33, shackleY - .40, 0);
+    tip2.rotation.z = .24;
+    g.add(curve2, tip2);
+  }
+
+  return g;
+}
+
 function ward(k) {
   const g = new THREE.Group();
   if (k === 0) {
@@ -88,6 +159,7 @@ function ward(k) {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.2, 4), mStone); c.position.y = 5.9;
     const b = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mSig); b.position.y = 5.2; g.add(c, b);
   } else if (k === 2) {
+    if (rnd() < .72) return buildChainHookMesh(2.75 + rnd() * .6, rnd() < .4);
     const c = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 3.5, 5), mStone); c.position.y = 4.75;
     const r = new THREE.Mesh(new THREE.TorusGeometry(.25, .05, 5, 10), mStone); r.position.y = 2.9; g.add(c, r);
   } else if (k === 3) {

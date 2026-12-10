@@ -18,13 +18,13 @@
   <canvas id="tvStatic" width="320" height="180"></canvas>
   <div id="eyelids"><div class="lid top"></div><div class="lid bot"></div></div>
   <div id="airHud">
-    <span>Air</span>
+    <span id="airLabel">Ar</span>
     <i><u id="airBar"></u></i>
   </div>
   <div id="staminaHud">
-    <span id="staminaLabel">Stamina</span>
+    <span id="staminaLabel">Fôlego</span>
     <i><u id="staminaBar"></u></i>
-    <small>WASD / Arrows: Move 360° · Mouse: Look · Shift: Sprint · Space: Jump · Ctrl: Crouch</small>
+    <small id="staminaHint">WASD / Setas: Mover 360° · Mouse: Olhar · Shift: Correr · Espaço: Pular · Ctrl: Agachar</small>
   </div>
 
   <div id="hud">
@@ -45,6 +45,10 @@
   <div id="turnHint"></div>
 
   <div id="ov">
+    <div class="lang-switch">
+      <button type="button" data-lang="pt-BR" class="active">PT-BR</button>
+      <button type="button" data-lang="en-US">EN-US</button>
+    </div>
     <h1 id="ttl">The Old One Hunts</h1>
     <p id="sub">Begin the story in Act I, or jump into any of the classic nightmare scenarios below.</p>
     <div class="menu-label">Story Campaign</div>
@@ -89,7 +93,7 @@
       <div class="menu-label">Custom Blender Levels</div>
       <div id="customBtns" style="display:flex;gap:10px;flex-wrap:wrap"></div>
     </div>
-    <div id="keys">← → / A D change lane · Q / E (WASD), Del / PgDn (Arrows) or LB / RB (Gamepad) choose path at forks<br>↑ / W / Space jump low obstacles · ↓ / S slide under hanging ones<br>Touch: swipe. M mutes. V switches the view. · <a href="/level-editor" style="color:var(--sigil)">3D Level Editor</a> · <a href="/manage-levels" style="color:var(--sigil)">Manage / Export Levels</a></div>
+    <div id="keys">← → / A D change lane · Q / E (WASD), Del / PgDn (Arrows) or LB / RB (Gamepad) choose path at forks<br>↑ / W / Space jump low obstacles · ↓ / S slide under hanging ones · Esc / Start pause<br>Touch: swipe. M mutes. V switches the view. · <a href="/level-editor" style="color:var(--sigil)">3D Level Editor</a> · <a href="/manage-levels" style="color:var(--sigil)">Manage / Export Levels</a></div>
   </div>
 
   <div id="cutscene">
@@ -99,11 +103,25 @@
     <button id="csBtn">Continue</button>
   </div>
 
+  <div id="pauseOv">
+    <h2 id="pauseTitle">Pausado</h2>
+    <p id="pauseSub">Pressione Esc ou Start para continuar.</p>
+    <div class="pause-btns">
+      <button id="btnResume" class="primary">Continuar</button>
+      <button id="btnExitGame">Sair do Jogo</button>
+    </div>
+    <div class="lang-switch">
+      <button type="button" data-lang="pt-BR" class="active">PT-BR</button>
+      <button type="button" data-lang="en-US">EN-US</button>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <script src="assets-data.js"></script>
+  <script src="src/i18n.js?v=1"></script>
   <script src="src/config.js?v=26"></script>
   <script src="src/state.js?v=21"></script>
   <script src="src/textures.js?v=2"></script>

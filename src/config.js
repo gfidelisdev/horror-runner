@@ -46,7 +46,6 @@ const ASSET_DEFS = {
   delinquent_teen: ['assets/pessoas/delinquent_teen_chain_rigged.glb', 2.41, 1.43],
   monster_stalker: ['assets/monsters/monstro_lowpoly.glb', 2.70, 1.98],
   old_one_vortex: ['assets/monsters/monstro_vortex_rigged.glb', 14.5, 11.5],
-  vortex_face: ['assets/monsters/vortex_face_lowpoly.glb', 9.0, 9.0],
   tentacle_head: ['assets/monsters/tentacle_head_rigged.glb', 2.4, 2.2],
   bld_brick: ['assets/urban/flat_square_brick.glb', 9.5, 7.5],
   bld_brick_alt: ['assets/urban/flat_square_brick_alt.glb', 9.5, 7.5],

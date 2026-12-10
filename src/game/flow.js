@@ -35,7 +35,7 @@ function applyLevel(n) {
   updatePlayerAppearance(c.charForm || 'adult');
   lamp.visible = !c.daylight;
   weaponGroup.visible = !!c.hasWeapon;
-  $('hudLabel').textContent = c.hudLabel || 'Distance to Safety';
+  $('hudLabel').textContent = (typeof tLevel === 'function' && tLevel(c, 'hudLabel')) || c.hudLabel || (typeof tUI === 'function' ? tUI('hudDefaultDist') : 'Distance to Safety');
   try { best = +localStorage.getItem('oldone-best' + n) || 0; } catch (e) {}
 }
 
@@ -87,6 +87,8 @@ function getActiveMods() {
 }
 
 function reset() {
+  paused = false;
+  if ($('pauseOv')) $('pauseOv').classList.remove('on');
   t = dist = deathT = beatT = nextHit = crackLeft = spiralRoll = twistedSpiralLeft = slide = inv = py = vy = px = pxVel = flyVx = flyVy = timeLeft = flash = slow = 0;
   stamina = 1;
   staminaExhausted = false;
@@ -132,7 +134,9 @@ function reset() {
   const sh = $('staminaHud');
   if (sh) sh.style.display = curCfg().freeRoam ? 'block' : 'none';
   const dl = $('dreadLabel');
-  if (dl) dl.textContent = curCfg().freeRoam ? 'Police Proximity' : 'Dread';
+  if (dl) dl.textContent = curCfg().freeRoam
+    ? (typeof tUI === 'function' ? tUI('hudPoliceProx') : 'Police Proximity')
+    : (typeof tUI === 'function' ? tUI('hudDread') : 'Dread');
   if ($('bar')) $('bar').style.background = curCfg().freeRoam
     ? 'linear-gradient(90deg, #2a6aff, #ff2a2a)'
     : 'linear-gradient(90deg, #3b5b57, var(--blood))';
@@ -297,6 +301,59 @@ function hurt(source) {
   if (dread >= 1) die();
 }
 
+function pauseGame() {
+  if (state !== 'play' || paused) return;
+  paused = true;
+  for (const k in keysDown) keysDown[k] = false;
+  if (document.pointerLockElement && document.exitPointerLock) {
+    try { document.exitPointerLock(); } catch (e) {}
+  }
+  if (drone && !muted) drone.gain.value = .018;
+  if ($('pauseOv')) $('pauseOv').classList.add('on');
+}
+
+function resumeGame() {
+  if (!paused) return;
+  paused = false;
+  if (drone && !muted) drone.gain.value = .05;
+  if ($('pauseOv')) $('pauseOv').classList.remove('on');
+}
+
+function togglePause() {
+  if (paused) resumeGame();
+  else if (state === 'play') pauseGame();
+}
+
+function exitToMenu() {
+  paused = false;
+  if ($('pauseOv')) $('pauseOv').classList.remove('on');
+  if (typeof cleanupFreefall === 'function' && typeof FF !== 'undefined' && FF.active) cleanupFreefall();
+  if (typeof resetCh2Static === 'function') resetCh2Static();
+  if ($('airHud')) $('airHud').style.display = 'none';
+  if ($('staminaHud')) $('staminaHud').style.display = 'none';
+  if ($('turnHint')) $('turnHint').classList.remove('on');
+  if ($('modBadge')) $('modBadge').style.display = 'none';
+  if ($('uwTint')) $('uwTint').style.opacity = '0';
+  if ($('bloodPressure')) $('bloodPressure').style.opacity = '0';
+  if ($('solarGlare')) $('solarGlare').style.opacity = '0';
+  if (drone && !muted) drone.gain.value = .05;
+  state = 'title';
+  applyLevel(0);
+  reset();
+  $('ttl').textContent = typeof tUI === 'function' ? tUI('title') : 'The Old One Hunts';
+  $('sub').textContent = typeof tUI === 'function' ? tUI('subtitle') : 'Begin the story in Act I, or jump into any of the classic nightmare scenarios below.';
+  if ($('goNext')) $('goNext').style.display = 'none';
+  $('ov').classList.remove('off');
+}
+
+function showRetryButton(lvIdx = LV) {
+  const gn = $('goNext');
+  if (!gn) return;
+  gn.textContent = typeof tUI === 'function' ? tUI('btnRetry') : 'Tentar Novamente';
+  gn.onclick = () => start(lvIdx);
+  gn.style.display = '';
+}
+
 function die(reason) {
   dread = 1;
   best = Math.max(best, Math.floor(dist));
@@ -320,12 +377,14 @@ function die(reason) {
     if ($('airHud')) $('airHud').style.display = 'none';
     $('turnHint').classList.remove('on');
   }
+  const retryLv = LV;
   setTimeout(() => {
-    $('ttl').textContent = reason || LVC[LV].dead;
-    $('sub').textContent = curCfg().freefall
-      ? 'Press Space or click to fall again.'
-      : 'You ran ' + Math.floor(dist).toLocaleString() + ' m. Your best is ' + best.toLocaleString() + ' m.';
-    $('goNext').style.display = 'none';
+    const cfg = LVC[retryLv];
+    $('ttl').textContent = reason || (typeof tLevel === 'function' ? tLevel(cfg, 'dead') : cfg.dead);
+    $('sub').textContent = cfg.freefall
+      ? (typeof tUI === 'function' ? tUI('dieFreefallSub') : 'Press Enter/Space or click Try Again.')
+      : (typeof tUI === 'function' ? tUI('dieRunSub')(Math.floor(dist).toLocaleString(), best.toLocaleString()) : 'You ran ' + Math.floor(dist).toLocaleString() + ' m.');
+    showRetryButton(retryLv);
     $('ov').classList.remove('off');
   }, 1500);
 }
@@ -346,14 +405,21 @@ function win() {
     return;
   }
   if (c.staticOnWin) {
-    state = 'ch2_static';
-    beatT = 0;
+    speed = 0;
     py = 0;
     vy = 0;
     slide = 0;
-    if (typeof resetCh2Static === 'function') resetCh2Static();
-    if (typeof playStaticBurst === 'function') playStaticBurst(.3, .26);
     thump(.7);
+    playCutscene('ch2_end', () => {
+      state = 'ch2_static';
+      beatT = 0;
+      py = 0;
+      vy = 0;
+      slide = 0;
+      if (typeof resetCh2Static === 'function') resetCh2Static();
+      if (typeof playStaticBurst === 'function') playStaticBurst(.3, .26);
+      thump(.7);
+    });
     return;
   }
   if (c.arrestOnWin) {
@@ -408,8 +474,8 @@ function win() {
         if (c.outroCutscene === 'act4_2_end') { startAct4(3); return; }
         if (c.outroCutscene === 'act4_3_end') { startAct4(4); return; }
         state = 'title';
-        $('ttl').textContent = c.winTtl;
-        $('sub').textContent = c.winSub;
+        $('ttl').textContent = typeof tLevel === 'function' ? tLevel(c, 'winTtl') : c.winTtl;
+        $('sub').textContent = typeof tLevel === 'function' ? tLevel(c, 'winSub') : c.winSub;
         $('goNext').style.display = 'none';
         $('ov').classList.remove('off');
       });
@@ -417,11 +483,11 @@ function win() {
     return;
   }
   setTimeout(() => {
-    $('ttl').textContent = c.winTtl;
-    $('sub').textContent = c.winSub;
+    $('ttl').textContent = typeof tLevel === 'function' ? tLevel(c, 'winTtl') : c.winTtl;
+    $('sub').textContent = typeof tLevel === 'function' ? tLevel(c, 'winSub') : c.winSub;
     const gn = $('goNext');
     if (c.next !== null) {
-      gn.textContent = c.nextLbl;
+      gn.textContent = (typeof tLevel === 'function' && tLevel(c, 'nextLbl')) || c.nextLbl;
       gn.onclick = () => start(c.next);
       gn.style.display = '';
     } else gn.style.display = 'none';

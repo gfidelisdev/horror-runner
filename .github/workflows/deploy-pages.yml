@@ -1,0 +1,66 @@
+name: Deploy Horror Runner to GitHub Pages
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build static game bundle (without level editor or custom levels)
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          cp index.html assets-data.js dist/
+          cp -r styles src assets dist/
+
+          # Exclude level editor, exporter, custom level loader, and custom/editor maps
+          rm -f dist/src/editor.js dist/src/exporter.js dist/src/game/custom-loader.js
+          rm -rf dist/assets/maps
+
+          # Strip editor links, custom levels container, and custom-loader/exporter scripts from dist/index.html
+          node -e '
+            const fs = require("fs");
+            let html = fs.readFileSync("dist/index.html", "utf8");
+            html = html.replace(/\s*<div id="customWrap"[\s\S]*?<\/div>\s*<\/div>/, "");
+            html = html.replace(/\s*·\s*<a href="\/level-editor"[^>]*>.*?<\/a>\s*·\s*<a href="\/manage-levels"[^>]*>.*?<\/a>/, "");
+            html = html.replace(/\s*<script src="src\/game\/custom-loader\.js[^"]*"><\/script>/g, "");
+            html = html.replace(/\s*<script src="src\/exporter\.js[^"]*"><\/script>/g, "");
+            fs.writeFileSync("dist/index.html", html, "utf8");
+          '
+
+          touch dist/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "dist"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

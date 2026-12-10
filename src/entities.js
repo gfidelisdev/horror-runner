@@ -247,6 +247,7 @@ function refreshEntityModels() {
         const mx = MIXERS.find(x => x.root === vortexModel);
         if (mx) mx.keep = true;
       }
+      if (vb.Portal) vb.Portal.scale.setScalar(0.0001);
       eldritchGroup.add(vortexModel);
       eldritchFallback.visible = false;
       for (const q of tents) {
@@ -254,13 +255,6 @@ function refreshEntityModels() {
         q.e.visible = false;
         if (q.head) q.head.visible = false;
       }
-    }
-  }
-  if (!vortexFaceModel && ASSETS.vortex_face) {
-    vortexFaceModel = cloneAsset('vortex_face', 1.0);
-    if (vortexFaceModel) {
-      vortexFaceModel.visible = false;
-      eldritchGroup.add(vortexFaceModel);
     }
   }
   if (ASSETS.tentacle_head && !vortexModel) {
@@ -521,7 +515,7 @@ function updatePursuer(sm, dt) {
         if (vb.Spine2) vb.Spine2.rotation.x += arch * .36;
         if (vb.Chest) vb.Chest.rotation.x += arch * .40;
         if (vb.Neck) vb.Neck.rotation.x += arch * .25;
-        if (vb.Portal) vb.Portal.rotation.z += tt * .4;
+        if (vb.Portal) { vb.Portal.scale.setScalar(0.0001); vb.Portal.rotation.z += tt * .4; }
 
         // Drive each of the main model's 4 rigged tentacle-head arms independently (retracted behind vs lunging forward)
         for (let i = 0; i < 4; i++) {
@@ -576,17 +570,27 @@ function updatePursuer(sm, dt) {
       }
     }
 
-    if (vortexFaceModel) {
-      // Compact vortex descends from the top of the screen when looming over, then retracts back up
-      vortexFaceModel.visible = ahead > .02;
-      if (vortexFaceModel.visible) {
-        const sc = .36 + ahead * .14;
-        vortexFaceModel.scale.setScalar(sc);
-        const vz = -(bz + 10.5 * ahead);
-        const vx = px * .35 + Math.sin(tt * .9) * 1.35 * ahead;
-        const vy = lerp(14.8, 7.1, ahead) + Math.sin(tt * 1.8) * .32 * ahead;
-        vortexFaceModel.position.set(vx, vy, vz);
-        vortexFaceModel.rotation.set(.18 * ahead, Math.sin(tt * .7) * .12, tt * 1.8);
+    if (vortexFaceModel) vortexFaceModel.visible = false;
+    if (typeof vortexFx !== 'undefined') {
+      if (state === 'title' && vortexModel) {
+        // On the title screen, project the procedural vortex filter right onto the stalking Ancient One's Portal bone
+        D.updateMatrixWorld(true);
+        const vb = vortexModel.userData.bones;
+        if (vb && vb.Portal) vb.Portal.getWorldPosition(vortexFx.worldPos);
+        else vortexFx.worldPos.set(D.position.x, D.position.y + 7.2, D.position.z);
+        vortexFx.useWorld = true;
+        vortexFx.amt = 0.85;
+        vortexFx.scale = 0.85;
+        vortexFx.time = tt;
+        vortexFx.dread = 0.45;
+      } else {
+        vortexFx.useWorld = false;
+        vortexFx.amt = ahead;
+        vortexFx.scale = 1.0;
+        vortexFx.x = 0.5 + Math.sin(tt * .85) * .06 * ahead + (px / 14) * .08;
+        vortexFx.y = lerp(1.18, .79, ahead) + Math.sin(tt * 1.6) * .016 * ahead;
+        vortexFx.time = tt;
+        vortexFx.dread = dread;
       }
     }
     body.scale.y = 8 + Math.sin(tt * .9) * .25;
@@ -1355,45 +1359,119 @@ function updateCapture(sm, ct) {
 }
 
 // Explicit 3D Absorption Ending (losing the Final Chapter to The Old One)
+// 3-stage choreography: 4 rigged heads grab protagonist -> drag him into the procedural vortex -> consumed
 function updateAbsorbed(sm, at) {
   const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
   const fVec = fwdVec(curYaw);
+  const smooth01 = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
+
   D.visible = true;
   eldritchGroup.visible = true;
   gangGroup.visible = false;
   policeGroup.visible = false;
   wardShadowGroup.visible = false;
-  D.position.set(pWorld.x + fVec.x * 4.5, pWorld.y, pWorld.z + fVec.z * 4.5);
+  if (vortexFaceModel) vortexFaceModel.visible = false;
+
+  // Place the towering Ancient One directly ahead of the player, facing back toward them
+  D.position.set(pWorld.x + fVec.x * 7.8, pWorld.y, pWorld.z + fVec.z * 7.8);
   D.rotation.y = curYaw + Math.PI;
 
-  const p = Math.min(1, at / 3.0);
   const tt = performance.now() / 1000;
-  if (vortexModel) {
-    vortexModel.position.set(0, .5, 0);
-    vortexModel.rotation.y = tt * 1.4;
-    vortexModel.rotation.z = Math.sin(tt * 3) * .15;
-  }
-  // Lift and spiral the protagonist directly into the vortex
-  P.visible = p < .95;
-  P.position.set(
-    lerp(pWorld.x, D.position.x, p * p),
-    pWorld.y + lerp(0, 4.8, p),
-    lerp(pWorld.z, D.position.z, p * p)
-  );
-  P.rotation.set(p * 3.5, curYaw + p * 10, p * 2.2);
-  P.scale.setScalar(Math.max(.04, 1 - p * .96));
+  const p1 = smooth01(at / 1.35);           // 0.00..1.35s: 4 heads lunge & capture player off the ground
+  const p2 = smooth01((at - 1.35) / 1.75);  // 1.35..3.10s: 4 heads drag struggling player toward vortex
+  const p3 = smooth01((at - 3.10) / 1.15);  // 3.10..4.25s: player spirals & is consumed into the singularity
 
-  // All 6 serpentine tentacles coil tightly around the lifted player
-  for (let i = 0; i < tents.length; i++) {
-    const q = tents[i], ang = (i / tents.length) * Math.PI * 2 + tt * 3.5;
-    const rad = lerp(4.2, .45, p);
-    const tx = Math.cos(ang) * rad, ty = lerp(1.0, 4.6, p) + Math.sin(tt * 5 + q.ph) * .4;
-    q.m.scale.z = lerp(6, 2.5, p);
-    q.m.position.set(tx, ty, 2);
-    if (q.head) {
-      q.head.position.set(tx, ty - .4, lerp(4.5, .2, p));
-      q.head.rotation.set(Math.sin(tt * 6 + q.ph) * .6, ang, Math.cos(tt * 5 + q.ph) * .5);
+  let portalWorld = new THREE.Vector3(D.position.x, D.position.y + 6.4, D.position.z);
+  if (vortexModel) {
+    for (const q of tents) {
+      q.m.visible = false;
+      q.e.visible = false;
+      if (q.head) q.head.visible = false;
     }
+    vortexModel.visible = true;
+    vortexModel.position.set(0, -.3, 0);
+    // Face directly toward the player (D local -Z points back to pWorld, so model +Z rotated by PI faces player)
+    vortexModel.rotation.set(0, Math.PI, Math.sin(tt * 1.4) * .04);
+
+    const vb = vortexModel.userData.bones;
+    if (vb) {
+      // Lean upper torso slightly forward during capture, then rear open as the vortex consumes the player
+      const arch = lerp(.48, .18, p2);
+      if (vb.Spine1) vb.Spine1.rotation.x += arch * .32;
+      if (vb.Spine2) vb.Spine2.rotation.x += arch * .36;
+      if (vb.Chest) vb.Chest.rotation.x += arch * .40;
+      if (vb.Portal) { vb.Portal.scale.setScalar(0.0001); vb.Portal.rotation.z += tt * 1.2; }
+
+      // All 4 rigged arms & heads lunge out to grab the player (p1), then reel inward toward the Portal (p2..p3)
+      const armDefs = [['ArmUL', -1, 1], ['ArmUR', 1, 1], ['ArmLL', -1, -1], ['ArmLR', 1, -1]];
+      for (let i = 0; i < 4; i++) {
+        const [prefix, side, tier] = armDefs[i];
+        const ph = i * 1.5;
+        const a0 = vb[prefix + '_0'], a1 = vb[prefix + '_1'], a2 = vb[prefix + '_2'], a3 = vb[prefix + '_3'];
+        const hd = vb[prefix + '_head'], jw = vb[prefix + '_jaw'];
+        const reach = lerp(.4, 1.32, p1) - p2 * .52 - p3 * .25;
+        const sc = lerp(1.0, 1.55, p1) - p2 * .45;
+        if (a0) {
+          a0.scale.setScalar(Math.max(.85, sc));
+          a0.rotation.y += -side * reach;
+          a0.rotation.z += side * tier * lerp(.25, -.15, p2);
+          a0.rotation.x += lerp(.22, -.28, p2) + Math.sin(tt * 4.5 + ph) * .08 * (1 - p3);
+        }
+        if (a1) {
+          a1.rotation.y += -side * lerp(.35, .55, p2);
+          a1.rotation.x += lerp(.15, -.25, p2);
+        }
+        if (a2) a2.rotation.y += -side * (.25 * p1 + .25 * p2);
+        if (a3) a3.rotation.x += Math.sin(tt * 5.2 + ph) * .18;
+        if (hd) {
+          hd.rotation.x += Math.sin(tt * 6.0 + ph) * .22;
+          hd.rotation.y += -side * .35;
+        }
+        if (jw) jw.rotation.x += lerp(.55, .15, p1) + Math.abs(Math.sin(tt * 8 + ph)) * .35 * (1 - p3);
+      }
+      D.updateMatrixWorld(true);
+      if (vb.Portal) vb.Portal.getWorldPosition(portalWorld);
+    }
+  } else {
+    // Fallback if vortexModel hasn't loaded
+    for (let i = 0; i < tents.length; i++) {
+      const q = tents[i], ang = (i / tents.length) * Math.PI * 2 + tt * 3.5;
+      const rad = lerp(4.2, .45, p2);
+      const tx = Math.cos(ang) * rad, ty = lerp(1.0, 5.4, p2) + Math.sin(tt * 5 + q.ph) * .4;
+      q.m.visible = true;
+      q.m.scale.z = lerp(6, 2.5, p2);
+      q.m.position.set(tx, ty, 2);
+      if (q.head) {
+        q.head.visible = true;
+        q.head.position.set(tx, ty - .4, lerp(4.5, .2, p2));
+      }
+    }
+  }
+
+  // Protagonist: grabbed & lifted (p1) -> dragged straight into the Portal (p2) -> spiraled & consumed (p3)
+  const liftY = pWorld.y + lerp(0, 2.05, p1);
+  const grabX = pWorld.x + Math.sin(tt * 14) * .16 * p1 * (1 - p3);
+  const grabZ = pWorld.z + Math.cos(tt * 11) * .12 * p1 * (1 - p3);
+  const spiralR = (1 - p3) * .35 * p2;
+  const pxCur = lerp(grabX, portalWorld.x, p2 * p2) + Math.cos(at * 9.5) * spiralR;
+  const pyCur = lerp(liftY, portalWorld.y, p2);
+  const pzCur = lerp(grabZ, portalWorld.z, p2 * p2) + Math.sin(at * 9.5) * spiralR;
+
+  P.visible = p3 < .88;
+  P.position.set(pxCur, pyCur, pzCur);
+  const thrash = Math.sin(at * 20) * .26 * p1 * (1 - p3);
+  P.rotation.set(lerp(0, -.35, p1) + p2 * 1.4 + p3 * 3.8, curYaw + p2 * 4.5 + p3 * 9.0, thrash + p3 * 2.4);
+  P.scale.setScalar(Math.max(.02, 1 - p3 * .98));
+
+  // Drive procedural gravitational vortex filter locked onto the Ancient One's Portal
+  if (typeof vortexFx !== 'undefined') {
+    vortexFx.useWorld = true;
+    vortexFx.worldPos.copy(portalWorld);
+    const collapse = at > 4.05 ? Math.max(0, 1 - (at - 4.05) / 0.35) : 1;
+    vortexFx.amt = Math.min(1, lerp(.28, 1.0, p1 * .7 + p2 * .3)) * collapse;
+    vortexFx.scale = lerp(.95, 1.65, p2 * .65 + p3 * .35);
+    vortexFx.time = tt;
+    vortexFx.dread = 1.0;
   }
 }
 
@@ -1798,6 +1876,47 @@ function mkFenceBar(seg, s, x) {
     g.add(bar, stripe);
   }
   addObs(g, seg, s, x, { hw: .95, hd: .45, yb: 0, yt: .92 });
+}
+
+function mkChainHook(seg, s, x, swinging = false) {
+  const isTwisted = curCfg().biome === 'twisted';
+  // Pivot at ceiling (y = 6.5) so the rusted chain & torture hook swing naturally like a pendulum
+  const root = new THREE.Group();
+  const piv = new THREE.Group();
+  piv.position.y = 6.5;
+  const tipY = swinging ? 1.15 : 1.08;
+  const armLen = 6.5 - tipY;
+  const hook = typeof buildChainHookMesh === 'function'
+    ? buildChainHookMesh(tipY, isTwisted || swinging || rnd() < .45)
+    : new THREE.Group();
+  hook.position.y = -6.5;
+  piv.add(hook);
+  root.add(piv);
+  const ph = rnd() * 6.28;
+  const swingSpd = swinging ? (isTwisted ? 2.15 : 1.75) + rnd() * .35 : 2.1;
+  const maxAng = swinging ? .54 : .085; // ~31 deg sweeps across all 3 lanes (-2.75m..+2.75m)
+  const baseX = swinging ? 0 : x;
+  // Chest/head height: dodge by timing the open lane as it swings, or sliding underneath!
+  addObs(root, seg, s, baseX, {
+    kind: 'chain_hook',
+    hw: swinging ? .58 : .54,
+    hd: .44,
+    yb: .95,
+    yt: 2.35,
+    upd: (o, dt) => {
+      const ang = Math.sin(t * swingSpd + ph) * maxAng;
+      piv.rotation.z = ang;
+      if (swinging) {
+        // Sync live collision hitbox with the exact arc of the swinging hook
+        o.x = baseX + Math.sin(ang) * armLen;
+        const curTipY = 6.5 - Math.cos(ang) * armLen;
+        o.yb = Math.max(.85, curTipY - .22);
+        o.yt = curTipY + 1.15;
+      } else {
+        piv.rotation.y = Math.sin(t * 1.15 + ph) * .45;
+      }
+    }
+  });
 }
 
 function mkClothesline(seg, s) {
@@ -2306,9 +2425,13 @@ function spawnOnSeg(seg) {
     else if (biome === 'rural' && rawBiome === 'act4_finale') mkStaff(seg, s, LANES[ls[0]], 'tentdoc');
     else mkSnake(seg, s, LANES[ls[0]]);
   } else if (biome === 'dream_jacob') {
-    if (r < .24) mkStone(seg, s, LANES[ls[0]]);
-    else if (r < .46) mkArch(seg, s);
-    else if (r < .65) mkSpider(seg, s, LANES[ls[0]]);
+    if (r < .20) mkStone(seg, s, LANES[ls[0]]);
+    else if (r < .40) mkArch(seg, s);
+    else if (r < .60) {
+      if (rnd() < .55) mkChainHook(seg, s, 0, true);
+      else { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkChainHook(seg, s, LANES[ls[i]], false); }
+    }
+    else if (r < .76) mkSpider(seg, s, LANES[ls[0]]);
     else mkStaff(seg, s, LANES[ls[0]], rnd() < .5 ? 'tentdoc' : 'nurse');
   } else if (biome === 'dream_shutter') {
     if (r < .24) mkStone(seg, s, LANES[ls[0]]);
@@ -2343,10 +2466,20 @@ function spawnOnSeg(seg) {
     else if (r < .84) mkStone(seg, s, LANES[ls[0]]);
     else mkStaff(seg, s, LANES[ls[0]], frac > .5 ? 'tentdoc' : 'doc');
   } else if (biome === 'ward' || biome === 'twisted') {
-    if (r < .25) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
-    else if (r < .48) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
-    else if (r < .66) mkArch(seg, s);
-    else if (biome === 'twisted' && r < .80) mkSpider(seg, s, LANES[ls[0]]);
+    if (r < .20) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
+    else if (r < .38) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .58) {
+      // Hellraiser-style rusted torture hooks: wide-arc swinging pendulums OR stationary hanging lane hooks
+      if (rnd() < .58) {
+        mkChainHook(seg, s, 0, true);
+        if (biome === 'twisted' && rnd() < .45) mkChainHook(seg, Math.min(seg.len - 3, s + 7.5), 0, true);
+      } else {
+        const n = (biome === 'twisted' && rnd() < .55) || rnd() < .32 ? 2 : 1;
+        for (let i = 0; i < n; i++) mkChainHook(seg, s, LANES[ls[i]], false);
+      }
+    }
+    else if (r < .68) mkArch(seg, s);
+    else if (biome === 'twisted' && r < .82) mkSpider(seg, s, LANES[ls[0]]);
     else {
       const kind = biome === 'twisted' ? (rnd() < .4 ? 'tentdoc' : rnd() < .7 ? 'nurse' : 'infirmier') : (rnd() < .45 ? 'doc' : 'infirmier');
       mkStaff(seg, s, LANES[ls[0]], kind);

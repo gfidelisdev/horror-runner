@@ -1,0 +1,508 @@
+// Internationalization (PT-BR default / EN-US) for menus, HUD, instructions, level texts & cutscenes
+let LANG = 'pt-BR';
+try {
+  const saved = localStorage.getItem('oldone-lang');
+  if (saved === 'pt-BR' || saved === 'en-US') LANG = saved;
+} catch (e) {}
+
+const I18N_UI = {
+  'pt-BR': {
+    title: 'The Old One Hunts',
+    subtitle: 'Comece a história no Ato I ou entre diretamente em qualquer um dos cenários clássicos de pesadelo abaixo.',
+    menuStory: 'Campanha da História',
+    menuAct2: 'Ato II · Pesadelos Medicados',
+    menuAct3: 'Ato III · O Retorno',
+    menuAct4: 'Ato IV · Fuga do Hospício e Final',
+    menuClassic: 'Cenários Clássicos',
+    menuExtra: 'Modos Extras / Teste',
+    menuCustom: 'Fases Personalizadas',
+    btnCh1: 'Ato I · Cap. 1: Os Valentões (1,8 km)',
+    btnCh2: 'Ato I · Cap. 2: Rumo à Escola (2 km)',
+    btnCh3: 'Ato I · Cap. 3: Sirenes (3 km)',
+    btnA2_0: 'II.1: Queda Livre',
+    btnA2_1: 'II.2: Sedação Pesada (2,2 km)',
+    btnA2_2: 'II.3: Vidro Fosco (2,2 km)',
+    btnA2_3: 'II.4: Caminhada nas Nuvens (2 km)',
+    btnA2_4: 'II.5: Rachaduras (2,5 km)',
+    btnA3_1: 'III.1: O Chamado (3 km)',
+    btnA3_2: 'III.2: Do Pântano ao Hospício (3,2 km)',
+    btnA4_1: 'IV.1: Hospício I (3 km)',
+    btnA4_2: 'IV.2: Ala Distorcida (3,5 km)',
+    btnA4_3: 'IV.3: Pátio (4 km)',
+    btnA4_F: 'IV.4: Final — Ermo Sem Fim (5 km)',
+    btnWoods: 'Ermo (3 km)',
+    btnMadhouse: 'Hospício I (3 km)',
+    btnTwisted: 'Ala Distorcida (3,5 km)',
+    btnCourtyard: 'Pátio (4 km)',
+    btnCh3Alt: 'Ato I · Cap. 3 Alt: Fuga Policial Livre (Controles 3D)',
+    keysHtml: '← → / A D mudam de faixa · Q / E (WASD), Del / PgDn (Setas) ou LB / RB (Controle) escolhem o caminho nas bifurcações<br>↑ / W / Espaço pulam obstáculos baixos · ↓ / S deslizam por baixo · Esc / Start pausam<br>Toque: deslize. M silencia. V alterna a câmera.',
+    editorLinksHtml: ' · <a href="/level-editor" style="color:var(--sigil)">Editor de Fases 3D</a> · <a href="/manage-levels" style="color:var(--sigil)">Gerenciar / Exportar Fases</a>',
+    hudDefaultDist: 'Distância até o Refúgio',
+    hudDread: 'Pavor',
+    hudPoliceProx: 'Proximidade Policial',
+    hudAir: 'Ar',
+    hudStamina: 'Fôlego',
+    hudStaminaExhausted: 'Fôlego (Exausto)',
+    hudStaminaCrouching: 'Fôlego · Agachado',
+    hudStaminaHint: 'WASD / Setas: Mover 360° · Mouse: Olhar · Shift: Correr · Espaço: Pular · Ctrl: Agachar',
+    hudSprinting: ' · Correndo',
+    hudWinded: ' · Sem Fôlego',
+    hudDepth: 'Profundidade',
+    hudSurface: 'Superfície',
+    hudWard4B: 'Ala 4B',
+    hudRestrained: 'Contido',
+    viewFirst: 'Visão: primeira pessoa',
+    viewThird: 'Visão: terceira pessoa',
+    immortalBadge: 'MODO IMORTAL',
+    pauseTitle: 'Pausado',
+    pauseSub: 'Pressione Esc ou Start para continuar.',
+    btnResume: 'Continuar',
+    btnExitGame: 'Sair do Jogo',
+    btnRetry: 'Tentar Novamente',
+    dieFreefallSub: 'Pressione Enter/Espaço ou clique em Tentar Novamente para tentar esta fase outra vez.',
+    dieRunSub: (d, b) => `Você correu ${d} m (melhor: ${b} m). Deseja tentar novamente nesta fase?`,
+    dieAbsorbedSub: (d, g) => `Você correu ${d} / ${g} m antes de ser absorvido. Deseja tentar novamente nesta fase?`,
+    dieTimeOut: 'O tempo acabou — eles cercaram todas as ruas.',
+    hintLeft: 'Q/Del/LB ← ESQUERDA',
+    hintLeftOk: '[✓ ESQUERDA]',
+    hintRight: 'DIREITA → E/PgDn/RB',
+    hintRightOk: '[✓ DIREITA]',
+    hintStraight: 'RETO',
+    hintStraightOk: '[RETO]',
+    hintSideLeft: 'Q/Del/LB ← SAÍDA LATERAL (OU RETO)',
+    hintSideLeftOk: '[✓ SAÍDA ESQUERDA]',
+    hintSideRight: '(OU RETO) SAÍDA LATERAL → E/PgDn/RB',
+    hintSideRightOk: '[✓ SAÍDA DIREITA]',
+    hintSwimUp: '↑ NADE ATÉ A SUPERFÍCIE (W / ↑ / ESPAÇO)',
+    hintStruggle: 'LUTE PARA SOLTAR — WASD / ESPAÇO'
+  },
+  'en-US': {
+    title: 'The Old One Hunts',
+    subtitle: 'Begin the story in Act I, or jump into any of the classic nightmare scenarios below.',
+    menuStory: 'Story Campaign',
+    menuAct2: 'Act II · Medicated Nightmares',
+    menuAct3: 'Act III · The Return',
+    menuAct4: 'Act IV · Madhouse Escape & Finale',
+    menuClassic: 'Classic Scenarios',
+    menuExtra: 'Extra / Test Modes',
+    menuCustom: 'Custom Blender Levels',
+    btnCh1: 'Act I · Ch. 1: The Bullies (1.8 km)',
+    btnCh2: 'Act I · Ch. 2: To School (2 km)',
+    btnCh3: 'Act I · Ch. 3: Sirens (3 km)',
+    btnA2_0: 'II.1: Free Fall',
+    btnA2_1: 'II.2: Heavy Sedation (2.2 km)',
+    btnA2_2: 'II.3: Frosted Glass (2.2 km)',
+    btnA2_3: 'II.4: Cloud Walk (2 km)',
+    btnA2_4: 'II.5: Cracks (2.5 km)',
+    btnA3_1: 'III.1: The Calling (3 km)',
+    btnA3_2: 'III.2: Swamp to Madhouse (3.2 km)',
+    btnA4_1: 'IV.1: Madhouse I (3 km)',
+    btnA4_2: 'IV.2: Twisted Wing (3.5 km)',
+    btnA4_3: 'IV.3: Courtyard (4 km)',
+    btnA4_F: 'IV.4: Finale — Wilderness (5 km)',
+    btnWoods: 'Wilderness (3 km)',
+    btnMadhouse: 'Madhouse I (3 km)',
+    btnTwisted: 'Twisted Wing (3.5 km)',
+    btnCourtyard: 'Courtyard (4 km)',
+    btnCh3Alt: 'Act I · Ch. 3 Alt: Free-Roam Police Escape (3D Controls)',
+    keysHtml: '← → / A D change lane · Q / E (WASD), Del / PgDn (Arrows) or LB / RB (Gamepad) choose path at forks<br>↑ / W / Space jump low obstacles · ↓ / S slide under hanging ones · Esc / Start pause<br>Touch: swipe. M mutes. V switches the view.',
+    editorLinksHtml: ' · <a href="/level-editor" style="color:var(--sigil)">3D Level Editor</a> · <a href="/manage-levels" style="color:var(--sigil)">Manage / Export Levels</a>',
+    hudDefaultDist: 'Distance to Safety',
+    hudDread: 'Dread',
+    hudPoliceProx: 'Police Proximity',
+    hudAir: 'Air',
+    hudStamina: 'Stamina',
+    hudStaminaExhausted: 'Stamina (Exhausted)',
+    hudStaminaCrouching: 'Stamina · Crouching',
+    hudStaminaHint: 'WASD / Arrows: Move 360° · Mouse: Look · Shift: Sprint · Space: Jump · Ctrl: Crouch',
+    hudSprinting: ' · Sprinting',
+    hudWinded: ' · Winded',
+    hudDepth: 'Depth',
+    hudSurface: 'Surface',
+    hudWard4B: 'Ward 4B',
+    hudRestrained: 'Restrained',
+    viewFirst: 'View: first person',
+    viewThird: 'View: third person',
+    immortalBadge: 'IMMORTAL MODE',
+    pauseTitle: 'Paused',
+    pauseSub: 'Press Esc or Start to resume.',
+    btnResume: 'Continue',
+    btnExitGame: 'Exit to Menu',
+    btnRetry: 'Try Again',
+    dieFreefallSub: 'Press Enter/Space or click Try Again to fall again.',
+    dieRunSub: (d, b) => `You ran ${d} m (best: ${b} m). Try this stage again?`,
+    dieAbsorbedSub: (d, g) => `You ran ${d} / ${g} m before the Old One absorbed you. Try again?`,
+    dieTimeOut: 'Time ran out—they cut off every street.',
+    hintLeft: 'Q/Del/LB ← LEFT',
+    hintLeftOk: '[✓ LEFT]',
+    hintRight: 'RIGHT → E/PgDn/RB',
+    hintRightOk: '[✓ RIGHT]',
+    hintStraight: 'STRAIGHT',
+    hintStraightOk: '[STRAIGHT]',
+    hintSideLeft: 'Q/Del/LB ← SIDE EXIT (OR STRAIGHT)',
+    hintSideLeftOk: '[✓ SIDE EXIT LEFT]',
+    hintSideRight: '(OR STRAIGHT) SIDE EXIT → E/PgDn/RB',
+    hintSideRightOk: '[✓ SIDE EXIT RIGHT]',
+    hintSwimUp: '↑ SWIM TO THE SURFACE (W / ↑ / SPACE)',
+    hintStruggle: 'STRUGGLE — WASD / SPACE'
+  }
+};
+
+const CUTSCENES_PT = {
+  ch1_intro: {
+    act: 'ATO I — A QUEDA',
+    title: 'Capítulo 1: Sem Saída',
+    body: 'Mesmo em plena luz do dia, uma tarde comum não oferece abrigo. Percorra os quarteirões do bairro e chegue ao outro lado antes que fechem todas as ruas — não fique preso andando em círculos.',
+    btn: 'Correr'
+  },
+  ch1_end: {
+    act: 'ATO I — ENCURRALADO',
+    title: 'Quebrado no Concreto',
+    body: 'Encurralado contra o muro de tijolos, eles te derrubaram e não pararam até você mal conseguir respirar. Machucado e tremendo, você jura que isso nunca mais vai acontecer.',
+    btn: 'Continuar para o Capítulo 2'
+  },
+  ch2_intro: {
+    act: 'ATO I — CAPÍTULO 2',
+    title: 'Ferro Frio',
+    body: 'Horas depois. Suas mãos ainda tremem enquanto seguram um rifle compacto a caminho da escola. Pressione F ou clique para atirar nos valentões no caminho (ou alinhe-se com eles para disparar automaticamente).',
+    btn: 'Correr para a Escola (2 km)'
+  },
+  ch2_end: {
+    act: 'ATO I — SINAL PERDIDO',
+    title: 'Estática e Carne',
+    body: 'Além dos portões, sua visão se rasga em interferência analógica. Rostos conhecidos se contorcem em monstruosidades de tentáculos avançando pela estática — clarões de disparos iluminam silhuetas deformadas pelos corredores até o sinal cortar.',
+    btn: 'Entrar na Escola'
+  },
+  ch3_intro: {
+    act: 'ATO I — CAPÍTULO 3',
+    title: 'Sirenes no Entardecer',
+    body: 'Os tiros ecoaram. Agora sirenes uivam atrás dos muros da escola. A luz do fim de tarde se estende pelas ruas da cidade — corra em direção à mata antes que te cerquem.',
+    btn: 'Correr (3 km)'
+  },
+  ch3_end: {
+    act: 'ATO I — CAPTURADO',
+    title: 'Preso',
+    body: 'A chuva cai forte entre as árvores quando você chega a um beco sem saída na borda da mata. Luzes vermelhas e azuis te cegam. O aço frio se fecha em seus pulsos.',
+    btn: 'Entrar no Ato II: O Instituto'
+  },
+  act2_0_intro: {
+    act: 'ATO II — A QUEDA',
+    title: 'Queda Livre',
+    body: 'O chão desaparece sob seus pés. Sem cinto, sem paraquedas — apenas o vento uivando e os destroços da sua vida despencando da neblina. Desvie usando WASD ou as Setas enquanto cai.',
+    btn: 'Cair'
+  },
+  act2_1_intro: {
+    act: 'ATO II — INTERNAÇÃO INICIAL',
+    title: 'Sedação Pesada',
+    body: 'Jovem demais para a prisão, trancaram você na ala psiquiátrica. Jalecos brancos, pílulas amargas e correias — ou será que as paredes realmente respiram? Você já não distingue o que fazem com você do que está na sua cabeça.',
+    btn: 'Suportar o Pesadelo (2,2 km)'
+  },
+  act2_1_end: {
+    act: 'ATO II — DOSE AJUSTADA',
+    title: 'Entorpecimento',
+    body: 'Mais uma injeção. O tremor violento desacelera até virar um silêncio frio e enevoado.',
+    btn: 'Continuar para a Fase 2'
+  },
+  act2_2_intro: {
+    act: 'ATO II — OS ANOS PASSAM',
+    title: 'Vidro Fosco',
+    body: 'Os corredores parecem mais silenciosos agora, como uma ilha envolta em névoa marítima. Ainda assim, rostos familiares vagam pela bruma — metade médico, metade agressor.',
+    btn: 'Mergulhar Mais Fundo (2,2 km)'
+  },
+  act2_2_end: {
+    act: 'ATO II — SEDAÇÃO PROFUNDA',
+    title: 'Dissolvendo',
+    body: 'Dizem que você finalmente está respondendo ao tratamento. Suas pálpebras ficam sem peso.',
+    btn: 'Continuar para a Fase 3'
+  },
+  act2_3_intro: {
+    act: 'ATO II — A CALMARIA',
+    title: 'Caminhada nas Nuvens',
+    body: 'Sem portas. Sem gravidade. Você flutua livremente por um mar de nuvens iluminadas. Use as Setas ou WASD para voar para cima, baixo, esquerda e direita — colete os querubins e desvie de portões celestiais, muros de pedra e diabretes.',
+    btn: 'Voar Pelas Nuvens (2 km)'
+  },
+  act2_3_end: {
+    act: 'ATO II — ALGO DESPERTA',
+    title: 'Uma Fissura Fina',
+    body: 'O céu está claro demais, imóvel demais. Abaixo das nuvens, algo trancado lá no fundo começa a bater.',
+    btn: 'Continuar para a Fase 4'
+  },
+  act2_4_intro: {
+    act: 'ATO II — ANTES DA ALTA',
+    title: 'Atrás das Grades',
+    body: 'Eles te chamam de curado. O sonho começa calmo e limpo — mas a cada poucos passos a luz se estilhaça, revelando a loucura rondando atrás da jaula.',
+    btn: 'Correr Fase 4 (2,5 km)'
+  },
+  act2_4_end: {
+    act: 'ATO II — LIBERADO',
+    title: 'De Volta ao Mundo',
+    body: 'Anos depois, já adulto, você atravessa os portões do instituto. Para eles, você está calmo. Por dentro, a jaula já está se partindo.',
+    btn: 'Entrar no Ato III: O Chamado'
+  },
+  act3_1_intro: {
+    act: 'ATO III — A OBSESSÃO OCULTA',
+    title: 'Uma Caminhada Comum',
+    body: 'Você está livre — um adulto caminhando por uma rua tranquila em plena luz do dia. Ainda assim, os textos ocultos que você leu continuam sussurrando. Algo espera além das árvores.',
+    btn: 'Seguir em Frente (3 km)'
+  },
+  act3_1_end: {
+    act: 'ATO III — O PACTO',
+    title: 'O Antigo',
+    body: 'A cidade sumiu. A mata encharcada de chuva deu lugar a um pântano noturno e negro — e erguendo-se da lama está a entidade ancestral que você ousou invocar.',
+    btn: 'Fugir Pelo Pântano (3,2 km)'
+  },
+  act3_2_intro: {
+    act: 'ATO III — PERSEGUIDO',
+    title: 'O Preço da Invocação',
+    body: 'Ele não obedece a você. Fuja do Antigo pelo pântano escuro em direção às estradas rurais enevoadas — para qualquer lugar onde haja luz.',
+    btn: 'Correr (3,2 km)'
+  },
+  act3_2_end: {
+    act: 'ATO III — DE VOLTA PARA DENTRO',
+    title: 'Os Portões do Hospício',
+    body: 'Da neblina rural surgem os portões de ferro do Hospício. Antes que você possa recuar, enfermeiros e médicos enlouquecidos seguram seus braços e te arrastam para dentro.',
+    btn: 'Iniciar Ato IV: Fuga do Hospício'
+  },
+  act4_1_intro: {
+    act: 'ATO IV — ALA SUPERIOR',
+    title: 'De Volta à Camisa de Força',
+    body: 'Trancado novamente na ala superior do Hospício, as portas pesadas rangem atrás de você enquanto médicos e enfermeiros se aproximam — e o Antigo escorre pelas paredes úmidas do corredor. Chegue até a porta de ferro.',
+    btn: 'Correr (3 km)'
+  },
+  act4_1_end: {
+    act: 'ATO IV — ALA SUPERIOR',
+    title: 'Porta de Ferro Fechada',
+    body: 'Você bateu a pesada porta de ferro atrás de si — apenas para entrar em uma ala mais profunda e distorcida, onde as paredes não obedecem mais à razão.',
+    btn: 'Continuar para a Ala Distorcida'
+  },
+  act4_2_intro: {
+    act: 'ATO IV — ALA DISTORCIDA',
+    title: 'A Ala Distorcida',
+    body: 'Os corredores mais fundos se retorcem e inclinam sob sedação pesada. A realidade se parte — o ambiente gira, tremores invertem seus sentidos e a equipe deformada ronda os corredores. Avance até as portas externas.',
+    btn: 'Correr (3,5 km)'
+  },
+  act4_2_end: {
+    act: 'ATO IV — ALA DISTORCIDA',
+    title: 'Portas Externas Arrombadas',
+    body: 'Você forçou as portas de saída do hospício e tropeçou para dentro do pátio sufocado pela neblina. O pacto oculto já espera lá fora.',
+    btn: 'Continuar para o Pátio'
+  },
+  act4_3_intro: {
+    act: 'ATO IV — PÁTIO',
+    title: 'Pátio Tomado pela Neblina',
+    body: 'O ar frio da noite bate no seu rosto do lado de fora dos muros, mas os portões de ferro estão a quatro quilômetros pela névoa — e tanto a equipe quanto o Antigo estão logo atrás.',
+    btn: 'Correr (4 km)'
+  },
+  act4_3_end: {
+    act: 'ATO IV — PÁTIO',
+    title: 'Além dos Portões do Hospício',
+    body: 'Você passou pelos portões de ferro — direto para a beira do ermo de pesadelo, com o Antigo irrompendo da neblina logo atrás.',
+    btn: 'Continuar para o Ermo Final'
+  },
+  act4_finale_intro: {
+    act: 'ATO IV — A CORRIDA FINAL',
+    title: 'Rumo ao Ermo Sem Fim',
+    body: 'Você escapou das alas, da ala distorcida e do pátio. Cinco quilômetros de mata de pesadelo se estendem à frente — e o Antigo está logo atrás de você.',
+    btn: 'Correr (5 km)'
+  },
+  game_ending: {
+    act: 'FIM — SOFRIMENTO ETERNO',
+    title: 'Sem Mente Restante',
+    body: 'Todas as estradas levavam de volta aos portões do Hospício. Enfermeiras monstruosas e médicos enlouquecidos te arrastaram para dentro e te amarraram em uma cama de ferro com camisa de força. Enquanto choques atravessam sua mente, não resta resistência — apenas um corpo vazio preso para sempre.',
+    btn: 'Voltar ao Título'
+  },
+  game_ending_absorbed: {
+    act: 'FIM — CONSUMIDO',
+    title: 'Absorvido pelo Antigo',
+    body: 'As cabeças serpentinas agarraram seus membros e te ergueram do chão. Arrastado aos gritos para dentro do vórtice retorcido do Antigo, seu corpo e sua mente se dissolveram na escuridão cósmica sem fim.',
+    btn: 'Voltar ao Título'
+  }
+};
+
+const LEVEL_PT = {
+  woods: {
+    dead: 'Ele te encontrou.',
+    winTtl: 'Santuário Alcançado',
+    winSub: 'Você correu do deus antigo por 3.000 m e alcançou o portão protegido — seguro, por enquanto.'
+  },
+  ward: {
+    nextLbl: 'Entrar na Ala Distorcida (3,5 km)',
+    dead: 'Eles te colocaram de volta na cela.',
+    winTtl: 'Porta de Ferro Fechada',
+    winSub: 'Você alcançou a porta de ferro e a bateu atrás de si — entrando em uma ala mais funda e distorcida.'
+  },
+  twisted: {
+    nextLbl: 'Sair para o Pátio (4 km)',
+    dead: 'A ala te consumiu.',
+    winTtl: 'Portas Externas Arrombadas',
+    winSub: 'Você forçou as portas de saída do hospício e saiu para o pátio coberto de neblina.'
+  },
+  courtyard: {
+    nextLbl: 'Entrar no Ermo Final (5 km)',
+    dead: 'A equipe do pátio te arrastou de volta para dentro.',
+    winTtl: 'Além dos Portões do Hospício',
+    winSub: 'Você correu 4.000 m pelo pátio enevoado e passou pelos portões de ferro — livre, por ora.'
+  },
+  ch1_alley: {
+    hudLabel: 'Distância da Fuga',
+    dead: 'Eles te alcançaram em plena luz do dia.',
+    winTtl: 'Beco Sem Saída',
+    winSub: 'Encurralado contra o muro de tijolos, eles te derrubaram no chão.'
+  },
+  ch2_to_school: {
+    hudLabel: 'Distância até a Escola',
+    dead: 'Você desabou antes de chegar à escola.',
+    winTtl: 'Nos Portões da Escola',
+    winSub: 'Você chegou à entrada da escola com a arma firme nas mãos.'
+  },
+  ch3_police_escape: {
+    hudLabel: 'Distância da Fuga',
+    dead: 'A polícia te cercou e derrubou.',
+    winTtl: 'Preso',
+    winSub: 'Sem saída na borda da mata sob a chuva, a polícia te cercou e efetuou a prisão.'
+  },
+  act2_1_jacob: {
+    hudLabel: 'Profundidade da Sedação',
+    dead: 'As amarras apertaram no escuro.',
+    winTtl: 'Dose Aumentada',
+    winSub: 'Os corredores gritantes se dissolveram em um zumbido pesado e entorpecente.'
+  },
+  act2_2_shutter: {
+    hudLabel: 'Deriva da Memória',
+    dead: 'A névoa engoliu a ilha.',
+    winTtl: 'Ala Silenciosa',
+    winSub: 'As vozes ficaram distantes, como se falassem por trás de um vidro fosco espesso.'
+  },
+  act2_3_clouds: {
+    hudLabel: 'Planando',
+    dead: 'Você caiu através das nuvens.',
+    winTtl: 'Sem Peso',
+    winSub: 'Por um tempo, não havia paredes, trancas nem dor — apenas céu infinito.'
+  },
+  act2_4_cracks: {
+    hudLabel: 'Fratura',
+    dead: 'A jaula se rompeu por dentro.',
+    winTtl: 'Alta Médica',
+    winSub: 'Anos depois, os portões finalmente se abriram. Você saiu sorrindo — carregando tudo trancado por dentro.'
+  },
+  act3_1_calling: {
+    hudLabel: 'Rumo ao Escuro',
+    dead: 'O pântano te engoliu inteiro.',
+    winTtl: 'O Antigo Desperta',
+    winSub: 'No fundo do pântano noturno, uma presença ancestral emerge da lama e fixa o olhar em você.'
+  },
+  act3_2_swamp_escape: {
+    hudLabel: 'Distância até os Portões',
+    dead: 'O Antigo te arrastou para o fundo do pântano.',
+    winTtl: 'Reinternado',
+    winSub: 'Você saiu cambaleando da neblina rural direto para os portões do Hospício — onde te arrastaram de volta.'
+  },
+  act4_finale: {
+    hudLabel: 'Fuga Final',
+    dead: 'O Antigo finalmente tomou sua mente.',
+    winTtl: 'Sofrimento Eterno',
+    winSub: 'Você correu cinco quilômetros por matas de pesadelo e neblina rural — apenas para voltar aos portões do Hospício.'
+  },
+  act2_0_freefall: {
+    hudLabel: 'Altitude',
+    dead: 'A queda te despedaçou antes da água.',
+    winTtl: 'Arrastado para o Fundo',
+    winSub: 'O abismo gelado fechou sobre seus pulmões — até luzes brancas fortes atravessarem suas pálpebras.'
+  },
+  ch3_police_escape_freeroam: {
+    hudLabel: 'Distância da Fuga',
+    dead: 'A polícia te alcançou e derrubou.',
+    winTtl: 'Preso (Teste Livre)',
+    winSub: 'Você despistou a perseguição pela cidade e mata antes de ser cercado na clareira.'
+  }
+};
+
+function getLang() {
+  return LANG;
+}
+
+function tUI(key) {
+  const tbl = I18N_UI[LANG] || I18N_UI['pt-BR'];
+  return tbl[key] !== undefined ? tbl[key] : (I18N_UI['en-US'][key] || key);
+}
+
+function tCutscene(id) {
+  if (LANG === 'pt-BR' && CUTSCENES_PT[id]) return CUTSCENES_PT[id];
+  return (typeof CUTSCENES !== 'undefined' && CUTSCENES[id]) ? CUTSCENES[id] : null;
+}
+
+function tLevel(cfg, field) {
+  if (!cfg) return '';
+  if (LANG === 'pt-BR' && LEVEL_PT[cfg.id] && LEVEL_PT[cfg.id][field] !== undefined) {
+    return LEVEL_PT[cfg.id][field];
+  }
+  return cfg[field] || '';
+}
+
+function applyI18nUI() {
+  const setTxt = (id, key) => { const el = $(id); if (el) el.textContent = tUI(key); };
+  if (state === 'title') {
+    setTxt('ttl', 'title');
+    setTxt('sub', 'subtitle');
+  }
+  const labels = document.querySelectorAll('#ov .menu-label');
+  const labelKeys = ['menuStory', 'menuAct2', 'menuAct3', 'menuAct4', 'menuClassic', 'menuExtra', 'menuCustom'];
+  labels.forEach((el, idx) => { if (labelKeys[idx]) el.textContent = tUI(labelKeys[idx]); });
+
+  setTxt('goCh1', 'btnCh1');
+  setTxt('goCh2', 'btnCh2');
+  setTxt('goCh3', 'btnCh3');
+  setTxt('goA2_0', 'btnA2_0');
+  setTxt('goA2_1', 'btnA2_1');
+  setTxt('goA2_2', 'btnA2_2');
+  setTxt('goA2_3', 'btnA2_3');
+  setTxt('goA2_4', 'btnA2_4');
+  setTxt('goA3_1', 'btnA3_1');
+  setTxt('goA3_2', 'btnA3_2');
+  setTxt('goA4_1', 'btnA4_1');
+  setTxt('goA4_2', 'btnA4_2');
+  setTxt('goA4_3', 'btnA4_3');
+  setTxt('goA4_F', 'btnA4_F');
+  setTxt('go', 'btnWoods');
+  setTxt('go2', 'btnMadhouse');
+  setTxt('go3', 'btnTwisted');
+  setTxt('go4', 'btnCourtyard');
+  setTxt('goCh3Alt', 'btnCh3Alt');
+
+  setTxt('pauseTitle', 'pauseTitle');
+  setTxt('pauseSub', 'pauseSub');
+  setTxt('btnResume', 'btnResume');
+  setTxt('btnExitGame', 'btnExitGame');
+  setTxt('immBadge', 'immortalBadge');
+  setTxt('airLabel', 'hudAir');
+  setTxt('staminaLabel', 'hudStamina');
+  setTxt('staminaHint', 'hudStaminaHint');
+
+  const keysEl = $('keys');
+  if (keysEl) {
+    const hasEditorLinks = keysEl.dataset.hasEditor === '1' || keysEl.innerHTML.includes('/level-editor');
+    keysEl.dataset.hasEditor = hasEditorLinks ? '1' : '0';
+    keysEl.innerHTML = tUI('keysHtml') + (hasEditorLinks ? tUI('editorLinksHtml') : '');
+  }
+  if ($('vw') && typeof FP !== 'undefined') {
+    $('vw').textContent = FP ? tUI('viewFirst') : tUI('viewThird');
+  }
+  if ($('hudLabel') && typeof LVC !== 'undefined' && LVC[LV]) {
+    $('hudLabel').textContent = tLevel(LVC[LV], 'hudLabel') || tUI('hudDefaultDist');
+  }
+  if ($('dreadLabel') && typeof curCfg === 'function') {
+    $('dreadLabel').textContent = curCfg().freeRoam ? tUI('hudPoliceProx') : tUI('hudDread');
+  }
+
+  // Highlight active language button(s)
+  for (const b of document.querySelectorAll('[data-lang]')) {
+    b.classList.toggle('active', b.dataset.lang === LANG);
+  }
+}
+
+function setLang(lang) {
+  if (lang !== 'pt-BR' && lang !== 'en-US') return;
+  LANG = lang;
+  try { localStorage.setItem('oldone-lang', lang); } catch (e) {}
+  applyI18nUI();
+}

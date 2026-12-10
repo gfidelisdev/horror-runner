@@ -180,14 +180,15 @@ function buildSegMesh(seg) {
   }
 
   const flW = seg.type === 'plaza' ? 20 : (biome === 'alley' && lanes < 3 ? laneWalkW : 8);
+  const trunkSp = seg.type === 'yfork' ? sp.slice(0, 4) : sp;
   if (biome !== 'dream_clouds') {
     const flMat = (biome === 'alley' || biome === 'street') ? mSidewalk : mGround;
-    const fl = new THREE.Mesh(ribbonGeo(sp, flW, 0), flMat);
+    const fl = new THREE.Mesh(ribbonGeo(trunkSp, flW, 0), flMat);
     g.add(fl);
   }
 
   if (biome === 'woods') {
-    const tr = new THREE.Mesh(ribbonGeo(sp, 5.2, .025), mTrail); g.add(tr);
+    const tr = new THREE.Mesh(ribbonGeo(trunkSp, 5.2, .025), mTrail); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.15), mSide); g.add(sd);
     const w = weird();
     if (seg.special !== 'clearing') {
@@ -226,7 +227,7 @@ function buildSegMesh(seg) {
   } else if (biome === 'alley' || biome === 'street') {
     // Chapter 1 & 2: Back-alleys / urban streets with textured asphalt & sidewalks
     const roadW = biome === 'alley' && lanes < 3 ? laneRoadW : (biome === 'street' ? 6.4 : 5.6);
-    const tr = new THREE.Mesh(ribbonGeo(sp, roadW, .02), mAsphalt); g.add(tr);
+    const tr = new THREE.Mesh(ribbonGeo(trunkSp, roadW, .02), mAsphalt); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.14), mSide); g.add(sd);
     const isFunnel = seg.special === 'alley_funnel_2' || seg.special === 'alley_funnel_1' || seg.special === 'alley_deadend';
     if (isFunnel) {
@@ -301,7 +302,7 @@ function buildSegMesh(seg) {
       }
     }
   } else if (biome === 'swamp') {
-    const tr = new THREE.Mesh(ribbonGeo(sp, 5.0, .02), mTrail); g.add(tr);
+    const tr = new THREE.Mesh(ribbonGeo(trunkSp, 5.0, .02), mTrail); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.12), mSide); g.add(sd);
     for (let i = 0; i < (isJunc ? 8 : 16); i++) {
       const k = [0, 0, 1, 1, 2, 3, 4][Math.floor(rnd() * 7)];
@@ -314,7 +315,7 @@ function buildSegMesh(seg) {
       g.add(it);
     }
   } else if (biome === 'rural') {
-    const tr = new THREE.Mesh(ribbonGeo(sp, 5.4, .02), mTrail); g.add(tr);
+    const tr = new THREE.Mesh(ribbonGeo(trunkSp, 5.4, .02), mTrail); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.14), mSide); g.add(sd);
     for (let i = 0; i < 6; i++) {
       const s = (i + .5) / 6 * seg.len, sm = seg.sample(s);
@@ -337,8 +338,8 @@ function buildSegMesh(seg) {
     }
   } else if (biome === 'courtyard') {
     const cobbleMat = (typeof getRoadTextureMaterial === 'function' && getRoadTextureMaterial('cobble')) || mTrail;
-    const tr = new THREE.Mesh(ribbonGeo(sp, 5.4, .02), cobbleMat); g.add(tr);
-    const walkPad = new THREE.Mesh(ribbonGeo(sp, 9.2, 0), mGround); g.add(walkPad);
+    const tr = new THREE.Mesh(ribbonGeo(trunkSp, 5.4, .02), cobbleMat); g.add(tr);
+    const walkPad = new THREE.Mesh(ribbonGeo(trunkSp, 9.2, 0), mGround); g.add(walkPad);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.14), mSide); g.add(sd);
     if (seg.type === 'plaza') {
       const smC = seg.sample(11);
@@ -474,6 +475,54 @@ function buildSegMesh(seg) {
       else { it.position.copy(sm.pos).addScaledVector(sm.right, (rnd() - .5) * 6.5); it.rotation.y = sm.yaw; }
       if (biome === 'twisted' && k !== 0 && k !== 7) it.rotation.z += (rnd() - .5) * .35;
       g.add(it);
+    }
+  }
+
+  if (seg.type === 'yfork' && biome !== 'dream_clouds') {
+    // True curved Y-junction: two tangent-continuous Bézier ribbonGeo arms flowing smoothly from the trunk into each branch
+    const isUrbY = biome === 'alley' || biome === 'street';
+    const isYardY = biome === 'courtyard';
+    const walkMatY = isUrbY ? mSidewalk : mGround;
+    const roadMatY = isUrbY
+      ? mAsphalt
+      : isYardY
+        ? ((typeof getRoadTextureMaterial === 'function' && getRoadTextureMaterial('cobble')) || mTrail)
+        : mTrail;
+    const roadWY = isUrbY ? (biome === 'street' ? 6.4 : 5.6) : (biome === 'woods' ? 5.2 : 5.4);
+    const walkWY = isYardY ? 9.2 : flW;
+    const smStart = seg.sample(3.0);
+    const smSplit = seg.sample(10.0);
+    const f0 = fwdVec(seg.startYaw);
+
+    for (let idx = 0; idx < 2; idx++) {
+      const dir = idx === 0 ? 1 : -1;
+      const bYaw = normYaw(seg.startYaw + dir * .68);
+      const f1 = fwdVec(bYaw);
+      const p0 = smStart.pos.clone();
+      const p3 = smSplit.pos.clone().addScaledVector(smSplit.right, -dir * 2.5).addScaledVector(f1, .6);
+      const p1 = p0.clone().addScaledVector(f0, 3.2);
+      const p2 = p3.clone().addScaledVector(f1, -3.2);
+
+      const armSp = [];
+      let accS = 3.0, prevPt = null;
+      const STEPS = 12;
+      for (let i = 0; i <= STEPS; i++) {
+        const u = i / STEPS, uu = 1 - u;
+        const pos = new THREE.Vector3(
+          uu * uu * uu * p0.x + 3 * uu * uu * u * p1.x + 3 * uu * u * u * p2.x + u * u * u * p3.x,
+          uu * uu * uu * p0.y + 3 * uu * uu * u * p1.y + 3 * uu * u * u * p2.y + u * u * u * p3.y,
+          uu * uu * uu * p0.z + 3 * uu * uu * u * p1.z + 3 * uu * u * u * p2.z + u * u * u * p3.z
+        );
+        const dx = 3 * uu * uu * (p1.x - p0.x) + 6 * uu * u * (p2.x - p1.x) + 3 * u * u * (p3.x - p2.x);
+        const dz = 3 * uu * uu * (p1.z - p0.z) + 6 * uu * u * (p2.z - p1.z) + 3 * u * u * (p3.z - p2.z);
+        const yaw = Math.atan2(-dx, -dz);
+        if (prevPt) accS += pos.distanceTo(prevPt);
+        prevPt = pos;
+        armSp.push({ pos, yaw, s: accS });
+      }
+      // Tiny 0.002m elevation separation between left/right overlapping start prevents any Z-fighting
+      g.add(new THREE.Mesh(ribbonGeo(armSp, walkWY, idx * .002), walkMatY));
+      g.add(new THREE.Mesh(ribbonGeo(armSp, roadWY, (biome === 'woods' ? .025 : .02) + idx * .002), roadMatY));
     }
   }
 

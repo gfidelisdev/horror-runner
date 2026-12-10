@@ -29,6 +29,7 @@ function projectFreeRoamToTrack(wx, wz) {
 // Main simulation loop (update), scene initialization, and animation frame driver
 function update(dt) {
   if (typeof pollGamepad === 'function') pollGamepad();
+  if (paused) return;
   if (curCfg().freefall && typeof updateFreefall === 'function') {
     updateFreefall(dt);
     return;
@@ -39,7 +40,7 @@ function update(dt) {
   const baseSpd = cfg.biome === 'act3_calling' && dist < 350 ? 6.5 : cfg.base;
   const maxBoost = cfg.maxBoost != null ? cfg.maxBoost : (cfg.biome === 'act4_finale' ? 19 : 16);
   const target = play ? baseSpd + Math.min(maxBoost, t * .22) : state === 'title' ? 5 : 0;
-  const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
+  const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
   let mv = 0;
   slow -= dt; inv -= dt;
   shake = Math.max(0, shake - dt * 1.5);
@@ -177,7 +178,7 @@ function update(dt) {
       t += dt; dist += mv;
       if (cfg.timeLimit && !immortal) {
         timeLeft = Math.max(0, timeLeft - dt);
-        if (timeLeft <= 0) die('Time ran out—they cut off every street.');
+        if (timeLeft <= 0) die(typeof tUI === 'function' ? tUI('dieTimeOut') : 'Time ran out—they cut off every street.');
       }
     }
   }
@@ -189,9 +190,9 @@ function update(dt) {
       const hintZone = Math.max(4, curSeg.len - 18);
       if (play && curSeg.isIntersection && segS >= hintZone && (ex.left || ex.right)) {
         const opts = [];
-        if (ex.left) opts.push(curSeg.queuedTurn === -1 ? '[✓ LEFT]' : 'Q/Del/LB ← LEFT');
-        if (ex.straight) opts.push(!curSeg.queuedTurn ? '[STRAIGHT]' : 'STRAIGHT');
-        if (ex.right) opts.push(curSeg.queuedTurn === 1 ? '[✓ RIGHT]' : 'RIGHT → E/PgDn/RB');
+        if (ex.left) opts.push(curSeg.queuedTurn === -1 ? tUI('hintLeftOk') : tUI('hintLeft'));
+        if (ex.straight) opts.push(!curSeg.queuedTurn ? tUI('hintStraightOk') : tUI('hintStraight'));
+        if (ex.right) opts.push(curSeg.queuedTurn === 1 ? tUI('hintRightOk') : tUI('hintRight'));
         th.textContent = opts.join(' | ');
         th.classList.add('on');
       } else th.classList.remove('on');
@@ -221,8 +222,8 @@ function update(dt) {
       const th = $('turnHint'), endS = curSeg.type === 'yfork' ? 13.5 : 15.5;
       if (play && segS >= 1.5 && segS < endS && !curSeg.chosen) {
         const q = curSeg.queuedTurn || 0;
-        const lLbl = q === 1 ? '[✓ LEFT]' : 'Q/Del/LB ← LEFT';
-        const rLbl = q === -1 ? '[✓ RIGHT]' : 'RIGHT → E/PgDn/RB';
+        const lLbl = q === 1 ? tUI('hintLeftOk') : tUI('hintLeft');
+        const rLbl = q === -1 ? tUI('hintRightOk') : tUI('hintRight');
         th.textContent = lLbl + '  |  ' + rLbl;
         th.classList.add('on');
       } else th.classList.remove('on');
@@ -239,14 +240,14 @@ function update(dt) {
       if (play && segS >= 1.5 && segS < curSeg.len - 2 && !curSeg.chosen) {
         const q = curSeg.queuedTurn || 0;
         if (curSeg.type === 'plaza') {
-          const lLbl = q === 1 ? '[✓ LEFT]' : 'Q/Del/LB ← LEFT';
-          const sLbl = !q ? '[STRAIGHT]' : 'STRAIGHT';
-          const rLbl = q === -1 ? '[✓ RIGHT]' : 'RIGHT → E/PgDn/RB';
+          const lLbl = q === 1 ? tUI('hintLeftOk') : tUI('hintLeft');
+          const sLbl = !q ? tUI('hintStraightOk') : tUI('hintStraight');
+          const rLbl = q === -1 ? tUI('hintRightOk') : tUI('hintRight');
           th.textContent = lLbl + ' | ' + sLbl + ' | ' + rLbl;
         } else {
           th.textContent = curSeg.sideDir > 0
-            ? (q === 1 ? '[✓ SIDE EXIT LEFT]' : 'Q/Del/LB ← SIDE EXIT (OR STRAIGHT)')
-            : (q === -1 ? '[✓ SIDE EXIT RIGHT]' : '(OR STRAIGHT) SIDE EXIT → E/PgDn/RB');
+            ? (q === 1 ? tUI('hintSideLeftOk') : tUI('hintSideLeft'))
+            : (q === -1 ? tUI('hintSideRightOk') : tUI('hintSideRight'));
         }
         th.classList.add('on');
       } else th.classList.remove('on');
@@ -403,20 +404,24 @@ function update(dt) {
     }
   } else if (state === 'absorbed') {
     beatT += dt;
-    if (beatT >= nextHit && beatT < 3.0) {
-      nextHit += .45;
-      flash = .75;
-      shake = 1.0;
-      thump(.75);
+    if (beatT >= nextHit && beatT < 3.85) {
+      nextHit += .48;
+      flash = .68;
+      shake = .95;
+      thump(.78);
     }
-    if (beatT >= 3.4) {
+    if (beatT >= 4.4) {
       state = 'dead';
+      if (typeof vortexFx !== 'undefined') vortexFx.amt = 0;
+      const retryLv = LV;
       playCutscene('game_ending_absorbed', () => {
         P.scale.setScalar(1);
         state = 'title';
-        $('ttl').textContent = LVC[LV].dead;
-        $('sub').textContent = 'You ran ' + Math.floor(dist).toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m before the Old One absorbed you.';
-        $('goNext').style.display = 'none';
+        $('ttl').textContent = typeof tLevel === 'function' ? tLevel(LVC[retryLv], 'dead') : LVC[retryLv].dead;
+        $('sub').textContent = typeof tUI === 'function'
+          ? tUI('dieAbsorbedSub')(Math.floor(dist).toLocaleString(), GOAL.toLocaleString())
+          : 'You ran ' + Math.floor(dist).toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m before the Old One absorbed you.';
+        if (typeof showRetryButton === 'function') showRetryButton(retryLv);
         $('ov').classList.remove('off');
       });
     }
@@ -460,7 +465,7 @@ function update(dt) {
     if (beatT >= ch2Dur) {
       state = 'win';
       if (typeof resetCh2Static === 'function') resetCh2Static();
-      playCutscene('ch2_end', () => startChapter3());
+      startChapter3();
     }
   } else if (state === 'arrest') {
     beatT += dt;
@@ -796,8 +801,8 @@ function update(dt) {
   if (cfg.freeRoam) {
     const dl = $('dreadLabel');
     if (dl) {
-      const copState = copSprinting ? ' · Sprinting' : copExhausted ? ' · Winded' : '';
-      dl.textContent = 'Police Proximity · ' + Math.max(0, Math.round(policeDist)) + ' m' + copState;
+      const copState = copSprinting ? tUI('hudSprinting') : copExhausted ? tUI('hudWinded') : '';
+      dl.textContent = tUI('hudPoliceProx') + ' · ' + Math.max(0, Math.round(policeDist)) + ' m' + copState;
     }
     const sb = $('staminaBar'), sl = $('staminaLabel');
     if (sb) {
@@ -808,15 +813,238 @@ function update(dt) {
           ? 'linear-gradient(90deg, #d68a28, #f5c85c)'
           : 'linear-gradient(90deg, #4cc99a, #a6f2d8)';
     }
-    if (sl) sl.textContent = staminaExhausted ? 'Stamina (Exhausted)' : crouching ? 'Stamina · Crouching' : 'Stamina';
+    if (sl) sl.textContent = staminaExhausted ? tUI('hudStaminaExhausted') : crouching ? tUI('hudStaminaCrouching') : tUI('hudStamina');
+  }
+  if (typeof vortexFx !== 'undefined' && (curCfg().pursuer !== 'eldritch' || (state !== 'play' && state !== 'title' && state !== 'absorbed'))) {
+    vortexFx.amt = 0;
   }
   $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : .15 + dread * .85).toFixed(2);
   $('hit').style.opacity = flash.toFixed(2);
 }
 
+// Procedural screen-space gravitational vortex & space-distortion post-processing pass
+// Warps ONLY the 3D environment (_vortexRT), keeping the Ancient One (_monsterRT) unwarped from another reality
+let _vortexRT = null, _monsterRT = null, _vortexPostScene = null, _vortexPostCam = null, _vortexPostMat = null;
+function ensureVortexPost() {
+  const w = Math.max(1, R.domElement.width), h = Math.max(1, R.domElement.height);
+  if (!_vortexRT) {
+    const rtOpts = {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat
+    };
+    _vortexRT = new THREE.WebGLRenderTarget(w, h, rtOpts);
+    _monsterRT = new THREE.WebGLRenderTarget(w, h, rtOpts);
+    _vortexPostScene = new THREE.Scene();
+    _vortexPostCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    _vortexPostMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uScene: { value: _vortexRT.texture },
+        uMonster: { value: _monsterRT.texture },
+        uTime: { value: 0 },
+        uAmt: { value: 0 },
+        uCenter: { value: new THREE.Vector2(0.5, 0.8) },
+        uAspect: { value: w / h },
+        uDread: { value: 0 },
+        uCoreRad: { value: VORTEX_CFG.coreRadius },
+        uDistRad: { value: VORTEX_CFG.distortRadius },
+        uTwist: { value: VORTEX_CFG.twistStrength },
+        uPull: { value: VORTEX_CFG.pullStrength }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uScene;
+        uniform sampler2D uMonster;
+        uniform float uTime;
+        uniform float uAmt;
+        uniform vec2 uCenter;
+        uniform float uAspect;
+        uniform float uDread;
+        uniform float uCoreRad;
+        uniform float uDistRad;
+        uniform float uTwist;
+        uniform float uPull;
+        varying vec2 vUv;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0, a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p = p * 2.05 + vec2(1.7, 9.2);
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        void main() {
+          // Sample unwarped Ancient One (+ player when depth-sorted with it) at exact screen UV
+          vec4 monCol = texture2D(uMonster, vUv);
+
+          vec2 d = vUv - uCenter;
+          vec2 da = vec2(d.x * uAspect, d.y);
+          float r = length(da);
+
+          // Strict outer cutoff: ZERO distortion outside uDistRad
+          float outerR = mix(0.06, uDistRad + uDread * 0.03, uAmt);
+          if (r >= outerR) {
+            vec3 envCol = texture2D(uScene, vUv).rgb;
+            gl_FragColor = vec4(mix(envCol, monCol.rgb, monCol.a), 1.0);
+            return;
+          }
+
+          float ang = atan(da.y, da.x);
+          float rad = mix(0.04, uCoreRad + uDread * 0.02, uAmt);
+          float env = smoothstep(outerR, rad * 0.25, r);
+          float grav = env * env * uAmt;
+
+          // Warp ONLY the surrounding 3D environment (uScene), never the monster itself
+          float ripple = sin(r * 52.0 - uTime * 6.8) * env * 0.006 * uAmt;
+          float twist = grav * (uTwist + uDread * 0.8) * (1.0 + 0.12 * sin(r * 28.0 - uTime * 4.5));
+          float s = sin(twist), c = cos(twist);
+          vec2 rotDa = mat2(c, -s, s, c) * da;
+
+          float pull = 1.0 - grav * uPull * smoothstep(0.0, rad * 0.55, r);
+          vec2 dirN = da / max(r, 0.0001);
+          vec2 warpedDa = rotDa * pull + dirN * ripple;
+          vec2 uvWarped = uCenter + vec2(warpedDa.x / uAspect, warpedDa.y);
+          uvWarped = clamp(uvWarped, 0.001, 0.999);
+
+          float ca = grav * (0.011 + uDread * 0.006);
+          vec2 caOff = vec2(dirN.x / uAspect, dirN.y) * ca;
+          vec3 envWarped;
+          envWarped.r = texture2D(uScene, clamp(uvWarped + caOff, 0.001, 0.999)).r;
+          envWarped.g = texture2D(uScene, uvWarped).g;
+          envWarped.b = texture2D(uScene, clamp(uvWarped - caOff, 0.001, 0.999)).b;
+
+          // Composite unwarped Ancient One cleanly over the warped environment
+          vec3 baseCol = mix(envWarped * (1.0 - env * uAmt * 0.42), monCol.rgb, monCol.a);
+
+          // Procedural eldritch spiral filaments & abyssal singularity core (100% seamless 360°, no atan branch cut)
+          float logR = log(r + 0.03);
+          float spAng = logR * 5.2 - uTime * 3.1;
+          float scs = cos(spAng), ssn = sin(spAng);
+          vec2 spVec = mat2(scs, -ssn, ssn, scs) * (da / max(rad, 0.01));
+          float swirlTex = fbm(spVec * 2.4 + vec2(0.0, r * 6.0 - uTime * 1.4));
+          float arms = 0.5 + 0.5 * sin(ang * 3.0 + logR * 11.0 - uTime * 4.4 + swirlTex * 3.0);
+          float filament = smoothstep(0.28, 0.88, arms * swirlTex * 1.35);
+
+          float coreMask = smoothstep(rad * 0.54, rad * 0.09, r) * uAmt;
+          float rimMask = exp(-pow((r - rad * 0.46) / (rad * 0.26), 2.0)) * env * uAmt;
+
+          vec3 voidCol = vec3(0.012, 0.006, 0.022);
+          vec3 purpleCol = vec3(0.24, 0.06, 0.34);
+          vec3 eldritchCol = vec3(0.42, 0.82, 0.68);
+          vec3 rimCol = mix(purpleCol, eldritchCol, filament * 0.72);
+
+          // Blend vortex filaments & singularity core (keeping monster silhouette unwarped outside the core)
+          vec3 col = baseCol + rimCol * rimMask * (0.42 + filament * 1.1) * (1.0 - monCol.a * 0.45);
+          col = mix(col, voidCol, clamp(coreMask * (0.88 + 0.12 * swirlTex), 0.0, 0.98));
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    });
+    _vortexPostScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), _vortexPostMat));
+  } else if (_vortexRT.width !== w || _vortexRT.height !== h) {
+    _vortexRT.setSize(w, h);
+    _monsterRT.setSize(w, h);
+    _vortexPostMat.uniforms.uAspect.value = w / h;
+  }
+}
+
+const _vortexProj = new THREE.Vector3();
+const _vortexClearCol = new THREE.Color();
+function renderMainFrame() {
+  if (typeof vortexFx !== 'undefined' && vortexFx.amt > 0.005) {
+    let cx = vortexFx.x, cy = vortexFx.y, effAmt = vortexFx.amt;
+    if (vortexFx.useWorld) {
+      cam.updateMatrixWorld();
+      _vortexProj.copy(vortexFx.worldPos).project(cam);
+      if (_vortexProj.z > 1.0) {
+        effAmt = 0;
+      } else {
+        cx = (_vortexProj.x + 1) * 0.5;
+        cy = (_vortexProj.y + 1) * 0.5;
+      }
+    }
+    if (effAmt > 0.005) {
+      ensureVortexPost();
+
+      // Pass 1: Render pure 3D environment (excluding Ancient One & Player) into _vortexRT
+      const wasD = D.visible, wasP = P.visible;
+      D.visible = false;
+      P.visible = false;
+      R.setRenderTarget(_vortexRT);
+      R.render(scene, cam);
+
+      // Pass 2: Render ONLY Ancient One + Player (depth-sorted together) into transparent _monsterRT (unwarped!)
+      const savedBg = scene.background;
+      const savedVis = [];
+      for (let i = 0; i < scene.children.length; i++) {
+        const ch = scene.children[i];
+        savedVis.push(ch.visible);
+        if (ch !== D && ch !== P && !ch.isLight) ch.visible = false;
+      }
+      D.visible = wasD;
+      P.visible = wasP;
+      scene.background = null;
+      R.getClearColor(_vortexClearCol);
+      const savedAlpha = R.getClearAlpha();
+      R.setRenderTarget(_monsterRT);
+      R.setClearColor(0x000000, 0);
+      R.clear();
+      R.render(scene, cam);
+
+      // Restore scene state & clear color
+      for (let i = 0; i < scene.children.length; i++) scene.children[i].visible = savedVis[i];
+      D.visible = wasD;
+      P.visible = wasP;
+      scene.background = savedBg;
+      R.setClearColor(_vortexClearCol, savedAlpha);
+
+      // Pass 3: Composite warped environment + unwarped Ancient One + procedural vortex core to screen
+      R.setRenderTarget(null);
+      const sc = vortexFx.scale || 1.0;
+      _vortexPostMat.uniforms.uTime.value = vortexFx.time;
+      _vortexPostMat.uniforms.uAmt.value = effAmt;
+      _vortexPostMat.uniforms.uCenter.value.set(cx, cy);
+      _vortexPostMat.uniforms.uDread.value = vortexFx.dread;
+      _vortexPostMat.uniforms.uCoreRad.value = VORTEX_CFG.coreRadius * sc;
+      _vortexPostMat.uniforms.uDistRad.value = VORTEX_CFG.distortRadius * sc;
+      _vortexPostMat.uniforms.uTwist.value = VORTEX_CFG.twistStrength;
+      _vortexPostMat.uniforms.uPull.value = VORTEX_CFG.pullStrength;
+      R.render(_vortexPostScene, _vortexPostCam);
+      return;
+    }
+  }
+  R.render(scene, cam);
+}
+
 // Initialize default scene & start loop
 applyLevel(0);
 initTrack();
+if (typeof applyI18nUI === 'function') applyI18nUI();
 
 let last = performance.now();
 (function loop(now) {
@@ -824,5 +1052,5 @@ let last = performance.now();
   const dt = Math.min(.05, (now - last) / 1000);
   last = now;
   update(dt);
-  R.render(scene, cam);
+  renderMainFrame();
 })(last);
