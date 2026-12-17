@@ -442,19 +442,15 @@ function update(dt) {
     }
   } else if (state === 'ending_bed') {
     beatT += dt;
-    if (beatT >= nextHit && beatT < 4.2) {
-      nextHit += .42;
-      flash = .65;
-      shake = .9;
-      thump(.65);
-    }
-    if (beatT >= 4.5) {
+    const endDur = typeof ENDING_DUR !== 'undefined' ? ENDING_DUR : 35.5;
+    if (beatT >= endDur) {
       state = 'win';
+      if (typeof resetEndingScene === 'function') resetEndingScene();
       playCutscene('game_ending', () => {
         bedGroup.visible = false;
         state = 'title';
-        $('ttl').textContent = LVC[LV].winTtl;
-        $('sub').textContent = LVC[LV].winSub;
+        $('ttl').textContent = typeof tLevel === 'function' ? tLevel(LVC[LV], 'winTtl') : LVC[LV].winTtl;
+        $('sub').textContent = typeof tLevel === 'function' ? tLevel(LVC[LV], 'winSub') : LVC[LV].winSub;
         $('goNext').style.display = 'none';
         $('ov').classList.remove('off');
       });
@@ -572,7 +568,10 @@ function update(dt) {
   else if (state === 'arrest') updateArrest(sm, beatT);
   else if (state === 'capture') updateCapture(sm, beatT);
   else if (state === 'finale_capture') updateFinaleCapture(sm, beatT);
-  else if (state === 'ending_bed') updateEndingBed(sm, beatT);
+  else if (state === 'ending_bed') {
+    if (typeof updateEndingSequence === 'function') updateEndingSequence(beatT, dt);
+    else updateEndingBed(sm, beatT);
+  }
   else if (state === 'absorbed') updateAbsorbed(sm, beatT);
   else updatePursuer(sm, dt);
   skyGroup.position.set(pWorld.x, pWorld.y, pWorld.z);
@@ -704,7 +703,7 @@ function update(dt) {
     else if (raining) scene.background.lerp(_tmpColB.setHex(0x4b5866), .45);
     if (crack > 0) scene.background.lerp(_tmpColC.setHex(0x280408), crack * .95);
     scene.fog.density = effFog + dusk * .02 + crack * .035;
-  } else {
+  } else if (state !== 'ending_bed') {
     nextBolt -= dt;
     if (nextBolt <= 0) { bolt = .4; nextBolt = 5 + rnd() * 9; }
     if (!cfg.editorLevel && (cfg.biome === 'woods' || cfg.biome === 'act4_finale')) bgBase.setHex(cfg.bg).lerp(weirdC, weird() * .7);
@@ -715,7 +714,7 @@ function update(dt) {
     scene.background.copy(bgBase).lerp(bgFlash, lv * .55);
     if (crack > 0) scene.background.lerp(_tmpColC.setHex(0x280408), crack * .95);
   }
-  scene.fog.color.copy(scene.background);
+  if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
   camB += ((state === 'title' ? 0 : 1) - camB) * Math.min(1, dt * 1.8);
   const e = camB * camB * (3 - 2 * camB);
@@ -725,6 +724,12 @@ function update(dt) {
     cam.position.x += (rnd() - .5) * shake * .35;
     cam.position.y += (rnd() - .5) * shake * .35;
     cam.lookAt(ch2CamLook);
+  } else if (state === 'ending_bed' && typeof endingCamPos !== 'undefined') {
+    cam.position.copy(endingCamPos);
+    cam.position.x += (rnd() - .5) * shake * .16;
+    cam.position.y += (rnd() - .5) * shake * .16;
+    cam.lookAt(endingCamLook);
+    if (typeof endingCamRoll !== 'undefined' && endingCamRoll) cam.rotateZ(endingCamRoll);
   } else if (cfg.freeRoam) {
     // True GTA III / Vice City / San Andreas 3rd-person (or 1st-person) orbital camera around world position (frX, frZ)
     const cf = fwdVec(frCamYaw);

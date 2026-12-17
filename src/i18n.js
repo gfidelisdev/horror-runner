@@ -49,6 +49,7 @@ const I18N_UI = {
     hudWinded: ' · Sem Fôlego',
     hudDepth: 'Profundidade',
     hudSurface: 'Superfície',
+    hudIsland: 'Ilha',
     hudWard4B: 'Ala 4B',
     hudRestrained: 'Contido',
     viewFirst: 'Visão: primeira pessoa',
@@ -60,6 +61,7 @@ const I18N_UI = {
     btnExitGame: 'Sair do Jogo',
     btnRetry: 'Tentar Novamente',
     dieFreefallSub: 'Pressione Enter/Espaço ou clique em Tentar Novamente para tentar esta fase outra vez.',
+    drownDead: 'AFOGADO',
     dieRunSub: (d, b) => `Você correu ${d} m (melhor: ${b} m). Deseja tentar novamente nesta fase?`,
     dieAbsorbedSub: (d, g) => `Você correu ${d} / ${g} m antes de ser absorvido. Deseja tentar novamente nesta fase?`,
     dieTimeOut: 'O tempo acabou — eles cercaram todas as ruas.',
@@ -74,6 +76,9 @@ const I18N_UI = {
     hintSideRight: '(OU RETO) SAÍDA LATERAL → E/PgDn/RB',
     hintSideRightOk: '[✓ SAÍDA DIREITA]',
     hintSwimUp: '↑ NADE ATÉ A SUPERFÍCIE (W / ↑ / ESPAÇO)',
+    hintSwimSurface: 'NADE — WASD / SETAS',
+    hintSwimIsland: 'NADE EM DIREÇÃO À ILHA — WASD / SETAS',
+    hintVortexPull: 'O VÓRTICE RECOMEÇOU — ELE ESTÁ TE PUXANDO!',
     hintStruggle: 'LUTE PARA SOLTAR — WASD / ESPAÇO'
   },
   'en-US': {
@@ -119,6 +124,7 @@ const I18N_UI = {
     hudWinded: ' · Winded',
     hudDepth: 'Depth',
     hudSurface: 'Surface',
+    hudIsland: 'Island',
     hudWard4B: 'Ward 4B',
     hudRestrained: 'Restrained',
     viewFirst: 'View: first person',
@@ -130,6 +136,7 @@ const I18N_UI = {
     btnExitGame: 'Exit to Menu',
     btnRetry: 'Try Again',
     dieFreefallSub: 'Press Enter/Space or click Try Again to fall again.',
+    drownDead: 'DROWNED',
     dieRunSub: (d, b) => `You ran ${d} m (best: ${b} m). Try this stage again?`,
     dieAbsorbedSub: (d, g) => `You ran ${d} / ${g} m before the Old One absorbed you. Try again?`,
     dieTimeOut: 'Time ran out—they cut off every street.',
@@ -144,6 +151,9 @@ const I18N_UI = {
     hintSideRight: '(OR STRAIGHT) SIDE EXIT → E/PgDn/RB',
     hintSideRightOk: '[✓ SIDE EXIT RIGHT]',
     hintSwimUp: '↑ SWIM TO THE SURFACE (W / ↑ / SPACE)',
+    hintSwimSurface: 'SWIM — WASD / ARROWS',
+    hintSwimIsland: 'SWIM TOWARD THE ISLAND — WASD / ARROWS',
+    hintVortexPull: 'THE MAELSTROM RESTARTED — IT IS PULLING YOU IN!',
     hintStruggle: 'STRUGGLE — WASD / SPACE'
   }
 };

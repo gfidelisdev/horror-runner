@@ -92,6 +92,8 @@ $('go2').onclick = () => start(1);
 $('go3').onclick = () => start(2);
 $('go4').onclick = () => start(3);
 if ($('goCh3Alt')) $('goCh3Alt').onclick = () => startCh3FreeRoam();
+if ($('btnDebugCutscenes')) $('btnDebugCutscenes').onclick = () => { if (typeof toggleDebugMenu === 'function') toggleDebugMenu(true); };
+if ($('debugClose')) $('debugClose').onclick = () => { if (typeof toggleDebugMenu === 'function') toggleDebugMenu(false); };
 if ($('btnResume')) $('btnResume').onclick = () => resumeGame();
 if ($('btnExitGame')) $('btnExitGame').onclick = () => exitToMenu();
 for (const lb of document.querySelectorAll('[data-lang]')) {
@@ -105,6 +107,15 @@ try { if (localStorage.getItem('oldone-fp') === '1') setView(true); } catch (e) 
 
 addEventListener('keydown', e => {
   const k = e.key;
+  if (k === 'F9') {
+    e.preventDefault();
+    if (typeof toggleDebugMenu === 'function') toggleDebugMenu();
+    return;
+  }
+  if (typeof isDebugOpen === 'function' && isDebugOpen()) {
+    if (k === 'Escape') { e.preventDefault(); toggleDebugMenu(false); }
+    return;
+  }
   if (k === 'Escape') {
     if (state === 'play' || paused) {
       e.preventDefault();

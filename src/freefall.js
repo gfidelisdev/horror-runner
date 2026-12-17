@@ -39,14 +39,24 @@ const FF = {
   swimKickT: 0,
   // Bed cutscene
   bedInjected: false,
+  // Ocean & Maelstrom shader state
+  maelstromAmt: 0,
+  vortexCenterX: 0,
+  vortexCenterZ: 0,
+  surfSwimYaw: 0,
+  islandX: 0,
+  islandZ: -310,
   // Scene groups
   root: null,
   fallGroup: null,
   oceanGroup: null,
-  maelstromGroup: null,
-  maelstromRings: [],
-  vortexMesh: null,
+  oceanMat: null,
+  oceanMesh: null,
+  islandGroup: null,
+  surfSpray: null,
+  surfSprayPos: null,
   sunGroup: null,
+  sunMat: null,
   sunEntity: null,
   clouds: [],
   windLines: null,
@@ -64,8 +74,16 @@ const FF = {
   uwBiteTent: null,
   uwLegsGroup: null,
   bedScene: null,
+  bedPatient: null,
+  bedPatFallback: null,
+  bedBoyGlb: null,
+  bedBoyBones: null,
+  bedPatHead: null,
+  bedPatTorso: null,
   bedDoc: null,
+  bedDocArm: null,
   bedNurse: null,
+  bedNurseArm: null,
   bedSyringe: null,
   bedPlunger: null,
   bedFluid: null,
@@ -328,7 +346,7 @@ function buildFFScene() {
   FF.fallBody.add(FF.fallFallback);
   FF.fallGroup.add(FF.fallBody);
 
-  // Sun & sky dome overhead (+Y)
+  // Sun & sky glow overhead (+Y)
   FF.sunGroup = new THREE.Group();
   FF.sunGroup.position.set(0, 145, 0);
   const sunCore = new THREE.Mesh(
@@ -403,73 +421,288 @@ function buildFFScene() {
     FF.clouds.push(cg);
   }
 
-  // Ocean & Maelstrom below
+  // Realistic Deep Ocean & Procedural Maelstrom (shared between Fall view & Horizontal Surface Swim)
   FF.oceanGroup = new THREE.Group();
   FF.oceanGroup.position.set(0, -180, 0);
-  const oceanGeo = new THREE.PlaneGeometry(540, 540, 26, 26);
+  const oceanGeo = new THREE.PlaneGeometry(760, 760, 120, 120);
   oceanGeo.rotateX(-Math.PI / 2);
-  const oceanMat = new THREE.MeshStandardMaterial({
-    color: 0x0b2a3c,
-    emissive: 0x03111c,
-    roughness: 0.35,
-    metalness: 0.25,
-    flatShading: true
+  FF.oceanMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uVortex: { value: 0 },
+      uVortexCenter: { value: new THREE.Vector2(0, 0) },
+      uVortexRad: { value: 68.0 },
+      uVortexTwist: { value: 4.8 },
+      uFunnelDepth: { value: 10.0 },
+      uWaveAmp: { value: 0.75 },
+      uEldritch: { value: 0 },
+      uFogColor: { value: new THREE.Color(0x16384d) },
+      uFogDensity: { value: 0.009 }
+    },
+    vertexShader: `
+      uniform float uTime;
+      uniform float uVortex;
+      uniform vec2 uVortexCenter;
+      uniform float uVortexRad;
+      uniform float uFunnelDepth;
+      uniform float uWaveAmp;
+      varying vec3 vWorldPos;
+      varying float vWaveH;
+
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vec2 p = wp.xz;
+        float t = uTime;
+
+        // Multi-directional deep-ocean chop
+        float w = 0.0;
+        w += sin(p.x * 0.14 + p.y * 0.09 + t * 1.65) * 0.52;
+        w += sin(p.x * -0.11 + p.y * 0.18 - t * 1.35) * 0.42;
+        w += cos(p.x * 0.27 - p.y * 0.23 + t * 2.25) * 0.24;
+        w += sin((p.x + p.y) * 0.43 - t * 2.9) * 0.11;
+        w *= uWaveAmp;
+
+        // Physical 3D maelstrom funnel depression + churning rim swell
+        vec2 d = p - uVortexCenter;
+        float r = length(d);
+        float rn = r / max(1.0, uVortexRad);
+        float funnel = exp(-rn * rn * 5.2);
+        float rim = exp(-pow((rn - 0.58) * 3.6, 2.0)) * 0.22;
+        float swirlWave = sin(r * 0.35 - t * 4.2) * exp(-rn * rn * 2.4) * 0.85;
+        float disp = w + uVortex * (-uFunnelDepth * funnel + uFunnelDepth * rim + swirlWave);
+
+        wp.y += disp;
+        vWorldPos = wp.xyz;
+        vWaveH = w;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uVortex;
+      uniform vec2 uVortexCenter;
+      uniform float uVortexRad;
+      uniform float uVortexTwist;
+      uniform float uEldritch;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying vec3 vWorldPos;
+      varying float vWaveH;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.53);
+        return fract(p.x * p.y);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p = rot * p * 2.04 + vec2(1.7, 9.2);
+          a *= 0.5;
+        }
+        return v;
+      }
+      float oceanHeight(vec2 p, float t) {
+        float h = 0.0;
+        // Layered wind-driven ocean swells & sharp capillary ridges
+        vec2 p1 = p * 0.085 + vec2(t * 0.42, -t * 0.28);
+        vec2 p2 = p * 0.175 + vec2(-t * 0.55, t * 0.36);
+        vec2 p3 = p * 0.42 + vec2(t * 0.85, t * 0.62);
+        h += fbm(p1) * 0.58;
+        h += (1.0 - abs(fbm(p2) * 2.0 - 1.0)) * 0.30;
+        h += (1.0 - abs(noise(p3) * 2.0 - 1.0)) * 0.16;
+        return h;
+      }
+
+      void main() {
+        float t = uTime;
+        vec2 d = vWorldPos.xz - uVortexCenter;
+        float r = length(d);
+        float rn = clamp(r / max(1.0, uVortexRad), 0.0, 1.0);
+
+        // Seamless continuous 2D rotated-Cartesian maelstrom distortion (zero atan branch cut)
+        vec2 sampleXZ = vWorldPos.xz;
+        float vFall = 0.0;
+        float vCore = 0.0;
+        float vSpiralFoam = 0.0;
+        if (uVortex > 0.001 && rn < 1.0) {
+          vFall = pow(1.0 - rn, 1.45);
+          float ang = uVortex * (uVortexTwist * vFall + 0.9 * t * pow(1.0 - rn, 0.7));
+          float ca = cos(ang), sa = sin(ang);
+          vec2 rd = mat2(ca, -sa, sa, ca) * d;
+          float pull = 1.0 - 0.34 * uVortex * vFall;
+          sampleXZ = uVortexCenter + rd * pull;
+
+          // Continuous rotated-space spiral foam bands
+          float spNoise = fbm(rd * 0.095 - vec2(t * 0.55, -t * 0.35));
+          float spNoise2 = fbm(rd * 0.22 + vec2(t * 0.8, t * 0.45));
+          float ringBand = smoothstep(0.10, 0.32, rn) * (1.0 - smoothstep(0.55, 0.98, rn));
+          vSpiralFoam = smoothstep(0.42, 0.78, spNoise * 0.65 + spNoise2 * 0.55) * ringBand * uVortex;
+          vCore = smoothstep(0.36, 0.03, rn) * uVortex;
+        }
+
+        // Finite-difference micro-normal from warped ocean heightfield
+        float eps = 0.45;
+        float hC = oceanHeight(sampleXZ, t);
+        float hX = oceanHeight(sampleXZ + vec2(eps, 0.0), t);
+        float hZ = oceanHeight(sampleXZ + vec2(0.0, eps), t);
+        vec3 N = normalize(vec3((hC - hX) * 2.9, 1.0, (hC - hZ) * 2.9));
+
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(vec3(0.18, 0.88, -0.44));
+        vec3 H = normalize(L + V);
+
+        // Deep navy / Prussian blue troughs + luminous teal subsurface scatter (matching reference photo)
+        vec3 deepNavy = vec3(0.008, 0.055, 0.145);
+        vec3 midOcean = vec3(0.018, 0.135, 0.285);
+        vec3 tealScatter = vec3(0.045, 0.34, 0.46);
+        vec3 skyRefl = vec3(0.42, 0.60, 0.76);
+
+        float crest = smoothstep(0.38, 0.82, hC);
+        vec3 waterCol = mix(deepNavy, midOcean, crest);
+
+        // Subsurface teal glow pockets in thinner wave crests
+        float sss = pow(max(0.0, hC - 0.42), 1.6) * (0.45 + 0.55 * max(0.0, dot(N, L)));
+        waterCol += tealScatter * sss * 0.72;
+
+        // Fresnel sky reflection
+        float fresnel = pow(1.0 - max(0.0, dot(N, V)), 3.4);
+        waterCol = mix(waterCol, skyRefl, fresnel * 0.58);
+
+        // Crisp sunlit silver-white specular glints sparkling on wave facets
+        float specBroad = pow(max(0.0, dot(N, H)), 42.0) * 0.65;
+        float specSparkle = pow(max(0.0, dot(N, H)), 190.0) * 1.95;
+        float sparkleMask = smoothstep(0.45, 0.85, noise(sampleXZ * 0.75 + t * 1.4));
+        waterCol += vec3(0.92, 0.97, 1.0) * (specBroad + specSparkle * (0.55 + 0.85 * sparkleMask));
+
+        // Lacy white sea-foam veins along chop ridges + intensified spiral maelstrom foam
+        float foamWeb = smoothstep(0.67, 0.86, hC) * smoothstep(0.38, 0.74, noise(sampleXZ * 0.68 - t * 0.55));
+        float foamFine = smoothstep(0.73, 0.90, fbm(sampleXZ * 0.48 + vec2(t * 0.35, -t * 0.25)));
+        float foamAmt = clamp(foamWeb * 0.85 + foamFine * 0.38 + vSpiralFoam * 1.15, 0.0, 1.0);
+        vec3 foamCol = mix(vec3(0.78, 0.89, 0.95), vec3(0.96, 0.99, 1.0), clamp(foamAmt, 0.0, 1.0));
+        waterCol = mix(waterCol, foamCol, foamAmt * 0.82);
+
+        // Abyssal dark maelstrom eye + brief eldritch pulse at peak
+        if (vCore > 0.001) {
+          vec3 abyss = vec3(0.003, 0.010, 0.024);
+          waterCol = mix(waterCol, abyss, smoothstep(0.0, 0.85, vCore));
+          if (uEldritch > 0.01) {
+            float rimPulse = smoothstep(0.15, 0.65, vCore) * (1.0 - smoothstep(0.65, 0.98, vCore));
+            waterCol += vec3(0.42, 0.05, 0.14) * rimPulse * uEldritch * 1.4;
+          }
+        }
+
+        // Exponential squared distance fog matching scene.fog
+        float fogDist = length(cameraPosition - vWorldPos);
+        float fogFactor = 1.0 - exp(-fogDist * fogDist * uFogDensity * uFogDensity);
+        waterCol = mix(waterCol, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+        gl_FragColor = vec4(waterCol, 1.0);
+      }
+    `
   });
-  const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
-  FF.oceanGroup.add(oceanMesh);
+  FF.oceanMesh = new THREE.Mesh(oceanGeo, FF.oceanMat);
+  FF.oceanGroup.add(FF.oceanMesh);
 
-  FF.maelstromGroup = new THREE.Group();
-  FF.maelstromGroup.position.set(0, 0.35, 0);
-  // Deep dark abyssal funnel center
-  const pit = new THREE.Mesh(
-    new THREE.CircleGeometry(7.5, 24),
-    new THREE.MeshBasicMaterial({ color: 0x02090f, transparent: true, opacity: 0.92 })
-  );
-  pit.rotation.x = -Math.PI / 2;
-  pit.position.y = 0.05;
-  FF.maelstromGroup.add(pit);
-
-  FF.maelstromRings = [];
-  for (let i = 0; i < 6; i++) {
-    const r = 6.5 + i * 5.2;
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: i % 2 === 0 ? 0xaad8e6 : 0x164a64,
+  // Swirling mist/spray particles rising around the horizontal maelstrom rim
+  const spCount = 260;
+  FF.surfSprayPos = new Float32Array(spCount * 3);
+  for (let i = 0; i < spCount; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rad = 5 + rnd() * 24;
+    FF.surfSprayPos[i * 3] = Math.cos(a) * rad;
+    FF.surfSprayPos[i * 3 + 1] = rnd() * 5.5;
+    FF.surfSprayPos[i * 3 + 2] = Math.sin(a) * rad;
+  }
+  const spGeo = new THREE.BufferGeometry();
+  spGeo.setAttribute('position', new THREE.BufferAttribute(FF.surfSprayPos, 3));
+  FF.surfSpray = new THREE.Points(
+    spGeo,
+    new THREE.PointsMaterial({
+      color: 0xdaf2ff,
+      size: 0.72,
       transparent: true,
-      opacity: 0.55 - i * 0.06,
-      side: THREE.DoubleSide
-    });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + (i % 2 === 0 ? 1.15 : 2.2), 28, 1, i * 0.9, Math.PI * 1.45), ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.12 + i * 0.03;
-    ring.userData.baseColor = ringMat.color.getHex();
-    ring.userData.speed = (1.6 - i * 0.16) * (i % 2 === 0 ? 1 : 0.78);
-    FF.maelstromGroup.add(ring);
-    FF.maelstromRings.push(ring);
-  }
-
-  // Ancient One Vortex flash overlay inside the maelstrom
-  FF.vortexMesh = new THREE.Group();
-  FF.vortexMesh.visible = false;
-  const vCore = new THREE.Mesh(
-    new THREE.TorusGeometry(11, 2.2, 8, 24),
-    new THREE.MeshBasicMaterial({ color: 0x3b0816 })
+      opacity: 0,
+      depthWrite: false
+    })
   );
-  vCore.rotation.x = Math.PI / 2;
-  FF.vortexMesh.add(vCore);
-  for (let i = 0; i < 10; i++) {
-    const ang = (i / 10) * Math.PI * 2;
-    const eye = new THREE.Mesh(gEye, new THREE.MeshBasicMaterial({ color: 0xd6f06a }));
-    eye.scale.setScalar(4.8);
-    eye.position.set(Math.cos(ang) * (8 + (i % 3) * 4.5), 1.4, Math.sin(ang) * (8 + (i % 3) * 4.5));
-    FF.vortexMesh.add(eye);
-  }
-  const vLight = new THREE.PointLight(0xd6f06a, 8, 95);
-  vLight.position.set(0, 6, 0);
-  FF.vortexMesh.add(vLight);
-  FF.maelstromGroup.add(FF.vortexMesh);
+  FF.surfSpray.visible = false;
+  FF.oceanGroup.add(FF.surfSpray);
 
-  FF.oceanGroup.add(FF.maelstromGroup);
-  FF.fallGroup.add(FF.oceanGroup);
+  FF.root.add(FF.oceanGroup);
+
+  // Distant Safe-Space Island (visible during horizontal surface swim, creating an illusion of rescue)
+  FF.islandGroup = new THREE.Group();
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xd8c392, roughness: 0.92, flatShading: true });
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x2d5e34, roughness: 0.88, flatShading: true });
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x4c5358, roughness: 0.94, flatShading: true });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.9 });
+  const frondMat = new THREE.MeshStandardMaterial({ color: 0x35753c, roughness: 0.82, flatShading: true });
+  const beach = new THREE.Mesh(new THREE.CylinderGeometry(34, 48, 3.6, 22), sandMat);
+  beach.position.y = 1.0;
+  const hillMain = new THREE.Mesh(new THREE.SphereGeometry(24, 16, 12), grassMat);
+  hillMain.scale.set(1.35, 0.72, 1.05);
+  hillMain.position.set(-4, 4.5, -4);
+  const hillSide = new THREE.Mesh(new THREE.SphereGeometry(16, 14, 10), grassMat);
+  hillSide.scale.set(1.2, 0.62, 1.1);
+  hillSide.position.set(16, 3.2, 3);
+  const cliff = new THREE.Mesh(new THREE.DodecahedronGeometry(9.5, 0), rockMat);
+  cliff.scale.set(1.4, 0.75, 1.1);
+  cliff.position.set(-22, 2.5, 8);
+  const surfRing = new THREE.Mesh(
+    new THREE.RingGeometry(43, 50, 32),
+    new THREE.MeshBasicMaterial({ color: 0xdcf4ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+  );
+  surfRing.rotation.x = -Math.PI / 2;
+  surfRing.position.y = 0.25;
+  FF.islandGroup.add(beach, hillMain, hillSide, cliff, surfRing);
+
+  // Palm/pine cluster on the island silhouette
+  const treeCoords = [
+    [-16, 5.2, 8, 1.1], [-9, 11.5, 2, 1.25], [2, 13.8, -5, 1.35],
+    [11, 8.8, 5, 1.05], [21, 5.5, 9, 0.95], [-2, 8.2, 14, 1.0],
+    [15, 6.2, 13, 0.9], [-18, 7.0, -3, 1.15]
+  ];
+  for (const [tx, ty, tz, sc] of treeCoords) {
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * sc, 0.55 * sc, 7.5 * sc, 6), trunkMat);
+    tr.position.set(tx, ty + 3.5 * sc, tz);
+    tr.rotation.z = (tx > 0 ? -0.14 : 0.14);
+    const cr = new THREE.Mesh(new THREE.ConeGeometry(3.4 * sc, 6.8 * sc, 7), frondMat);
+    cr.position.set(tx + (tx > 0 ? 0.45 : -0.45) * sc, ty + 7.8 * sc, tz);
+    FF.islandGroup.add(tr, cr);
+  }
+
+  // Warm inviting lighthouse / cabin beacon on the crest (safe-space focal point)
+  const lhTower = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.4, 2.1, 11.5, 10),
+    new THREE.MeshStandardMaterial({ color: 0xeae4d6, roughness: 0.85 })
+  );
+  lhTower.position.set(4, 15.5, 2);
+  const lhRoof = new THREE.Mesh(
+    new THREE.ConeGeometry(2.1, 2.6, 10),
+    new THREE.MeshStandardMaterial({ color: 0x8b2e28, roughness: 0.8 })
+  );
+  lhRoof.position.set(4, 22.4, 2);
+  const lhLantern = new THREE.Mesh(
+    new THREE.SphereGeometry(1.35, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a3, fog: false })
+  );
+  lhLantern.position.set(4, 20.6, 2);
+  const lhGlow = new THREE.PointLight(0xffd98a, 4.5, 110);
+  lhGlow.position.set(4, 21.0, 4);
+  FF.islandGroup.add(lhTower, lhRoof, lhLantern, lhGlow);
+
+  FF.islandGroup.visible = false;
+  FF.root.add(FF.islandGroup);
 
   // 2. UNDERWATER GROUP
   FF.uwGroup = new THREE.Group();
@@ -679,16 +912,22 @@ function buildFFScene() {
   FF.uwBiteGroup.visible = false;
   FF.uwGroup.add(FF.uwBiteGroup);
 
-  // 3. FIRST-PERSON HOSPITAL BED & SYRINGE CUTSCENE GROUP
+  // 3. HOSPITAL STRETCHER & RESTRAINED-BODY DRUGGING CUTSCENE GROUP
   FF.bedScene = new THREE.Group();
   FF.bedScene.visible = false;
   FF.root.add(FF.bedScene);
 
-  // Asylum room walls & ceiling
-  const roomMat = new THREE.MeshStandardMaterial({ color: 0x9aa49e, roughness: 0.92, side: THREE.BackSide });
+  // Clinical asylum treatment room walls, floor & ceiling
+  const roomMat = new THREE.MeshStandardMaterial({ color: 0x7f8e88, roughness: 0.92, side: THREE.BackSide });
   const room = new THREE.Mesh(new THREE.BoxGeometry(9.5, 5.2, 9.5), roomMat);
   room.position.set(0, 2.6, 0);
-  FF.bedScene.add(room);
+  const floorTile = new THREE.Mesh(
+    new THREE.PlaneGeometry(9.4, 9.4),
+    new THREE.MeshStandardMaterial({ color: 0x3b4442, roughness: 0.85 })
+  );
+  floorTile.rotation.x = -Math.PI / 2;
+  floorTile.position.y = 0.02;
+  FF.bedScene.add(room, floorTile);
 
   // Harsh glowing fluorescent ceiling lights directly overhead
   FF.bedLights = [];
@@ -697,95 +936,177 @@ function buildFFScene() {
       new THREE.BoxGeometry(0.45, 0.1, 2.4),
       new THREE.MeshBasicMaterial({ color: 0xf4fffb })
     );
-    fixture.position.set(lx, 5.1, -0.4);
+    fixture.position.set(lx, 5.1, -0.2);
     FF.bedScene.add(fixture);
     FF.bedLights.push(fixture);
   }
-  const ceilLight = new THREE.PointLight(0xeef8ff, 2.6, 18);
-  ceilLight.position.set(0, 4.6, -0.3);
-  FF.bedScene.add(ceilLight);
+  const ceilLight = new THREE.PointLight(0xeef8ff, 3.1, 18);
+  ceilLight.position.set(0, 4.4, 0.1);
+  const rimLight = new THREE.PointLight(0x88d4b8, 1.2, 10);
+  rimLight.position.set(-2.2, 2.2, 1.4);
+  FF.bedScene.add(ceilLight, rimLight);
 
-  // Iron hospital bed & mattress
-  const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.18, 2.6), mMetal);
-  bedFrame.position.set(0, 0.82, 0.2);
-  const bedMat = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.24, 2.45), mNurse);
-  bedMat.position.set(0, 1.0, 0.2);
-  FF.bedScene.add(bedFrame, bedMat);
+  // Wheeled stainless-steel hospital stretcher / gurney + mattress + pillow + side rails
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x8d979c, roughness: 0.35, metalness: 0.72 });
+  const mattressMat = new THREE.MeshStandardMaterial({ color: 0xd8dfd9, roughness: 0.88 });
+  const pillowMat = new THREE.MeshStandardMaterial({ color: 0xe6ece8, roughness: 0.92 });
+  const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.14, 2.52), steelMat);
+  bedFrame.position.set(0, 0.84, 0.15);
+  const bedMat = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.22, 2.38), mattressMat);
+  bedMat.position.set(0, 1.01, 0.15);
+  const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.44), pillowMat);
+  pillow.position.set(0, 1.16, -0.78);
+  FF.bedScene.add(bedFrame, bedMat, pillow);
 
-  // Player's own strapped torso, legs, and right arm (visible in first person!)
-  const pTorso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.26, 0.85), mNurse);
-  pTorso.position.set(0, 1.2, 0.25);
-  const pLegs = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.95), mNurse);
-  pLegs.position.set(0, 1.18, 1.05);
-  // Leather restraint straps across chest, waist, and wrists
-  const strapMat = new THREE.MeshStandardMaterial({ color: 0x2b1d16, roughness: 0.8 });
-  const chestStrap = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.08, 0.14), strapMat);
-  chestStrap.position.set(0, 1.34, 0.08);
-  const waistStrap = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.08, 0.14), strapMat);
-  waistStrap.position.set(0, 1.32, 0.55);
-  const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.68, 8), new THREE.MeshStandardMaterial({ color: 0xd8c2a8, roughness: 0.8 }));
-  rightArm.rotation.x = Math.PI / 2;
-  rightArm.rotation.z = -0.25;
-  rightArm.position.set(0.46, 1.16, 0.16);
-  const wristStrap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.12), strapMat);
-  wristStrap.position.set(0.52, 1.2, 0.36);
-  FF.bedScene.add(pTorso, pLegs, chestStrap, waistStrap, rightArm, wristStrap);
+  // Stretcher legs, wheels & side guard rails
+  for (const lx of [-0.56, 0.56]) {
+    for (const lz of [-0.92, 1.22]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.82, 8), steelMat);
+      leg.position.set(lx, 0.42, lz);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.045, 10), mBlack);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(lx, 0.08, lz);
+      FF.bedScene.add(leg, wheel);
+    }
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.75, 8), steelMat);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.set(lx * 1.14, 1.22, 0.18);
+    FF.bedScene.add(rail);
+  }
 
-  // Psychiatrist standing on the left, leaning over looking at the player
+  // IV drip stand & vital-signs monitor beside the stretcher
+  const ivPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.35, 8), steelMat);
+  ivPole.position.set(-1.05, 1.18, -1.05);
+  const ivBag = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.28, 0.07),
+    new THREE.MeshStandardMaterial({ color: 0xc8f0e8, transparent: true, opacity: 0.75, roughness: 0.2 })
+  );
+  ivBag.position.set(-0.92, 2.15, -1.05);
+  const monStand = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.36, 0.24), mMetal);
+  monStand.position.set(1.25, 1.65, -1.15);
+  const monScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.4, 0.26),
+    new THREE.MeshBasicMaterial({ color: 0x26d884 })
+  );
+  monScreen.position.set(1.25, 1.66, -1.02);
+  FF.bedScene.add(ivPole, ivBag, monStand, monScreen);
+
+  // Player's OWN body restrained face-up on the stretcher (uses mc_boy GLB when loaded; fallback only while loading)
+  FF.bedPatient = new THREE.Group();
+  FF.bedPatFallback = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xd8c0a6, roughness: 0.82 });
+  const gownMat = new THREE.MeshStandardMaterial({ color: 0x3b4d48, roughness: 0.9 });
+  const strapMat = new THREE.MeshStandardMaterial({ color: 0x261710, roughness: 0.72 });
+  const buckleMat = new THREE.MeshStandardMaterial({ color: 0xbac4c8, roughness: 0.28, metalness: 0.85 });
+
+  // Procedural fallback torso, legs & arms (hidden as soon as ASSETS.mc_boy attaches)
+  FF.bedPatTorso = new THREE.Group();
+  FF.bedPatTorso.position.set(0, 1.22, 0.06);
+  const pTorso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.24, 0.84), gownMat);
+  FF.bedPatTorso.add(pTorso);
+  FF.bedPatFallback.add(FF.bedPatTorso);
+
+  for (const sx of [-0.15, 0.15]) {
+    const pLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.95, 8), gownMat);
+    pLeg.rotation.x = Math.PI / 2;
+    pLeg.position.set(sx, 1.19, 0.88);
+    const pFoot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.2, 0.11), mBlack);
+    pFoot.position.set(sx, 1.24, 1.36);
+    FF.bedPatFallback.add(pLeg, pFoot);
+  }
+
+  for (const sx of [-1, 1]) {
+    const pArm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.72, 8), skinMat);
+    pArm.rotation.x = Math.PI / 2;
+    pArm.rotation.z = sx * -0.18;
+    pArm.position.set(sx * 0.39, 1.18, 0.08);
+    const pHand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.13), skinMat);
+    pHand.position.set(sx * 0.46, 1.17, 0.44);
+    FF.bedPatFallback.add(pArm, pHand);
+  }
+  FF.bedPatient.add(FF.bedPatFallback);
+  FF.bedScene.add(FF.bedPatient);
+
+  // Heavy dark leather restraint straps + metal buckles across chest, waist, thighs, ankles & both wrists
+  const addStrap = (w, y, z) => {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(w, 0.055, 0.12), strapMat);
+    st.position.set(0, y, z);
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.068, 0.14), buckleMat);
+    bk.position.set(0.16, y + 0.005, z);
+    FF.bedScene.add(st, bk);
+  };
+  addStrap(1.3, 1.35, -0.14); // chest
+  addStrap(1.3, 1.34, 0.32);  // waist
+  addStrap(1.3, 1.29, 0.78);  // thighs
+  addStrap(1.3, 1.26, 1.18);  // ankles
+  for (const sx of [-1, 1]) {
+    const wStrap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.085, 0.11), strapMat);
+    wStrap.position.set(sx * 0.44, 1.21, 0.32);
+    const wBk = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.095, 0.12), buckleMat);
+    wBk.position.set(sx * 0.44, 1.215, 0.32);
+    FF.bedScene.add(wStrap, wBk);
+  }
+
+  // Doctor standing on the left, leaning over and pinning the patient's strapped shoulder
   FF.bedDoc = new THREE.Group();
-  FF.bedDoc.position.set(-1.12, 0, -0.35);
-  FF.bedDoc.rotation.y = Math.PI * 0.42;
+  FF.bedDoc.position.set(-0.98, 0, -0.22);
+  FF.bedDoc.rotation.y = Math.PI * 0.45;
   const docFb = new THREE.Group();
-  const dCoat = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.32, 0.38), mCoat);
+  const dCoat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.32, 0.34), mCoat);
   dCoat.position.y = 1.15;
-  const dHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd2c0aa, roughness: 0.85 }));
-  dHead.position.y = 1.98;
-  // Glasses for psychiatrist silhouette
-  for (const gx of [-0.08, 0.08]) {
-    const gl = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.055, 8), mBlack);
-    gl.position.set(gx, 2.0, 0.21);
+  const dHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), skinMat);
+  dHead.position.y = 1.96;
+  for (const gx of [-0.075, 0.075]) {
+    const gl = new THREE.Mesh(new THREE.RingGeometry(0.028, 0.052, 8), mBlack);
+    gl.position.set(gx, 1.98, 0.19);
     docFb.add(gl);
   }
-  docFb.add(dCoat, dHead);
+  FF.bedDocArm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.68, 8), mCoat);
+  FF.bedDocArm.position.set(0.22, 1.48, 0.34);
+  FF.bedDocArm.rotation.x = 1.05;
+  docFb.add(dCoat, dHead, FF.bedDocArm);
   FF.bedDoc.add(docFb);
   FF.bedDoc.userData.fb = docFb;
   FF.bedScene.add(FF.bedDoc);
 
-  // Orderly / Nurse standing on the right with a 3D syringe
+  // Nurse / Orderly standing on the right, lowering the syringe into the patient's strapped right arm
   FF.bedNurse = new THREE.Group();
-  FF.bedNurse.position.set(1.1, 0, -0.15);
-  FF.bedNurse.rotation.y = -Math.PI * 0.46;
+  FF.bedNurse.position.set(0.96, 0, 0.08);
+  FF.bedNurse.rotation.y = -Math.PI * 0.48;
   const nFb = new THREE.Group();
-  const nScrub = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.3, 0.36), mScrub);
+  const nScrub = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.3, 0.32), mScrub);
   nScrub.position.y = 1.12;
-  const nHead = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd2c0aa, roughness: 0.85 }));
-  nHead.position.y = 1.94;
-  nFb.add(nScrub, nHead);
+  const nHead = new THREE.Mesh(new THREE.SphereGeometry(0.195, 10, 8), skinMat);
+  nHead.position.y = 1.92;
+  FF.bedNurseArm = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.052, 0.66, 8), mScrub);
+  FF.bedNurseArm.position.set(-0.22, 1.48, 0.34);
+  FF.bedNurseArm.rotation.x = 1.12;
+  nFb.add(nScrub, nHead, FF.bedNurseArm);
   FF.bedNurse.add(nFb);
   FF.bedNurse.userData.fb = nFb;
   FF.bedScene.add(FF.bedNurse);
 
-  // 3D Syringe (animated directly down into the player's strapped right arm)
+  // 3D Syringe (animated directly down into the player's strapped right forearm)
   FF.bedSyringe = new THREE.Group();
   const barrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.042, 0.042, 0.34, 10),
-    new THREE.MeshStandardMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.55, roughness: 0.2 })
+    new THREE.CylinderGeometry(0.036, 0.036, 0.32, 10),
+    new THREE.MeshStandardMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, roughness: 0.18 })
   );
   FF.bedFluid = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.033, 0.033, 0.26, 8),
-    new THREE.MeshBasicMaterial({ color: 0x98f582 })
+    new THREE.CylinderGeometry(0.028, 0.028, 0.24, 8),
+    new THREE.MeshBasicMaterial({ color: 0x88f576 })
   );
   FF.bedFluid.position.y = -0.02;
-  const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.004, 0.22, 6), _ffMetalMat);
-  needle.position.y = -0.26;
-  FF.bedPlunger = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.26, 6), mCoat);
-  FF.bedPlunger.position.y = 0.24;
-  const plungerCap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 8), mCoat);
-  plungerCap.position.y = 0.13;
+  const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0035, 0.22, 6), _ffMetalMat);
+  needle.position.y = -0.25;
+  FF.bedPlunger = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.24, 6), mCoat);
+  FF.bedPlunger.position.y = 0.23;
+  const plungerCap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.022, 8), mCoat);
+  plungerCap.position.y = 0.12;
   FF.bedPlunger.add(plungerCap);
   FF.bedSyringe.add(barrel, FF.bedFluid, needle, FF.bedPlunger);
-  FF.bedSyringe.position.set(0.75, 1.72, 0.12);
-  FF.bedSyringe.rotation.z = 0.42;
+  FF.bedSyringe.position.set(0.68, 1.72, 0.14);
+  FF.bedSyringe.rotation.z = 0.38;
   FF.bedScene.add(FF.bedSyringe);
 }
 
@@ -813,6 +1134,32 @@ function attachFFModels() {
       }
     });
     FF.boyBones = bones;
+  }
+  // Attach main character boy GLB face-up on the hospital stretcher for first-person body visibility
+  if (FF.bedPatient && !FF.bedBoyGlb && typeof ASSETS !== 'undefined' && ASSETS.mc_boy) {
+    const a = ASSETS.mc_boy;
+    const m = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone) ? THREE.SkeletonUtils.clone(a) : a.clone();
+    m.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+    const wrap = new THREE.Group();
+    // Standing +Y becomes -Z (head toward pillow), front +Z becomes +Y (face-up toward ceiling)
+    wrap.rotation.x = -Math.PI / 2;
+    wrap.position.set(0, 1.24, 1.24);
+    wrap.add(m);
+    FF.bedPatient.add(wrap);
+    FF.bedBoyGlb = wrap;
+    if (FF.bedPatFallback) FF.bedPatFallback.visible = false;
+
+    const bBones = {};
+    m.traverse(o => {
+      if (o.isBone && o.name) {
+        bBones[o.name] = { bone: o, base: o.rotation.clone() };
+      }
+    });
+    // Hide head & neck bones and shift body slightly toward pillow so first-person camera sits cleanly past the collar (no headless neck stump)
+    wrap.position.set(0, 1.24, 1.08);
+    if (bBones.Neck) bBones.Neck.bone.scale.setScalar(0.001);
+    if (bBones.Head) bBones.Head.bone.scale.setScalar(0.001);
+    FF.bedBoyBones = bBones;
   }
   // Attach GLB models to vortex, bite head, psychiatrist, and orderly if loaded
   if (FF.vortexMesh && !FF.vortexMesh.userData.glb && typeof ASSETS !== 'undefined') {
@@ -1082,13 +1429,26 @@ function initFreefall() {
 
   FF.root.visible = true;
   FF.fallGroup.visible = true;
+  FF.oceanGroup.visible = true;
+  if (FF.islandGroup) FF.islandGroup.visible = false;
   FF.uwGroup.visible = false;
   FF.bedScene.visible = false;
   FF.uwBiteGroup.visible = false;
   FF.uwLegsGroup.visible = false;
-  FF.vortexMesh.visible = false;
-  FF.oceanGroup.position.y = -180;
-  FF.maelstromGroup.scale.setScalar(0.25);
+  FF.maelstromAmt = 0;
+  FF.vortexCenterX = 0;
+  FF.vortexCenterZ = 0;
+  FF.surfSwimYaw = 0;
+  FF.oceanGroup.position.set(0, -185, 0);
+  if (FF.surfSpray) FF.surfSpray.visible = false;
+  if (FF.oceanMat) {
+    FF.oceanMat.uniforms.uVortex.value = 0;
+    FF.oceanMat.uniforms.uVortexCenter.value.set(0, 0);
+    FF.oceanMat.uniforms.uVortexRad.value = 72.0;
+    FF.oceanMat.uniforms.uFunnelDepth.value = 11.0;
+    FF.oceanMat.uniforms.uWaveAmp.value = 0.8;
+    FF.oceanMat.uniforms.uEldritch.value = 0;
+  }
 
   // Hide normal runner player/pursuer/sky/track visuals
   P.visible = false;
@@ -1096,7 +1456,11 @@ function initFreefall() {
   skyGroup.visible = false;
   rainLines.visible = false;
 
-  // Reset overlays
+  // Reset overlays & screen-space vortex filter
+  if (typeof vortexFx !== 'undefined') {
+    vortexFx.amt = 0;
+    vortexFx.useWorld = false;
+  }
   if ($('airHud')) $('airHud').style.display = 'none';
   if ($('solarGlare')) $('solarGlare').style.opacity = '0';
   if ($('uwTint')) $('uwTint').style.opacity = '0';
@@ -1108,6 +1472,10 @@ function initFreefall() {
 
 function cleanupFreefall() {
   FF.active = false;
+  if (typeof vortexFx !== 'undefined') {
+    vortexFx.amt = 0;
+    vortexFx.useWorld = false;
+  }
   if (FF.root) FF.root.visible = false;
   clearFFObstacles();
   setFFWind(0, 400);
@@ -1146,10 +1514,17 @@ function updateFreefall(dt) {
 
   if (FF.subPhase === 'fall') {
     updateFFFall(dt, play);
-  } else if (FF.subPhase === 'sink' || FF.subPhase === 'swim' || FF.subPhase === 'surface_gasp' || FF.subPhase === 'bite' || FF.subPhase === 'blackout') {
-    updateFFUnderwater(dt, play);
-  } else if (FF.subPhase === 'bed') {
-    updateFFBedCutscene(dt);
+  } else {
+    // Guarantee the sky/screen vortex filter is completely OFF as soon as the player touches the water or enters the hospital cutscene
+    if (typeof vortexFx !== 'undefined') {
+      vortexFx.amt = 0;
+      vortexFx.useWorld = false;
+    }
+    if (FF.subPhase === 'sink' || FF.subPhase === 'swim' || FF.subPhase === 'surface_swim' || FF.subPhase === 'surface_vortex' || FF.subPhase === 'bite' || FF.subPhase === 'blackout') {
+      updateFFUnderwater(dt, play);
+    } else if (FF.subPhase === 'bed') {
+      updateFFBedCutscene(dt);
+    }
   }
 
   $('bar').style.width = (dread * 100).toFixed(0) + '%';
@@ -1268,41 +1643,45 @@ function updateFFFall(dt, play) {
     }
   }
 
-  // Ocean & Maelstrom reveal from halfway (p >= 0.45) onward
-  if (p < 0.44) {
-    FF.oceanGroup.visible = false;
-  } else {
-    FF.oceanGroup.visible = true;
-    const op = Math.min(1, (p - 0.44) / 0.56); // 0 -> 1 over second half
-    FF.oceanGroup.position.y = lerp(-148, -1.2, Math.pow(op, 1.25));
-    const mScale = lerp(0.28, 2.75, Math.pow(op, 1.35));
-    FF.maelstromGroup.scale.setScalar(mScale);
-
-    // Trigger Ancient One vortex flash around 78% of the fall
-    if (!FF.vortexFlashDone && p >= 0.78 && play) {
-      FF.vortexFlashDone = true;
-      FF.vortexFlashT = 1.45;
-      thump(0.85);
-      shake = 0.75;
-    }
-    let vortexActive = false;
-    if (FF.vortexFlashT > 0) {
-      FF.vortexFlashT = Math.max(0, FF.vortexFlashT - dt);
-      // Rapid unsettling flicker between ocean maelstrom and Ancient One vortex
-      vortexActive = Math.sin(FF.vortexFlashT * 28) > -0.25 && FF.vortexFlashT > 0.1;
-    }
-    FF.vortexMesh.visible = vortexActive;
-    if (vortexActive) {
-      FF.vortexMesh.rotation.y += dt * 7.5;
-    }
-
-    const spinMult = (1 + op * 2.6) * (vortexActive ? 3.8 : 1);
-    for (const ring of FF.maelstromRings) {
-      ring.rotation.z += ring.userData.speed * spinMult * dt;
-      ring.material.opacity = Math.min(0.88, (0.08 + op * 0.62));
-      ring.material.color.setHex(vortexActive ? 0x8f1a2c : ring.userData.baseColor);
-    }
+  // Realistic Deep Ocean & Procedural Maelstrom lifecycle:
+  // 0.00..0.30 calm ocean -> 0.30..0.48 maelstrom forms -> 0.48..0.72 peak swirl -> 0.72..0.88 calms down -> 0.88..1.00 calm splashdown
+  FF.oceanGroup.visible = true;
+  FF.oceanGroup.position.set(FF.px * 0.15, lerp(-185, -1.2, Math.pow(p, 1.32)), FF.pz * 0.15);
+  const s01 = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
+  let mAmt = 0;
+  if (p >= 0.30 && p < 0.48) {
+    mAmt = s01((p - 0.30) / 0.18);
+  } else if (p >= 0.48 && p < 0.72) {
+    mAmt = 1.0;
+  } else if (p >= 0.72 && p < 0.88) {
+    mAmt = 1.0 - s01((p - 0.72) / 0.16);
   }
+  FF.maelstromAmt = mAmt;
+
+  // Brief unsettling eldritch pulse inside the maelstrom eye around 60% of the fall
+  if (!FF.vortexFlashDone && p >= 0.60 && play) {
+    FF.vortexFlashDone = true;
+    FF.vortexFlashT = 1.35;
+    thump(0.8);
+    shake = 0.6;
+  }
+  let eldritchPulse = 0;
+  if (FF.vortexFlashT > 0) {
+    FF.vortexFlashT = Math.max(0, FF.vortexFlashT - dt);
+    eldritchPulse = Math.max(0, Math.sin(FF.vortexFlashT * 24)) * Math.min(1, FF.vortexFlashT * 1.4);
+  }
+  if (FF.oceanMat) {
+    const u = FF.oceanMat.uniforms;
+    u.uTime.value = t;
+    u.uVortex.value = mAmt;
+    u.uVortexCenter.value.set(0, 0);
+    u.uVortexRad.value = lerp(48.0, 92.0, mAmt);
+    u.uVortexTwist.value = 5.2;
+    u.uFunnelDepth.value = lerp(2.0, 15.0, mAmt);
+    u.uWaveAmp.value = 0.75 + mAmt * 0.45;
+    u.uEldritch.value = eldritchPulse;
+  }
+  if (FF.surfSpray) FF.surfSpray.visible = false;
 
   // Ensure mc_boy GLB is attached as soon as assets finish loading
   if (!FF.boyGlb && typeof ASSETS !== 'undefined' && ASSETS.mc_boy) attachFFModels();
@@ -1405,6 +1784,21 @@ function updateFFFall(dt, play) {
   const glare = Math.pow(sunDot, 1.5);
   if ($('solarGlare')) $('solarGlare').style.opacity = (glare * 0.96).toFixed(3);
 
+  // Sky vortex filter ONLY while falling and looking up toward the sky/sun (immediately removed upon touching water)
+  if (typeof vortexFx !== 'undefined') {
+    if (sunDot > 0.18 && FF.alt > 20) {
+      vortexFx.useWorld = true;
+      vortexFx.worldPos.set(0, 145, 0);
+      vortexFx.amt = Math.min(0.65, (sunDot - 0.18) * 0.95);
+      vortexFx.scale = 0.62;
+      vortexFx.time = t;
+      vortexFx.dread = dread;
+    } else {
+      vortexFx.amt = 0;
+      vortexFx.useWorld = false;
+    }
+  }
+
   // Ancient One silhouette in front of the sun
   if (FF.sunEntityT > 0) {
     FF.sunEntityT = Math.max(0, FF.sunEntityT - dt);
@@ -1417,12 +1811,16 @@ function updateFFFall(dt, play) {
   }
 
   // Dynamic fog & sky luminosity (bright blinding sky when looking up, deeper ocean-mist below)
-  const fogBase = new THREE.Color(0x8ea4b8).lerp(new THREE.Color(0x16384d), Math.max(0, (p - 0.4) * 0.95));
+  const fogBase = new THREE.Color(0x6d8aa6).lerp(new THREE.Color(0x0f2d46), Math.max(0, (p - 0.25) * 0.95));
   if (glare > 0.05) fogBase.lerp(new THREE.Color(0xfff5dc), glare * 0.85);
-  if (FF.vortexMesh.visible) fogBase.lerp(new THREE.Color(0x3a0b16), 0.55);
+  if (eldritchPulse > 0.1) fogBase.lerp(new THREE.Color(0x3a0b16), eldritchPulse * 0.45);
   scene.background.copy(fogBase);
   scene.fog.color.copy(fogBase);
-  scene.fog.density = lerp(0.0165, 0.0085, p) * (1 - glare * 0.55);
+  scene.fog.density = lerp(0.0082, 0.0052, p) * (1 - glare * 0.55);
+  if (FF.oceanMat) {
+    FF.oceanMat.uniforms.uFogColor.value.copy(fogBase);
+    FF.oceanMat.uniforms.uFogDensity.value = scene.fog.density;
+  }
   hemi.intensity = 1.05 + glare * 1.45;
 
   // HUD
@@ -1442,6 +1840,15 @@ function enterUnderwater() {
   FF.air = 1.0;
 
   FF.fallGroup.visible = false;
+  FF.oceanGroup.visible = false;
+  if (FF.islandGroup) {
+    FF.islandGroup.visible = false;
+    FF.islandGroup.rotation.set(0, 0, 0);
+  }
+  if (typeof vortexFx !== 'undefined') {
+    vortexFx.amt = 0;
+    vortexFx.useWorld = false;
+  }
   FF.uwGroup.visible = true;
   FF.uwBiteGroup.visible = false;
   FF.uwLegsGroup.visible = false;
@@ -1552,8 +1959,16 @@ function updateFFUnderwater(dt, play) {
       FF.uwX = Math.max(-5.5, Math.min(5.5, FF.uwX + lr * 3.8 * dt));
       FF.uwY = Math.min(-0.1, Math.max(-52, FF.uwY + FF.uwVy * dt));
 
-      // Drain air steadily for tension, never killing the player in this narrative phase
-      FF.air = Math.max(0.06, FF.air - dt * 0.044);
+      // Drain air steadily — if oxygen runs out before reaching the surface, the player drowns!
+      FF.air = Math.max(0, FF.air - dt * 0.058);
+      if (FF.air <= 0) {
+        updateAirHud();
+        setEyelids(1);
+        flash = 0.85;
+        shake = 0.8;
+        die(typeof tUI === 'function' ? tUI('drownDead') : 'DROWNED');
+        return;
+      }
 
       // Heartbeat accelerates as air gets low
       hb -= dt;
@@ -1562,13 +1977,26 @@ function updateFFUnderwater(dt, play) {
         hb = 0.95 - (1 - FF.air) * 0.55;
       }
 
-      // Player actually reaches the water surface and breaks through to gasp for air!
+      // Player actually reaches the water surface and breaks through into open water — a distant island beckons!
       if (FF.uwY >= -0.3) {
-        FF.subPhase = 'surface_gasp';
+        FF.subPhase = 'surface_swim';
         FF.subT = 0;
+        FF.uwY = 0.78;
+        FF.surfSwimYaw = 0;
+        FF.maelstromAmt = 0;
+        FF.islandX = FF.uwX;
+        FF.islandZ = FF.uwZ - 290;
+        FF.uwGroup.visible = false;
+        FF.oceanGroup.visible = true;
+        FF.oceanGroup.position.set(FF.uwX, 0, FF.uwZ);
+        if (FF.islandGroup) {
+          FF.islandGroup.position.set(FF.islandX, -0.4, FF.islandZ);
+          FF.islandGroup.visible = true;
+        }
+        if (FF.surfSpray) FF.surfSpray.visible = false;
         th.classList.remove('on');
         playFFSplash();
-        if ($('uwTint')) $('uwTint').style.opacity = '0.12';
+        if ($('uwTint')) $('uwTint').style.opacity = '0';
         return;
       }
     }
@@ -1587,28 +2015,209 @@ function updateFFUnderwater(dt, play) {
     return;
   }
 
-  if (FF.subPhase === 'surface_gasp') {
-    // Head breaks above the water — brief moment of sky & taking a breath before the monster strikes!
-    FF.uwY = lerp(-0.2, 0.52, Math.min(1, FF.subT / 0.45));
-    FF.air = Math.min(0.62, FF.air + dt * 0.55);
+  if (FF.subPhase === 'surface_swim') {
+    // Player swims toward the distant safe-space island for ~2 minutes (120s) before the maelstrom restarts!
+    const SWIM_DUR = 120.0;
+    const th = $('turnHint');
+    th.textContent = typeof tUI === 'function' ? tUI('hintSwimIsland') : 'SWIM TOWARD THE ISLAND — WASD / ARROWS';
+    th.classList.add('on');
+
+    if (play) {
+      const fwd = (keysDown.arrowup || keysDown.w ? 1 : 0) - (keysDown.arrowdown || keysDown.s ? 1 : 0);
+      const lr = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
+      if (lr !== 0) FF.surfSwimYaw -= lr * dt * 1.05;
+      const fx = -Math.sin(FF.surfSwimYaw), fz = -Math.cos(FF.surfSwimYaw);
+      const rx = Math.cos(FF.surfSwimYaw), rz = -Math.sin(FF.surfSwimYaw);
+      FF.uwX += (fx * fwd * 2.15 + rx * lr * 1.45) * dt;
+      FF.uwZ += (fz * fwd * 2.15 + rz * lr * 1.45) * dt;
+      if (fwd !== 0 || lr !== 0) FF.swimKickT += dt * 5.8;
+      else FF.swimKickT += dt * 2.2;
+      FF.air = Math.min(1.0, FF.air + dt * 0.42);
+    }
     updateAirHud();
 
-    scene.background.setHex(0x88b4cc);
-    scene.fog.color.setHex(0x88b4cc);
-    scene.fog.density = 0.012;
-    hemi.intensity = 1.15;
+    // Warm hopeful horizon & clear enough mist so the distant island steadily approaches as you swim
+    const distToIsland = Math.hypot(FF.islandX - FF.uwX, FF.islandZ - FF.uwZ);
+    const approach = Math.max(0, Math.min(1, 1 - (distToIsland - 45) / 245));
+    const skyCol = new THREE.Color(0x7ca6c2).lerp(new THREE.Color(0x9bc0d4), approach * 0.65);
+    scene.background.copy(skyCol);
+    scene.fog.color.copy(skyCol);
+    scene.fog.density = lerp(0.0029, 0.0022, approach);
+    hemi.color.setHex(0xd6ecfa);
+    hemi.groundColor.setHex(0x0c314e);
+    hemi.intensity = 1.25;
 
-    cam.position.set(FF.uwX, FF.uwY + Math.sin(FF.subT * 8) * 0.05, FF.uwZ);
-    cam.lookAt(FF.uwX, FF.uwY + 2.4, FF.uwZ - 10);
-    $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudSurface') : 'Surface';
-    $('dist').textContent = '0 m';
-    $('pbar').style.width = '100%';
-    $('vig').style.opacity = '0.18';
+    FF.oceanGroup.visible = true;
+    FF.oceanGroup.position.set(FF.uwX, 0, FF.uwZ);
+    if (FF.islandGroup) {
+      FF.islandGroup.visible = true;
+      FF.islandGroup.position.set(FF.islandX, -0.4, FF.islandZ);
+    }
+    if (FF.oceanMat) {
+      const u = FF.oceanMat.uniforms;
+      u.uTime.value = t;
+      u.uVortex.value = 0;
+      u.uWaveAmp.value = 0.48;
+      u.uEldritch.value = 0;
+      u.uFogColor.value.copy(skyCol);
+      u.uFogDensity.value = scene.fog.density;
+    }
 
-    // Just as he catches his breath (~0.95s), the Ancient One clamps onto his leg!
-    if (FF.subT >= 0.95) {
+    const waveBob = Math.sin(t * 2.0) * 0.14 + Math.sin(FF.swimKickT) * 0.065;
+    const eyeY = lerp(0.35, 0.95, Math.min(1, FF.subT / 0.55)) + waveBob;
+    const fx = -Math.sin(FF.surfSwimYaw), fz = -Math.cos(FF.surfSwimYaw);
+    cam.position.set(FF.uwX, eyeY, FF.uwZ);
+    cam.lookAt(FF.uwX + fx * 30, eyeY - 0.35, FF.uwZ + fz * 30);
+    cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * 0.03);
+
+    setFFWind(0.07, 340);
+    $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudIsland') : 'Island';
+    $('dist').textContent = Math.max(0, Math.round(distToIsland)) + ' m';
+    $('pbar').style.width = (approach * 100).toFixed(1) + '%';
+    $('vig').style.opacity = '0.14';
+
+    // After ~2 minutes of swimming (or once the player gets tantalizingly close to the shore), the maelstrom restarts!
+    if (FF.subT >= SWIM_DUR || distToIsland <= 42) {
+      FF.subPhase = 'surface_vortex';
+      FF.subT = 0;
+      // Spawn the restarting maelstrom horizontally right between the player and the island
+      const toIX = (FF.islandX - FF.uwX) / Math.max(1, distToIsland);
+      const toIZ = (FF.islandZ - FF.uwZ) / Math.max(1, distToIsland);
+      FF.vortexCenterX = FF.uwX + toIX * 26.0;
+      FF.vortexCenterZ = FF.uwZ + toIZ * 26.0;
+      if (FF.surfSpray) {
+        FF.surfSpray.visible = true;
+        FF.surfSpray.material.opacity = 0;
+      }
+      thump(0.85);
+      shake = 0.52;
+    }
+    return;
+  }
+
+  if (FF.subPhase === 'surface_vortex') {
+    // 10 full seconds: maelstrom restarts horizontally, pulls player in, and sinks them deep into the spinning funnel BEFORE the creature grabs them!
+    const PULL_DUR = 10.0;
+    const vp = Math.min(1, FF.subT / PULL_DUR);
+    const s01 = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
+    const mAmt = s01(FF.subT / 2.2);
+    const sinkP = s01((FF.subT - 3.2) / 6.8); // 3.2s..10.0s: actively sinking down inside the vortex!
+    FF.maelstromAmt = mAmt;
+
+    const th = $('turnHint');
+    th.textContent = typeof tUI === 'function' ? tUI('hintVortexPull') : 'THE MAELSTROM IS PULLING YOU IN!';
+    th.classList.add('on');
+
+    const toVX = FF.vortexCenterX - FF.uwX;
+    const toVZ = FF.vortexCenterZ - FF.uwZ;
+    const dV = Math.max(0.001, Math.hypot(toVX, toVZ));
+    const dirX = toVX / dV, dirZ = toVZ / dV;
+    const tanX = -dirZ, tanZ = dirX;
+
+    if (play) {
+      // Player tries to swim away, but the horizontal maelstrom suction steadily overpowers them
+      const fwd = (keysDown.arrowup || keysDown.w ? 1 : 0) - (keysDown.arrowdown || keysDown.s ? 1 : 0);
+      const lr = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
+      const fx = -Math.sin(FF.surfSwimYaw), fz = -Math.cos(FF.surfSwimYaw);
+      const rx = Math.cos(FF.surfSwimYaw), rz = -Math.sin(FF.surfSwimYaw);
+      const resistX = (fx * fwd + rx * lr) * 2.2 * (1 - vp * 0.72);
+      const resistZ = (fz * fwd + rz * lr) * 2.2 * (1 - vp * 0.72);
+
+      // Pull horizontally toward the funnel center, then spiral tightly as they sink inside it
+      const targetPull = dV > 4.2 ? lerp(2.0, 9.2, vp) : 0.4;
+      const swirlSpd = lerp(2.0, 5.4, mAmt);
+      FF.uwX += (dirX * targetPull + tanX * swirlSpd + resistX) * dt;
+      FF.uwZ += (dirZ * targetPull + tanZ * swirlSpd + resistZ) * dt;
+      FF.swimKickT += dt * (6.8 + vp * 4.5);
+      if (sinkP > 0.05) {
+        FF.air = Math.max(0.18, FF.air - dt * 0.095);
+        updateAirHud();
+      }
+    }
+
+    // Darken sky into deep storm / underwater twilight as the player sinks inside the maelstrom
+    const skyCol = new THREE.Color(0x7ca6c2)
+      .lerp(new THREE.Color(0x162b3d), mAmt * 0.85)
+      .lerp(new THREE.Color(0x051c2c), sinkP * 0.92);
+    scene.background.copy(skyCol);
+    scene.fog.color.copy(skyCol);
+    scene.fog.density = lerp(0.004, 0.028, sinkP * 0.75 + mAmt * 0.25);
+    hemi.intensity = lerp(1.25, 0.48, sinkP * 0.7 + mAmt * 0.3);
+
+    FF.oceanGroup.visible = true;
+    FF.oceanGroup.position.set(FF.uwX, 0, FF.uwZ);
+    const vRad = lerp(20.0, 44.0, mAmt);
+    const fDepth = lerp(3.0, 18.0, mAmt);
+    if (FF.oceanMat) {
+      const u = FF.oceanMat.uniforms;
+      u.uTime.value = t;
+      u.uVortex.value = mAmt;
+      u.uVortexCenter.value.set(FF.vortexCenterX, FF.vortexCenterZ);
+      u.uVortexRad.value = vRad;
+      u.uVortexTwist.value = 6.6;
+      u.uFunnelDepth.value = fDepth;
+      u.uWaveAmp.value = 0.55 + mAmt * 0.6;
+      u.uEldritch.value = Math.max(0, (vp - 0.55) * 1.4);
+      u.uFogColor.value.copy(skyCol);
+      u.uFogDensity.value = scene.fog.density;
+    }
+
+    // Swirling sea-spray particles rising around the horizontal maelstrom rim
+    if (FF.surfSpray) {
+      FF.surfSpray.visible = true;
+      FF.surfSpray.position.set(FF.vortexCenterX - FF.uwX, 0.3, FF.vortexCenterZ - FF.uwZ);
+      FF.surfSpray.rotation.y += dt * (2.0 + mAmt * 3.6);
+      FF.surfSpray.material.opacity = mAmt * (1 - sinkP * 0.45) * 0.78;
+    }
+
+    // The restarting maelstrom literally engulfs & swallows the safe-space island into the abyss!
+    if (FF.islandGroup && FF.islandGroup.visible) {
+      const swallowP = s01(FF.subT / 6.2);
+      const ix = lerp(FF.islandX, FF.vortexCenterX, swallowP * 0.85);
+      const iz = lerp(FF.islandZ, FF.vortexCenterZ, swallowP * 0.85);
+      const iy = lerp(-0.4, -30.0, swallowP * swallowP);
+      FF.islandGroup.position.set(ix, iy, iz);
+      FF.islandGroup.rotation.y += dt * (0.25 + swallowP * 1.65);
+      FF.islandGroup.rotation.x = swallowP * 0.42;
+      FF.islandGroup.rotation.z = Math.sin(t * 2.4) * 0.14 * swallowP + swallowP * 0.28;
+      if (swallowP >= 0.99) FF.islandGroup.visible = false;
+    }
+
+    // Descend down the funnel wall and beneath the churning water during the 10s vortex sink
+    const rn = dV / Math.max(1, vRad);
+    const funnelDip = mAmt * fDepth * Math.exp(-rn * rn * 4.5);
+    const waveBob = Math.sin(t * 4.8) * 0.18 * (1 - sinkP * 0.5);
+    FF.uwY = lerp(0.92 - funnelDip * 0.45, -11.5, sinkP) + waveBob;
+    const jtr = (0.08 + vp * 0.14);
+    cam.position.set(FF.uwX + (rnd() - 0.5) * jtr, FF.uwY, FF.uwZ + (rnd() - 0.5) * jtr);
+    const lookY = lerp(-funnelDip * 0.45 - 1.0 * mAmt, FF.uwY + 3.2, sinkP);
+    cam.lookAt(FF.vortexCenterX, lookY, FF.vortexCenterZ);
+    cam.rotateZ(Math.sin(t * 5.2) * (0.09 + sinkP * 0.12) * mAmt);
+
+    if ($('uwTint')) $('uwTint').style.opacity = (sinkP * 0.92).toFixed(3);
+
+    // Heartbeat & roaring water suction
+    setFFWind(0.10 + mAmt * 0.16, lerp(360, 175, sinkP));
+    hb -= dt;
+    if (hb <= 0) {
+      thump(0.32 + vp * 0.48);
+      hb = Math.max(0.36, 0.85 - vp * 0.45);
+    }
+
+    $('hudLabel').textContent = typeof tUI === 'function' ? tUI(sinkP > 0.25 ? 'hudDepth' : 'hudSurface') : (sinkP > 0.25 ? 'Depth' : 'Surface');
+    $('dist').textContent = (sinkP > 0.25 ? Math.max(1, Math.abs(Math.floor(FF.uwY))) : Math.max(0, Math.round(dV))) + ' m';
+    $('pbar').style.width = ((1 - vp) * 100).toFixed(1) + '%';
+    $('vig').style.opacity = (0.22 + vp * 0.50).toFixed(2);
+
+    // After ~10 seconds sinking inside the maelstrom, the Ancient One lunges out and clamps onto the player!
+    if (FF.subT >= PULL_DUR) {
       FF.subPhase = 'bite';
       FF.subT = 0;
+      FF.uwY = Math.min(-10.0, FF.uwY);
+      FF.oceanGroup.visible = false;
+      if (FF.islandGroup) FF.islandGroup.visible = false;
+      if (FF.surfSpray) FF.surfSpray.visible = false;
+      FF.uwGroup.visible = true;
       FF.uwLegsGroup.visible = true;
       FF.uwBiteGroup.visible = true;
       if ($('uwTint')) $('uwTint').style.opacity = '1';
@@ -1679,13 +2288,14 @@ function updateFFUnderwater(dt, play) {
     scene.fog.density = lerp(0.044, 0.115, p);
     hemi.intensity = lerp(0.85, 0.12, p);
 
-    // Crushing pressure: red blood begins seeping down across the eyes after ~7.5s
+    // Crushing pressure: as depth grows, blood floods across the eyes until total crimson blackout
     const bp = $('bloodPressure');
     if (bp) {
-      const redP = Math.max(0, Math.min(1, (FF.subT - 7.5) / 11.0));
-      const pulse = 0.88 + Math.sin(FF.subT * 6.5) * 0.12;
-      bp.style.opacity = (redP * 0.96 * pulse).toFixed(3);
-      bp.style.backgroundPosition = `0 0, 0 ${((FF.subT - 7.5) * 28).toFixed(1)}px`;
+      const depthM = Math.abs(FF.uwY);
+      const redP = Math.max(0, Math.min(1, (depthM - 32) / 155));
+      const pulse = 0.84 + Math.sin(FF.subT * (5.5 + redP * 4.5)) * 0.16;
+      bp.style.opacity = (Math.pow(redP, 0.85) * 0.98 * pulse).toFixed(3);
+      bp.style.backgroundPosition = `0 0, 0 ${(FF.subT * 34).toFixed(1)}px, 0 0`;
     }
 
     // Heavy underwater pressure heartbeat thumps
@@ -1695,7 +2305,7 @@ function updateFFUnderwater(dt, play) {
       hb = Math.max(0.34, 0.85 - p * 0.48);
     }
 
-    $('hudLabel').textContent = 'Depth';
+    $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudDepth') : 'Depth';
     $('dist').textContent = Math.abs(Math.floor(FF.uwY)) + ' m';
     $('pbar').style.width = '0%';
 
@@ -1768,80 +2378,120 @@ function enterBedCutscene() {
 function updateFFBedCutscene(dt) {
   FF.subT += dt;
   const bt = FF.subT;
+  const s01 = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
 
-  // Base first-person head position lying on the pillow of the hospital bed
-  let camX = 0, camY = 1.38, camZ = -0.52;
-  let lookX = 0, lookY = 4.9, lookZ = -0.35;
+  if (!FF.bedBoyGlb && typeof ASSETS !== 'undefined' && ASSETS.mc_boy) attachFFModels();
+
+  // Animate the player's own mc_boy limbs & torso straining against the leather straps, then going limp
+  const sedated = bt >= 10.2 ? s01((bt - 10.2) / 3.0) : 0;
+  const struggle = (bt >= 7.6 && bt < 10.4 ? 1.85 : 1.0) * (1 - sedated);
+  if (FF.bedBoyBones) {
+    const b = FF.bedBoyBones;
+    const tStr = Math.sin(bt * 8.5) * 0.08 * struggle;
+    if (b.LeftArm) {
+      b.LeftArm.bone.rotation.set(b.LeftArm.base.x + 0.08, b.LeftArm.base.y, b.LeftArm.base.z + 0.34 + tStr);
+    }
+    if (b.RightArm) {
+      b.RightArm.bone.rotation.set(b.RightArm.base.x + 0.08, b.RightArm.base.y, b.RightArm.base.z - 0.34 - tStr);
+    }
+    if (b.LeftForeArm) {
+      b.LeftForeArm.bone.rotation.set(b.LeftForeArm.base.x - 0.06 + tStr * 0.8, b.LeftForeArm.base.y, b.LeftForeArm.base.z);
+    }
+    if (b.RightForeArm) {
+      b.RightForeArm.bone.rotation.set(b.RightForeArm.base.x - 0.06 - tStr * 0.8, b.RightForeArm.base.y, b.RightForeArm.base.z);
+    }
+    if (b.LeftUpLeg) {
+      b.LeftUpLeg.bone.rotation.set(b.LeftUpLeg.base.x + Math.sin(bt * 6.5) * 0.04 * struggle, b.LeftUpLeg.base.y, b.LeftUpLeg.base.z + 0.04);
+    }
+    if (b.RightUpLeg) {
+      b.RightUpLeg.bone.rotation.set(b.RightUpLeg.base.x - Math.sin(bt * 6.5) * 0.04 * struggle, b.RightUpLeg.base.y, b.RightUpLeg.base.z - 0.04);
+    }
+  } else if (FF.bedPatTorso) {
+    FF.bedPatTorso.position.y = 1.22 + Math.sin(bt * 6.5) * 0.022 * struggle;
+    FF.bedPatTorso.rotation.z = Math.sin(bt * 7.2) * 0.045 * struggle;
+  }
+
+  if (FF.bedDoc) {
+    const lean = bt >= 4.8 && bt < 10.8 ? s01((bt - 4.8) / 1.0) * (1 - s01((bt - 10.4) / 1.2)) : 0;
+    FF.bedDoc.rotation.z = -lean * 0.16 + Math.sin(bt * 1.5) * 0.02;
+    if (FF.bedDocArm) FF.bedDocArm.rotation.x = 1.05 + lean * 0.35;
+  }
+  if (FF.bedNurse) {
+    const nLean = bt >= 6.8 && bt < 10.8 ? s01((bt - 6.8) / 1.0) * (1 - s01((bt - 10.4) / 1.2)) : 0;
+    FF.bedNurse.rotation.z = nLean * 0.16;
+    if (FF.bedNurseArm) FF.bedNurseArm.rotation.x = 1.12 + nLean * 0.32;
+  }
+
+  // First-person view positioned cleanly over the upper-chest/chin line — player sees chest, arms & legs without any cut neck!
+  let camX = 0, camY = 1.44, camZ = -0.44;
+  let lookX = 0, lookY = 4.6, lookZ = -0.15;
   let roll = 0;
   let closed = 0;
   let glareAmt = 0;
 
-  if (bt < 2.5) {
+  if (bt < 2.4) {
     // 1. Slowly blinking eyes open toward the bright fluorescent lights overhead
-    const u = bt / 2.5;
-    if (u < 0.35) closed = lerp(1.0, 0.52, u / 0.35);
-    else if (u < 0.50) closed = lerp(0.52, 0.85, (u - 0.35) / 0.15);
-    else closed = lerp(0.85, 0.08, (u - 0.50) / 0.50);
-    glareAmt = (1 - closed) * 0.45;
-  } else if (bt < 5.0) {
-    // 2. Trying to sit up, looking down at the restraint straps, then falling back
-    const u = (bt - 2.5) / 2.5;
+    const u = bt / 2.4;
+    if (u < 0.35) closed = lerp(1.0, 0.50, u / 0.35);
+    else if (u < 0.50) closed = lerp(0.50, 0.84, (u - 0.35) / 0.15);
+    else closed = lerp(0.84, 0.06, (u - 0.50) / 0.50);
+    glareAmt = (1 - closed) * 0.42;
+  } else if (bt < 5.4) {
+    // 2. Lifting head / trying to sit up — looking straight down at your own mc_boy torso, arms, legs & leather straps
+    const u = (bt - 2.4) / 3.0;
     const lift = Math.sin(u * Math.PI);
-    camY = 1.38 + lift * 0.34;
-    camZ = -0.52 + lift * 0.24;
-    lookY = lerp(4.9, 1.25, lift);
-    lookZ = lerp(-0.35, 0.65, lift);
-    roll = Math.sin(bt * 24) * 0.045 * lift;
-    if (u > 0.82 && u - dt / 2.5 <= 0.82) thump(0.5);
-  } else if (bt < 7.2) {
-    // 3. Looking left at the psychiatrist staring coldly down at you
-    const u = Math.min(1, (bt - 5.0) / 0.85);
-    const e = u * u * (3 - 2 * u);
-    lookX = lerp(0, -1.05, e);
-    lookY = lerp(4.5, 1.98, e);
-    lookZ = lerp(-0.35, -0.32, e);
-    FF.bedDoc.rotation.z = Math.sin(bt * 1.4) * 0.04;
-  } else if (bt < 10.0) {
-    // 4. Looking right as the orderly/nurse injects the syringe into your strapped arm
-    const u = Math.min(1, (bt - 7.2) / 0.65);
-    const e = u * u * (3 - 2 * u);
-    lookX = lerp(-1.05, 0.62, e);
-    lookY = lerp(1.98, 1.32, e);
-    lookZ = lerp(-0.32, 0.18, e);
+    camY = 1.44 + lift * 0.34;
+    camZ = -0.44 + lift * 0.24;
+    lookY = lerp(4.6, 1.18, lift);
+    lookZ = lerp(-0.15, 0.78, lift);
+    roll = Math.sin(bt * 22) * 0.045 * lift;
+    if (u > 0.85 && u - dt / 3.0 <= 0.85) thump(0.5);
+  } else if (bt < 7.6) {
+    // 3. Turning head left to see the Doctor leaning over and pinning your shoulder
+    const u = s01((bt - 5.4) / 0.85);
+    lookX = lerp(0, -0.98, u);
+    lookY = lerp(4.2, 1.92, u);
+    lookZ = lerp(-0.15, -0.22, u);
+  } else if (bt < 10.6) {
+    // 4. Turning head right to watch the Nurse inject the syringe directly into your own strapped right arm
+    const u = s01((bt - 7.6) / 0.7);
+    lookX = lerp(-0.98, 0.48, u);
+    lookY = lerp(1.92, 1.24, u);
+    lookZ = lerp(-0.22, 0.18, u);
 
-    // Animate syringe descending into right arm (0.48, 1.20, 0.16) and plunging
-    const injP = Math.max(0, Math.min(1, (bt - 7.6) / 0.85));
+    // Lower syringe into right forearm (0.42, 1.22, 0.14) and depress plunger
+    const injP = s01((bt - 7.9) / 0.85);
     FF.bedSyringe.position.set(
-      lerp(0.76, 0.53, injP),
+      lerp(0.68, 0.46, injP),
       lerp(1.72, 1.36, injP),
-      lerp(0.14, 0.16, injP)
+      lerp(0.14, 0.14, injP)
     );
-    if (bt >= 8.45) {
+    if (bt >= 8.75) {
       if (!FF.bedInjected) {
         FF.bedInjected = true;
         flash = 0.65;
         shake = 0.55;
         thump(0.75);
       }
-      const plP = Math.min(1, (bt - 8.45) / 1.1);
-      FF.bedPlunger.position.y = lerp(0.24, 0.04, plP);
-      FF.bedFluid.scale.y = Math.max(0.05, 1 - plP);
-      FF.bedFluid.position.y = -0.02 - plP * 0.11;
+      const plP = Math.min(1, (bt - 8.75) / 1.45);
+      FF.bedPlunger.position.y = lerp(0.23, 0.04, plP);
+      FF.bedFluid.scale.y = Math.max(0.04, 1 - plP);
+      FF.bedFluid.position.y = -0.02 - plP * 0.105;
     }
+    roll = Math.sin(bt * 12) * 0.04 * struggle;
   } else {
-    // 5. Writhing / contorting in first person against the straps, growing exhausted, eyes closing
-    const u = Math.min(1, (bt - 10.0) / 3.2);
+    // 5. Writhing weakly in first person against the straps, eyes drifting down over your body then closing
+    const u = Math.min(1, (bt - 10.6) / 3.2);
     const energy = Math.max(0, 1 - u * 1.15);
-    const writhe = Math.sin(bt * 11.5) * energy;
-    camX = writhe * 0.16;
-    camY = 1.38 + Math.abs(writhe) * 0.1;
-    lookX = writhe * 1.1;
-    lookY = lerp(1.45, 4.4, Math.min(1, u * 1.4));
-    lookZ = lerp(0.18, -0.35, Math.min(1, u * 1.4));
-    roll = writhe * 0.24;
+    const writhe = Math.sin(bt * 10.5) * energy;
+    camX = writhe * 0.14;
+    camY = 1.40 + Math.abs(writhe) * 0.08;
+    lookX = lerp(0.48, 0.0, Math.min(1, u * 1.5)) + writhe * 0.55;
+    lookY = lerp(1.24, 3.8, Math.min(1, u * 1.3));
+    lookZ = lerp(0.18, 0.35, Math.min(1, u * 1.3));
+    roll = writhe * 0.22;
     closed = Math.max(0, Math.min(1, (u - 0.22) / 0.72));
 
-    // Heavy sedation FOV drift
     const baseFov = cam.aspect < 1 ? 84 : 68;
     cam.fov = baseFov + Math.sin(bt * 2.5) * 6 * (1 - closed);
     cam.updateProjectionMatrix();
@@ -1857,10 +2507,10 @@ function updateFFBedCutscene(dt) {
 
   setEyelids(closed);
   if ($('solarGlare')) $('solarGlare').style.opacity = glareAmt.toFixed(3);
-  $('vig').style.opacity = (0.3 + closed * 0.65).toFixed(2);
+  $('vig').style.opacity = (0.30 + closed * 0.65).toFixed(2);
 
   // Transition directly into Heavy Sedation!
-  if (bt >= 13.4) {
+  if (bt >= 13.8) {
     cleanupFreefall();
     startAct2(1);
   }

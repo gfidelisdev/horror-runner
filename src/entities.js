@@ -1535,13 +1535,9 @@ function updateFinaleCapture(sm, ct) {
       n.userData.ntents[j].rotation.y = Math.sin(tt * 5 + j * 1.5) * .6;
     }
   }
-  // Mad doctors close in from behind/sides to bind the player
-  const dPos = [[-1.1, .85, 2.3], [1.1, .85, -2.3]];
-  for (let i = 0; i < 2; i++) {
-    const d = fcDocs[i], [tx, tz, ry] = dPos[i];
-    d.position.set(lerp(tx * 4.5, tx, ap), 0, lerp(5, tz, ap));
-    d.rotation.y = ry;
-    d.position.y = ap < 1 ? Math.abs(Math.sin(tt * 11 + i)) * .08 : 0;
+  // Only 3 nurses capture the player at the asylum gates (hide doctors here)
+  for (let i = 0; i < fcDocs.length; i++) {
+    fcDocs[i].visible = false;
   }
 }
 

@@ -328,6 +328,7 @@ function exitToMenu() {
   paused = false;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
   if (typeof cleanupFreefall === 'function' && typeof FF !== 'undefined' && FF.active) cleanupFreefall();
+  if (typeof resetEndingScene === 'function') resetEndingScene();
   if (typeof resetCh2Static === 'function') resetCh2Static();
   if ($('airHud')) $('airHud').style.display = 'none';
   if ($('staminaHud')) $('staminaHud').style.display = 'none';
