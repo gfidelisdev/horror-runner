@@ -1,14 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>The Old One Hunts</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ctext y='8.5' font-size='9'%3E%F0%9F%91%81%3C/text%3E%3C/svg%3E">
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ctext y='8.5' font-size='9'%3E%F0%9F%91%81%3C/text%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles/main.css?v=6">
+  <link rel="stylesheet" href="styles/main.css?v=16">
 </head>
+
 <body>
+  <div id="loadingOv" aria-live="polite">
+    <div class="loading-box">
+      <span id="loadingTxt">Carregando...</span>
+      <i><u id="loadingBar"></u></i>
+    </div>
+  </div>
   <canvas id="c"></canvas>
   <div id="uwTint"></div>
   <div id="bloodPressure"></div>
@@ -16,7 +25,10 @@
   <div id="vig"></div>
   <div id="hit"></div>
   <canvas id="tvStatic" width="320" height="180"></canvas>
-  <div id="eyelids"><div class="lid top"></div><div class="lid bot"></div></div>
+  <div id="eyelids">
+    <div class="lid top"></div>
+    <div class="lid bot"></div>
+  </div>
   <div id="airHud">
     <span id="airLabel">Ar</span>
     <i><u id="airBar"></u></i>
@@ -24,7 +36,8 @@
   <div id="staminaHud">
     <span id="staminaLabel">Fôlego</span>
     <i><u id="staminaBar"></u></i>
-    <small id="staminaHint">WASD / Setas: Mover 360° · Mouse: Olhar · Shift: Correr · Espaço: Pular · Ctrl: Agachar</small>
+    <small id="staminaHint">WASD / Setas: Mover 360° · Mouse: Olhar · Shift: Correr · Espaço: Pular · Ctrl:
+      Agachar</small>
   </div>
 
   <div id="hud">
@@ -36,65 +49,101 @@
     <div class="dr">
       <span id="dreadLabel">Dread</span>
       <i><u id="bar"></u></i>
-      <button id="vw">View: third person</button>
-      <span id="immBadge" style="display:none;color:var(--sigil);font-style:normal;font-size:.8rem;letter-spacing:.12em;margin-top:4px">IMMORTAL MODE</span>
-      <span id="modBadge" style="display:none;color:var(--amber);font-style:normal;font-size:.82rem;letter-spacing:.1em;margin-top:4px;font-weight:700"></span>
+      <div class="hud-actions">
+        <button id="vw" type="button">View: third person</button>
+        <button id="muteHudBtn" class="mute-btn" type="button" aria-pressed="false"
+          aria-label="Alternar som">🔊</button>
+      </div>
+      <span id="immBadge"
+        style="display:none;color:var(--sigil);font-style:normal;font-size:.8rem;letter-spacing:.12em;margin-top:4px">IMMORTAL
+        MODE</span>
+      <span id="modBadge"
+        style="display:none;color:var(--amber);font-style:normal;font-size:.82rem;letter-spacing:.1em;margin-top:4px;font-weight:700"></span>
     </div>
   </div>
 
   <div id="turnHint"></div>
+  <div id="tutBanner" aria-live="polite"></div>
 
   <div id="ov">
-    <div class="lang-switch">
-      <button type="button" data-lang="pt-BR" class="active">PT-BR</button>
-      <button type="button" data-lang="en-US">EN-US</button>
+    <div class="ov-inner">
+      <div class="ov-topbar">
+        <div class="lang-switch">
+          <button type="button" data-lang="pt-BR" class="active">PT-BR</button>
+          <button type="button" data-lang="en-US">EN-US</button>
+        </div>
+        <div class="ov-util-btns">
+          <button id="btnFragments" class="util-btn" type="button">✦ Fragmentos: 0/8</button>
+          <button id="muteMenuBtn" class="mute-btn" type="button" aria-pressed="false" aria-label="Alternar som">🔊
+            Som</button>
+          <button id="btnSettings" class="util-btn" type="button">⚙ Configurações</button>
+        </div>
+      </div>
+      <h1 id="ttl">The Old One Hunts</h1>
+      <p id="sub">Begin the story in Act I, or jump into any of the classic nightmare scenarios below.</p>
+      <div id="primaryCta">
+        <button id="goContinueStory" type="button" class="primary">Continuar a história</button>
+        <button id="goNext" class="primary" style="display:none;border-color:var(--sigil);color:var(--sigil)"></button>
+      </div>
+      <div class="menu-acts">
+        <details class="menu-acc" data-act="1" open>
+          <summary class="menu-label">Story Campaign</summary>
+          <div id="btns" class="menu-btn-group">
+            <button id="goCh1" class="primary">Act I · Ch. 1: The Bullies (1.8 km)</button>
+            <button id="goCh2">Act I · Ch. 2: To School (2 km)</button>
+            <button id="goCh3">Act I · Ch. 3: Sirens (3 km)</button>
+          </div>
+        </details>
+        <details class="menu-acc" data-act="2" open>
+          <summary class="menu-label">Act II · Medicated Nightmares</summary>
+          <div id="act2Btns" class="menu-btn-group">
+            <button id="goA2_0">II.1: Free Fall</button>
+            <button id="goA2_1">II.2: Heavy Sedation (2.2 km)</button>
+            <button id="goA2_2">II.3: Frosted Glass (2.2 km)</button>
+            <button id="goA2_3">II.4: Cloud Walk (2 km)</button>
+            <button id="goA2_4">II.5: Cracks (2.5 km)</button>
+          </div>
+        </details>
+        <details class="menu-acc" data-act="3" open>
+          <summary class="menu-label">Act III · The Return</summary>
+          <div id="act3Btns" class="menu-btn-group">
+            <button id="goA3_1">III.1: The Calling (3 km)</button>
+            <button id="goA3_2">III.2: Swamp to Madhouse (3.2 km)</button>
+          </div>
+        </details>
+        <details class="menu-acc" data-act="4" open>
+          <summary class="menu-label">Act IV · Madhouse Escape &amp; Finale</summary>
+          <div id="act4Btns" class="menu-btn-group">
+            <button id="goA4_1">IV.1: Madhouse I (3 km)</button>
+            <button id="goA4_2">IV.2: Twisted Wing (3.5 km)</button>
+            <button id="goA4_3">IV.3: Courtyard (4 km)</button>
+            <button id="goA4_F">IV.4: Finale — Wilderness (5 km)</button>
+          </div>
+        </details>
+      </div>
+      <div class="menu-label">Classic Scenarios</div>
+      <div id="classicBtns" class="menu-btn-group">
+        <button id="go">Wilderness (3 km)</button>
+        <button id="go2">Madhouse I (3 km)</button>
+        <button id="go3">Twisted Wing (3.5 km)</button>
+        <button id="go4">Courtyard (4 km)</button>
+      </div>
+      <div class="menu-label">Extra / Test Modes</div>
+      <div id="extraBtns" class="menu-btn-group">
+        <button id="btnHowToPlay" type="button" style="border-color:var(--sigil);color:var(--sigil)">Como jogar</button>
+        <button id="goCh3Alt" style="border-color:var(--amber);color:var(--amber)">Act I · Ch. 3 Alt: Free-Roam Police
+          Escape (3D Controls)</button>
+        <button id="btnDebugCutscenes" style="display:none;border-color:var(--sigil);color:var(--sigil)">Debug ·
+          Cutscenes (F9)</button>
+      </div>
+      <div id="customWrap" style="display:none">
+        <div class="menu-label">Custom Blender Levels</div>
+        <div id="customBtns" class="menu-btn-group"></div>
+      </div>
+      <div id="keys">← → trocar faixa · ↑/Espaço pular · ↓ deslizar · M som · Esc pausar · <a href="/level-editor"
+          style="color:var(--sigil)">3D Level Editor</a> · <a href="/manage-levels" style="color:var(--sigil)">Manage /
+          Export Levels</a></div>
     </div>
-    <h1 id="ttl">The Old One Hunts</h1>
-    <p id="sub">Begin the story in Act I, or jump into any of the classic nightmare scenarios below.</p>
-    <div class="menu-label">Story Campaign</div>
-    <div id="btns">
-      <button id="goNext" style="display:none;border-color:var(--sigil);color:var(--sigil)"></button>
-      <button id="goCh1" class="primary">Act I · Ch. 1: The Bullies (1.8 km)</button>
-      <button id="goCh2">Act I · Ch. 2: To School (2 km)</button>
-      <button id="goCh3">Act I · Ch. 3: Sirens (3 km)</button>
-    </div>
-    <div class="menu-label">Act II · Medicated Nightmares</div>
-    <div id="act2Btns" style="display:flex;gap:10px;flex-wrap:wrap">
-      <button id="goA2_0">II.1: Free Fall</button>
-      <button id="goA2_1">II.2: Heavy Sedation (2.2 km)</button>
-      <button id="goA2_2">II.3: Frosted Glass (2.2 km)</button>
-      <button id="goA2_3">II.4: Cloud Walk (2 km)</button>
-      <button id="goA2_4">II.5: Cracks (2.5 km)</button>
-    </div>
-    <div class="menu-label">Act III · The Return</div>
-    <div id="act3Btns" style="display:flex;gap:10px;flex-wrap:wrap">
-      <button id="goA3_1">III.1: The Calling (3 km)</button>
-      <button id="goA3_2">III.2: Swamp to Madhouse (3.2 km)</button>
-    </div>
-    <div class="menu-label">Act IV · Madhouse Escape &amp; Finale</div>
-    <div id="act4Btns" style="display:flex;gap:10px;flex-wrap:wrap">
-      <button id="goA4_1">IV.1: Madhouse I (3 km)</button>
-      <button id="goA4_2">IV.2: Twisted Wing (3.5 km)</button>
-      <button id="goA4_3">IV.3: Courtyard (4 km)</button>
-      <button id="goA4_F">IV.4: Finale — Wilderness (5 km)</button>
-    </div>
-    <div class="menu-label">Classic Scenarios</div>
-    <div id="classicBtns">
-      <button id="go">Wilderness (3 km)</button>
-      <button id="go2">Madhouse I (3 km)</button>
-      <button id="go3">Twisted Wing (3.5 km)</button>
-      <button id="go4">Courtyard (4 km)</button>
-    </div>
-    <div class="menu-label">Extra / Test Modes</div>
-    <div id="extraBtns" style="display:flex;gap:10px;flex-wrap:wrap">
-      <button id="goCh3Alt" style="border-color:var(--amber);color:var(--amber)">Act I · Ch. 3 Alt: Free-Roam Police Escape (3D Controls)</button>
-      <button id="btnDebugCutscenes" style="border-color:var(--sigil);color:var(--sigil)">Debug · Cutscenes (F9)</button>
-    </div>
-    <div id="customWrap" style="display:none">
-      <div class="menu-label">Custom Blender Levels</div>
-      <div id="customBtns" style="display:flex;gap:10px;flex-wrap:wrap"></div>
-    </div>
-    <div id="keys">← → / A D change lane · Q / E (WASD), Del / PgDn (Arrows) or LB / RB (Gamepad) choose path at forks<br>↑ / W / Space jump low obstacles · ↓ / S slide under hanging ones · Esc / Start pause<br>Touch: swipe. M mutes. V switches the view. · <a href="/level-editor" style="color:var(--sigil)">3D Level Editor</a> · <a href="/manage-levels" style="color:var(--sigil)">Manage / Export Levels</a></div>
   </div>
 
   <div id="cutscene">
@@ -102,6 +151,13 @@
     <h2 id="csTitle"></h2>
     <p id="csBody"></p>
     <button id="csBtn">Continue</button>
+  </div>
+
+  <div id="gameOverBanner" aria-hidden="true"><span>GAME OVER</span></div>
+
+  <div id="videoCutsceneOv" aria-hidden="true">
+    <video id="cutsceneVid" playsinline preload="none"></video>
+    <button id="vidSkipBtn" type="button">Pular</button>
   </div>
 
   <div id="pauseOv">
@@ -116,6 +172,55 @@
       <button type="button" data-lang="en-US">EN-US</button>
     </div>
   </div>
+
+  <dialog id="gameOverOv" aria-labelledby="goTitle" closedby="none">
+    <h1 id="goTitle">Ele te encontrou</h1>
+    <p id="goCause"></p>
+    <p id="goSub"></p>
+    <div id="goStats">
+      <div class="go-stat"><span id="goDistLabel">Distância</span><b id="goDistVal">0 m</b></div>
+      <div class="go-stat"><span id="goBestLabel">Recorde</span><b id="goBestVal">0 m</b></div>
+    </div>
+    <p id="goRouteMem"></p>
+    <div class="go-btns">
+      <button id="goNextChapBtn" type="button" class="primary" style="display:none">Próximo capítulo</button>
+      <button id="goRetryBtn" type="button" class="primary" autofocus>Tentar novamente</button>
+      <button id="goMenuBtn" type="button">Voltar ao menu</button>
+    </div>
+  </dialog>
+
+  <dialog id="settingsOv" aria-labelledby="setTitle" closedby="any">
+    <h1 id="setTitle">Configurações</h1>
+    <div class="set-row">
+      <label id="setGfxLabel" for="setGfx">Qualidade gráfica</label>
+      <select id="setGfx">
+        <option value="high">Alta</option>
+        <option value="low">Baixa</option>
+      </select>
+    </div>
+    <div class="set-row">
+      <label id="setTouchLabel" for="setTouch">Sensibilidade de toque</label>
+      <select id="setTouch">
+        <option value="0.7">Baixa</option>
+        <option value="1">Média</option>
+        <option value="1.45">Alta</option>
+      </select>
+    </div>
+    <div class="set-row">
+      <span id="setLangLabel">Idioma</span>
+      <div class="lang-switch">
+        <button type="button" data-lang="pt-BR" class="active">PT-BR</button>
+        <button type="button" data-lang="en-US">EN-US</button>
+      </div>
+    </div>
+    <button id="setCloseBtn" type="button" class="primary" autofocus>Fechar</button>
+  </dialog>
+
+  <dialog id="fragmentsOv" aria-labelledby="fragTitle" closedby="any">
+    <h1 id="fragTitle">Fragmentos da História (0/8)</h1>
+    <div id="fragList"></div>
+    <button id="fragCloseBtn" type="button" class="primary" autofocus>Fechar</button>
+  </dialog>
 
   <div id="debugOv">
     <div class="debug-box">
@@ -135,27 +240,31 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <script src="assets-data.js"></script>
-  <script src="src/i18n.js?v=1"></script>
-  <script src="src/config.js?v=26"></script>
-  <script src="src/state.js?v=21"></script>
+  <script src="src/i18n.js?v=3"></script>
+  <script src="src/config.js?v=27"></script>
+  <script src="src/state.js?v=23"></script>
   <script src="src/textures.js?v=2"></script>
   <script src="src/assets.js?v=28"></script>
+  <script src="src/model-loader.js?v=3"></script>
   <script src="src/audio.js?v=6"></script>
   <script src="src/scenery.js?v=17"></script>
-  <script src="src/track/geometry.js?v=1"></script>
+  <script src="src/track/geometry.js?v=2"></script>
   <script src="src/track/setpieces.js?v=1"></script>
   <script src="src/track/meshes.js?v=1"></script>
   <script src="src/track/graph.js?v=1"></script>
-  <script src="src/track.js?v=32"></script>
-  <script src="src/entities.js?v=24"></script>
+  <script src="src/track.js?v=34"></script>
+  <script src="src/entities.js?v=26"></script>
   <script src="src/cutscenes.js?v=21"></script>
-  <script src="src/freefall.js?v=1"></script>
+  <script src="src/freefall.js?v=2"></script>
   <script src="src/ending.js?v=1"></script>
-  <script src="src/debug.js?v=1"></script>
-  <script src="src/game/flow.js?v=2"></script>
-  <script src="src/game/input.js?v=2"></script>
-  <script src="src/main.js?v=31"></script>
+  <script src="src/debug.js?v=3"></script>
+  <script src="src/tutorial.js?v=2"></script>
+  <script src="src/forks.js?v=2"></script>
+  <script src="src/game/flow.js?v=6"></script>
+  <script src="src/game/input.js?v=4"></script>
+  <script src="src/main.js?v=34"></script>
   <script src="src/game/custom-loader.js?v=1"></script>
   <script src="src/exporter.js?v=1"></script>
 </body>
+
 </html>

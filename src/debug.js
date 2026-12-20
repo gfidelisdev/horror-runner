@@ -28,6 +28,7 @@ function debugLevelIndex(id, fallback = 0) {
 function debugPrepLevel(lvIdOrIdx) {
   toggleDebugMenu(false);
   if (paused && typeof resumeGame === 'function') resumeGame();
+  if (typeof hideGameOverScreen === 'function') hideGameOverScreen();
   if (typeof cleanupFreefall === 'function') cleanupFreefall();
   if (typeof resetEndingScene === 'function') resetEndingScene();
   if (typeof vortexFx !== 'undefined') {
@@ -122,7 +123,11 @@ function runDebugCutscene3D(kind) {
     if (typeof enterBedCutscene === 'function') enterBedCutscene();
   } else if (kind === 'absorbed') {
     debugPrepLevel('act4_finale');
-    state = 'absorbed'; beatT = 0; nextHit = 0.35; py = 0; vy = 0; slide = 0;
+    if (typeof playAbsorbedEndingVideo === 'function') {
+      playAbsorbedEndingVideo(LV, Math.floor(dist), best);
+    } else {
+      state = 'absorbed'; beatT = 0; nextHit = 0.35; py = 0; vy = 0; slide = 0;
+    }
   } else if (kind === 'finale_capture') {
     debugPrepLevel('act4_finale');
     state = 'finale_capture'; beatT = 0; nextHit = 0.55; py = 0; vy = 0; slide = 0;
@@ -138,6 +143,7 @@ function runDebugCutscene3D(kind) {
 function runDebugTextCutscene(id) {
   toggleDebugMenu(false);
   if (paused && typeof resumeGame === 'function') resumeGame();
+  if (typeof hideGameOverScreen === 'function') hideGameOverScreen();
   if (typeof cleanupFreefall === 'function') cleanupFreefall();
   if (typeof resetEndingScene === 'function') resetEndingScene();
   playCutscene(id, () => {

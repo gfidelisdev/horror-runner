@@ -12,6 +12,10 @@ const legs = [-1, 1].map(s => {
   const l = new THREE.Mesh(new THREE.BoxGeometry(.18, .5, .2), mBlack);
   l.geometry.translate(0, -.25, 0); l.position.set(s * .17, .5, 0); pFallback.add(l); return l;
 });
+const pArms = [-1, 1].map(s => {
+  const a = new THREE.Mesh(new THREE.BoxGeometry(.14, .48, .16), mCloak);
+  a.geometry.translate(0, -.22, 0); a.position.set(s * .38, 1.38, 0); pFallback.add(a); return a;
+});
 pFallback.add(cloak, hood, head);
 
 const playerModels = {};
@@ -20,6 +24,13 @@ let activePlayerModel = null;
 
 function updatePlayerAppearance(form = activePlayerForm) {
   activePlayerForm = form;
+  if (typeof realisticPlayerMesh !== 'undefined' && realisticPlayerMesh) {
+    activePlayerModel = realisticPlayerMesh;
+    realisticPlayerMesh.visible = !FP;
+    for (const k in playerModels) playerModels[k].visible = false;
+    pFallback.visible = false;
+    return;
+  }
   activePlayerModel = playerModels[form] || null;
   for (const k in playerModels) {
     playerModels[k].visible = !FP && k === form;
@@ -27,37 +38,132 @@ function updatePlayerAppearance(form = activePlayerForm) {
   pFallback.visible = !FP && !activePlayerModel;
 }
 
-// Procedural skeletal crouch/duck overlay applied on top of the rigged AnimationMixer
-// Uses absolute (= base + delta) on non-keyframed bones so rotations NEVER accumulate across frames
-function applyPlayerCrouchPose(amt) {
+// Procedural skeletal & fallback locomotion overlay:
+// 1) True speed-synced run cycle (alternating arms tucked naturally, legs, subtle forward torso lean)
+// 2) Lateral bank on lane change
+// 3) Jump tuck in air + landing compression
+// 4) Low lean-back slide with one leg extended & smooth stand-up (never lying flat)
+// 5) Short stumble stagger & recovery
+let _prevPlayerPy = 0;
+let _landComp = 0;
+let _jumpAnticip = 0;
+
+function applyPlayerCrouchPose(amt, dt = 0.016) {
+  const c = Math.max(0, Math.min(1, amt));
+  // Detect landing impact for subtle knee compression
+  if (_prevPlayerPy > 0.08 && py <= 0.02) _landComp = 1.0;
+  _prevPlayerPy = py;
+  _landComp = Math.max(0, _landComp - dt * 5.5);
+  const airAmt = Math.max(0, Math.min(1, py / 1.4));
+  const runAmt = (state === 'play' || state === 'title') && speed > 0.6 && py < 0.06 && c < 0.25 ? Math.min(1, speed / 14) : 0;
+  const stumAmt = (typeof stumbleT !== 'undefined' && stumbleT > 3.1) ? Math.min(1, (stumbleT - 3.1) / 1.1) : 0;
+  const bankAmt = Math.max(-1, Math.min(1, -pxVel * 0.09));
+  const swing = Math.sin(phase);
+
+  // Animate primitive fallback arms & legs too (used while GLB loads or without rigged asset)
+  if (typeof pArms !== 'undefined' && pArms.length === 2) {
+    if (c > 0.05) {
+      // Slide: one leg extended forward, other tucked, arms counterbalancing
+      legs[0].rotation.x = -0.95 * c;
+      legs[1].rotation.x = 0.55 * c;
+      pArms[0].rotation.x = -0.45 * c;
+      pArms[1].rotation.x = 0.35 * c;
+    } else if (airAmt > 0.05) {
+      legs[0].rotation.x = -0.75 * airAmt;
+      legs[1].rotation.x = -0.55 * airAmt;
+      pArms[0].rotation.x = -0.65 * airAmt;
+      pArms[1].rotation.x = -0.55 * airAmt;
+    } else {
+      legs[0].rotation.x = swing * 0.95 * runAmt;
+      legs[1].rotation.x = -swing * 0.95 * runAmt;
+      pArms[0].rotation.x = -swing * 0.85 * runAmt + Math.sin(t * 22) * 0.35 * stumAmt;
+      pArms[1].rotation.x = swing * 0.85 * runAmt - Math.sin(t * 22) * 0.35 * stumAmt;
+    }
+    pArms[0].rotation.z = -0.14;
+    pArms[1].rotation.z = 0.14;
+  }
+
   if (!activePlayerModel) return;
   let b = activePlayerModel.userData.rigBones;
   if (!b) {
     b = {};
     activePlayerModel.traverse(o => {
       if (o.isBone && o.name) {
-        b[o.name] = { bone: o, baseRx: o.rotation.x, baseY: o.position.y };
+        b[o.name] = {
+          bone: o,
+          baseRx: o.rotation.x,
+          baseRy: o.rotation.y,
+          baseRz: o.rotation.z,
+          baseY: o.position.y
+        };
       }
     });
     activePlayerModel.userData.rigBones = b;
   }
-  const c = Math.max(0, Math.min(1, amt));
-  if (c <= 0.002 && !activePlayerModel.userData.wasCrouching) return;
-  activePlayerModel.userData.wasCrouching = c > 0.002;
 
-  // Drop hips cleanly (absolute from baseY so it never drifts)
-  if (b.Hips) b.Hips.bone.position.y = b.Hips.baseY - 0.30 * c;
-  // Slightly lean upper torso & duck head down (absolute from baseRx — zero accumulation, arms untouched)
-  if (b.Spine) b.Spine.bone.rotation.x = b.Spine.baseRx + 0.28 * c;
-  if (b.Spine1) b.Spine1.bone.rotation.x = b.Spine1.baseRx + 0.22 * c;
+  // Hips height: drop smoothly for slide, brief dip on landing compression, slight lift on air tuck
+  if (b.Hips) {
+    b.Hips.bone.position.y = b.Hips.baseY - 0.36 * c - 0.12 * _landComp + 0.05 * airAmt;
+  }
+
+  // Torso lean: subtle forward sprint lean while running; lean BACK on slide (never lying flat!); stagger on stumble
+  const fwdLean = 0.14 * runAmt + 0.12 * _landComp;
+  const slideLeanBack = -0.34 * c;
+  const stumPitch = Math.sin(t * 20) * 0.18 * stumAmt;
+  const stumRoll = Math.cos(t * 17) * 0.22 * stumAmt;
+  if (b.Spine) {
+    b.Spine.bone.rotation.x = b.Spine.baseRx + fwdLean + slideLeanBack + stumPitch;
+    b.Spine.bone.rotation.z = b.Spine.baseRz + bankAmt * 0.14 + stumRoll;
+  }
+  if (b.Spine1) {
+    b.Spine1.bone.rotation.x = b.Spine1.baseRx + fwdLean * 0.65 - 0.14 * c;
+    b.Spine1.bone.rotation.z = b.Spine1.baseRz + bankAmt * 0.08;
+  }
   if (b.Neck) b.Neck.bone.rotation.x = b.Neck.baseRx + 0.18 * c;
-  if (b.Head) b.Head.bone.rotation.x = b.Head.baseRx + 0.22 * c;
-  // Bend legs on top of the Walk mixer (which overwrites leg bones every frame)
-  if (c > 0.002) {
-    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x -= 0.85 * c;
-    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x -= 0.85 * c;
-    if (b.LeftLeg) b.LeftLeg.bone.rotation.x += 1.22 * c;
-    if (b.RightLeg) b.RightLeg.bone.rotation.x += 1.22 * c;
+  if (b.Head) b.Head.bone.rotation.x = b.Head.baseRx + 0.14 * c;
+
+  // Arms: natural tucked running pump (unless holding rifle in Ch. 2, which runs right after!)
+  if (!weaponGroup.visible) {
+    const armPump = swing * 0.62 * runAmt;
+    const armFlail = Math.sin(t * 24) * 0.42 * stumAmt;
+    if (b.LeftArm) {
+      b.LeftArm.bone.rotation.set(
+        b.LeftArm.baseRx - armPump - 0.45 * airAmt + 0.25 * c + armFlail,
+        b.LeftArm.baseRy,
+        b.LeftArm.baseRz - 0.18 + 0.22 * airAmt // tucked naturally close to body, not T-posed!
+      );
+    }
+    if (b.RightArm) {
+      b.RightArm.bone.rotation.set(
+        b.RightArm.baseRx + armPump - 0.45 * airAmt - 0.35 * c - armFlail,
+        b.RightArm.baseRy,
+        b.RightArm.baseRz + 0.18 - 0.22 * airAmt
+      );
+    }
+    if (b.LeftForeArm) {
+      b.LeftForeArm.bone.rotation.x = b.LeftForeArm.baseRx - 0.68 * runAmt - 0.35 * airAmt - 0.25 * c;
+    }
+    if (b.RightForeArm) {
+      b.RightForeArm.bone.rotation.x = b.RightForeArm.baseRx - 0.68 * runAmt - 0.35 * airAmt - 0.25 * c;
+    }
+  }
+
+  // Legs: slide (one leg extended forward, other tucked), jump tuck in air, landing bend
+  if (c > 0.01) {
+    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x -= 1.05 * c; // extended forward
+    if (b.RightLeg) b.RightLeg.bone.rotation.x += 0.18 * c;
+    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x -= 0.52 * c;   // tucked underneath
+    if (b.LeftLeg) b.LeftLeg.bone.rotation.x += 1.48 * c;
+  } else if (airAmt > 0.02) {
+    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x -= 0.85 * airAmt;
+    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x -= 0.68 * airAmt;
+    if (b.LeftLeg) b.LeftLeg.bone.rotation.x += 1.15 * airAmt;
+    if (b.RightLeg) b.RightLeg.bone.rotation.x += 0.95 * airAmt;
+  } else if (_landComp > 0.02) {
+    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x -= 0.38 * _landComp;
+    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x -= 0.38 * _landComp;
+    if (b.LeftLeg) b.LeftLeg.bone.rotation.x += 0.55 * _landComp;
+    if (b.RightLeg) b.RightLeg.bone.rotation.x += 0.55 * _landComp;
   }
 }
 
@@ -395,7 +501,7 @@ function updatePursuer(sm, dt) {
       policeDist = minD;
       dread = Math.max(0, Math.min(1, 1 - policeDist / 38));
       if (policeDist <= 1.35 && !immortal) {
-        die('The police caught up and tackled you.');
+        die(null, 'pursuer_caught');
       }
     }
     return;
@@ -463,10 +569,10 @@ function updatePursuer(sm, dt) {
 
     // 2. Staggered 4-head emergence as the vortex exits (starting at 0.22), holding all 4, then gradually retracting
     const armDefs = [
-      ['ArmUL', -1,  1, 0.22, 0.56],
-      ['ArmUR',  1,  1, 0.29, 0.62],
+      ['ArmUL', -1, 1, 0.22, 0.56],
+      ['ArmUR', 1, 1, 0.29, 0.62],
       ['ArmLL', -1, -1, 0.36, 0.68],
-      ['ArmLR',  1, -1, 0.43, 0.74]
+      ['ArmLR', 1, -1, 0.43, 0.74]
     ];
     const dreadHold = dread * 0.22; // heads stay out longer as dread approaches fatal
     const dreadFloor = Math.max(0, (dread - 0.58) / 0.42); // near fatal damage, heads persist even during calm
@@ -571,8 +677,13 @@ function updatePursuer(sm, dt) {
     }
 
     if (vortexFaceModel) vortexFaceModel.visible = false;
+    const _b = curCfg().biome;
+    const _isIndoor = _b === 'ward' || _b === 'twisted' || _b === 'dream_jacob';
     if (typeof vortexFx !== 'undefined') {
-      if (state === 'title' && vortexModel) {
+      if (_isIndoor) {
+        vortexFx.amt = 0;
+        vortexFx.useWorld = false;
+      } else if (state === 'title' && vortexModel) {
         // On the title screen, project the procedural vortex filter right onto the stalking Ancient One's Portal bone
         D.updateMatrixWorld(true);
         const vb = vortexModel.userData.bones;
@@ -1065,22 +1176,22 @@ function resetCh2Static() {
 
 // Multi-floor waypoints (x, y, z) through entrance -> Staircase A -> 2F Classroom -> Staircase B -> opposite exit
 const CH2_PATH = [
-  { t: 0.0,  x:  0.0, y: 0.0, z:  1.8 }, // Outside portico, entering front doors
-  { t: 1.4,  x:  0.0, y: 0.0, z: -4.8 }, // Inside Floor 1 hallway -> faces Monster #1
-  { t: 3.1,  x:  0.0, y: 0.0, z: -5.5 }, // Eliminates Monster #1
-  { t: 4.1,  x:  0.0, y: 0.0, z: -11.5 }, // Reaches Staircase A doorway
-  { t: 4.9,  x:  6.1, y: 0.0, z: -12.2 }, // Enters Staircase A base
-  { t: 6.4,  x:  6.1, y: 4.6, z: -20.2 }, // Climbs Staircase A to Floor 2 landing
-  { t: 7.4,  x:  4.2, y: 4.6, z: -20.5 }, // Eliminates Monster #2 at top of stairs
-  { t: 8.6,  x: -4.8, y: 4.6, z: -23.5 }, // Crosses Floor 2 hallway into 2F Classroom
+  { t: 0.0, x: 0.0, y: 0.0, z: 1.8 }, // Outside portico, entering front doors
+  { t: 1.4, x: 0.0, y: 0.0, z: -4.8 }, // Inside Floor 1 hallway -> faces Monster #1
+  { t: 3.1, x: 0.0, y: 0.0, z: -5.5 }, // Eliminates Monster #1
+  { t: 4.1, x: 0.0, y: 0.0, z: -11.5 }, // Reaches Staircase A doorway
+  { t: 4.9, x: 6.1, y: 0.0, z: -12.2 }, // Enters Staircase A base
+  { t: 6.4, x: 6.1, y: 4.6, z: -20.2 }, // Climbs Staircase A to Floor 2 landing
+  { t: 7.4, x: 4.2, y: 4.6, z: -20.5 }, // Eliminates Monster #2 at top of stairs
+  { t: 8.6, x: -4.8, y: 4.6, z: -23.5 }, // Crosses Floor 2 hallway into 2F Classroom
   { t: 12.6, x: -5.6, y: 4.6, z: -23.5 }, // Eliminates 4 monsters inside 2F Classroom
   { t: 14.1, x: -5.2, y: 4.6, z: -23.5 }, // Hears police sirens & turns to flee
-  { t: 15.5, x:  0.8, y: 4.6, z: -27.8 }, // Exits classroom across Floor 2 to Staircase B
-  { t: 16.3, x:  6.1, y: 4.6, z: -29.2 }, // Top of Staircase B
-  { t: 18.0, x:  6.1, y: 0.0, z: -34.8 }, // Descends Staircase B to Floor 1 rear landing
-  { t: 18.8, x:  0.4, y: 0.0, z: -34.6 }, // Enters Floor 1 rear corridor
-  { t: 22.6, x:  0.0, y: 0.0, z: -43.0 }, // Pushes down corridor eliminating 3 monsters
-  { t: 25.0, x:  0.0, y: 0.0, z: -51.5 }  // Bursts out opposite rear exit into police sirens
+  { t: 15.5, x: 0.8, y: 4.6, z: -27.8 }, // Exits classroom across Floor 2 to Staircase B
+  { t: 16.3, x: 6.1, y: 4.6, z: -29.2 }, // Top of Staircase B
+  { t: 18.0, x: 6.1, y: 0.0, z: -34.8 }, // Descends Staircase B to Floor 1 rear landing
+  { t: 18.8, x: 0.4, y: 0.0, z: -34.6 }, // Enters Floor 1 rear corridor
+  { t: 22.6, x: 0.0, y: 0.0, z: -43.0 }, // Pushes down corridor eliminating 3 monsters
+  { t: 25.0, x: 0.0, y: 0.0, z: -51.5 }  // Bursts out opposite rear exit into police sirens
 ];
 
 function sampleCh2Path(bt) {
@@ -1649,6 +1760,11 @@ function placeOnSeg(obj, seg, s, lat) {
   obj.rotation.y = sm.yaw;
 }
 
+// Subtle atmospheric rim-contrast materials per obstacle action type (readable in dark scenes without neon glow)
+const mRimLow = new THREE.MeshStandardMaterial({ color: 0xc2b48e, emissive: 0x3b3320, emissiveIntensity: .52, roughness: .72 });
+const mRimHigh = new THREE.MeshStandardMaterial({ color: 0xa4cec6, emissive: 0x244640, emissiveIntensity: .52, roughness: .68 });
+const mRimBlock = new THREE.MeshStandardMaterial({ color: 0xc46452, emissive: 0x481a16, emissiveIntensity: .6, roughness: .68 });
+
 function addObs(g, seg, s, lat, o) {
   o.seg = seg; o.s = s; o.x = lat; o.m = g;
   placeOnSeg(g, seg, s, lat);
@@ -1666,6 +1782,10 @@ function eyes(g, n, hx, y0, y1) {
 
 function mkRoot(seg, s, x) {
   const g = new THREE.Group(), b = new THREE.Mesh(gRoot, mBark); b.position.y = .25; g.add(b);
+  // Subtle pale top-edge rim ridge so low jumpable root clusters stand out against dark ground
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(1.85, .07, .22), mRimLow);
+  rim.position.set(0, .48, .22);
+  g.add(rim);
   const w = weird(), n = 3 + Math.floor(w * 5);
   for (let i = 0; i < n; i++) {
     const c = new THREE.Mesh(gSpike, mBone);
@@ -1678,11 +1798,18 @@ function mkRoot(seg, s, x) {
 function mkStone(seg, s, x) {
   const biome = curCfg().biome;
   const g = new THREE.Group(), m = (biome === 'woods' || biome === 'courtyard') ? pickAsset(['rock_boulder', 'rock_concrete'], 1.0) : null;
-  if (m) { g.add(m); }
-  else {
+  if (m) {
+    g.add(m);
+  } else {
     const b = new THREE.Mesh(gStone, mStone); b.position.y = 1.7; b.rotation.z = (rnd() - .5) * .08;
     const gl = new THREE.Mesh(gGlyph, mSig); gl.position.set(0, 1.9, .52); g.add(b, gl);
   }
+  // Full-lane danger frame cues on dark boulders/monoliths (switch lane)
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(1.52, .08, .12), mRimBlock);
+  cap.position.set(0, 1.42, .56);
+  const baseBand = new THREE.Mesh(new THREE.BoxGeometry(1.58, .08, .12), mRimBlock);
+  baseBand.position.set(0, .28, .58);
+  g.add(cap, baseBand);
   eyes(g, Math.floor(weird() * 5), 1.2, .6, 2.4);
   addObs(g, seg, s, x, { hw: .8, hd: .55, yb: 0, yt: 2.8 });
 }
@@ -1692,6 +1819,10 @@ function mkArch(seg, s) {
   const g = new THREE.Group();
   const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, halfW * 2 + .4, 6), mBark);
   b.rotation.z = Math.PI / 2; b.position.y = 1.75; g.add(b);
+  // Subtle underside clearance rim along the bottom of the overhead beam (signals: slide underneath!)
+  const underRim = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, .08, .14), mRimHigh);
+  underRim.position.set(0, 1.48, .2);
+  g.add(underRim);
   for (const sx of [-halfW, halfW]) { const p = new THREE.Mesh(gObsPost, mBark); p.position.set(sx, 1.4, 0); g.add(p); }
   const w = weird(), biome = (seg && seg.edgeBiome) || curCfg().biome;
   for (let i = 0; i < (biome !== 'woods' ? 5 : Math.floor(w * 8)); i++) {
@@ -1710,7 +1841,7 @@ function mkArch(seg, s) {
 
 function mkFallenLog(seg, s, x) {
   const g = new THREE.Group(), w = weird();
-  // Solid fallen tree trunk lying across the lane (jumpable physical obstacle)
+  // Solid fallen tree trunk lying across the lane (jumpable low-wide silhouette + subtle top rim)
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.36, .44, 2.05, 8), mBark);
   trunk.rotation.z = Math.PI / 2;
   trunk.position.y = .40;
@@ -1719,6 +1850,9 @@ function mkFallenLog(seg, s, x) {
   core.rotation.z = Math.PI / 2;
   core.position.y = .40;
   g.add(core);
+  const topRim = new THREE.Mesh(new THREE.BoxGeometry(1.96, .07, .14), mRimLow);
+  topRim.position.set(0, .78, .28);
+  g.add(topRim);
   for (const [bx, rz, ry] of [[-.55, .65, .3], [.15, -.55, -.4], [.68, .75, .5]]) {
     const stub = new THREE.Mesh(gTwig, mBark);
     stub.position.set(bx, .72, 0);
@@ -1858,6 +1992,10 @@ function mkCrate(seg, s, x) {
     const lid = new THREE.Mesh(new THREE.BoxGeometry(1.58, .12, 1.06), mBlack); lid.position.y = 1.38;
     g.add(box, lid);
   }
+  // Subtle crimson/amber danger edge on full-lane crates so dark boxes never vanish into shadow
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(1.56, .08, .12), mRimBlock);
+  rim.position.set(0, 1.34, .54);
+  g.add(rim);
   addObs(g, seg, s, x, { hw: .8, hd: .52, yb: 0, yt: 1.45 });
 }
 
@@ -1871,6 +2009,9 @@ function mkFenceBar(seg, s, x) {
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.92, .16, .27), mAmber); stripe.position.y = .65;
     g.add(bar, stripe);
   }
+  const topRim = new THREE.Mesh(new THREE.BoxGeometry(1.88, .07, .14), mRimLow);
+  topRim.position.set(0, .86, .18);
+  g.add(topRim);
   addObs(g, seg, s, x, { hw: .95, hd: .45, yb: 0, yt: .92 });
 }
 
@@ -1886,7 +2027,15 @@ function mkChainHook(seg, s, x, swinging = false) {
     ? buildChainHookMesh(tipY, isTwisted || swinging || rnd() < .45)
     : new THREE.Group();
   hook.position.y = -6.5;
-  piv.add(hook);
+  // Subtle crimson lethal glint at hook tip to telegraph instant-kill hazard
+  const lethalGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xe62838 })
+  );
+  lethalGlow.position.set(0, tipY - 6.35, 0);
+  const lethalLight = new THREE.PointLight(0xd82030, 1.35, 5.2);
+  lethalLight.position.set(0, tipY - 6.25, 0.2);
+  piv.add(hook, lethalGlow, lethalLight);
   root.add(piv);
   const ph = rnd() * 6.28;
   const swingSpd = swinging ? (isTwisted ? 2.15 : 1.75) + rnd() * .35 : 2.1;
@@ -1920,6 +2069,9 @@ function mkClothesline(seg, s) {
   const g = new THREE.Group();
   const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, halfW * 2 + .4, 6), mMetal);
   pipe.rotation.z = Math.PI / 2; pipe.position.y = 1.65; g.add(pipe);
+  const underRim = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, .07, .12), mRimHigh);
+  underRim.position.set(0, 1.48, .16);
+  g.add(underRim);
   for (const sx of [-halfW, halfW]) {
     const p = new THREE.Mesh(gObsPost, mMetal); p.position.set(sx, 1.4, 0); g.add(p);
   }
@@ -2349,13 +2501,82 @@ function mkRootTunnelShortcut(seg, s, side) {
   mkStone(seg, s, -side * .8);
 }
 
+let _lastObsSpawnDist = -999;
+let _centerSafeStreak = 0;
+
+// Procedural survivability validator: guarantees EVERY segment has at least one passable route
+// (open lane, jumpable low obstacle, or slideable overhead obstacle) before obstacles reach the player
+function validateSegObstacles(seg, segLanes) {
+  if (!seg || !segLanes || !segLanes.length) return { valid: true, fixed: 0 };
+  const segObs = obs.filter(o => o.seg === seg);
+  if (!segObs.length) return { valid: true, fixed: 0 };
+
+  let fixed = 0;
+  const isPassable = laneX => {
+    const inLane = segObs.filter(o => !o._removed && Math.abs(o.x - laneX) < (o.hw + 0.55));
+    if (!inLane.length) return true; // completely open lane
+    const allJumpable = inLane.every(o => o.kind !== 'chain_hook' && o.kind !== 'spikes' && o.yt <= 1.28);
+    if (allJumpable) return true;
+    const allSlideable = inLane.every(o => o.kind !== 'chain_hook' && o.kind !== 'spikes' && o.yb >= 1.22);
+    if (allSlideable) return true;
+    return false;
+  };
+
+  if (!segLanes.some(isPassable)) {
+    // Open a guaranteed safe lane by removing blocking obstacles on the least-crowded lane
+    const escapeX = segLanes[Math.floor(segLanes.length / 2)];
+    for (let i = obs.length - 1; i >= 0; i--) {
+      const o = obs[i];
+      if (o.seg === seg && Math.abs(o.x - escapeX) < (o.hw + 0.55)) {
+        o._removed = true;
+        scene.remove(o.m);
+        obs.splice(i, 1);
+        fixed++;
+      }
+    }
+  }
+
+  // Track center-lane safety streak so the center lane never becomes a permanent hands-free refuge
+  const centerIdx = Math.floor(segLanes.length / 2);
+  const centerX = segLanes[centerIdx];
+  const centerHasHazard = obs.some(o => o.seg === seg && Math.abs(o.x - centerX) < (o.hw + 0.55));
+  _centerSafeStreak = centerHasHazard ? 0 : (_centerSafeStreak + 1);
+  return { valid: true, fixed };
+}
+
 function spawnOnSeg(seg) {
   if (seg.type === 'haven' || seg.type === 'turn' || seg.type === 'fork' || seg.type === 'yfork' || seg.type === 'sideexit' || seg.type === 'plaza') return;
   if (seg.special === 'school_gate' || seg.special === 'school_courtyard' || seg.special === 'school_start' || seg.special === 'clearing' || seg.special === 'clearing_entry') return;
-  const s = seg.len * .5, segLanes = (typeof getSegLanes === 'function' ? getSegLanes(seg) : LANES);
-  const ls = segLanes.map((_, idx) => idx).sort(() => rnd() - .5), r = rnd(), rawBiome = curCfg().biome;
+  const rawBiome = curCfg().biome;
   // Act III.1 starts as a peaceful walk on a city street with zero hazards for first 350 m
   if (rawBiome === 'act3_calling' && nextSegDist < 350) return;
+
+  // Distance-based pacing curve + active fork stretch profile modifiers
+  const d = nextSegDist;
+  const earlyPhase = d < 300;
+  const diffFrac = Math.min(1, Math.max(0, (d - 300) / 1400));
+  const effSpd = Math.max(curCfg().base || 12, speed || 12);
+  const fProf = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile : null;
+  const gapMult = fProf ? fProf.spawnGapMult : 1.0;
+  const minSpawnGap = (earlyPhase
+    ? Math.max(34, effSpd * 1.85)
+    : Math.max(22, effSpd * lerp(1.45, 1.12, diffFrac))) * gapMult;
+  if (d < Math.max(32, effSpd * 1.4)) return;
+  if (d - _lastObsSpawnDist < minSpawnGap) return;
+  _lastObsSpawnDist = d;
+
+  const s = seg.isBranchStart ? seg.len * .68 : seg.len * .5;
+  const segLanes = (typeof getSegLanes === 'function' ? getSegLanes(seg) : LANES);
+  const ls = segLanes.map((_, idx) => idx).sort(() => rnd() - .5);
+  // Prevent the center lane from ever being a permanent safe zone: after 2 open center spawns, force a center-lane decision
+  const centerIdx = Math.floor(segLanes.length / 2);
+  if (_centerSafeStreak >= 2 && segLanes.length >= 2) {
+    const pos = ls.indexOf(centerIdx);
+    if (pos > 0) { const tmp = ls[0]; ls[0] = ls[pos]; ls[pos] = tmp; }
+  }
+  const multiProb = Math.max(0, Math.min(0.8, 0.28 + diffFrac * 0.25 + (fProf ? fProf.multiBonus : 0)));
+  const maxMulti = earlyPhase ? 1 : (segLanes.length >= 3 && rnd() < multiProb ? 2 : 1);
+  const r = rnd();
   const biome = resolveBiome(rawBiome, nextSegDist);
   if (biome === 'alley') {
     if (segLanes.length === 1) {
@@ -2368,8 +2589,8 @@ function spawnOnSeg(seg) {
       else if (r < .85) mkClothesline(seg, s);
       else mkBully(seg, s, segLanes[ls[0]]);
     } else {
-      if (r < .24) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkCrate(seg, s, segLanes[ls[i]]); }
-      else if (r < .48) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkFenceBar(seg, s, segLanes[ls[i]]); }
+      if (r < .24) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkCrate(seg, s, segLanes[ls[i]]); }
+      else if (r < .48) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkFenceBar(seg, s, segLanes[ls[i]]); }
       else if (r < .65) mkClothesline(seg, s);
       else mkBully(seg, s, segLanes[ls[0]]);
     }
@@ -2462,9 +2683,9 @@ function spawnOnSeg(seg) {
     else if (r < .84) mkStone(seg, s, LANES[ls[0]]);
     else mkStaff(seg, s, LANES[ls[0]], frac > .5 ? 'tentdoc' : 'doc');
   } else if (biome === 'ward' || biome === 'twisted') {
-    if (r < .20) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
-    else if (r < .38) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
-    else if (r < .58) {
+    if (r < .20) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
+    else if (r < .38) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .58 && !earlyPhase) {
       // Hellraiser-style rusted torture hooks: wide-arc swinging pendulums OR stationary hanging lane hooks
       if (rnd() < .58) {
         mkChainHook(seg, s, 0, true);
@@ -2481,8 +2702,8 @@ function spawnOnSeg(seg) {
       mkStaff(seg, s, LANES[ls[0]], kind);
     }
   } else if (biome === 'courtyard') {
-    if (r < .20) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
-    else if (r < .36) { const n = 1 + Math.floor(rnd() * 2); for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    if (r < .20) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
+    else if (r < .36) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
     else if (r < .48) mkArch(seg, s);
     else if (r < .68) mkMonster(seg, s, LANES[ls[0]]);
     else {
@@ -2502,14 +2723,17 @@ function spawnOnSeg(seg) {
     } else {
       const w = weird();
       let k = r < .18 ? 'stone' : r < .33 ? 'root' : r < .48 ? 'log' : r < .60 ? 'limb' : r < .74 ? 'spider' : r < .86 ? 'snake' : 'monster';
-      if (k === 'spider' && dist < 120) k = 'log';
-      if ((k === 'snake' || k === 'monster') && dist < 180) k = 'root';
-      const n = 1 + Math.floor(rnd() * (k === 'stone' ? 2 : 3)), cnt = k === 'monster' ? 1 : k === 'snake' ? 1 + (w > .5 ? 1 : 0) : k === 'spider' ? Math.min(n, 2) : n;
+      if (k === 'spider' && d < 180) k = 'log';
+      if ((k === 'snake' || k === 'monster') && d < 280) k = 'root';
+      const cnt = k === 'monster' ? 1 : (earlyPhase ? 1 : Math.min(maxMulti, k === 'stone' ? 2 : (1 + Math.floor(rnd() * 2))));
       if (k === 'limb') mkArch(seg, s);
       else for (let i = 0; i < cnt; i++) ({ stone: mkStone, root: mkRoot, log: mkFallenLog, spider: mkSpider, snake: mkSnake, monster: mkMonster })[k](seg, s, LANES[ls[i]]);
     }
   }
-  if (rnd() < .32) {
+  // Always validate that at least one survivable route exists on this segment
+  validateSegObstacles(seg, segLanes);
+  const ringProb = fProf ? fProf.ringChance : (earlyPhase ? .42 : .32);
+  if (rnd() < ringProb) {
     const m = biome === 'dream_clouds' ? mkCherub() : new THREE.Mesh(gRing, mSig);
     const lat = segLanes[Math.floor(rnd() * segLanes.length)], ss = Math.min(seg.len - 2, s + 6);
     const sm = seg.sample(ss); m.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, 1.15, 0));

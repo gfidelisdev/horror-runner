@@ -29,7 +29,8 @@ function applyLevel(n) {
   mHood.color.setHex(c.hood);
   lampL.color.setHex(c.lamp);
 
-  skyGroup.visible = !c.daylight && (c.biome === 'woods' || c.biome === 'courtyard' || !!c.hasSky);
+  const isIndoor = c.biome === 'ward' || c.biome === 'twisted' || c.biome === 'dream_jacob';
+  skyGroup.visible = !isIndoor && !c.daylight && (c.biome === 'woods' || c.biome === 'courtyard' || !!c.hasSky);
   for (const h of horns) h.visible = c.biome === 'woods';
   setPursuerMode(c.pursuer || 'eldritch');
   updatePlayerAppearance(c.charForm || 'adult');
@@ -86,10 +87,17 @@ function getActiveMods() {
   };
 }
 
+let _dieTimer = null;
+
 function reset() {
+  if (_dieTimer) { clearTimeout(_dieTimer); _dieTimer = null; }
+  if ($('gameOverBanner')) $('gameOverBanner').classList.remove('on');
+  if (typeof resetTutorialRunState === 'function') resetTutorialRunState();
+  if (typeof resetForkState === 'function') resetForkState();
   paused = false;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
-  t = dist = deathT = beatT = nextHit = crackLeft = spiralRoll = twistedSpiralLeft = slide = inv = py = vy = px = pxVel = flyVx = flyVy = timeLeft = flash = slow = 0;
+  t = dist = deathT = beatT = nextHit = crackLeft = spiralRoll = twistedSpiralLeft = slide = inv = py = vy = px = pxVel = flyVx = flyVy = timeLeft = flash = slow = stumbleT = 0;
+  lastDeathCause = '';
   stamina = 1;
   staminaExhausted = false;
   crouching = false;
@@ -169,12 +177,14 @@ function reset() {
 
 function start(n = LV) {
   if (document.activeElement) document.activeElement.blur();
+  hideGameOverScreen();
   audio();
   applyLevel(n);
   reset();
   state = 'play';
   $('goNext').style.display = 'none';
   $('ov').classList.add('off');
+  syncHudVisibility();
 }
 
 function startCampaign() {
@@ -260,45 +270,247 @@ function startAct4Finale() {
   startAct4(4);
 }
 
-function hurt(source) {
+function hurt(source = 'obs_low') {
   if (immortal) return;
   if (curCfg().freeRoam) {
-    if (source === 'patrol_cop') {
+    if (source === 'patrol_cop' || source === 'pursuer_caught') {
       // Held briefly (~0.55s) by the officer before breaking free
       copGrabT = .55;
-      inv = 1.45;
+      inv = 1.5;
       shake = .95;
       flash = .92;
       slow = .45;
       thump(.75);
       return;
     }
-    inv = 1.25;
-    shake = .7;
-    flash = .8;
-    slow = .55;
-    thump(.55);
+    inv = 1.5;
+    shake = .55;
+    flash = .7;
+    slow = .5;
+    thump(.5);
     return;
   }
-  if (source === 'patrol_cop') {
-    // Runner mode: held briefly (~0.55s) by the officer, costing extra time & dread
+  // Spikes / rusted torture hooks are telegraphed lethal hazards
+  if (source === 'obs_spikes' || source === 'chain_hook') {
+    dread = 1;
+    shake = .95;
+    flash = 1;
+    die(null, 'obs_spikes');
+    return;
+  }
+  if (source === 'patrol_cop' || source === 'pursuer_caught') {
     copGrabT = .55;
     dread += .28;
-    inv = 1.45;
+    inv = 1.5;
     shake = .95;
     flash = .92;
     slow = .65;
     thump(.75);
-    if (dread >= 1) die();
+    if (dread >= 1) die(null, 'pursuer_caught');
     return;
   }
-  dread += .3;
-  inv = 1.3;
-  shake = .7;
-  flash = 1;
-  slow = .6;
+
+  // Second collision while still recovering from a stumble is fatal (with exact collision cause)
+  if (stumbleT > 0) {
+    dread = 1;
+    shake = .9;
+    flash = 1;
+    die(null, source);
+    return;
+  }
+
+  // First collision: stumble! Light shake, monster steps closer (+dread), ~1.5s invulnerability to recover
+  dread += .28;
+  if (dread >= 1) {
+    shake = .85;
+    flash = 1;
+    die(null, 'dread_max');
+    return;
+  }
+  stumbleT = 4.2;
+  inv = 1.5;
+  shake = .52;
+  flash = .65;
+  slow = .5;
   thump(.5);
-  if (dread >= 1) die();
+}
+
+// Persisted settings (graphics quality, touch sensitivity, mute) & Story Campaign Progression
+let touchSens = 1.0;
+let gfxQuality = 'high';
+
+const STORY_ORDER = [
+  { id: 'ch1_alley', btn: 'goCh1', startFn: () => startCampaign() },
+  { id: 'ch2_to_school', btn: 'goCh2', startFn: () => startChapter2() },
+  { id: 'ch3_police_escape', btn: 'goCh3', startFn: () => startChapter3() },
+  { id: 'act2_0_freefall', btn: 'goA2_0', startFn: () => startAct2(0) },
+  { id: 'act2_1_jacob', btn: 'goA2_1', startFn: () => startAct2(1) },
+  { id: 'act2_2_shutter', btn: 'goA2_2', startFn: () => startAct2(2) },
+  { id: 'act2_3_clouds', btn: 'goA2_3', startFn: () => startAct2(3) },
+  { id: 'act2_4_cracks', btn: 'goA2_4', startFn: () => startAct2(4) },
+  { id: 'act3_1_calling', btn: 'goA3_1', startFn: () => startAct3(1) },
+  { id: 'act3_2_swamp_escape', btn: 'goA3_2', startFn: () => startAct3(2) },
+  { id: 'act4_1_ward', btn: 'goA4_1', startFn: () => startAct4(1) },
+  { id: 'act4_2_twisted', btn: 'goA4_2', startFn: () => startAct4(2) },
+  { id: 'act4_3_courtyard', btn: 'goA4_3', startFn: () => startAct4(3) },
+  { id: 'act4_finale', btn: 'goA4_F', startFn: () => startAct4(4) }
+];
+
+function getStoryProgress() {
+  try {
+    const raw = localStorage.getItem('oldone-progress');
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+function markChapterCompleted(levelId) {
+  if (!levelId) return;
+  const done = new Set(getStoryProgress());
+  done.add(levelId);
+  try { localStorage.setItem('oldone-progress', JSON.stringify([...done])); } catch (e) {}
+  syncStoryProgressUI();
+}
+
+function getNextStoryChapter() {
+  const done = new Set(getStoryProgress());
+  for (const ch of STORY_ORDER) {
+    if (!done.has(ch.id)) return ch;
+  }
+  return STORY_ORDER[0];
+}
+
+function continueStory() {
+  const next = getNextStoryChapter();
+  if (next && next.startFn) next.startFn();
+}
+
+function syncStoryProgressUI() {
+  const done = new Set(getStoryProgress());
+  const next = getNextStoryChapter();
+  const nextIdx = STORY_ORDER.findIndex(c => c.id === next.id);
+  STORY_ORDER.forEach((ch, idx) => {
+    const b = $(ch.btn);
+    if (!b) return;
+    b.classList.toggle('chap-done', done.has(ch.id));
+    b.classList.toggle('chap-future', idx > nextIdx);
+  });
+  const cta = $('goContinueStory');
+  if (cta) {
+    const nextBtn = $(next.btn);
+    const nextName = nextBtn ? nextBtn.textContent.trim() : '';
+    const prefix = typeof tUI === 'function' ? tUI('btnContinueStory') : 'Continuar a história';
+    cta.textContent = nextName ? `${prefix} · ${nextName}` : prefix;
+  }
+}
+
+function syncMuteUI() {
+  const onLbl = typeof tUI === 'function' ? tUI('soundOn') : 'Som';
+  const offLbl = typeof tUI === 'function' ? tUI('soundOff') : 'Mudo';
+  const hm = $('muteHudBtn');
+  if (hm) {
+    hm.textContent = muted ? '🔇' : '🔊';
+    hm.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    hm.setAttribute('aria-label', muted ? offLbl : onLbl);
+  }
+  const mm = $('muteMenuBtn');
+  if (mm) {
+    mm.textContent = (muted ? '🔇 ' : '🔊 ') + (muted ? offLbl : onLbl);
+    mm.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  }
+}
+
+function toggleMute(force) {
+  muted = typeof force === 'boolean' ? force : !muted;
+  if (drone) drone.gain.value = muted ? 0 : (paused ? .018 : .05);
+  try { localStorage.setItem('oldone-muted', muted ? '1' : '0'); } catch (e) {}
+  syncMuteUI();
+}
+
+function applySettings() {
+  try {
+    const g = localStorage.getItem('oldone-gfx');
+    if (g === 'low' || g === 'high') gfxQuality = g;
+    const ts = parseFloat(localStorage.getItem('oldone-touch-sens'));
+    if (!isNaN(ts) && ts >= 0.5 && ts <= 2.0) touchSens = ts;
+    if (localStorage.getItem('oldone-muted') === '1') muted = true;
+  } catch (e) {}
+  if (typeof R !== 'undefined' && R.setPixelRatio) {
+    R.setPixelRatio(gfxQuality === 'low' ? 1 : Math.min(devicePixelRatio || 1, 2));
+  }
+  if ($('setGfx')) $('setGfx').value = gfxQuality;
+  if ($('setTouch')) $('setTouch').value = String(touchSens);
+  syncMuteUI();
+  syncStoryProgressUI();
+}
+
+function syncHudVisibility() {
+  const h = $('hud');
+  if (!h) return;
+  const menuOpen = $('ov') && !$('ov').classList.contains('off');
+  const goOpen = $('gameOverOv') && $('gameOverOv').open;
+  const cutOpen = $('cutscene') && $('cutscene').classList.contains('on');
+  const dbgOpen = $('debugOv') && $('debugOv').classList.contains('on');
+  const show = state === 'play' && !paused && !menuOpen && !goOpen && !cutOpen && !dbgOpen;
+  h.classList.toggle('on', show);
+}
+
+function hideGameOverScreen() {
+  const dlg = $('gameOverOv');
+  if (dlg && dlg.open) {
+    dlg.close();
+    dlg.returnValue = '';
+  }
+  syncHudVisibility();
+}
+
+function showGameOverScreen({ title, causeText = '', sub = '', distM = null, bestM = null, showStats = true, retryLv = LV, nextLabel = null, onNext = null } = {}) {
+  const dlg = $('gameOverOv');
+  if (!dlg) return;
+  if ($('goTitle')) $('goTitle').textContent = title || '';
+  if ($('goCause')) $('goCause').textContent = causeText || '';
+  if ($('goSub')) $('goSub').textContent = sub || '';
+  if ($('goRouteMem')) $('goRouteMem').textContent = typeof formatRouteMemorySummary === 'function' ? formatRouteMemorySummary() : '';
+  const statsEl = $('goStats');
+  if (statsEl) {
+    if (showStats && distM != null && bestM != null) {
+      statsEl.style.display = 'flex';
+      if ($('goDistVal')) $('goDistVal').textContent = Math.floor(distM).toLocaleString() + ' m';
+      if ($('goBestVal')) $('goBestVal').textContent = Math.floor(bestM).toLocaleString() + ' m';
+    } else {
+      statsEl.style.display = 'none';
+    }
+  }
+  const retryBtn = $('goRetryBtn');
+  if (retryBtn) {
+    retryBtn.textContent = typeof tUI === 'function' ? tUI('btnRetry') : 'Tentar novamente';
+    retryBtn.onclick = () => {
+      hideGameOverScreen();
+      start(retryLv);
+    };
+  }
+  const nextBtn = $('goNextChapBtn');
+  if (nextBtn) {
+    if (nextLabel && typeof onNext === 'function') {
+      nextBtn.textContent = nextLabel;
+      nextBtn.onclick = () => {
+        hideGameOverScreen();
+        onNext();
+      };
+      nextBtn.style.display = '';
+    } else {
+      nextBtn.style.display = 'none';
+      nextBtn.onclick = null;
+    }
+  }
+  const menuBtn = $('goMenuBtn');
+  if (menuBtn) {
+    menuBtn.textContent = typeof tUI === 'function' ? tUI('btnBackMenu') : 'Voltar ao menu';
+    menuBtn.onclick = () => exitToMenu();
+  }
+  if (!dlg.open) dlg.showModal();
+  if (retryBtn) retryBtn.focus();
+  syncHudVisibility();
 }
 
 function pauseGame() {
@@ -310,6 +522,7 @@ function pauseGame() {
   }
   if (drone && !muted) drone.gain.value = .018;
   if ($('pauseOv')) $('pauseOv').classList.add('on');
+  syncHudVisibility();
 }
 
 function resumeGame() {
@@ -317,6 +530,7 @@ function resumeGame() {
   paused = false;
   if (drone && !muted) drone.gain.value = .05;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
+  syncHudVisibility();
 }
 
 function togglePause() {
@@ -326,6 +540,7 @@ function togglePause() {
 
 function exitToMenu() {
   paused = false;
+  hideGameOverScreen();
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
   if (typeof cleanupFreefall === 'function' && typeof FF !== 'undefined' && FF.active) cleanupFreefall();
   if (typeof resetEndingScene === 'function') resetEndingScene();
@@ -345,33 +560,156 @@ function exitToMenu() {
   $('sub').textContent = typeof tUI === 'function' ? tUI('subtitle') : 'Begin the story in Act I, or jump into any of the classic nightmare scenarios below.';
   if ($('goNext')) $('goNext').style.display = 'none';
   $('ov').classList.remove('off');
+  syncHudVisibility();
 }
 
 function showRetryButton(lvIdx = LV) {
   const gn = $('goNext');
   if (!gn) return;
-  gn.textContent = typeof tUI === 'function' ? tUI('btnRetry') : 'Tentar Novamente';
+  gn.textContent = typeof tUI === 'function' ? tUI('btnRetry') : 'Tentar novamente';
   gn.onclick = () => start(lvIdx);
   gn.style.display = '';
 }
 
-function die(reason) {
+let _vidCutsceneCb = null;
+let _vidSkipKeyHandler = null;
+
+function stopVideoCutscene(runCallback = false) {
+  const ov = $('videoCutsceneOv');
+  const vid = $('cutsceneVid');
+  const cb = _vidCutsceneCb;
+  _vidCutsceneCb = null;
+  if (_vidSkipKeyHandler) {
+    window.removeEventListener('keydown', _vidSkipKeyHandler, true);
+    _vidSkipKeyHandler = null;
+  }
+  if (vid) {
+    vid.onended = null;
+    vid.onerror = null;
+    try { vid.pause(); } catch (e) {}
+    vid.removeAttribute('src');
+    try { vid.load(); } catch (e) {}
+  }
+  if (ov) {
+    ov.classList.remove('on');
+    ov.setAttribute('aria-hidden', 'true');
+  }
+  if (runCallback && typeof cb === 'function') cb();
+}
+
+function playVideoCutscene(src, onDone) {
+  const ov = $('videoCutsceneOv');
+  const vid = $('cutsceneVid');
+  const skipBtn = $('vidSkipBtn');
+  if (!ov || !vid) {
+    if (typeof onDone === 'function') onDone();
+    return;
+  }
+  stopVideoCutscene(false);
+  state = 'video_cutscene';
+  if (typeof vortexFx !== 'undefined') vortexFx.amt = 0;
+  syncHudVisibility();
+  _vidCutsceneCb = onDone;
+
+  const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+  if (skipBtn) {
+    skipBtn.textContent = pt ? 'Pular' : 'Skip';
+    skipBtn.onclick = () => stopVideoCutscene(true);
+  }
+  _vidSkipKeyHandler = e => {
+    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      stopVideoCutscene(true);
+    }
+  };
+  window.addEventListener('keydown', _vidSkipKeyHandler, true);
+
+  ov.classList.add('on');
+  ov.setAttribute('aria-hidden', 'false');
+  vid.muted = (typeof muted !== 'undefined' && !!muted);
+  vid.currentTime = 0;
+  vid.src = src;
+  vid.onended = () => stopVideoCutscene(true);
+  vid.onerror = () => stopVideoCutscene(true);
+
+  const p = vid.play();
+  if (p && typeof p.catch === 'function') {
+    p.catch(() => {
+      // Autoplay with audio blocked -> retry muted before falling back
+      vid.muted = true;
+      const p2 = vid.play();
+      if (p2 && typeof p2.catch === 'function') {
+        p2.catch(() => stopVideoCutscene(true));
+      }
+    });
+  }
+}
+
+function playAbsorbedEndingVideo(retryLv, runDist, finalBest) {
+  const cfg = LVC[retryLv] || curCfg();
+  playVideoCutscene('assets/videos/absorbed.mp4', () => {
+    state = 'dead';
+    P.scale.setScalar(1);
+    playCutscene('game_ending_absorbed', () => {
+      P.scale.setScalar(1);
+      if (typeof showGameOverScreen === 'function') {
+        showGameOverScreen({
+          title: typeof tLevel === 'function' ? tLevel(cfg, 'dead') : cfg.dead,
+          causeText: typeof tDeathCause === 'function' ? tDeathCause('pursuer_caught') : '',
+          sub: typeof tUI === 'function'
+            ? tUI('dieAbsorbedSub')(runDist.toLocaleString(), GOAL.toLocaleString())
+            : 'You ran ' + runDist.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m before the Old One absorbed you.',
+          distM: runDist,
+          bestM: finalBest,
+          retryLv
+        });
+      }
+    });
+  });
+}
+
+function die(reason, cause = 'dread_max') {
   dread = 1;
-  best = Math.max(best, Math.floor(dist));
+  stumbleT = 0;
+  lastDeathCause = cause || 'dread_max';
+  const runDist = Math.min(GOAL, Math.floor(dist));
+  best = Math.max(best, runDist);
   try { localStorage.setItem('oldone-best' + LV, best); } catch (e) {}
+  // Sync HUD distance immediately so HUD and Game Over show the exact same meter count
+  if ($('dist') && !curCfg().freefall) {
+    if (curCfg().timeLimit) {
+      const secs = Math.max(0, Math.ceil(timeLeft)), m = Math.floor(secs / 60), s = String(secs % 60).padStart(2, '0');
+      $('dist').textContent = m + ':' + s + ' · ' + runDist.toLocaleString() + ' m';
+    } else {
+      $('dist').textContent = runDist.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m';
+    }
+  }
   thump(.75);
   if (curCfg().endingOnWin) {
-    state = 'absorbed';
-    beatT = 0;
-    nextHit = .35;
+    state = 'dead';
+    deathT = 0;
     py = 0;
     vy = 0;
     slide = 0;
     $('turnHint').classList.remove('on');
+    syncHudVisibility();
+    const retryLv = LV;
+    const finalBest = best;
+    const banner = $('gameOverBanner');
+    if (banner) banner.classList.add('on');
+    if (_dieTimer) clearTimeout(_dieTimer);
+    _dieTimer = setTimeout(() => {
+      _dieTimer = null;
+      if (banner) banner.classList.remove('on');
+      if (state !== 'dead') return;
+      playAbsorbedEndingVideo(retryLv, runDist, finalBest);
+    }, 2200);
     return;
   }
   state = 'dead';
   deathT = 0;
+  syncHudVisibility();
   if ($('staminaHud')) $('staminaHud').style.display = 'none';
   if (curCfg().freefall && typeof setFFWind === 'function') {
     setFFWind(0, 300);
@@ -379,14 +717,24 @@ function die(reason) {
     $('turnHint').classList.remove('on');
   }
   const retryLv = LV;
-  setTimeout(() => {
+  const finalBest = best;
+  const deathCause = lastDeathCause;
+  if (_dieTimer) clearTimeout(_dieTimer);
+  _dieTimer = setTimeout(() => {
+    _dieTimer = null;
+    if (state !== 'dead') return;
     const cfg = LVC[retryLv];
-    $('ttl').textContent = reason || (typeof tLevel === 'function' ? tLevel(cfg, 'dead') : cfg.dead);
-    $('sub').textContent = cfg.freefall
-      ? (typeof tUI === 'function' ? tUI('dieFreefallSub') : 'Press Enter/Space or click Try Again.')
-      : (typeof tUI === 'function' ? tUI('dieRunSub')(Math.floor(dist).toLocaleString(), best.toLocaleString()) : 'You ran ' + Math.floor(dist).toLocaleString() + ' m.');
-    showRetryButton(retryLv);
-    $('ov').classList.remove('off');
+    const title = reason || (typeof tLevel === 'function' ? tLevel(cfg, 'dead') : cfg.dead);
+    const causeText = typeof tDeathCause === 'function' ? tDeathCause(deathCause) : '';
+    showGameOverScreen({
+      title,
+      causeText,
+      sub: cfg.freefall ? (typeof tUI === 'function' ? tUI('dieFreefallSub') : '') : '',
+      distM: runDist,
+      bestM: finalBest,
+      showStats: !cfg.freefall,
+      retryLv
+    });
   }, 1500);
 }
 
@@ -395,6 +743,7 @@ function win() {
   try { localStorage.setItem('oldone-best' + LV, GOAL); } catch (e) {}
   $('turnHint').classList.remove('on');
   const c = LVC[LV];
+  markChapterCompleted(c.id);
   if (c.beatdownOnWin) {
     state = 'beatdown';
     beatT = 0;
@@ -475,23 +824,27 @@ function win() {
         if (c.outroCutscene === 'act4_2_end') { startAct4(3); return; }
         if (c.outroCutscene === 'act4_3_end') { startAct4(4); return; }
         state = 'title';
-        $('ttl').textContent = typeof tLevel === 'function' ? tLevel(c, 'winTtl') : c.winTtl;
-        $('sub').textContent = typeof tLevel === 'function' ? tLevel(c, 'winSub') : c.winSub;
-        $('goNext').style.display = 'none';
-        $('ov').classList.remove('off');
+        showGameOverScreen({
+          title: typeof tLevel === 'function' ? tLevel(c, 'winTtl') : c.winTtl,
+          sub: typeof tLevel === 'function' ? tLevel(c, 'winSub') : c.winSub,
+          distM: GOAL,
+          bestM: best,
+          retryLv: LV
+        });
       });
     }, 800);
     return;
   }
+  const winLv = LV;
   setTimeout(() => {
-    $('ttl').textContent = typeof tLevel === 'function' ? tLevel(c, 'winTtl') : c.winTtl;
-    $('sub').textContent = typeof tLevel === 'function' ? tLevel(c, 'winSub') : c.winSub;
-    const gn = $('goNext');
-    if (c.next !== null) {
-      gn.textContent = (typeof tLevel === 'function' && tLevel(c, 'nextLbl')) || c.nextLbl;
-      gn.onclick = () => start(c.next);
-      gn.style.display = '';
-    } else gn.style.display = 'none';
-    $('ov').classList.remove('off');
+    showGameOverScreen({
+      title: typeof tLevel === 'function' ? tLevel(c, 'winTtl') : c.winTtl,
+      sub: typeof tLevel === 'function' ? tLevel(c, 'winSub') : c.winSub,
+      distM: GOAL,
+      bestM: best,
+      retryLv: winLv,
+      nextLabel: c.next !== null ? ((typeof tLevel === 'function' && tLevel(c, 'nextLbl')) || c.nextLbl || (typeof tUI === 'function' ? tUI('btnNextChapter') : 'Próximo capítulo')) : null,
+      onNext: c.next !== null ? () => start(c.next) : null
+    });
   }, 900);
 }

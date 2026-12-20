@@ -49,6 +49,23 @@ function markSubtreeDead(root, removeImmediately = false) {
     visited.add(s);
     s.deadStub = true;
     if (s.type === 'haven') havenSpawned = false;
+    // Purge any obstacles or collectible rings attached to the dead branch immediately so nothing floats in mid-air
+    if (typeof obs !== 'undefined') {
+      for (let i = obs.length - 1; i >= 0; i--) {
+        if (obs[i].seg === s) {
+          scene.remove(obs[i].m);
+          obs.splice(i, 1);
+        }
+      }
+    }
+    if (typeof sigs !== 'undefined') {
+      for (let i = sigs.length - 1; i >= 0; i--) {
+        if (sigs[i].seg === s) {
+          scene.remove(sigs[i].m);
+          sigs.splice(i, 1);
+        }
+      }
+    }
     if (removeImmediately && s !== root) {
       scene.remove(s.group);
       const idx = segs.indexOf(s);

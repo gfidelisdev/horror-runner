@@ -92,20 +92,119 @@ $('go2').onclick = () => start(1);
 $('go3').onclick = () => start(2);
 $('go4').onclick = () => start(3);
 if ($('goCh3Alt')) $('goCh3Alt').onclick = () => startCh3FreeRoam();
-if ($('btnDebugCutscenes')) $('btnDebugCutscenes').onclick = () => { if (typeof toggleDebugMenu === 'function') toggleDebugMenu(true); };
+if ($('goContinueStory')) $('goContinueStory').onclick = () => { if (typeof continueStory === 'function') continueStory(); };
+if ($('btnHowToPlay')) $('btnHowToPlay').onclick = () => { if (typeof replayTutorial === 'function') replayTutorial(); };
+if ($('muteHudBtn')) $('muteHudBtn').onclick = e => { if (typeof toggleMute === 'function') toggleMute(); e.currentTarget.blur(); };
+if ($('muteMenuBtn')) $('muteMenuBtn').onclick = e => { if (typeof toggleMute === 'function') toggleMute(); e.currentTarget.blur(); };
+if ($('btnDebugCutscenes')) {
+  const showDbg = typeof location !== 'undefined' && location.search.includes('debug=1');
+  $('btnDebugCutscenes').style.display = showDbg ? '' : 'none';
+  $('btnDebugCutscenes').onclick = () => { if (typeof toggleDebugMenu === 'function') toggleDebugMenu(true); };
+}
+const _setDlg = $('settingsOv');
+if ($('btnSettings') && _setDlg) {
+  $('btnSettings').onclick = () => { if (!_setDlg.open) _setDlg.showModal(); };
+}
+if ($('setCloseBtn') && _setDlg) {
+  $('setCloseBtn').onclick = () => { _setDlg.close(); _setDlg.returnValue = ''; };
+}
+if ($('setGfx')) {
+  $('setGfx').onchange = e => {
+    try { localStorage.setItem('oldone-gfx', e.target.value); } catch (err) {}
+    const _fragDlg = $('fragmentsOv');
+if ($('btnFragments') && _fragDlg) {
+  $('btnFragments').onclick = () => {
+    if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
+    if (!_fragDlg.open) _fragDlg.showModal();
+  };
+}
+if ($('fragCloseBtn') && _fragDlg) {
+  $('fragCloseBtn').onclick = () => { _fragDlg.close(); _fragDlg.returnValue = ''; };
+}
+if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
+if (typeof applySettings === 'function') applySettings();
+  };
+}
+if ($('setTouch')) {
+  $('setTouch').onchange = e => {
+    try { localStorage.setItem('oldone-touch-sens', e.target.value); } catch (err) {}
+    const _fragDlg = $('fragmentsOv');
+if ($('btnFragments') && _fragDlg) {
+  $('btnFragments').onclick = () => {
+    if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
+    if (!_fragDlg.open) _fragDlg.showModal();
+  };
+}
+if ($('fragCloseBtn') && _fragDlg) {
+  $('fragCloseBtn').onclick = () => { _fragDlg.close(); _fragDlg.returnValue = ''; };
+}
+if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
+if (typeof applySettings === 'function') applySettings();
+  };
+}
+const _fragDlg = $('fragmentsOv');
+if ($('btnFragments') && _fragDlg) {
+  $('btnFragments').onclick = () => {
+    if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
+    if (!_fragDlg.open) _fragDlg.showModal();
+  };
+}
+if ($('fragCloseBtn') && _fragDlg) {
+  $('fragCloseBtn').onclick = () => { _fragDlg.close(); _fragDlg.returnValue = ''; };
+}
+if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
+if (typeof applySettings === 'function') applySettings();
 if ($('debugClose')) $('debugClose').onclick = () => { if (typeof toggleDebugMenu === 'function') toggleDebugMenu(false); };
 if ($('btnResume')) $('btnResume').onclick = () => resumeGame();
 if ($('btnExitGame')) $('btnExitGame').onclick = () => exitToMenu();
+const _goDlg = $('gameOverOv');
+if (_goDlg) {
+  _goDlg.addEventListener('cancel', e => {
+    e.preventDefault();
+    exitToMenu();
+  });
+}
 for (const lb of document.querySelectorAll('[data-lang]')) {
   lb.onclick = e => {
     if (typeof setLang === 'function') setLang(lb.dataset.lang);
     e.currentTarget.blur();
   };
 }
+// Portrait accordion sync & menu inert management
+const _portraitMQ = window.matchMedia('(orientation: portrait), (max-width: 680px)');
+function syncMenuAccordions() {
+  const isPortrait = _portraitMQ.matches;
+  for (const det of document.querySelectorAll('#ov .menu-acc')) {
+    const sum = det.querySelector(':scope > summary');
+    if (isPortrait) {
+      det.open = det.dataset.act === '1';
+      if (sum) sum.removeAttribute('tabindex');
+    } else {
+      det.open = true;
+      if (sum) sum.setAttribute('tabindex', '-1');
+    }
+  }
+}
+if (_portraitMQ.addEventListener) _portraitMQ.addEventListener('change', syncMenuAccordions);
+else if (_portraitMQ.addListener) _portraitMQ.addListener(syncMenuAccordions);
+syncMenuAccordions();
+
+const _ovEl = $('ov');
+if (_ovEl && typeof MutationObserver !== 'undefined') {
+  const syncOvInert = () => {
+    const hidden = _ovEl.classList.contains('off');
+    _ovEl.inert = hidden;
+    if (!hidden) _ovEl.scrollTop = 0;
+  };
+  new MutationObserver(syncOvInert).observe(_ovEl, { attributes: true, attributeFilter: ['class'] });
+  syncOvInert();
+}
+
 $('vw').onclick = e => { setView(!FP); e.currentTarget.blur(); };
 try { if (localStorage.getItem('oldone-fp') === '1') setView(true); } catch (e) {}
 
 addEventListener('keydown', e => {
+  if (typeof setInputMode === 'function') setInputMode('kb');
   const k = e.key;
   if (k === 'F9') {
     e.preventDefault();
@@ -136,13 +235,31 @@ addEventListener('keydown', e => {
     return;
   }
   if (k === 'v' || k === 'V') { setView(!FP); return; }
-  if (k === 'm' || k === 'M') { muted = !muted; if (drone) drone.gain.value = muted ? 0 : .05; return; }
+  if (k === 'm' || k === 'M') { if (typeof toggleMute === 'function') toggleMute(); return; }
   if (state === 'cutscene') {
     if (k === 'Enter' || k === ' ') { e.preventDefault(); advanceCutscene(); }
     return;
   }
   if (state !== 'play') {
-    if ((k === 'Enter' || k === ' ') && !$('ov').classList.contains('off')) start();
+    const goDlg = $('gameOverOv');
+    if (goDlg && goDlg.open) {
+      if (k === 'Enter' || k === ' ') {
+        const ae = document.activeElement;
+        if (ae !== $('goMenuBtn') && ae !== $('goNextChapBtn') && $('goRetryBtn')) {
+          e.preventDefault();
+          $('goRetryBtn').click();
+        }
+      }
+      return;
+    }
+    if ((k === 'Enter' || k === ' ') && !$('ov').classList.contains('off')) {
+      const ae = document.activeElement;
+      const onControl = ae && ae.closest && ae.closest('#ov') && /^(BUTTON|SUMMARY|A|INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);
+      if (!onControl) {
+        e.preventDefault();
+        start();
+      }
+    }
     return;
   }
   keysDown[k.toLowerCase()] = true;
@@ -193,6 +310,9 @@ function pollGamepad() {
   const up = btn(12) || axY < -.45;
   const down = btn(13) || axY > .45;
   const lb = btn(4), rb = btn(5), aBtn = btn(0), bBtn = btn(1), startBtn = btn(9);
+  if ((left || right || up || down || lb || rb || aBtn || bBtn || startBtn) && typeof setInputMode === 'function') {
+    setInputMode('gp');
+  }
 
   if (edge('start', startBtn) && (state === 'play' || paused)) {
     togglePause();
@@ -261,6 +381,7 @@ addEventListener('mousemove', e => {
 
 let tx = 0, ty = 0;
 addEventListener('touchstart', e => {
+  if (typeof setInputMode === 'function') setInputMode('touch');
   tx = e.touches[0].clientX; ty = e.touches[0].clientY;
   if (state === 'play' && curCfg().freefall && typeof FF !== 'undefined' && FF.subPhase === 'swim') {
     keysDown[' '] = true;
@@ -290,7 +411,9 @@ addEventListener('touchend', e => {
   const actUp = () => (mods.invertUD ? duck() : jump());
   const actDown = () => (mods.invertUD ? jump() : duck());
   const c = e.changedTouches[0], dx = c.clientX - tx, dy = c.clientY - ty;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) actUp();
+  const sens = typeof touchSens !== 'undefined' ? touchSens : 1.0;
+  const swipeMin = 24 / sens;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < swipeMin) actUp();
   else if (Math.abs(dx) > Math.abs(dy)) dodge((dx > 0 ? 1 : -1) * lr);
   else if (dy < 0) actUp();
   else actDown();

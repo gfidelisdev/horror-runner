@@ -35,7 +35,7 @@ const I18N_UI = {
     btnTwisted: 'Ala Distorcida (3,5 km)',
     btnCourtyard: 'Pátio (4 km)',
     btnCh3Alt: 'Ato I · Cap. 3 Alt: Fuga Policial Livre (Controles 3D)',
-    keysHtml: '← → / A D mudam de faixa · Q / E (WASD), Del / PgDn (Setas) ou LB / RB (Controle) escolhem o caminho nas bifurcações<br>↑ / W / Espaço pulam obstáculos baixos · ↓ / S deslizam por baixo · Esc / Start pausam<br>Toque: deslize. M silencia. V alterna a câmera.',
+    keysHtml: '← → trocar faixa · ↑/Espaço pular · ↓ deslizar · M som · Esc pausar',
     editorLinksHtml: ' · <a href="/level-editor" style="color:var(--sigil)">Editor de Fases 3D</a> · <a href="/manage-levels" style="color:var(--sigil)">Gerenciar / Exportar Fases</a>',
     hudDefaultDist: 'Distância até o Refúgio',
     hudDread: 'Pavor',
@@ -59,7 +59,32 @@ const I18N_UI = {
     pauseSub: 'Pressione Esc ou Start para continuar.',
     btnResume: 'Continuar',
     btnExitGame: 'Sair do Jogo',
-    btnRetry: 'Tentar Novamente',
+    btnRetry: 'Tentar novamente',
+    btnBackMenu: 'Voltar ao menu',
+    btnHowToPlay: 'Como jogar',
+    btnContinueStory: 'Continuar a história',
+    btnSettings: '⚙ Configurações',
+    soundOn: 'Som',
+    soundOff: 'Mudo',
+    setTitle: 'Configurações',
+    setGfx: 'Qualidade gráfica',
+    setTouch: 'Sensibilidade de toque',
+    setLang: 'Idioma',
+    setClose: 'Fechar',
+    optHigh: 'Alta',
+    optMed: 'Média',
+    optLow: 'Baixa',
+    btnNextChapter: 'Próximo capítulo',
+    goDistLabel: 'Distância',
+    goBestLabel: 'Recorde',
+    stumbleCue: 'Tropeçou! Recupere o fôlego!',
+    causeObsLow: 'Você tropeçou no obstáculo. Ele ouviu.',
+    causeObsHigh: 'Você bateu no obstáculo acima e perdeu o passo.',
+    causeObsSpikes: 'Os ganchos enferrujados não perdoam um passo em falso.',
+    causeWrongFork: 'O caminho errado era um beco.',
+    causeDreadMax: 'O Pavor venceu antes dele.',
+    causePursuer: 'Ele alcançou você na escuridão.',
+    causeDrown: 'O ar acabou antes de alcançar a superfície.',
     dieFreefallSub: 'Pressione Enter/Espaço ou clique em Tentar Novamente para tentar esta fase outra vez.',
     drownDead: 'AFOGADO',
     dieRunSub: (d, b) => `Você correu ${d} m (melhor: ${b} m). Deseja tentar novamente nesta fase?`,
@@ -110,7 +135,7 @@ const I18N_UI = {
     btnTwisted: 'Twisted Wing (3.5 km)',
     btnCourtyard: 'Courtyard (4 km)',
     btnCh3Alt: 'Act I · Ch. 3 Alt: Free-Roam Police Escape (3D Controls)',
-    keysHtml: '← → / A D change lane · Q / E (WASD), Del / PgDn (Arrows) or LB / RB (Gamepad) choose path at forks<br>↑ / W / Space jump low obstacles · ↓ / S slide under hanging ones · Esc / Start pause<br>Touch: swipe. M mutes. V switches the view.',
+    keysHtml: '← → lane · ↑/Space jump · ↓ slide · M mute · Esc pause',
     editorLinksHtml: ' · <a href="/level-editor" style="color:var(--sigil)">3D Level Editor</a> · <a href="/manage-levels" style="color:var(--sigil)">Manage / Export Levels</a>',
     hudDefaultDist: 'Distance to Safety',
     hudDread: 'Dread',
@@ -135,6 +160,31 @@ const I18N_UI = {
     btnResume: 'Continue',
     btnExitGame: 'Exit to Menu',
     btnRetry: 'Try Again',
+    btnBackMenu: 'Back to Menu',
+    btnHowToPlay: 'How to Play',
+    btnContinueStory: 'Continue Story',
+    btnSettings: '⚙ Settings',
+    soundOn: 'Sound',
+    soundOff: 'Muted',
+    setTitle: 'Settings',
+    setGfx: 'Graphics Quality',
+    setTouch: 'Touch Sensitivity',
+    setLang: 'Language',
+    setClose: 'Close',
+    optHigh: 'High',
+    optMed: 'Medium',
+    optLow: 'Low',
+    btnNextChapter: 'Next Chapter',
+    goDistLabel: 'Distance',
+    goBestLabel: 'Best',
+    stumbleCue: 'Stumbled! Recover your stride!',
+    causeObsLow: 'You tripped on the obstacle. It heard you.',
+    causeObsHigh: 'You hit the overhead obstacle and lost your stride.',
+    causeObsSpikes: 'The rusted hooks forgive no misstep.',
+    causeWrongFork: 'The wrong path was a dead end.',
+    causeDreadMax: 'Dread broke you before it did.',
+    causePursuer: 'It caught up to you in the dark.',
+    causeDrown: 'Your lungs gave out before reaching the surface.',
     dieFreefallSub: 'Press Enter/Space or click Try Again to fall again.',
     drownDead: 'DROWNED',
     dieRunSub: (d, b) => `You ran ${d} m (best: ${b} m). Try this stage again?`,
@@ -436,6 +486,86 @@ function tUI(key) {
   return tbl[key] !== undefined ? tbl[key] : (I18N_UI['en-US'][key] || key);
 }
 
+function tDeathCause(cause) {
+  const map = {
+    obs_low: 'causeObsLow',
+    obs_high: 'causeObsHigh',
+    obs_spikes: 'causeObsSpikes',
+    wrong_fork: 'causeWrongFork',
+    dread_max: 'causeDreadMax',
+    pursuer_caught: 'causePursuer',
+    drown: 'causeDrown'
+  };
+  const key = map[cause];
+  return key ? tUI(key) : '';
+}
+
+const TUT_COPY = {
+  'pt-BR': {
+    jump: {
+      kb: '↑ / Espaço — pular obstáculo baixo',
+      touch: 'Deslize ↑ — pular obstáculo baixo',
+      gp: '↑ / A — pular obstáculo baixo'
+    },
+    slide: {
+      kb: '↓ / S — deslizar sob obstáculo alto',
+      touch: 'Deslize ↓ — deslizar sob obstáculo alto',
+      gp: '↓ / B — deslizar sob obstáculo alto'
+    },
+    lane: {
+      kb: '← → / A D — trocar de faixa',
+      touch: 'Deslize ← → — trocar de faixa',
+      gp: 'D-Pad ← → — trocar de faixa'
+    },
+    ring: {
+      any: 'Anel brilhante — reduz o Pavor e avança +20 m rumo ao refúgio'
+    },
+    dread: {
+      any: 'Pavor — sobe ao tropeçar, cai correndo limpo ou com anéis; no máximo você morre'
+    },
+    fork: {
+      kb: 'Bifurcação — cada lado tem risco e recompensa; Q / E escolhe rápido (hesitar sobe o Pavor)',
+      touch: 'Bifurcação — cada lado tem risco e recompensa; deslize ← → rápido (hesitar sobe o Pavor)',
+      gp: 'Bifurcação — cada lado tem risco e recompensa; LB / RB escolhe rápido (hesitar sobe o Pavor)'
+    }
+  },
+  'en-US': {
+    jump: {
+      kb: '↑ / Space — jump low obstacle',
+      touch: 'Swipe ↑ — jump low obstacle',
+      gp: '↑ / A — jump low obstacle'
+    },
+    slide: {
+      kb: '↓ / S — slide under high obstacle',
+      touch: 'Swipe ↓ — slide under high obstacle',
+      gp: '↓ / B — slide under high obstacle'
+    },
+    lane: {
+      kb: '← → / A D — switch lane',
+      touch: 'Swipe ← → — switch lane',
+      gp: 'D-Pad ← → — switch lane'
+    },
+    ring: {
+      any: 'Glowing ring — reduces Dread and advances +20 m toward safety'
+    },
+    dread: {
+      any: 'Dread — rises on stumbles, drops on clean runs or rings; at max you die'
+    },
+    fork: {
+      kb: 'Fork — each side has different risk & reward; Q / E picks fast (hesitating raises Dread)',
+      touch: 'Fork — each side has different risk & reward; swipe ← → fast (hesitating raises Dread)',
+      gp: 'Fork — each side has different risk & reward; LB / RB picks fast (hesitating raises Dread)'
+    }
+  }
+};
+
+function tTut(key, mode = 'kb') {
+  const dict = TUT_COPY[LANG] || TUT_COPY['pt-BR'];
+  const entry = dict[key] || TUT_COPY['en-US'][key];
+  if (!entry) return '';
+  return entry[mode] || entry.any || entry.kb || '';
+}
+
 function tCutscene(id) {
   if (LANG === 'pt-BR' && CUTSCENES_PT[id]) return CUTSCENES_PT[id];
   return (typeof CUTSCENES !== 'undefined' && CUTSCENES[id]) ? CUTSCENES[id] : null;
@@ -483,6 +613,28 @@ function applyI18nUI() {
   setTxt('pauseSub', 'pauseSub');
   setTxt('btnResume', 'btnResume');
   setTxt('btnExitGame', 'btnExitGame');
+  setTxt('goDistLabel', 'goDistLabel');
+  setTxt('goBestLabel', 'goBestLabel');
+  setTxt('goRetryBtn', 'btnRetry');
+  setTxt('goMenuBtn', 'btnBackMenu');
+  setTxt('btnHowToPlay', 'btnHowToPlay');
+  setTxt('btnSettings', 'btnSettings');
+  setTxt('setTitle', 'setTitle');
+  setTxt('setGfxLabel', 'setGfx');
+  setTxt('setTouchLabel', 'setTouch');
+  setTxt('setLangLabel', 'setLang');
+  setTxt('setCloseBtn', 'setClose');
+  setTxt('fragCloseBtn', 'setClose');
+  if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
+  const sg = $('setGfx');
+  if (sg && sg.options.length >= 2) { sg.options[0].textContent = tUI('optHigh'); sg.options[1].textContent = tUI('optLow'); }
+  const st = $('setTouch');
+  if (st && st.options.length >= 3) { st.options[0].textContent = tUI('optLow'); st.options[1].textContent = tUI('optMed'); st.options[2].textContent = tUI('optHigh'); }
+  if (typeof syncStoryProgressUI === 'function') syncStoryProgressUI();
+  if (typeof syncMuteUI === 'function') syncMuteUI();
+  if (typeof TUT !== 'undefined' && TUT.activeKey && typeof renderTutBanner === 'function') {
+    renderTutBanner(TUT.activeKey);
+  }
   setTxt('immBadge', 'immortalBadge');
   setTxt('airLabel', 'hudAir');
   setTxt('staminaLabel', 'hudStamina');

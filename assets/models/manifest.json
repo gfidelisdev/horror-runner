@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "artDirection": "realistic-human-horror",
+  "notes": "Drop realistic Mixamo or Polygonal Mind (CC0) GLB files into assets/models/ and set 'file' to activate them. Leave 'file': null to keep the built-in placeholder.",
+  "roles": {
+    "player": {
+      "file": null,
+      "targetHeight": 1.75,
+      "maxWidth": 1.1,
+      "facingYaw": 3.14159265,
+      "horrorTreatment": {
+        "desaturate": 0.68,
+        "minRoughness": 0.68,
+        "rimHex": "#1e2e30",
+        "rimIntensity": 0.28,
+        "contactShadow": true
+      },
+      "clips": {
+        "idle": ["Idle", "Breathing Idle", "mixamo.com"],
+        "run": ["Running", "Run", "Fast Run", "Sprint", "Walk"],
+        "jump": ["Running Jump", "Jumping", "Jump"],
+        "slide": ["Running Slide", "Slide", "Crouch"],
+        "stumble": ["Stumble", "Hit Reaction", "Trip"],
+        "death": ["Falling Back Death", "Dying", "Death"]
+      }
+    },
+    "monster": {
+      "file": null,
+      "targetHeight": 4.2,
+      "maxWidth": 3.2,
+      "horrorTreatment": { "desaturate": 0.6, "minRoughness": 0.72, "rimHex": "#2a1218", "rimIntensity": 0.22 }
+    },
+    "obstacle_low": {
+      "file": null,
+      "targetHeight": 0.9,
+      "maxWidth": 2.0,
+      "instanced": true
+    },
+    "obstacle_high": {
+      "file": null,
+      "targetHeight": 2.2,
+      "maxWidth": 8.0,
+      "instanced": true
+    },
+    "obstacle_block": {
+      "file": null,
+      "targetHeight": 1.8,
+      "maxWidth": 1.8,
+      "instanced": true
+    },
+    "ring": {
+      "file": null,
+      "targetHeight": 0.9,
+      "maxWidth": 0.9,
+      "instanced": true
+    }
+  },
+  "props": {
+    "woods": [],
+    "madhouse": [],
+    "courtyard": [],
+    "street": []
+  }
+}

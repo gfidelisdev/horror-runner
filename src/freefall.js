@@ -1966,7 +1966,7 @@ function updateFFUnderwater(dt, play) {
         setEyelids(1);
         flash = 0.85;
         shake = 0.8;
-        die(typeof tUI === 'function' ? tUI('drownDead') : 'DROWNED');
+        die(typeof tUI === 'function' ? tUI('drownDead') : 'DROWNED', 'drown');
         return;
       }
 

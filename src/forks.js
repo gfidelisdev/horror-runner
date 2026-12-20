@@ -1,0 +1,324 @@
+// Meaningful Fork System:
+// - Risk/Reward run-state stretch profiles (~240m) altering real spawn density, rings, dread, fog & speed
+// - Persistent Collectible Narrative Fragments (8 total, "?" silhouettes for uncollected)
+// - Hesitation mechanic (rising Dread + pulsing bar + whisper, auto-picks riskier side on timeout without instant death)
+// - Route Memory counter (risk vs flight choices displayed on chapter end / Game Over)
+
+const FRAG_STORAGE_KEY = 'oldone-fragments';
+
+const FORK_PROFILES = {
+  dense_rings: {
+    id: 'dense_rings',
+    category: 'risk',
+    icon: '✦',
+    len: 240,
+    spawnGapMult: 0.78,
+    multiBonus: 0.25,
+    ringChance: 0.85,
+    dreadRate: 0,
+    fogMult: 1.0,
+    speedMult: 1.0,
+    pt: 'Denso, com anéis',
+    en: 'Dense, with rings'
+  },
+  clean_stalk: {
+    id: 'clean_stalk',
+    category: 'flight',
+    icon: '👁',
+    len: 240,
+    spawnGapMult: 1.48,
+    multiBonus: -0.35,
+    ringChance: 0.14,
+    dreadRate: 0.042,
+    fogMult: 1.0,
+    speedMult: 1.0,
+    pt: 'Limpo, ele se aproxima',
+    en: 'Clear, it closes in'
+  },
+  dark_mist: {
+    id: 'dark_mist',
+    category: 'flight',
+    icon: '☾',
+    len: 240,
+    spawnGapMult: 1.28,
+    multiBonus: -0.25,
+    ringChance: 0.45,
+    dreadRate: -0.025,
+    fogMult: 1.55,
+    speedMult: 0.94,
+    pt: 'Névoa densa, mais calmo',
+    en: 'Thick mist, calmer'
+  },
+  fast_rush: {
+    id: 'fast_rush',
+    category: 'risk',
+    icon: '⚡',
+    len: 240,
+    spawnGapMult: 0.90,
+    multiBonus: 0.15,
+    ringChance: 0.62,
+    dreadRate: 0.012,
+    fogMult: 0.92,
+    speedMult: 1.16,
+    pt: 'Rápido e arriscado',
+    en: 'Fast and risky'
+  }
+};
+
+const FORK_PAIRS = [
+  ['dense_rings', 'clean_stalk'],
+  ['fast_rush', 'dark_mist'],
+  ['dense_rings', 'dark_mist'],
+  ['fast_rush', 'clean_stalk']
+];
+
+const NARRATIVE_FRAGMENTS = [
+  {
+    id: 'frag_1',
+    icon: '✉',
+    ptTitle: 'Bilhete no Armário',
+    enTitle: 'Locker Note',
+    ptBody: '"Não olhe para a estática no corredor. Eles só ganham forma quando você para de correr."',
+    enBody: '"Do not stare into the static down the hall. They only take shape when you stop running."'
+  },
+  {
+    id: 'frag_2',
+    icon: '📋',
+    ptTitle: 'Prontuário — Ala 4B',
+    enTitle: 'Chart — Ward 4B',
+    ptBody: '"Paciente relata que a rua atrás da escola nunca termina. Aumentar sedação noturna."',
+    enBody: '"Patient insists the road behind the school never ends. Increase night sedation."'
+  },
+  {
+    id: 'frag_3',
+    icon: '🎞',
+    ptTitle: 'Memória de Infância',
+    enTitle: 'Childhood Memory',
+    ptBody: '"Os passos no beco eram pesados demais para serem apenas dos garotos."',
+    enBody: '"The footsteps in the alley were far too heavy to belong only to the boys."'
+  },
+  {
+    id: 'frag_4',
+    icon: '🔑',
+    ptTitle: 'Chave Enferrujada',
+    enTitle: 'Rusted Key',
+    ptBody: '"Todas as portas do pátio abrem para o mesmo corredor, mas os ganchos nunca estão no mesmo lugar."',
+    enBody: '"Every courtyard door opens to the same corridor, yet the hooks never hang in the same spot."'
+  },
+  {
+    id: 'frag_5',
+    icon: '🎙',
+    ptTitle: 'Fita da Sessão 12',
+    enTitle: 'Session 12 Tape',
+    ptBody: '"Doutor, se o senhor também está vendo o vórtice acima das árvores, por que ninguém corre?"',
+    enBody: '"Doctor, if you see the vortex above the trees too, why is nobody else running?"'
+  },
+  {
+    id: 'frag_6',
+    icon: '🌊',
+    ptTitle: 'Eco da Ilha',
+    enTitle: 'Echo of the Island',
+    ptBody: '"A luz do farol parecia tão perto. Só percebi tarde demais que o mar estava girando ao contrário."',
+    enBody: '"The lighthouse looked so close. I only noticed too late that the sea was spinning backward."'
+  },
+  {
+    id: 'frag_7',
+    icon: '🕯',
+    ptTitle: 'Sussurro no Pântano',
+    enTitle: 'Swamp Whisper',
+    ptBody: '"Escolher o atalho limpo traz silêncio — e no silêncio ele ouve cada batida do seu coração."',
+    enBody: '"Choosing the clear path brings silence—and in the silence it hears every heartbeat."'
+  },
+  {
+    id: 'frag_8',
+    icon: '👁',
+    ptTitle: 'Última Anotação',
+    enTitle: 'Final Note',
+    ptBody: '"Mesmo depois do branco total, a espiral sempre volta pelo canto do olho."',
+    enBody: '"Even after the pure white calm, the spiral always returns from the corner of your eye."'
+  }
+];
+
+let _forkPairIdx = 0;
+let activeForkStretch = null; // { profile, startDist, endDist, fragmentId }
+let routeMemory = { risk: 0, flight: 0 };
+let _hesitateWhisperT = 0;
+
+function getCollectedFragments() {
+  try {
+    const raw = localStorage.getItem(FRAG_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+function collectFragment(fragId) {
+  const frag = NARRATIVE_FRAGMENTS.find(f => f.id === fragId);
+  if (!frag) return false;
+  const set = new Set(getCollectedFragments());
+  const isNew = !set.has(frag.id);
+  if (isNew) {
+    set.add(frag.id);
+    try { localStorage.setItem(FRAG_STORAGE_KEY, JSON.stringify([...set])); } catch (e) {}
+  }
+  syncFragmentsUI();
+  if (isNew) {
+    const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+    const title = pt ? frag.ptTitle : frag.enTitle;
+    const el = $('tutBanner');
+    if (el) {
+      el.textContent = pt
+        ? `${frag.icon} Fragmento coletado (${set.size}/${NARRATIVE_FRAGMENTS.length}): "${title}"`
+        : `${frag.icon} Fragment collected (${set.size}/${NARRATIVE_FRAGMENTS.length}): "${title}"`;
+      el.classList.add('on');
+      setTimeout(() => { if (el && (!TUT || !TUT.activeKey)) el.classList.remove('on'); }, 3600);
+    }
+  }
+  return isNew;
+}
+
+function pickNextFragmentId(preferOffset = 0) {
+  const owned = new Set(getCollectedFragments());
+  const unowned = NARRATIVE_FRAGMENTS.filter(f => !owned.has(f.id));
+  if (unowned.length) return unowned[preferOffset % unowned.length].id;
+  return NARRATIVE_FRAGMENTS[preferOffset % NARRATIVE_FRAGMENTS.length].id;
+}
+
+function assignForkChoices(seg) {
+  if (!seg || seg.forkChoices) return seg && seg.forkChoices;
+  const pair = FORK_PAIRS[_forkPairIdx % FORK_PAIRS.length];
+  _forkPairIdx++;
+  const flip = Math.random() < 0.5;
+  const leftId = flip ? pair[1] : pair[0];
+  const rightId = flip ? pair[0] : pair[1];
+  seg.forkChoices = {
+    left: FORK_PROFILES[leftId],
+    right: FORK_PROFILES[rightId],
+    leftFrag: pickNextFragmentId(0),
+    rightFrag: pickNextFragmentId(1)
+  };
+  return seg.forkChoices;
+}
+
+function formatForkPrompt(seg, queuedDir) {
+  const ch = assignForkChoices(seg);
+  if (!ch) return '';
+  const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+  const lName = `${ch.left.icon} ${pt ? ch.left.pt : ch.left.en}`;
+  const rName = `${ch.right.icon} ${pt ? ch.right.pt : ch.right.en}`;
+  const lTag = queuedDir === 1 ? `[✓ ${lName}]` : `← Q: ${lName}`;
+  const rTag = queuedDir === -1 ? `[✓ ${rName}]` : `E →: ${rName}`;
+  return `${lTag}  |  ${rTag}`;
+}
+
+function activateForkChoice(seg, dir, timedOut = false) {
+  const ch = seg && seg.forkChoices ? seg.forkChoices : assignForkChoices(seg);
+  if (!ch) return;
+  const picked = dir === 1 ? ch.left : ch.right;
+  const fragId = dir === 1 ? ch.leftFrag : ch.rightFrag;
+  if (!picked) return;
+  activeForkStretch = {
+    profile: picked,
+    startDist: dist,
+    endDist: dist + (picked.len || 240),
+    fragmentId: fragId
+  };
+  if (picked.category === 'risk') routeMemory.risk++;
+  else routeMemory.flight++;
+
+  setHesitationUI(false);
+  if (timedOut) {
+    // Indecision applies Dread cost + subtle jolt without instant death
+    dread = Math.min(0.95, dread + 0.14);
+    shake = 0.42;
+    thump(0.55);
+  }
+}
+
+function getRiskierDir(seg) {
+  const ch = seg && seg.forkChoices ? seg.forkChoices : assignForkChoices(seg);
+  if (!ch) return 1;
+  return ch.left.category === 'risk' ? 1 : -1;
+}
+
+function playHesitationWhisper() {
+  if (!AC || muted) return;
+  try {
+    const n = AC.currentTime;
+    const o = AC.createOscillator();
+    const g = AC.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(160 + dread * 90, n);
+    o.frequency.exponentialRampToValueAtTime(95, n + 0.24);
+    g.gain.setValueAtTime(0.001, n);
+    g.gain.linearRampToValueAtTime(0.065, n + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, n + 0.26);
+    o.connect(g);
+    g.connect(AC.destination);
+    o.start(n);
+    o.stop(n + 0.28);
+  } catch (e) {}
+}
+
+function setHesitationUI(active) {
+  const dr = document.querySelector('.dr');
+  if (dr) dr.classList.toggle('hesitating', !!active);
+}
+
+function updateForkStretch(dt) {
+  if (!activeForkStretch) return;
+  const p = activeForkStretch.profile;
+  if (state === 'play' && !paused) {
+    if (p.dreadRate) {
+      dread = Math.max(0.08, Math.min(0.98, dread + p.dreadRate * dt));
+    }
+    if (dist >= activeForkStretch.endDist) {
+      const fid = activeForkStretch.fragmentId;
+      activeForkStretch = null;
+      if (fid) collectFragment(fid);
+    }
+  }
+}
+
+function resetForkState() {
+  activeForkStretch = null;
+  routeMemory = { risk: 0, flight: 0 };
+  _hesitateWhisperT = 0;
+  setHesitationUI(false);
+}
+
+function formatRouteMemorySummary() {
+  if (routeMemory.risk + routeMemory.flight === 0) return '';
+  const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+  if (pt) return `Escolhas de rota: risco ${routeMemory.risk}× · fuga ${routeMemory.flight}×`;
+  return `Route choices: risk ${routeMemory.risk}× · flight ${routeMemory.flight}×`;
+}
+
+function syncFragmentsUI() {
+  const owned = new Set(getCollectedFragments());
+  const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+  const btn = $('btnFragments');
+  if (btn) {
+    btn.textContent = pt
+      ? `✦ Fragmentos: ${owned.size}/${NARRATIVE_FRAGMENTS.length}`
+      : `✦ Fragments: ${owned.size}/${NARRATIVE_FRAGMENTS.length}`;
+  }
+  const titleEl = $('fragTitle');
+  if (titleEl) {
+    titleEl.textContent = pt
+      ? `Fragmentos da História (${owned.size}/${NARRATIVE_FRAGMENTS.length})`
+      : `Story Fragments (${owned.size}/${NARRATIVE_FRAGMENTS.length})`;
+  }
+  const list = $('fragList');
+  if (!list) return;
+  list.innerHTML = '';
+  for (const f of NARRATIVE_FRAGMENTS) {
+    const has = owned.has(f.id);
+    const card = document.createElement('div');
+    card.className = 'frag-card' + (has ? '' : ' locked');
+    card.innerHTML = has
+      ? `<div class="frag-head"><span>${f.icon}</span><b>${pt ? f.ptTitle : f.enTitle}</b></div><p>${pt ? f.ptBody : f.enBody}</p>`
+      : `<div class="frag-head"><span>?</span><b>${pt ? 'Fragmento desconhecido' : 'Unknown fragment'}</b></div><p>${pt ? 'Escolha caminhos alternativos nas bifurcações para revelar.' : 'Take alternate paths at forks to uncover.'}</p>`;
+    list.appendChild(card);
+  }
+}

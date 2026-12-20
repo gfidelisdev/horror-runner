@@ -12,7 +12,7 @@ let baseHemi = .75;
 let state = 'title'; // 'title' | 'cutscene' | 'play' | 'dead' | 'win'
 let paused = false;
 let t = 0, dist = 0, dread = .3, speed = 8, best = 0;
-let lane = 1, px = 0, pxVel = 0, py = 0, vy = 0, slide = 0, inv = 0, shake = 0, flash = 0, slow = 0, camB = 0, deathT = 0;
+let lane = 1, px = 0, pxVel = 0, py = 0, vy = 0, slide = 0, inv = 0, shake = 0, flash = 0, slow = 0, stumbleT = 0, lastDeathCause = '', camB = 0, deathT = 0;
 let bolt = 0, nextBolt = 4, hb = 0, phase = 0, muted = false, immortal = false;
 let flyVx = 0, flyVy = 0, timeLeft = 0;
 let stamina = 1, staminaExhausted = false, crouching = false, crouchBlend = 0, policeDist = 26, frVx = 0, frVz = 0, frFacing = 0;

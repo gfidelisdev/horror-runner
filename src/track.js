@@ -219,6 +219,8 @@ function clearTrack() {
   for (const o of obs) scene.remove(o.m); obs.length = 0;
   for (const s of sigs) scene.remove(s.m); sigs.length = 0;
   curSeg = null; segS = 0; nextSegDist = 0; havenSpawned = false;
+  if (typeof _lastObsSpawnDist !== 'undefined') _lastObsSpawnDist = -999;
+  if (typeof _centerSafeStreak !== 'undefined') _centerSafeStreak = 0;
 }
 
 function initTrack() {

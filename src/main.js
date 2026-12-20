@@ -29,7 +29,10 @@ function projectFreeRoamToTrack(wx, wz) {
 // Main simulation loop (update), scene initialization, and animation frame driver
 function update(dt) {
   if (typeof pollGamepad === 'function') pollGamepad();
-  if (paused) return;
+  if (typeof syncHudVisibility === 'function') syncHudVisibility();
+  if (typeof updateTutorial === 'function') updateTutorial(dt);
+  if (typeof updateForkStretch === 'function') updateForkStretch(dt);
+  if (paused || state === 'video_cutscene') return;
   if (curCfg().freefall && typeof updateFreefall === 'function') {
     updateFreefall(dt);
     return;
@@ -38,11 +41,16 @@ function update(dt) {
   const play = state === 'play';
   const cfg = curCfg();
   const baseSpd = cfg.biome === 'act3_calling' && dist < 350 ? 6.5 : cfg.base;
-  const maxBoost = cfg.maxBoost != null ? cfg.maxBoost : (cfg.biome === 'act4_finale' ? 19 : 16);
-  const target = play ? baseSpd + Math.min(maxBoost, t * .22) : state === 'title' ? 5 : 0;
+  const maxBoost = cfg.maxBoost != null ? cfg.maxBoost : (cfg.biome === 'act4_finale' ? 14 : 11);
+  // Distance-driven escalation: gentle 0..300m onboarding, perceptible ramp, capped for human reaction time
+  const introScale = dist < 300 ? lerp(.88, 1.0, dist / 300) : 1.0;
+  const distRamp = Math.min(1, Math.max(0, (dist - 250) / Math.max(1200, GOAL * .75)));
+  const speedCap = cfg.biome === 'act4_finale' ? 28.5 : 26.5;
+  const forkSpdMult = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile.speedMult : 1.0;
+  const target = play ? Math.min(speedCap, (baseSpd * introScale + maxBoost * distRamp) * forkSpdMult) : state === 'title' ? 5 : 0;
   const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
   let mv = 0;
-  slow -= dt; inv -= dt;
+  slow -= dt; inv -= dt; stumbleT = Math.max(0, stumbleT - dt);
   shake = Math.max(0, shake - dt * 1.5);
   flash = Math.max(0, flash - dt * 2.2);
 
@@ -178,7 +186,7 @@ function update(dt) {
       t += dt; dist += mv;
       if (cfg.timeLimit && !immortal) {
         timeLeft = Math.max(0, timeLeft - dt);
-        if (timeLeft <= 0) die(typeof tUI === 'function' ? tUI('dieTimeOut') : 'Time ran out—they cut off every street.');
+        if (timeLeft <= 0) die(typeof tUI === 'function' ? tUI('dieTimeOut') : 'Time ran out—they cut off every street.', 'pursuer_caught');
       }
     }
   }
@@ -199,7 +207,7 @@ function update(dt) {
       if (segS >= curSeg.len) {
         let nxt = curSeg.queuedTurn === -1 ? ex.left : curSeg.queuedTurn === 1 ? ex.right : ex.straight;
         if (!nxt) {
-          if (ex.left && ex.right) { if (play) hurt(); nxt = rnd() < .5 ? ex.left : ex.right; }
+          if (ex.left && ex.right) { if (play) hurt('wrong_fork'); nxt = rnd() < .5 ? ex.left : ex.right; }
           else nxt = ex.left || ex.right || ex.straight;
         }
         curSeg.queuedTurn = 0;
@@ -222,18 +230,38 @@ function update(dt) {
       const th = $('turnHint'), endS = curSeg.type === 'yfork' ? 13.5 : 15.5;
       if (play && segS >= 1.5 && segS < endS && !curSeg.chosen) {
         const q = curSeg.queuedTurn || 0;
-        const lLbl = q === 1 ? tUI('hintLeftOk') : tUI('hintLeft');
-        const rLbl = q === -1 ? tUI('hintRightOk') : tUI('hintRight');
-        th.textContent = lLbl + '  |  ' + rLbl;
+        th.textContent = typeof formatForkPrompt === 'function'
+          ? formatForkPrompt(curSeg, q)
+          : ((q === 1 ? tUI('hintLeftOk') : tUI('hintLeft')) + '  |  ' + (q === -1 ? tUI('hintRightOk') : tUI('hintRight')));
         th.classList.add('on');
-      } else th.classList.remove('on');
+        // Hesitation mechanic: delaying a choice gradually raises Dread & pulses UI/whisper (no instant death)
+        if (!q) {
+          dread = Math.min(0.96, dread + dt * 0.085);
+          if (typeof setHesitationUI === 'function') setHesitationUI(true);
+          if (typeof _hesitateWhisperT !== 'undefined') {
+            _hesitateWhisperT -= dt;
+            if (_hesitateWhisperT <= 0) {
+              _hesitateWhisperT = 0.55;
+              if (typeof playHesitationWhisper === 'function') playHesitationWhisper();
+            }
+          }
+        } else if (typeof setHesitationUI === 'function') {
+          setHesitationUI(false);
+        }
+      } else {
+        th.classList.remove('on');
+        if (typeof setHesitationUI === 'function') setHesitationUI(false);
+      }
       if (segS >= endS - 2.2 && !curSeg.chosen && curSeg.queuedTurn) {
         const q = curSeg.queuedTurn;
         curSeg.queuedTurn = 0;
+        if (typeof activateForkChoice === 'function') activateForkChoice(curSeg, q, false);
         commitTurn(q);
       } else if (segS >= endS && !curSeg.chosen) {
-        if (play) hurt();
-        commitTurn(rnd() < .5 ? 1 : -1);
+        // Timeout: auto-select riskier branch with Dread cost (never instant death from indecision)
+        const riskDir = typeof getRiskierDir === 'function' ? getRiskierDir(curSeg) : (rnd() < .5 ? 1 : -1);
+        if (typeof activateForkChoice === 'function') activateForkChoice(curSeg, riskDir, true);
+        commitTurn(riskDir);
       }
     } else if (curSeg.type === 'sideexit' || curSeg.type === 'plaza') {
       const th = $('turnHint');
@@ -336,7 +364,7 @@ function update(dt) {
         const relZ = odx * osm.fwd.x + odz * osm.fwd.z;
         if (!o.hit && Math.abs(relX) < o.hw + .3 && Math.abs(relZ) < o.hd + .3 && bot < o.yt && top > o.yb) {
           o.hit = true;
-          if (inv <= 0) hurt(o.kind);
+          if (inv <= 0) hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
         }
       } else {
         if (ds < -10 || o.seg.deadStub) {
@@ -346,7 +374,7 @@ function update(dt) {
         }
         if (!o.hit && Math.abs(ds) < o.hd + .35 && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
           o.hit = true;
-          if (inv <= 0) hurt(o.kind);
+          if (inv <= 0) hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
         }
       }
     }
@@ -414,15 +442,22 @@ function update(dt) {
       state = 'dead';
       if (typeof vortexFx !== 'undefined') vortexFx.amt = 0;
       const retryLv = LV;
+      const runDist = Math.floor(dist);
+      const finalBest = best;
       playCutscene('game_ending_absorbed', () => {
         P.scale.setScalar(1);
-        state = 'title';
-        $('ttl').textContent = typeof tLevel === 'function' ? tLevel(LVC[retryLv], 'dead') : LVC[retryLv].dead;
-        $('sub').textContent = typeof tUI === 'function'
-          ? tUI('dieAbsorbedSub')(Math.floor(dist).toLocaleString(), GOAL.toLocaleString())
-          : 'You ran ' + Math.floor(dist).toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m before the Old One absorbed you.';
-        if (typeof showRetryButton === 'function') showRetryButton(retryLv);
-        $('ov').classList.remove('off');
+        if (typeof showGameOverScreen === 'function') {
+          showGameOverScreen({
+            title: typeof tLevel === 'function' ? tLevel(LVC[retryLv], 'dead') : LVC[retryLv].dead,
+            causeText: typeof tDeathCause === 'function' ? tDeathCause('pursuer_caught') : '',
+            sub: typeof tUI === 'function'
+              ? tUI('dieAbsorbedSub')(runDist.toLocaleString(), GOAL.toLocaleString())
+              : 'You ran ' + runDist.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m before the Old One absorbed you.',
+            distM: runDist,
+            bestM: finalBest,
+            retryLv
+          });
+        }
       });
     }
   } else if (state === 'finale_capture') {
@@ -448,11 +483,15 @@ function update(dt) {
       if (typeof resetEndingScene === 'function') resetEndingScene();
       playCutscene('game_ending', () => {
         bedGroup.visible = false;
-        state = 'title';
-        $('ttl').textContent = typeof tLevel === 'function' ? tLevel(LVC[LV], 'winTtl') : LVC[LV].winTtl;
-        $('sub').textContent = typeof tLevel === 'function' ? tLevel(LVC[LV], 'winSub') : LVC[LV].winSub;
-        $('goNext').style.display = 'none';
-        $('ov').classList.remove('off');
+        if (typeof showGameOverScreen === 'function') {
+          showGameOverScreen({
+            title: typeof tLevel === 'function' ? tLevel(LVC[LV], 'winTtl') : LVC[LV].winTtl,
+            sub: typeof tLevel === 'function' ? tLevel(LVC[LV], 'winSub') : LVC[LV].winSub,
+            distM: GOAL,
+            bestM: best,
+            retryLv: LV
+          });
+        }
       });
     }
   } else if (state === 'ch2_static') {
@@ -469,10 +508,15 @@ function update(dt) {
       state = 'win';
       if (cfg.freeRoam) {
         if ($('staminaHud')) $('staminaHud').style.display = 'none';
-        $('ttl').textContent = cfg.winTtl;
-        $('sub').textContent = cfg.winSub;
-        $('goNext').style.display = 'none';
-        $('ov').classList.remove('off');
+        if (typeof showGameOverScreen === 'function') {
+          showGameOverScreen({
+            title: typeof tLevel === 'function' ? tLevel(cfg, 'winTtl') : cfg.winTtl,
+            sub: typeof tLevel === 'function' ? tLevel(cfg, 'winSub') : cfg.winSub,
+            distM: GOAL,
+            bestM: best,
+            retryLv: LV
+          });
+        }
       } else {
         playCutscene('ch3_end', () => startAct2(0));
       }
@@ -491,12 +535,13 @@ function update(dt) {
     }
   }
 
-  // Player pose
-  phase += Math.max(speed, 3) * dt * .75;
+  // Player pose (speed-synced stride cycle, smooth slide, landing compression, lateral bank & stumble stagger)
+  phase += Math.max(speed, 3) * dt * .82;
   const pWorld = cfg.freeRoam
     ? new THREE.Vector3(frX, sm.pos.y, frZ)
     : sm.pos.clone().addScaledVector(sm.right, px);
   const fallen = state === 'dead' || state === 'beatdown' || state === 'finale_capture';
+  const stumRoll = stumbleT > 3.1 ? Math.sin(t * 22) * 0.14 * ((stumbleT - 3.1) / 1.1) : 0;
   if (state !== 'absorbed') {
     if (state === 'skid_turn') {
       // Brake hard -> slip & fall -> scramble up and turn 180 deg away from the Old One
@@ -538,22 +583,25 @@ function update(dt) {
       P.rotation.x += ((fallen ? -1.5 : (!activePlayerModel && crouching ? -.32 : 0)) - P.rotation.x) * Math.min(1, dt * 14);
     } else {
       P.rotation.order = 'XYZ';
-      crouchBlend += ((slide > 0 ? 1 : 0) - crouchBlend) * Math.min(1, dt * 16);
-      P.scale.y += ((activePlayerModel ? 1.0 : slide > 0 ? .72 : 1.0) - P.scale.y) * Math.min(1, dt * 16);
-      const stepLift = py < .01 && !fallen ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
-      P.position.set(pWorld.x, pWorld.y + py + stepLift + (py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .07 : 0), pWorld.z);
-      P.rotation.y = curYaw + Math.max(-0.12, Math.min(0.12, -pxVel * 0.016));
-      legs[0].rotation.x = Math.sin(phase) * .9 * (speed > 1);
-      legs[1].rotation.x = -Math.sin(phase) * .9 * (speed > 1);
-      P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.14, Math.min(0.14, -pxVel * 0.022));
-      P.rotation.x += ((fallen ? -1.5 : (!activePlayerModel && slide > 0 ? -.35 : 0)) - P.rotation.x) * Math.min(1, dt * (fallen ? 5 : 18));
+      const slideRate = slide > 0 ? 13 : 9; // crisp slide entry, smooth stand-up recovery
+      crouchBlend += ((slide > 0 ? 1 : 0) - crouchBlend) * Math.min(1, dt * slideRate);
+      P.scale.y += ((activePlayerModel ? 1.0 : 1.0 - crouchBlend * .26) - P.scale.y) * Math.min(1, dt * slideRate);
+      const stepLift = py < .01 && !fallen && crouchBlend < .3 ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
+      const runBob = py < .01 && !fallen && crouchBlend < .3 ? Math.abs(Math.sin(phase)) * .065 : 0;
+      P.position.set(pWorld.x, pWorld.y + py + stepLift + runBob, pWorld.z);
+      P.rotation.y = curYaw + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
+      P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.18, Math.min(0.18, -pxVel * 0.026)) + stumRoll;
+      // Subtle forward lean while sprinting, modest lean-back on slide (never lying flat!)
+      const targetRx = fallen ? -1.5 : (!activePlayerModel ? (-0.24 * crouchBlend + (speed > 2 && crouchBlend < .2 ? 0.08 : 0)) : 0);
+      P.rotation.x += (targetRx - P.rotation.x) * Math.min(1, dt * (fallen ? 5 : 14));
     }
     if (activePlayerModel && activePlayerModel.userData.mixer) {
       const stepBoost = !cfg.freeRoam ? Math.min(0.85, Math.abs(pxVel) * 0.07) : 0;
-      activePlayerModel.userData.mixer.timeScale = speed > .4 ? Math.max(.35, speed / 9 + stepBoost) : .02;
+      activePlayerModel.userData.mixer.timeScale = speed > .4 ? Math.max(.4, speed / 8.5 + stepBoost) : .02;
     }
-    if (typeof applyPlayerCrouchPose === 'function' && !fallen && state !== 'skid_turn' && !cfg.flight) {
-      applyPlayerCrouchPose(crouchBlend);
+    const handledByRealAnim = typeof updateRealisticPlayerAnim === 'function' && updateRealisticPlayerAnim(dt);
+    if (!handledByRealAnim && typeof applyPlayerCrouchPose === 'function' && !fallen && state !== 'skid_turn' && !cfg.flight) {
+      applyPlayerCrouchPose(crouchBlend, dt);
     }
     if (typeof applyPlayerWeaponPose === 'function' && !fallen && state !== 'skid_turn' && !cfg.flight) {
       applyPlayerWeaponPose();
@@ -624,7 +672,8 @@ function update(dt) {
       moonL.color.lerp(_tmpColA, kAtm);
       _tmpColA.setHex(tb.lamp);
       lampL.color.lerp(_tmpColA, kAtm);
-      skyGroup.visible = !tb.daylight && !!tb.hasSky;
+      const isInd = tb.biome === 'ward' || tb.biome === 'twisted' || tb.biome === 'dream_jacob';
+      skyGroup.visible = !isInd && !tb.daylight && !!tb.hasSky;
       lamp.visible = !tb.daylight;
       effNoStorm = !!tb.noStorm;
     }
@@ -713,12 +762,17 @@ function update(dt) {
     hemi.intensity = (isAct3Swamp ? .58 : baseHemi) + lv * 2.2;
     scene.background.copy(bgBase).lerp(bgFlash, lv * .55);
     if (crack > 0) scene.background.lerp(_tmpColC.setHex(0x280408), crack * .95);
+    if (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile && activeForkStretch.profile.fogMult !== 1.0) {
+      scene.fog.density = cfg.fog * activeForkStretch.profile.fogMult;
+    } else if (!isAct3Swamp) {
+      scene.fog.density = cfg.fog;
+    }
   }
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
   camB += ((state === 'title' ? 0 : 1) - camB) * Math.min(1, dt * 1.8);
   const e = camB * camB * (3 - 2 * camB);
-  eyeY += ((state === 'dead' || state === 'beatdown' ? .35 : (slide > 0 || crouching) ? .92 : 1.7) - eyeY) * Math.min(1, dt * 14);
+  eyeY += ((state === 'dead' || state === 'beatdown' ? .35 : (slide > 0 || crouching) ? .96 : (FP ? 2.15 : 1.7)) - eyeY) * Math.min(1, dt * 14);
   if (state === 'ch2_static' && typeof ch2CamPos !== 'undefined') {
     cam.position.copy(ch2CamPos);
     cam.position.x += (rnd() - .5) * shake * .35;
@@ -757,11 +811,11 @@ function update(dt) {
     const cxOff = cfg.flight ? (FP ? px : px * .8) : (FP ? px : px * .55);
     const cyOff = cfg.flight ? (FP ? py + .25 : py + 1.35) : (FP ? eyeY + py + (py < .01 && state === 'play' ? Math.sin(phase * 2) * .04 : 0) : 3.3 + py * .3);
     const czOff = cfg.flight ? (FP ? -.2 : 6.8) : (FP ? -.2 : 6.2);
-    const lxOff = cfg.flight ? (FP ? px : px * .65) : (FP ? px : px * .3);
-    const lyOff = cfg.flight ? (FP ? py + .12 : py + .15) : (FP ? eyeY + py - .12 : 1.4);
+    const lxOff = cfg.flight ? (FP ? px : px * .65) : (FP ? px * .85 : px * .3);
+    const lyOff = cfg.flight ? (FP ? py + .12 : py + .15) : (FP ? eyeY + py - .52 : 1.4);
     const camPlayPos = sm.pos.clone().addScaledVector(cr, cxOff).addScaledVector(cf, -czOff).add(new THREE.Vector3(0, cyOff, 0));
     const camTitlePos = sm.pos.clone().addScaledVector(cr, 2.5).addScaledVector(cf, 6.5).add(new THREE.Vector3(0, 2.3, 0));
-    const lookPlay = sm.pos.clone().addScaledVector(cr, lxOff).addScaledVector(cf, 9).add(new THREE.Vector3(0, lyOff, 0));
+    const lookPlay = sm.pos.clone().addScaledVector(cr, lxOff).addScaledVector(cf, FP ? 13 : 9).add(new THREE.Vector3(0, lyOff, 0));
     const lookTitle = sm.pos.clone().addScaledVector(cf, -10).add(new THREE.Vector3(0, 4.2, 0));
     cam.position.lerpVectors(camTitlePos, camPlayPos, e);
     cam.position.x += (rnd() - .5) * shake * .5;
@@ -780,7 +834,13 @@ function update(dt) {
     if (Math.abs(spiralRoll) <= .001) spiralRoll = 0;
     else cam.rotateZ(spiralRoll);
   }
-  const baseFov = (cam.aspect < 1 ? 84 : 68) + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
+  const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) : 0;
+  const baseFov = (cam.aspect < 1 ? 84 : 68) + fpFovBoost + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
+  // Subtle forward rim/track illumination in First Person so approaching obstacles read clearly without brightening the dark mood
+  if (typeof lampL !== 'undefined' && play && !cfg.daylight) {
+    lampL.intensity = FP ? 3.2 : 2.2;
+    lampL.distance = FP ? 36 : 24;
+  }
   const effFovWobble = cfg.fovWobble || (mods.cracks ? .02 : 0);
   if ((effFovWobble || crack > 0) && play) {
     cam.fov = baseFov + Math.sin(t * 2.1) * (effFovWobble * 120) + crack * 14;
@@ -791,16 +851,18 @@ function update(dt) {
     cam.updateProjectionMatrix();
   }
   if (cfg.flight && play) cam.rotateZ(-flyVx * .018);
-  else if (FP) cam.rotateZ(Math.max(-0.08, Math.min(0.08, -pxVel * 0.015)));
+  else if (FP) cam.rotateZ(Math.max(-0.09, Math.min(0.09, -pxVel * 0.016)) + stumRoll * 0.65);
 
-  if (cfg.timeLimit) {
-    const secs = Math.ceil(timeLeft), m = Math.floor(secs / 60), s = String(secs % 60).padStart(2, '0');
-    $('dist').textContent = m + ':' + s + ' · ' + Math.floor(dist).toLocaleString() + ' m';
-    $('pbar').style.width = (timeLeft / cfg.timeLimit * 100).toFixed(1) + '%';
-  } else {
-    const shown = Math.min(GOAL, Math.floor(dist));
-    $('dist').textContent = shown.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m';
-    $('pbar').style.width = (shown / GOAL * 100).toFixed(1) + '%';
+  if (state !== 'dead') {
+    if (cfg.timeLimit) {
+      const secs = Math.ceil(timeLeft), m = Math.floor(secs / 60), s = String(secs % 60).padStart(2, '0');
+      $('dist').textContent = m + ':' + s + ' · ' + Math.min(GOAL, Math.floor(dist)).toLocaleString() + ' m';
+      $('pbar').style.width = (timeLeft / cfg.timeLimit * 100).toFixed(1) + '%';
+    } else {
+      const shown = Math.min(GOAL, Math.floor(dist));
+      $('dist').textContent = shown.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m';
+      $('pbar').style.width = (shown / GOAL * 100).toFixed(1) + '%';
+    }
   }
   $('bar').style.width = (dread * 100).toFixed(0) + '%';
   if (cfg.freeRoam) {
@@ -1030,10 +1092,13 @@ function renderMainFrame() {
 
       // Pass 3: Composite warped environment + unwarped Ancient One + procedural vortex core to screen
       R.setRenderTarget(null);
-      const sc = vortexFx.scale || 1.0;
+      const isPortrait = cam.aspect < 1;
+      const portraitSc = isPortrait ? Math.max(0.42, cam.aspect * 0.92) : 1.0;
+      const sc = (vortexFx.scale || 1.0) * portraitSc;
+      const effCy = isPortrait && !vortexFx.useWorld ? Math.max(cy, 0.82) : cy;
       _vortexPostMat.uniforms.uTime.value = vortexFx.time;
       _vortexPostMat.uniforms.uAmt.value = effAmt;
-      _vortexPostMat.uniforms.uCenter.value.set(cx, cy);
+      _vortexPostMat.uniforms.uCenter.value.set(cx, effCy);
       _vortexPostMat.uniforms.uDread.value = vortexFx.dread;
       _vortexPostMat.uniforms.uCoreRad.value = VORTEX_CFG.coreRadius * sc;
       _vortexPostMat.uniforms.uDistRad.value = VORTEX_CFG.distortRadius * sc;
@@ -1050,6 +1115,7 @@ function renderMainFrame() {
 applyLevel(0);
 initTrack();
 if (typeof applyI18nUI === 'function') applyI18nUI();
+if (typeof initRealisticModelManifest === 'function') initRealisticModelManifest();
 
 let last = performance.now();
 (function loop(now) {
