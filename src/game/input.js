@@ -243,6 +243,12 @@ if (_ovEl && typeof MutationObserver !== 'undefined') {
 }
 
 $('vw').onclick = e => { setView(!FP); e.currentTarget.blur(); };
+if ($('forkTouchL')) {
+  $('forkTouchL').onclick = e => { e.stopPropagation(); chooseBranch(-1); e.currentTarget.blur(); };
+}
+if ($('forkTouchR')) {
+  $('forkTouchR').onclick = e => { e.stopPropagation(); chooseBranch(1); e.currentTarget.blur(); };
+}
 try { if (localStorage.getItem('oldone-fp') === '1') setView(true); } catch (e) {}
 
 addEventListener('keydown', e => {

@@ -839,15 +839,55 @@ button.chap-future {
 #turnHint {
   position: fixed;
   left: 50%;
-  top: 22%;
+  top: 20%;
   transform: translateX(-50%);
-  font-size: 1.5rem;
-  letter-spacing: .08em;
+  width: min(94vw, 680px);
+  text-align: center;
+  font-size: clamp(1rem, 3.8vw, 1.48rem);
+  line-height: 1.3;
+  letter-spacing: .06em;
   color: var(--sigil);
   text-shadow: 0 2px 12px #000;
   pointer-events: none;
   opacity: 0;
   transition: opacity .15s;
+  z-index: 7;
+}
+
+#forkTouchZones {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 32%;
+  display: none;
+  justify-content: space-between;
+  padding: 0 12px;
+  pointer-events: none;
+  z-index: 8;
+}
+
+#forkTouchZones.on {
+  display: flex;
+}
+
+#forkTouchZones button {
+  pointer-events: auto;
+  min-width: 72px;
+  min-height: 54px;
+  padding: 10px 16px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  background: rgba(6, 12, 16, .76);
+  color: var(--sigil);
+  border: 1.5px solid rgba(127, 227, 196, .62);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .65);
+}
+
+#forkTouchZones button.chosen {
+  background: rgba(127, 227, 196, .28);
+  border-color: var(--amber);
+  color: var(--amber);
 }
 
 #turnHint.on {
@@ -1090,6 +1130,34 @@ button.primary:focus-visible {
 /* Portrait & narrow screens (e.g. 540x1170): single column, collapsible act accordions, smooth scroll */
 @media (orientation: portrait),
 (max-width: 680px) {
+  #videoCutsceneOv {
+    background: radial-gradient(ellipse at center, rgba(22, 34, 42, .95) 0%, #05080b 78%);
+  }
+
+  #cutsceneVid {
+    width: 100vw;
+    height: auto;
+    max-height: 82dvh;
+    object-fit: cover;
+    box-shadow: 0 0 60px rgba(0, 0, 0, .95);
+  }
+
+  #vidSkipBtn {
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(28px, env(safe-area-inset-bottom));
+    min-height: 48px;
+    min-width: 124px;
+  }
+
+  #hud {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0;
+    gap: 8px;
+  }
+
+  #dist {
+    font-size: 1.38rem;
+  }
+
   #ov {
     padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(0deg, rgba(5, 8, 9, .96) 28%, rgba(5, 8, 9, .78) 78%, rgba(5, 8, 9, .62) 100%);

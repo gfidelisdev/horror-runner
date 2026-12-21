@@ -928,6 +928,18 @@ function update(dt) {
   if (typeof vortexFx !== 'undefined' && (curCfg().pursuer !== 'eldritch' || (state !== 'play' && state !== 'title' && state !== 'absorbed'))) {
     vortexFx.amt = 0;
   }
+  if (curSeg && (curSeg.type === 'fork' || curSeg.type === 'yfork') && play && segS >= 1.5 && segS < (curSeg.type === 'yfork' ? 13.5 : 15.5) && !curSeg.chosen) {
+    const fz = $('forkTouchZones');
+    if (fz) {
+      fz.classList.add('on');
+      const q = curSeg.queuedTurn || 0;
+      if ($('forkTouchL')) $('forkTouchL').classList.toggle('chosen', q === 1);
+      if ($('forkTouchR')) $('forkTouchR').classList.toggle('chosen', q === -1);
+    }
+  } else if ($('forkTouchZones')) {
+    $('forkTouchZones').classList.remove('on');
+  }
+
   if (typeof updatePursuerAudio === 'function') {
     updatePursuerAudio(dread, play && !cfg.flight && !cfg.freefall);
   }
