@@ -460,6 +460,23 @@ function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (e) {
 function safeStorageSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
 function safeStorageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
+function syncMenuRecords() {
+  const classicMap = [
+    ['go', 0], ['go2', 1], ['go3', 2], ['go4', 3]
+  ];
+  const loc = typeof getLang === 'function' ? getLang() : 'pt-BR';
+  for (const [btnId, lvIdx] of classicMap) {
+    const b = $(btnId);
+    if (!b) continue;
+    const saved = +safeStorageGet('oldone-best' + lvIdx) || 0;
+    if (saved > 0) {
+      b.dataset.best = '★ ' + Math.floor(saved).toLocaleString(loc) + ' m';
+    } else {
+      delete b.dataset.best;
+    }
+  }
+}
+
 function resetSavedProgress() {
   safeStorageRemove('oldone-progress');
   safeStorageRemove('oldone-fragments');
@@ -518,6 +535,7 @@ function applySettings() {
   if ($('setCheckpoints')) $('setCheckpoints').checked = checkpointsEnabled;
   syncMuteUI();
   syncStoryProgressUI();
+  if (typeof syncMenuRecords === 'function') syncMenuRecords();
 }
 
 function syncHudVisibility() {
@@ -543,7 +561,7 @@ function hideGameOverScreen() {
   syncHudVisibility();
 }
 
-function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goalM = null, bestM = null, showStats = true, retryLv = LV, nextLabel = null, onNext = null } = {}) {
+function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goalM = null, bestM = null, isNewBest = false, showStats = true, retryLv = LV, nextLabel = null, onNext = null } = {}) {
   const dlg = $('gameOverOv');
   if (!dlg) return;
   if ($('turnHint')) {
@@ -569,7 +587,11 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
           ? Math.floor(distM).toLocaleString(loc) + ' / ' + Math.floor(goalM).toLocaleString(loc) + ' m'
           : Math.floor(distM).toLocaleString(loc) + ' m';
       }
-      if ($('goBestVal')) $('goBestVal').textContent = Math.floor(bestM).toLocaleString(loc) + ' m';
+      if ($('goBestVal')) {
+        const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+        const badge = isNewBest ? (pt ? ' ★ NOVO!' : ' ★ NEW!') : '';
+        $('goBestVal').textContent = Math.floor(bestM).toLocaleString(loc) + ' m' + badge;
+      }
     } else {
       statsEl.style.display = 'none';
     }
@@ -873,8 +895,11 @@ function die(reason, cause = 'dread_max') {
   stumbleT = 0;
   lastDeathCause = cause || 'dread_max';
   const runDist = Math.min(GOAL, Math.floor(dist));
+  const prevBest = best;
   best = Math.max(best, runDist);
-  try { localStorage.setItem('oldone-best' + LV, best); } catch (e) {}
+  const isNewBest = runDist > prevBest && runDist > 0;
+  safeStorageSet('oldone-best' + LV, best);
+  if (typeof syncMenuRecords === 'function') syncMenuRecords();
   // Sync HUD distance immediately so HUD and Game Over show the exact same meter count
   if ($('dist') && !curCfg().freefall) {
     if (curCfg().timeLimit) {
@@ -931,6 +956,7 @@ function die(reason, cause = 'dread_max') {
       sub: cfg.freefall ? (typeof tUI === 'function' ? tUI('dieFreefallSub') : '') : '',
       distM: runDist,
       bestM: finalBest,
+      isNewBest,
       showStats: !cfg.freefall,
       retryLv
     });

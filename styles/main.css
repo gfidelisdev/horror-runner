@@ -304,6 +304,12 @@ button.chap-done::after {
   color: var(--sigil);
 }
 
+#classicBtns button[data-best]::after {
+  content: " · " attr(data-best);
+  color: var(--amber);
+  font-size: .88em;
+}
+
 button.chap-future {
   opacity: .74;
 }

@@ -9,12 +9,12 @@ const I18N_UI = {
   'pt-BR': {
     title: 'The Old One Hunts',
     subtitle: 'Comece a história no Ato I ou entre diretamente em qualquer um dos cenários clássicos de pesadelo abaixo.',
-    menuStory: 'Campanha da História',
+    menuStory: 'Campanha da História (Comece Aqui)',
     menuAct2: 'Ato II · Pesadelos Medicados',
     menuAct3: 'Ato III · O Retorno',
     menuAct4: 'Ato IV · Fuga do Hospício e Final',
-    menuClassic: 'Cenários Clássicos',
-    menuExtra: 'Modos Extras / Teste',
+    menuClassic: 'Cenários Clássicos (Corridas Avulsas)',
+    menuExtra: 'Ajuda & Modos Extras',
     menuCustom: 'Fases Personalizadas',
     btnCh1: 'Ato I · Cap. 1: Os Valentões (1,8 km)',
     btnCh2: 'Ato I · Cap. 2: Rumo à Escola (2 km)',
@@ -129,12 +129,12 @@ const I18N_UI = {
   'en-US': {
     title: 'The Old One Hunts',
     subtitle: 'Begin the story in Act I, or jump into any of the classic nightmare scenarios below.',
-    menuStory: 'Story Campaign',
+    menuStory: 'Story Campaign (Start Here)',
     menuAct2: 'Act II · Medicated Nightmares',
     menuAct3: 'Act III · The Return',
     menuAct4: 'Act IV · Madhouse Escape & Finale',
-    menuClassic: 'Classic Scenarios',
-    menuExtra: 'Extra / Test Modes',
+    menuClassic: 'Classic Scenarios (Standalone Runs)',
+    menuExtra: 'Help & Extra Modes',
     menuCustom: 'Custom Blender Levels',
     btnCh1: 'Act I · Ch. 1: The Bullies (1.8 km)',
     btnCh2: 'Act I · Ch. 2: To School (2 km)',
@@ -689,6 +689,7 @@ function applyI18nUI() {
   const st = $('setTouch');
   if (st && st.options.length >= 3) { st.options[0].textContent = tUI('optLow'); st.options[1].textContent = tUI('optMed'); st.options[2].textContent = tUI('optHigh'); }
   if (typeof syncStoryProgressUI === 'function') syncStoryProgressUI();
+  if (typeof syncMenuRecords === 'function') syncMenuRecords();
   if (typeof syncMuteUI === 'function') syncMuteUI();
   if (typeof TUT !== 'undefined' && TUT.activeKey && typeof renderTutBanner === 'function') {
     renderTutBanner(TUT.activeKey);
