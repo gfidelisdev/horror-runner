@@ -363,11 +363,15 @@ function getFlightSprites() {
   FLIGHT_SPRITES.loaded = true;
   const tl = new THREE.TextureLoader();
   const loadTex = (key, url, onReady) => {
-    tl.load(url, tex => {
-      tex.encoding = THREE.sRGBEncoding || THREE.LinearEncoding;
-      FLIGHT_SPRITES[key] = tex;
-      if (onReady) onReady(tex);
+    const tex = tl.load(url, loadedTex => {
+      loadedTex.encoding = THREE.sRGBEncoding || THREE.LinearEncoding;
+      loadedTex.needsUpdate = true;
+      FLIGHT_SPRITES[key] = loadedTex;
+      if (onReady) onReady(loadedTex);
     }, undefined, () => {});
+    tex.encoding = THREE.sRGBEncoding || THREE.LinearEncoding;
+    // Assign immediately so even the first spawned cherubs/imps/gates at 0 m always use the sprite instead of 3D fallback
+    FLIGHT_SPRITES[key] = tex;
   };
   loadTex('cherub', 'assets/sprites/cherub.png?v=1');
   loadTex('imp', 'assets/sprites/imp.png?v=1');
@@ -381,6 +385,8 @@ function getFlightSprites() {
   });
   return FLIGHT_SPRITES;
 }
+// Preload flight sprites right at startup so they are already cached before entering Cloud Walk
+if (typeof THREE !== 'undefined') getFlightSprites();
 
 function getFlightCloudMaterials() {
   if (FLIGHT_FX.cloudMats) return FLIGHT_FX.cloudMats;
