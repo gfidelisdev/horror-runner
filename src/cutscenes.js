@@ -221,6 +221,7 @@ function playCutscene(id, onDone) {
     if (restoreDaylight) restoreDaylight();
     activeCutsceneDone = null;
     if (onDone) onDone();
+    if (typeof syncHudVisibility === 'function') syncHudVisibility();
   };
   $('cutscene').classList.add('on');
   if (typeof syncHudVisibility === 'function') syncHudVisibility();
