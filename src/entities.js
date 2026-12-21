@@ -2553,15 +2553,20 @@ function spawnOnSeg(seg) {
 
   // Distance-based pacing curve + active fork stretch profile modifiers
   const d = nextSegDist;
-  const earlyPhase = d < 300;
-  const diffFrac = Math.min(1, Math.max(0, (d - 300) / 1400));
+  const isFinale = rawBiome === 'act4_finale';
+  const earlyPhase = isFinale ? (d < 120) : (d < 300);
+  const diffFrac = isFinale
+    ? Math.min(1, Math.max(0, (d - 120) / 2600))
+    : Math.min(1, Math.max(0, (d - 300) / 1400));
   const effSpd = Math.max(curCfg().base || 12, speed || 12);
   const fProf = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile : null;
   const gapMult = fProf ? fProf.spawnGapMult : 1.0;
   const minSpawnGap = (earlyPhase
-    ? Math.max(34, effSpd * 1.85)
-    : Math.max(22, effSpd * lerp(1.45, 1.12, diffFrac))) * gapMult;
-  if (d < Math.max(32, effSpd * 1.4)) return;
+    ? Math.max(isFinale ? 26 : 34, effSpd * (isFinale ? 1.35 : 1.85))
+    : isFinale
+      ? Math.max(18, effSpd * lerp(1.16, 0.80, diffFrac))
+      : Math.max(22, effSpd * lerp(1.45, 1.12, diffFrac))) * gapMult;
+  if (d < Math.max(isFinale ? 24 : 32, effSpd * (isFinale ? 1.1 : 1.4))) return;
   if (d - _lastObsSpawnDist < minSpawnGap) return;
   _lastObsSpawnDist = d;
 
@@ -2570,11 +2575,12 @@ function spawnOnSeg(seg) {
   const ls = segLanes.map((_, idx) => idx).sort(() => rnd() - .5);
   // Prevent the center lane from ever being a permanent safe zone: after 2 open center spawns, force a center-lane decision
   const centerIdx = Math.floor(segLanes.length / 2);
-  if (_centerSafeStreak >= 2 && segLanes.length >= 2) {
+  if (_centerSafeStreak >= (isFinale ? 1 : 2) && segLanes.length >= 2) {
     const pos = ls.indexOf(centerIdx);
     if (pos > 0) { const tmp = ls[0]; ls[0] = ls[pos]; ls[pos] = tmp; }
   }
-  const multiProb = Math.max(0, Math.min(0.8, 0.28 + diffFrac * 0.25 + (fProf ? fProf.multiBonus : 0)));
+  const baseMulti = isFinale ? (0.42 + diffFrac * 0.36) : (0.28 + diffFrac * 0.25);
+  const multiProb = Math.max(0, Math.min(0.86, baseMulti + (fProf ? fProf.multiBonus : 0)));
   const maxMulti = earlyPhase ? 1 : (segLanes.length >= 3 && rnd() < multiProb ? 2 : 1);
   const r = rnd();
   const biome = resolveBiome(rawBiome, nextSegDist);

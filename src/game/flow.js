@@ -597,11 +597,12 @@ function stopVideoCutscene(runCallback = false) {
   if (runCallback && typeof cb === 'function') cb();
 }
 
-function playVideoCutscene(src, onDone) {
+function playVideoCutscene(srcOrList, onDone) {
+  const list = (Array.isArray(srcOrList) ? srcOrList : [srcOrList]).filter(Boolean);
   const ov = $('videoCutsceneOv');
   const vid = $('cutsceneVid');
   const skipBtn = $('vidSkipBtn');
-  if (!ov || !vid) {
+  if (!ov || !vid || !list.length) {
     if (typeof onDone === 'function') onDone();
     return;
   }
@@ -627,28 +628,37 @@ function playVideoCutscene(src, onDone) {
 
   ov.classList.add('on');
   ov.setAttribute('aria-hidden', 'false');
-  vid.muted = (typeof muted !== 'undefined' && !!muted);
-  vid.currentTime = 0;
-  vid.src = src;
-  vid.onended = () => stopVideoCutscene(true);
-  vid.onerror = () => stopVideoCutscene(true);
 
-  const p = vid.play();
-  if (p && typeof p.catch === 'function') {
-    p.catch(() => {
-      // Autoplay with audio blocked -> retry muted before falling back
-      vid.muted = true;
-      const p2 = vid.play();
-      if (p2 && typeof p2.catch === 'function') {
-        p2.catch(() => stopVideoCutscene(true));
-      }
-    });
-  }
+  let idx = 0;
+  const playNext = () => {
+    if (!_vidCutsceneCb) return; // already skipped/stopped
+    if (idx >= list.length) {
+      stopVideoCutscene(true);
+      return;
+    }
+    const src = list[idx++];
+    vid.muted = (typeof muted !== 'undefined' && !!muted);
+    vid.src = src;
+    vid.currentTime = 0;
+    vid.onended = playNext;
+    vid.onerror = playNext;
+    const p = vid.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        vid.muted = true;
+        const p2 = vid.play();
+        if (p2 && typeof p2.catch === 'function') {
+          p2.catch(playNext);
+        }
+      });
+    }
+  };
+  playNext();
 }
 
 function playAbsorbedEndingVideo(retryLv, runDist, finalBest) {
   const cfg = LVC[retryLv] || curCfg();
-  playVideoCutscene('assets/videos/absorbed.mp4', () => {
+  playVideoCutscene(['assets/videos/absorbed.mp4', 'assets/videos/ending-message.mp4'], () => {
     state = 'dead';
     P.scale.setScalar(1);
     playCutscene('game_ending_absorbed', () => {
