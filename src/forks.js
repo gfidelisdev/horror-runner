@@ -352,11 +352,11 @@ function updateForkStretch(dt) {
   }
 }
 
-function resetForkState() {
+function resetForkState(preserveRoute = false) {
   if (_fragToastTimer) { clearTimeout(_fragToastTimer); _fragToastTimer = null; }
   if ($('tutBanner') && (!TUT || !TUT.activeKey)) $('tutBanner').classList.remove('on');
   activeForkStretch = null;
-  routeMemory = { risk: 0, flight: 0 };
+  if (!preserveRoute) routeMemory = { risk: 0, flight: 0 };
   _hesitateWhisperT = 0;
   setHesitationUI(false);
   syncRouteHud();

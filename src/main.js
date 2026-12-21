@@ -237,8 +237,8 @@ function update(dt) {
     mv = v * dt;
     if (play) {
       t += dt; dist += mv;
-      // Generous midpoint checkpoint on long stages (> 2,000 m) when enabled in Settings
-      if (checkpointsEnabled && GOAL > 2000 && !cfg.freefall && !cfg.freeRoam && _checkpointDist === 0 && dist >= GOAL * 0.5) {
+      // Generous midpoint checkpoint on long stages (> 2,000 m), NEVER on IV.4 finale (5 km single run)
+      if (checkpointsEnabled && GOAL > 2000 && !cfg.endingOnWin && !cfg.freefall && !cfg.freeRoam && _checkpointDist === 0 && dist >= GOAL * 0.5) {
         _checkpointLv = LV;
         _checkpointDist = Math.floor(GOAL * 0.5);
         const tb = $('tutBanner');
