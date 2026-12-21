@@ -112,6 +112,13 @@ if ($('htpStartTutBtn')) {
 if ($('htpCloseBtn') && _htpDlg) {
   $('htpCloseBtn').onclick = () => { _htpDlg.close(); _htpDlg.returnValue = ''; };
 }
+const _credDlg = $('creditsOv');
+if ($('btnCredits') && _credDlg) {
+  $('btnCredits').onclick = () => { if (!_credDlg.open) _credDlg.showModal(); };
+}
+if ($('credCloseBtn') && _credDlg) {
+  $('credCloseBtn').onclick = () => { _credDlg.close(); _credDlg.returnValue = ''; };
+}
 if ($('muteHudBtn')) $('muteHudBtn').onclick = e => { if (typeof toggleMute === 'function') toggleMute(); e.currentTarget.blur(); };
 if ($('muteMenuBtn')) $('muteMenuBtn').onclick = e => { if (typeof toggleMute === 'function') toggleMute(); e.currentTarget.blur(); };
 if ($('btnDebugCutscenes')) {

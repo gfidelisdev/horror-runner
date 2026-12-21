@@ -26,8 +26,45 @@ function projectFreeRoamToTrack(wx, wz) {
   return { seg: bestSeg, s: bestS, lat, sm: bestSm };
 }
 
+// Named quality profiles + debug FPS & non-intrusive error logging
+const QUALITY_PROFILES = {
+  high: { maxPixelRatio: 2.0 },
+  low:  { maxPixelRatio: 1.0 }
+};
+let _fpsAccum = 0, _fpsFrames = 0, _lowFpsSec = 0;
+
+window.addEventListener('error', e => {
+  console.warn('[OldOneHunts][runtime]', { lv: LV, state, msg: e.message, file: e.filename, line: e.lineno });
+});
+window.addEventListener('unhandledrejection', e => {
+  console.warn('[OldOneHunts][promise]', { lv: LV, state, reason: e.reason });
+});
+
 // Main simulation loop (update), scene initialization, and animation frame driver
 function update(dt) {
+  _fpsAccum += dt;
+  _fpsFrames++;
+  if (_fpsAccum >= 0.5) {
+    const fps = Math.round(_fpsFrames / _fpsAccum);
+    const showFps = immortal || (typeof location !== 'undefined' && location.search.includes('debug=1'));
+    const fb = $('fpsBadge');
+    if (fb) {
+      fb.style.display = showFps ? '' : 'none';
+      if (showFps) fb.textContent = fps + ' FPS';
+    }
+    if (typeof gfxQuality !== 'undefined' && gfxQuality === 'auto' && state === 'play') {
+      if (fps < 28) {
+        _lowFpsSec += _fpsAccum;
+        if (_lowFpsSec >= 3.0 && typeof R !== 'undefined' && R.setPixelRatio) {
+          R.setPixelRatio(QUALITY_PROFILES.low.maxPixelRatio);
+        }
+      } else {
+        _lowFpsSec = 0;
+      }
+    }
+    _fpsAccum = 0;
+    _fpsFrames = 0;
+  }
   if (typeof pollGamepad === 'function') pollGamepad();
   if (typeof syncHudVisibility === 'function') syncHudVisibility();
   if (typeof updateTutorial === 'function') updateTutorial(dt);

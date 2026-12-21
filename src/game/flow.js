@@ -179,6 +179,15 @@ function reset(startDist = 0) {
     return;
   }
   initTrack();
+  // Prune orphaned AnimationMixers from previous runs/retries to guarantee zero memory/CPU leak
+  if (typeof MIXERS !== 'undefined' && Array.isArray(MIXERS)) {
+    for (let i = MIXERS.length - 1; i >= 0; i--) {
+      let p = MIXERS[i].root;
+      let attached = false;
+      while (p) { if (p === scene) { attached = true; break; } p = p.parent; }
+      if (!attached) MIXERS.splice(i, 1);
+    }
+  }
   clampLaneToSeg(curSeg);
   if (curCfg().freeRoam && curSeg) {
     const sm0 = curSeg.sample(segS);
@@ -779,8 +788,20 @@ function playVideoCutscene(srcOrList, onDone) {
     vid.muted = (typeof muted !== 'undefined' && !!muted);
     vid.src = src;
     vid.currentTime = 0;
-    vid.onended = playNext;
-    vid.onerror = playNext;
+    let loadGuard = setTimeout(() => {
+      if (vid.readyState < 2 && _vidCutsceneCb) {
+        console.warn('[OldOneHunts][video] load timeout, falling back:', src);
+        playNext();
+      }
+    }, 6000);
+    const clearGuard = () => { if (loadGuard) { clearTimeout(loadGuard); loadGuard = null; } };
+    vid.onplaying = clearGuard;
+    vid.onended = () => { clearGuard(); playNext(); };
+    vid.onerror = () => {
+      clearGuard();
+      console.warn('[OldOneHunts][video] failed to load, falling back:', src);
+      playNext();
+    };
     const p = vid.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {

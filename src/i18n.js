@@ -65,6 +65,14 @@ const I18N_UI = {
     btnHowToPlay: 'Como jogar',
     btnContinueStory: 'Continuar a história',
     btnSettings: '⚙ Configurações',
+    btnCredits: 'Créditos',
+    credTitle: 'Créditos',
+    credBodyHtml:
+      '<p><strong>Criação e Desenvolvimento:</strong> Guilherme Fidelis</p>' +
+      '<p><strong>Motor &amp; Gráficos:</strong> Three.js (r128), GLTFLoader, DRACOLoader, WebGL</p>' +
+      '<p><strong>Áudio:</strong> Síntese procedural 100% Web Audio API (drone, batimentos, vento, sirenes, sussurros, disparos e avisos)</p>' +
+      '<p><strong>Modelagem &amp; Animação:</strong> Blender, Mixamo / Tripo 3D e assets 3D otimizados</p>' +
+      '<p><strong>Tipografia:</strong> IM Fell English (Google Fonts, SIL OFL)</p>',
     soundOn: 'Som',
     soundOff: 'Mudo',
     setTitle: 'Configurações',
@@ -199,6 +207,14 @@ const I18N_UI = {
     btnHowToPlay: 'How to Play',
     btnContinueStory: 'Continue Story',
     btnSettings: '⚙ Settings',
+    btnCredits: 'Credits',
+    credTitle: 'Credits',
+    credBodyHtml:
+      '<p><strong>Created &amp; Developed by:</strong> Guilherme Fidelis</p>' +
+      '<p><strong>Engine &amp; Graphics:</strong> Three.js (r128), GLTFLoader, DRACOLoader, WebGL</p>' +
+      '<p><strong>Audio:</strong> 100% procedural Web Audio API synthesis (drone, heartbeats, wind, sirens, whispers, gunshots &amp; warning cues)</p>' +
+      '<p><strong>Modeling &amp; Animation:</strong> Blender, Mixamo / Tripo 3D &amp; optimized 3D assets</p>' +
+      '<p><strong>Typography:</strong> IM Fell English (Google Fonts, SIL OFL)</p>',
     soundOn: 'Sound',
     soundOff: 'Muted',
     setTitle: 'Settings',
@@ -700,6 +716,10 @@ function applyI18nUI() {
   setTxt('goMenuBtn', 'btnBackMenu');
   setTxt('btnHowToPlay', 'btnHowToPlay');
   setTxt('btnSettings', 'btnSettings');
+  setTxt('btnCredits', 'btnCredits');
+  setTxt('credTitle', 'credTitle');
+  setTxt('credCloseBtn', 'setClose');
+  if ($('credBody')) $('credBody').innerHTML = tUI('credBodyHtml');
   setTxt('setTitle', 'setTitle');
   setTxt('setGfxLabel', 'setGfx');
   setTxt('setDiffLabel', 'setDiff');

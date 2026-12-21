@@ -61,6 +61,8 @@
       <span id="immBadge"
         style="display:none;color:var(--sigil);font-style:normal;font-size:.8rem;letter-spacing:.12em;margin-top:4px">IMMORTAL
         MODE</span>
+      <span id="fpsBadge"
+        style="display:none;color:var(--mist);font-style:normal;font-size:.74rem;letter-spacing:.08em;margin-top:2px"></span>
       <span id="modBadge"
         style="display:none;color:var(--amber);font-style:normal;font-size:.82rem;letter-spacing:.1em;margin-top:4px;font-weight:700"></span>
     </div>
@@ -85,6 +87,7 @@
           <button id="muteMenuBtn" class="mute-btn" type="button" aria-pressed="false" aria-label="Alternar som">🔊
             Som</button>
           <button id="btnSettings" class="util-btn" type="button">⚙ Configurações</button>
+          <button id="btnCredits" class="util-btn" type="button">Créditos</button>
         </div>
       </div>
       <h1 id="ttl">The Old One Hunts</h1>
@@ -283,6 +286,12 @@
     <h1 id="fragTitle">Fragmentos da História (0/8)</h1>
     <div id="fragList"></div>
     <button id="fragCloseBtn" type="button" class="primary" autofocus>Fechar</button>
+  </dialog>
+
+  <dialog id="creditsOv" aria-labelledby="credTitle" closedby="any">
+    <h1 id="credTitle">Créditos</h1>
+    <div id="credBody"></div>
+    <button id="credCloseBtn" type="button" class="primary" autofocus>Fechar</button>
   </dialog>
 
   <div id="debugOv">
