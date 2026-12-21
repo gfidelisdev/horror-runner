@@ -168,6 +168,12 @@ const CUTSCENES = {
     title: 'Absorbed by the Old One',
     body: 'Serpentine tentacles coiled around your limbs and tore you off the ground. Pulled screaming into the writhing vortex of the Old One, your body and mind dissolved into endless cosmic darkness.',
     btn: 'Return to Title'
+  },
+  fragments_epilogue: {
+    act: 'SECRET EPILOGUE — COMPLETE FILE (8/8)',
+    title: 'The Spiral in the Chart',
+    body: 'Laid side by side, the eight fragments reveal the truth: Ward 4B was never built to cure you—it was built around the fracture you opened as a boy. Every corridor, every fork, and every injection was a loop to keep the Old One asleep. Now that you remember all eight pieces, the spiral can no longer hide behind the static.',
+    btn: 'Return to Menu'
   }
 };
 

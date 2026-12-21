@@ -78,6 +78,8 @@ const NARRATIVE_FRAGMENTS = [
     icon: '✉',
     ptTitle: 'Bilhete no Armário',
     enTitle: 'Locker Note',
+    ptHint: 'Sussurrado nas bifurcações do Ato I (bairro e caminho da escola).',
+    enHint: 'Whispered along Act I forks (neighborhood and road to school).',
     ptBody: '"Não olhe para a estática no corredor. Eles só ganham forma quando você para de correr."',
     enBody: '"Do not stare into the static down the hall. They only take shape when you stop running."'
   },
@@ -86,6 +88,8 @@ const NARRATIVE_FRAGMENTS = [
     icon: '📋',
     ptTitle: 'Prontuário — Ala 4B',
     enTitle: 'Chart — Ward 4B',
+    ptHint: 'Escondido nos desvios iniciais do Ato II (sedação pesada).',
+    enHint: 'Hidden in early Act II detours (heavy sedation).',
     ptBody: '"Paciente relata que a rua atrás da escola nunca termina. Aumentar sedação noturna."',
     enBody: '"Patient insists the road behind the school never ends. Increase night sedation."'
   },
@@ -94,6 +98,8 @@ const NARRATIVE_FRAGMENTS = [
     icon: '🎞',
     ptTitle: 'Memória de Infância',
     enTitle: 'Childhood Memory',
+    ptHint: 'Encontrado nos becos e atalhos arriscados do Ato I.',
+    enHint: 'Found along risky alleys and shortcuts in Act I.',
     ptBody: '"Os passos no beco eram pesados demais para serem apenas dos garotos."',
     enBody: '"The footsteps in the alley were far too heavy to belong only to the boys."'
   },
@@ -102,6 +108,8 @@ const NARRATIVE_FRAGMENTS = [
     icon: '🔑',
     ptTitle: 'Chave Enferrujada',
     enTitle: 'Rusted Key',
+    ptHint: 'Perdido nas bifurcações das alas do Ato IV (Hospício e Pátio).',
+    enHint: 'Lost among Act IV forks (Madhouse wards and Courtyard).',
     ptBody: '"Todas as portas do pátio abrem para o mesmo corredor, mas os ganchos nunca estão no mesmo lugar."',
     enBody: '"Every courtyard door opens to the same corridor, yet the hooks never hang in the same spot."'
   },
@@ -110,6 +118,8 @@ const NARRATIVE_FRAGMENTS = [
     icon: '🎙',
     ptTitle: 'Fita da Sessão 12',
     enTitle: 'Session 12 Tape',
+    ptHint: 'Gravado entre os desvios do Ato II e III.',
+    enHint: 'Recorded between Act II and Act III detours.',
     ptBody: '"Doutor, se o senhor também está vendo o vórtice acima das árvores, por que ninguém corre?"',
     enBody: '"Doctor, if you see the vortex above the trees too, why is nobody else running?"'
   },
@@ -118,6 +128,8 @@ const NARRATIVE_FRAGMENTS = [
     icon: '🌊',
     ptTitle: 'Eco da Ilha',
     enTitle: 'Echo of the Island',
+    ptHint: 'Deriva nas rotas enevoadas do Ato II (Vidro Fosco).',
+    enHint: 'Drifts through misty routes in Act II (Frosted Glass).',
     ptBody: '"A luz do farol parecia tão perto. Só percebi tarde demais que o mar estava girando ao contrário."',
     enBody: '"The lighthouse looked so close. I only noticed too late that the sea was spinning backward."'
   },
@@ -126,6 +138,8 @@ const NARRATIVE_FRAGMENTS = [
     icon: '🕯',
     ptTitle: 'Sussurro no Pântano',
     enTitle: 'Swamp Whisper',
+    ptHint: 'Ecoa nas encruzilhadas sombrias do Ato III.',
+    enHint: 'Echoes through the dark crossroads of Act III.',
     ptBody: '"Escolher o atalho limpo traz silêncio — e no silêncio ele ouve cada batida do seu coração."',
     enBody: '"Choosing the clear path brings silence—and in the silence it hears every heartbeat."'
   },
@@ -134,6 +148,8 @@ const NARRATIVE_FRAGMENTS = [
     icon: '👁',
     ptTitle: 'Última Anotação',
     enTitle: 'Final Note',
+    ptHint: 'Aguarda nas rotas mais arriscadas do Ato IV (Ermo Sem Fim).',
+    enHint: 'Awaits on the riskiest routes of Act IV (Endless Wilderness).',
     ptBody: '"Mesmo depois do branco total, a espiral sempre volta pelo canto do olho."',
     enBody: '"Even after the pure white calm, the spiral always returns from the corner of your eye."'
   }
@@ -143,6 +159,28 @@ let _forkPairIdx = 0;
 let activeForkStretch = null; // { profile, startDist, endDist, fragmentId }
 let routeMemory = { risk: 0, flight: 0 };
 let _hesitateWhisperT = 0;
+let _fragToastTimer = null;
+
+function playFragmentPickupSfx() {
+  if (typeof AC === 'undefined' || !AC || (typeof muted !== 'undefined' && muted)) return;
+  try {
+    const n = AC.currentTime;
+    const vol = 0.085 * (typeof sfxVol === 'number' ? sfxVol : 1.0);
+    [523.25, 659.25, 783.99].forEach((hz, idx) => {
+      const o = AC.createOscillator();
+      const g = AC.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(hz, n + idx * 0.075);
+      g.gain.setValueAtTime(0.001, n + idx * 0.075);
+      g.gain.linearRampToValueAtTime(Math.max(0.001, vol), n + idx * 0.075 + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0005, n + idx * 0.075 + 0.42);
+      o.connect(g);
+      g.connect(AC.destination);
+      o.start(n + idx * 0.075);
+      o.stop(n + idx * 0.075 + 0.45);
+    });
+  } catch (e) {}
+}
 
 function getCollectedFragments() {
   try {
@@ -163,15 +201,20 @@ function collectFragment(fragId) {
   }
   syncFragmentsUI();
   if (isNew) {
+    playFragmentPickupSfx();
     const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
     const title = pt ? frag.ptTitle : frag.enTitle;
     const el = $('tutBanner');
     if (el) {
+      if (_fragToastTimer) clearTimeout(_fragToastTimer);
       el.textContent = pt
-        ? `${frag.icon} Fragmento coletado (${set.size}/${NARRATIVE_FRAGMENTS.length}): "${title}"`
-        : `${frag.icon} Fragment collected (${set.size}/${NARRATIVE_FRAGMENTS.length}): "${title}"`;
+        ? `${frag.icon} Fragmento ${set.size}/${NARRATIVE_FRAGMENTS.length}: "${title}"`
+        : `${frag.icon} Fragment ${set.size}/${NARRATIVE_FRAGMENTS.length}: "${title}"`;
       el.classList.add('on');
-      setTimeout(() => { if (el && (!TUT || !TUT.activeKey)) el.classList.remove('on'); }, 3600);
+      _fragToastTimer = setTimeout(() => {
+        _fragToastTimer = null;
+        if (el && (!TUT || !TUT.activeKey)) el.classList.remove('on');
+      }, 3600);
     }
   }
   return isNew;
@@ -310,6 +353,8 @@ function updateForkStretch(dt) {
 }
 
 function resetForkState() {
+  if (_fragToastTimer) { clearTimeout(_fragToastTimer); _fragToastTimer = null; }
+  if ($('tutBanner') && (!TUT || !TUT.activeKey)) $('tutBanner').classList.remove('on');
   activeForkStretch = null;
   routeMemory = { risk: 0, flight: 0 };
   _hesitateWhisperT = 0;
@@ -352,13 +397,40 @@ function syncFragmentsUI() {
   const list = $('fragList');
   if (!list) return;
   list.innerHTML = '';
+  const allFound = owned.size >= NARRATIVE_FRAGMENTS.length;
+  const rewardCard = document.createElement('div');
+  rewardCard.className = 'frag-card frag-reward' + (allFound ? ' unlocked' : ' locked');
+  if (allFound) {
+    rewardCard.innerHTML = `<div class="frag-head"><span>✦</span><b>${pt ? 'Arquivo Completo (8/8) — Epílogo Secreto Desbloqueado' : 'Complete File (8/8) — Secret Epilogue Unlocked'}</b></div><p>${pt ? 'Todos os fragmentos foram reunidos. Leia o arquivo secreto que revela a origem do ciclo.' : 'All fragments gathered. Read the secret file revealing the origin of the loop.'}</p>`;
+    const epBtn = document.createElement('button');
+    epBtn.type = 'button';
+    epBtn.className = 'primary';
+    epBtn.style.marginTop = '8px';
+    epBtn.textContent = pt ? 'Ler Epílogo Secreto' : 'Read Secret Epilogue';
+    epBtn.onclick = () => {
+      const dlg = $('fragmentsOv');
+      if (dlg && dlg.open) { dlg.close(); dlg.returnValue = ''; }
+      if (typeof playCutscene === 'function') {
+        playCutscene('fragments_epilogue', () => {
+          state = 'title';
+          if ($('ov')) $('ov').classList.remove('off');
+          if (typeof syncHudVisibility === 'function') syncHudVisibility();
+        });
+      }
+    };
+    rewardCard.appendChild(epBtn);
+  } else {
+    rewardCard.innerHTML = `<div class="frag-head"><span>✦</span><b>${pt ? `Recompensa 8/8 (${owned.size}/${NARRATIVE_FRAGMENTS.length})` : `8/8 Reward (${owned.size}/${NARRATIVE_FRAGMENTS.length})`}</b></div><p>${pt ? 'Reúna os 8 fragmentos nas bifurcações da campanha para desbloquear o Epílogo Secreto aqui.' : 'Gather all 8 fragments across campaign forks to unlock the Secret Epilogue here.'}</p>`;
+  }
+  list.appendChild(rewardCard);
+
   for (const f of NARRATIVE_FRAGMENTS) {
     const has = owned.has(f.id);
     const card = document.createElement('div');
     card.className = 'frag-card' + (has ? '' : ' locked');
     card.innerHTML = has
       ? `<div class="frag-head"><span>${f.icon}</span><b>${pt ? f.ptTitle : f.enTitle}</b></div><p>${pt ? f.ptBody : f.enBody}</p>`
-      : `<div class="frag-head"><span>?</span><b>${pt ? 'Fragmento desconhecido' : 'Unknown fragment'}</b></div><p>${pt ? 'Escolha caminhos alternativos nas bifurcações para revelar.' : 'Take alternate paths at forks to uncover.'}</p>`;
+      : `<div class="frag-head"><span>?</span><b>???</b></div><p>${pt ? (f.ptHint || 'Escolha caminhos alternativos nas bifurcações para revelar.') : (f.enHint || 'Take alternate paths at forks to uncover.')}</p>`;
     list.appendChild(card);
   }
 }

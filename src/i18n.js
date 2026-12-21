@@ -410,6 +410,12 @@ const CUTSCENES_PT = {
     title: 'Absorvido pelo Antigo',
     body: 'As cabeças serpentinas agarraram seus membros e te ergueram do chão. Arrastado aos gritos para dentro do vórtice retorcido do Antigo, seu corpo e sua mente se dissolveram na escuridão cósmica sem fim.',
     btn: 'Voltar ao Título'
+  },
+  fragments_epilogue: {
+    act: 'EPÍLOGO SECRETO — ARQUIVO COMPLETO (8/8)',
+    title: 'A Espiral no Prontuário',
+    body: 'Colocados lado a lado, os oito fragmentos revelam a verdade: a Ala 4B nunca foi feita para curar você — foi erguida em volta da fissura que se abriu na sua infância. Cada corredor, bifurcação e dose era um ciclo para manter o Antigo adormecido. Agora que você lembra das oito peças, a espiral não consegue mais se esconder atrás da estática.',
+    btn: 'Voltar ao Menu'
   }
 };
 
