@@ -44,6 +44,7 @@ const ASSET_DEFS = {
   mc_hat: ['assets/pessoas/main_char_hat_rigged.glb', 2.50, 1.37],
   mc_straitjacket: ['assets/pessoas/main_char_straitjacket_rigged.glb', 2.41, 1.37],
   delinquent_teen: ['assets/pessoas/delinquent_teen_chain_rigged.glb', 2.41, 1.43],
+  bully_malachai: ['assets/pessoas/bully_malachai.glb', 2.58, 1.93],
   monster_stalker: ['assets/monsters/monstro_lowpoly.glb', 2.70, 1.98],
   old_one_vortex: ['assets/monsters/monstro_vortex_rigged.glb', 14.5, 11.5],
   tentacle_head: ['assets/monsters/tentacle_head_rigged.glb', 2.4, 2.2],

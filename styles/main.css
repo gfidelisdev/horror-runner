@@ -83,8 +83,9 @@ canvas {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  background: rgba(4, 7, 9, .80);
-  backdrop-filter: blur(4px);
+  background: rgba(8, 13, 18, .48);
+  backdrop-filter: blur(2.5px);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .9);
 }
 
 #pauseOv.on {
@@ -625,7 +626,7 @@ button.chap-future {
   left: 50%;
   bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  width: min(62vw, 320px);
+  width: min(74vw, 340px);
   display: none;
   pointer-events: none;
   text-align: center;
@@ -633,23 +634,65 @@ button.chap-future {
   z-index: 6;
 }
 
+#airHud .air-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
 #airHud span {
-  display: block;
+  display: inline-block;
   font-style: italic;
   color: #9fe7ff;
   font-size: 1rem;
   letter-spacing: .12em;
   text-transform: uppercase;
-  margin-bottom: 6px;
+}
+
+#swimDir {
+  font-style: normal !important;
+  font-size: .9rem !important;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+
+#swimDir.rising {
+  color: #7fe3c4;
+  text-shadow: 0 0 10px rgba(127, 227, 196, .75), 0 1px 6px #000;
+}
+
+#swimDir.sinking {
+  color: #ff9f5a;
+  text-shadow: 0 0 8px rgba(255, 130, 60, .65), 0 1px 6px #000;
 }
 
 #airHud i {
   display: block;
-  height: 10px;
-  background: rgba(10, 26, 38, .65);
-  border: 1px solid rgba(140, 225, 255, .45);
+  height: 12px;
+  background: rgba(6, 18, 28, .82);
+  border: 1.5px solid rgba(140, 225, 255, .55);
   border-radius: 6px;
   overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .65);
+}
+
+#airHud.low span#airLabel {
+  color: #ff7a7a;
+  font-weight: 700;
+  text-shadow: 0 0 12px rgba(255, 40, 60, .9), 0 1px 6px #000;
+}
+
+#airHud.low i {
+  border-color: #ff5c6c;
+  background: rgba(42, 4, 10, .92);
+  box-shadow: 0 0 18px rgba(255, 45, 70, .88), 0 2px 12px #000;
+  animation: airLowPulse .45s ease-in-out infinite alternate;
+}
+
+@keyframes airLowPulse {
+  from { filter: brightness(1); transform: scaleY(1); }
+  to { filter: brightness(1.45); transform: scaleY(1.12); }
 }
 
 #airBar {
@@ -823,6 +866,7 @@ button.chap-future {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -986,6 +1030,19 @@ button.primary:focus-visible {
   .ov-inner {
     margin-top: 0;
     gap: 4px;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .ov-topbar,
+  .ov-util-btns {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  #ov button {
+    max-width: 100%;
+    white-space: normal;
   }
 
   h1 {
@@ -1143,6 +1200,73 @@ button.primary:focus-visible {
   opacity: .88;
 }
 
+#buildStamp {
+  margin-top: 8px;
+  font-size: .74rem;
+  letter-spacing: .12em;
+  color: var(--mist);
+  opacity: .56;
+  text-transform: lowercase;
+}
+
+/* How to Play Modal */
+#howToPlayOv {
+  margin: auto;
+  width: min(540px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px 22px;
+  background: rgba(8, 13, 15, .97);
+  color: var(--bone);
+  border: 1px solid rgba(127, 227, 196, .45);
+  border-radius: 3px;
+  box-shadow: 0 18px 56px rgba(0, 0, 0, .86);
+}
+
+#howToPlayOv[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#howToPlayOv::backdrop {
+  background: rgba(3, 6, 8, .78);
+  backdrop-filter: blur(4px);
+}
+
+#htpTitle {
+  margin: 0;
+  font-size: 1.65rem;
+  color: var(--sigil);
+}
+
+#htpBody {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: .96rem;
+  line-height: 1.48;
+  color: var(--bone);
+  text-align: left;
+}
+
+#htpBody p {
+  margin: 0;
+}
+
+#htpBody strong {
+  color: var(--sigil);
+  font-weight: 400;
+}
+
+#htpTutNote {
+  margin: 2px 0 0;
+  font-size: .88rem;
+  font-style: italic;
+  color: var(--mist);
+  line-height: 1.4;
+}
+
 /* Cutscene Overlay */
 #cutscene {
   position: fixed;
@@ -1163,6 +1287,15 @@ button.primary:focus-visible {
 #cutscene.on {
   opacity: 1;
   pointer-events: auto;
+}
+
+#cutscene.daylight {
+  background: radial-gradient(ellipse at center, rgba(24, 38, 52, .42) 0%, rgba(14, 24, 34, .68) 100%);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .92);
+}
+
+#cutscene.daylight #csBody {
+  color: #edf1ea;
 }
 
 #csAct {
@@ -1296,17 +1429,20 @@ button.primary:focus-visible {
 
 #vidSkipBtn {
   position: fixed;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  z-index: 36;
-  min-height: 44px;
-  padding: 8px 18px;
-  font-size: .85rem;
-  letter-spacing: .12em;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 38;
+  min-height: 48px;
+  min-width: 116px;
+  padding: 12px 24px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: .14em;
   text-transform: uppercase;
-  background: rgba(5, 8, 9, .72);
-  color: var(--mist);
-  border: 1px solid rgba(207, 200, 176, .42);
+  background: rgba(5, 9, 12, .88);
+  color: var(--bone);
+  border: 1.5px solid rgba(207, 200, 176, .78);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .82);
   cursor: pointer;
 }
 

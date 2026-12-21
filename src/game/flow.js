@@ -91,12 +91,25 @@ let _dieTimer = null;
 
 function reset() {
   if (_dieTimer) { clearTimeout(_dieTimer); _dieTimer = null; }
+  if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);
+  if ($('cutscene')) {
+    $('cutscene').classList.remove('on', 'daylight');
+    if (typeof activeCutsceneDone !== 'undefined') activeCutsceneDone = null;
+  }
   if ($('gameOverBanner')) $('gameOverBanner').classList.remove('on');
   if (typeof resetTutorialRunState === 'function') resetTutorialRunState();
   if (typeof resetForkState === 'function') resetForkState();
   if (typeof resetFlightPresentation === 'function') resetFlightPresentation();
   paused = false;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
+  if ($('airHud')) {
+    $('airHud').style.display = 'none';
+    $('airHud').classList.remove('low');
+  }
+  if ($('swimDir')) {
+    $('swimDir').textContent = '';
+    $('swimDir').className = '';
+  }
   t = dist = deathT = beatT = nextHit = crackLeft = spiralRoll = twistedSpiralLeft = slide = inv = py = vy = px = pxVel = flyVx = flyVy = timeLeft = flash = slow = stumbleT = 0;
   lastDeathCause = '';
   stamina = 1;
@@ -137,7 +150,10 @@ function reset() {
   for (const c of cops) c.g.rotation.y = 0;
   wardShadowGroup.position.set(0, 0, 0);
   rainLines.visible = false;
-  $('turnHint').classList.remove('on');
+  if ($('turnHint')) {
+    $('turnHint').classList.remove('on');
+    $('turnHint').textContent = '';
+  }
   const mb = $('modBadge');
   if (mb) mb.style.display = 'none';
   const sh = $('staminaHud');
@@ -466,9 +482,18 @@ function hideGameOverScreen() {
   syncHudVisibility();
 }
 
-function showGameOverScreen({ title, causeText = '', sub = '', distM = null, bestM = null, showStats = true, retryLv = LV, nextLabel = null, onNext = null } = {}) {
+function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goalM = null, bestM = null, showStats = true, retryLv = LV, nextLabel = null, onNext = null } = {}) {
   const dlg = $('gameOverOv');
   if (!dlg) return;
+  if ($('turnHint')) {
+    $('turnHint').classList.remove('on');
+    $('turnHint').textContent = '';
+  }
+  if ($('tutBanner')) $('tutBanner').classList.remove('on');
+  if ($('airHud')) {
+    $('airHud').style.display = 'none';
+    $('airHud').classList.remove('low');
+  }
   if ($('goTitle')) $('goTitle').textContent = title || '';
   if ($('goCause')) $('goCause').textContent = causeText || '';
   if ($('goSub')) $('goSub').textContent = sub || '';
@@ -477,8 +502,13 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, bes
   if (statsEl) {
     if (showStats && distM != null && bestM != null) {
       statsEl.style.display = 'flex';
-      if ($('goDistVal')) $('goDistVal').textContent = Math.floor(distM).toLocaleString() + ' m';
-      if ($('goBestVal')) $('goBestVal').textContent = Math.floor(bestM).toLocaleString() + ' m';
+      const loc = typeof getLang === 'function' ? getLang() : undefined;
+      if ($('goDistVal')) {
+        $('goDistVal').textContent = goalM != null
+          ? Math.floor(distM).toLocaleString(loc) + ' / ' + Math.floor(goalM).toLocaleString(loc) + ' m'
+          : Math.floor(distM).toLocaleString(loc) + ' m';
+      }
+      if ($('goBestVal')) $('goBestVal').textContent = Math.floor(bestM).toLocaleString(loc) + ' m';
     } else {
       statsEl.style.display = 'none';
     }
@@ -542,14 +572,30 @@ function togglePause() {
 
 function exitToMenu() {
   paused = false;
+  if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);
+  if ($('cutscene')) {
+    $('cutscene').classList.remove('on', 'daylight');
+    if (typeof activeCutsceneDone !== 'undefined') activeCutsceneDone = null;
+  }
   hideGameOverScreen();
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
   if (typeof cleanupFreefall === 'function' && typeof FF !== 'undefined' && FF.active) cleanupFreefall();
   if (typeof resetEndingScene === 'function') resetEndingScene();
   if (typeof resetCh2Static === 'function') resetCh2Static();
-  if ($('airHud')) $('airHud').style.display = 'none';
+  if ($('airHud')) {
+    $('airHud').style.display = 'none';
+    $('airHud').classList.remove('low');
+  }
+  if ($('swimDir')) {
+    $('swimDir').textContent = '';
+    $('swimDir').className = '';
+  }
   if ($('staminaHud')) $('staminaHud').style.display = 'none';
-  if ($('turnHint')) $('turnHint').classList.remove('on');
+  if ($('turnHint')) {
+    $('turnHint').classList.remove('on');
+    $('turnHint').textContent = '';
+  }
+  if ($('tutBanner')) $('tutBanner').classList.remove('on');
   if ($('modBadge')) $('modBadge').style.display = 'none';
   if ($('uwTint')) $('uwTint').style.opacity = '0';
   if ($('bloodPressure')) $('bloodPressure').style.opacity = '0';
@@ -615,30 +661,18 @@ function playVideoCutscene(srcOrList, onDone) {
   _vidCutsceneCb = onDone;
 
   const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
-  if (skipBtn) {
-    skipBtn.textContent = pt ? 'Pular' : 'Skip';
-    skipBtn.onclick = () => stopVideoCutscene(true);
-  }
-  _vidSkipKeyHandler = e => {
-    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      e.stopPropagation();
-      stopVideoCutscene(true);
-    }
-  };
-  window.addEventListener('keydown', _vidSkipKeyHandler, true);
-
-  ov.classList.add('on');
-  ov.setAttribute('aria-hidden', 'false');
-
   let idx = 0;
+  let skipLockUntil = 0;
   const playNext = () => {
-    if (!_vidCutsceneCb) return; // already skipped/stopped
+    if (!_vidCutsceneCb) return; // already stopped
     if (idx >= list.length) {
       stopVideoCutscene(true);
       return;
     }
     const src = list[idx++];
+    vid.onended = null;
+    vid.onerror = null;
+    try { vid.pause(); } catch (e) {}
     vid.muted = (typeof muted !== 'undefined' && !!muted);
     vid.src = src;
     vid.currentTime = 0;
@@ -655,26 +689,60 @@ function playVideoCutscene(srcOrList, onDone) {
       });
     }
   };
+
+  // Skip advances cleanly one video at a time so every video in a sequence can be skipped individually
+  const skipCurrentVideo = () => {
+    const now = performance.now();
+    if (now < skipLockUntil) return;
+    skipLockUntil = now + 220;
+    playNext();
+  };
+
+  if (skipBtn) {
+    skipBtn.textContent = pt ? 'Pular' : 'Skip';
+    skipBtn.onclick = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      skipCurrentVideo();
+    };
+  }
+  _vidSkipKeyHandler = e => {
+    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      skipCurrentVideo();
+    }
+  };
+  window.addEventListener('keydown', _vidSkipKeyHandler, true);
+
+  if ($('turnHint')) {
+    $('turnHint').classList.remove('on');
+    $('turnHint').textContent = '';
+  }
+  if ($('tutBanner')) $('tutBanner').classList.remove('on');
+  ov.classList.add('on');
+  ov.setAttribute('aria-hidden', 'false');
   playNext();
 }
 
 function playWinEndingVideo(winLv) {
   const cfg = LVC[winLv] || curCfg();
-  playVideoCutscene('assets/videos/ending-manicomio.mp4', () => {
+  playVideoCutscene(['assets/videos/ending-manicomio.mp4', 'assets/videos/ending-message.mp4'], () => {
     state = 'win';
     if (typeof resetEndingScene === 'function') resetEndingScene();
-    playCutscene('game_ending', () => {
-      bedGroup.visible = false;
-      if (typeof showGameOverScreen === 'function') {
-        showGameOverScreen({
-          title: typeof tLevel === 'function' ? tLevel(cfg, 'winTtl') : cfg.winTtl,
-          sub: typeof tLevel === 'function' ? tLevel(cfg, 'winSub') : cfg.winSub,
-          distM: GOAL,
-          bestM: best,
-          retryLv: winLv
-        });
-      }
-    });
+    bedGroup.visible = false;
+    const cs = typeof tCutscene === 'function' ? tCutscene('game_ending') : null;
+    if (typeof showGameOverScreen === 'function') {
+      showGameOverScreen({
+        title: (cs && cs.title) || (typeof tLevel === 'function' ? tLevel(cfg, 'winTtl') : cfg.winTtl),
+        causeText: (cs && cs.act) || '',
+        sub: (cs && cs.body) || (typeof tLevel === 'function' ? tLevel(cfg, 'winSub') : cfg.winSub),
+        distM: GOAL,
+        goalM: GOAL,
+        bestM: best,
+        retryLv: winLv
+      });
+    }
   });
 }
 
@@ -683,21 +751,20 @@ function playAbsorbedEndingVideo(retryLv, runDist, finalBest) {
   playVideoCutscene(['assets/videos/absorbed.mp4', 'assets/videos/ending-message.mp4'], () => {
     state = 'dead';
     P.scale.setScalar(1);
-    playCutscene('game_ending_absorbed', () => {
-      P.scale.setScalar(1);
-      if (typeof showGameOverScreen === 'function') {
-        showGameOverScreen({
-          title: typeof tLevel === 'function' ? tLevel(cfg, 'dead') : cfg.dead,
-          causeText: typeof tDeathCause === 'function' ? tDeathCause('pursuer_caught') : '',
-          sub: typeof tUI === 'function'
-            ? tUI('dieAbsorbedSub')(runDist.toLocaleString(), GOAL.toLocaleString())
-            : 'You ran ' + runDist.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m before the Old One absorbed you.',
-          distM: runDist,
-          bestM: finalBest,
-          retryLv
-        });
-      }
-    });
+    const cs = typeof tCutscene === 'function' ? tCutscene('game_ending_absorbed') : null;
+    if (typeof showGameOverScreen === 'function') {
+      showGameOverScreen({
+        title: (cs && cs.title) || (typeof tLevel === 'function' ? tLevel(cfg, 'dead') : cfg.dead),
+        causeText: typeof tDeathCause === 'function' ? tDeathCause('pursuer_caught') : '',
+        sub: typeof tUI === 'function'
+          ? tUI('dieAbsorbedSub')(runDist.toLocaleString(), GOAL.toLocaleString())
+          : 'You ran ' + runDist.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m before the Old One absorbed you.',
+        distM: runDist,
+        goalM: GOAL,
+        bestM: finalBest,
+        retryLv
+      });
+    }
   });
 }
 

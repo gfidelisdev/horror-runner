@@ -11,6 +11,10 @@ const FF = {
   pz: 0,
   vx: 0,
   vz: 0,
+  bankX: 0,
+  bankZ: 0,
+  limbLagX: 0,
+  limbLagZ: 0,
   // Tumble / spin state on collision
   tumblePitch: 0,
   tumbleRoll: 0,
@@ -37,6 +41,12 @@ const FF = {
   uwZ: 0,
   air: 1.0,
   swimKickT: 0,
+  uwPitch: 0,
+  uwPlayerLight: null,
+  uwTrailBubbles: null,
+  uwTrailPos: null,
+  uwTrailVel: [],
+  uwTrailIdx: 0,
   // Bed cutscene
   bedInjected: false,
   // Ocean & Maelstrom shader state
@@ -862,6 +872,35 @@ function buildFFScene() {
   );
   FF.uwGroup.add(FF.uwBigBubbles);
 
+  // Layer 3: dedicated underwater player illumination + active swim-up bubble trail
+  FF.uwPlayerLight = new THREE.PointLight(0xa8eeff, 2.8, 12);
+  FF.uwPlayerLight.position.set(0.6, -10, -1.2);
+  FF.uwGroup.add(FF.uwPlayerLight);
+
+  const trailCount = 120;
+  FF.uwTrailPos = new Float32Array(trailCount * 3);
+  FF.uwTrailVel = [];
+  for (let i = 0; i < trailCount; i++) {
+    FF.uwTrailPos[i * 3 + 1] = -999;
+    FF.uwTrailVel.push({ vx: 0, vy: 0, vz: 0, life: 0 });
+  }
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(FF.uwTrailPos, 3));
+  FF.uwTrailBubbles = new THREE.Points(
+    trailGeo,
+    new THREE.PointsMaterial({
+      color: 0xf0fcff,
+      map: bubbleTex,
+      size: 0.44,
+      transparent: true,
+      opacity: 0.95,
+      alphaTest: 0.04,
+      depthWrite: false
+    })
+  );
+  FF.uwTrailBubbles.frustumCulled = false;
+  FF.uwGroup.add(FF.uwTrailBubbles);
+
   // Player legs visible when looking down during the Ancient One leg-bite
   FF.uwLegsGroup = new THREE.Group();
   const legMat = new THREE.MeshStandardMaterial({ color: 0x202630, roughness: 0.9, flatShading: true });
@@ -1211,13 +1250,14 @@ function populateUnderwaterMemories() {
   for (const item of FF.uwMemItems) FF.uwGroup.remove(item.mesh);
   FF.uwMemItems.length = 0;
 
-  const addMem = (mesh, x, y, z, rx, ry, rz) => {
+  const addMem = (mesh, x, y, z, rx, ry, rz, rad = 1.35) => {
     mesh.position.set(x, y, z);
     mesh.rotation.set(rx, ry, rz);
     FF.uwGroup.add(mesh);
     FF.uwMemItems.push({
       mesh,
       baseY: y,
+      rad,
       ph: rnd() * Math.PI * 2,
       spinX: (rnd() - 0.5) * 0.18,
       spinY: (rnd() - 0.5) * 0.24
@@ -1305,22 +1345,40 @@ function clearFFObstacles() {
 }
 
 const FF_SCHOOL_GLBS = [
-  ['school_lockers', 1.05, 1.45],
-  ['school_classroom', 0.95, 1.6],
-  ['school_supplies', 1.15, 1.3],
-  ['school_sign', 1.0, 1.4],
-  ['school_crossing', 1.0, 1.4],
-  ['school_cafeteria', 0.95, 1.55],
-  ['school_library', 0.95, 1.55],
-  ['school_gym', 0.95, 1.55],
-  ['school_bus', 0.95, 2.05]
+  ['school_lockers', 1.48, 2.05],
+  ['school_classroom', 1.32, 2.15],
+  ['school_supplies', 1.58, 1.85],
+  ['school_sign', 1.45, 1.95],
+  ['school_crossing', 1.45, 1.95],
+  ['school_cafeteria', 1.32, 2.1],
+  ['school_library', 1.32, 2.1],
+  ['school_gym', 1.32, 2.1],
+  ['school_bus', 1.25, 2.45]
 ];
 
-function spawnFFObstacle() {
+function playFFHitSfx() {
+  if (!AC || muted) return;
+  try {
+    const n = AC.currentTime;
+    const osc = AC.createOscillator();
+    const g = AC.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(165, n);
+    osc.frequency.exponentialRampToValueAtTime(52, n + 0.16);
+    g.gain.setValueAtTime(0.28, n);
+    g.gain.exponentialRampToValueAtTime(0.001, n + 0.18);
+    osc.connect(g);
+    g.connect(AC.destination);
+    osc.start(n);
+    osc.stop(n + 0.2);
+  } catch (e) {}
+}
+
+function spawnFFObstacle(p = 0, aimed = false) {
   const r = rnd();
-  let mesh = null, radius = 1.4, kind = 'school';
-  // Prioritize the rich school GLB assets (~58% of spawns) mixed with chairs, lockers, and street fences
-  if (r < 0.58 && typeof ASSETS !== 'undefined') {
+  let mesh = null, radius = 1.85, kind = 'school';
+  // Prioritize the rich school GLB assets (~60% of spawns) mixed with chairs, lockers, and street fences
+  if (r < 0.60 && typeof ASSETS !== 'undefined') {
     const avail = FF_SCHOOL_GLBS.filter(([k]) => ASSETS[k]);
     if (avail.length) {
       const [key, sc, rad] = avail[Math.floor(rnd() * avail.length)];
@@ -1332,34 +1390,56 @@ function spawnFFObstacle() {
   if (!mesh) {
     if (r < 0.74) {
       mesh = buildFFSchoolChair();
-      radius = 1.25;
+      mesh.scale.setScalar(1.38);
+      radius = 1.72;
       kind = 'chair';
     } else if (r < 0.88) {
       mesh = buildFFSchoolLocker();
-      radius = 1.45;
+      mesh.scale.setScalar(1.38);
+      radius = 1.95;
       kind = 'locker';
     } else {
       mesh = buildFFStreetFence();
-      radius = 1.75;
+      mesh.scale.setScalar(1.35);
+      radius = 2.25;
       kind = 'fence';
     }
   }
-  // Aim tightly near the player's horizontal position so obstacles are hard to dodge without feeling cluttered
-  const spread = 3.2;
-  const ox = Math.max(-8.2, Math.min(8.2, FF.px + (rnd() - 0.5) * spread * 2));
-  const oz = Math.max(-8.2, Math.min(8.2, FF.pz + (rnd() - 0.5) * spread * 2));
-  mesh.position.set(ox, -118, oz);
+  const wrap = new THREE.Group();
+  wrap.add(mesh);
+
+  // Subtle high-contrast threat halo shown when this obstacle is aligned with the player's fall path
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0xff6b4a,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const threatRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.78, radius * 1.08, 24), ringMat);
+  threatRing.rotation.x = -Math.PI / 2;
+  threatRing.position.y = 0.6;
+  wrap.add(threatRing);
+
+  // Progressive tightening: wide & forgiving early (learning), tight & aimed late (constant dodging)
+  const spread = aimed ? 1.15 : lerp(4.1, 2.15, Math.min(1, p * 1.15));
+  const ox = Math.max(-8.0, Math.min(8.0, FF.px + (rnd() - 0.5) * spread * 2));
+  const oz = Math.max(-8.0, Math.min(8.0, FF.pz + (rnd() - 0.5) * spread * 2));
+  wrap.position.set(ox, -112, oz);
   mesh.rotation.set(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI);
-  FF.fallGroup.add(mesh);
+  FF.fallGroup.add(wrap);
   FF.obs.push({
-    mesh,
+    mesh: wrap,
+    inner: mesh,
+    threatRing,
     kind,
     radius,
-    vx: (rnd() - 0.5) * 1.4,
-    vz: (rnd() - 0.5) * 1.4,
-    rx: (rnd() - 0.5) * 2.4,
-    ry: (rnd() - 0.5) * 2.4,
-    rz: (rnd() - 0.5) * 2.4,
+    vx: (rnd() - 0.5) * 1.15,
+    vz: (rnd() - 0.5) * 1.15,
+    rx: (rnd() - 0.5) * 2.1,
+    ry: (rnd() - 0.5) * 2.1,
+    rz: (rnd() - 0.5) * 2.1,
     hit: false
   });
 }
@@ -1367,18 +1447,22 @@ function spawnFFObstacle() {
 function triggerFFTumble(fromHit = true) {
   if (fromHit) {
     FF.hitCount++;
-    FF.hitGrace = 0.52;
-    flash = 0.85;
-    shake = 0.9;
-    thump(0.78);
-    // Narrative/explanatory phase: no real damage or death possible
+    FF.hitGrace = 0.58;
+    flash = 0.72;
+    shake = 0.78;
+    thump(0.75);
+    playFFHitSfx();
+    // Perceptible Dread penalty on collision for real tension (capped below lethal in this narrative fall)
+    if (!immortal) {
+      dread = Math.min(0.95, dread + 0.16);
+    }
   }
-  // Strong rotational impulse flipping character & camera upward to look back at the sky & blinding sun!
+  // Brief, dramatic rotational jolt that cleanly recovers back to the upright skydiving pose
   const dir = rnd() < 0.5 ? 1 : -1;
-  FF.tumbleVP = 6.2 + rnd() * 2.2;
-  FF.tumbleVR = dir * (4.6 + rnd() * 2.4);
-  FF.tumbleVY = -dir * (2.6 + rnd() * 1.6);
-  FF.tumbleRecoverT = 3.6;
+  FF.tumbleVP = fromHit ? (3.2 + rnd() * 1.1) : (4.4 + rnd() * 1.2);
+  FF.tumbleVR = dir * (2.6 + rnd() * 1.2);
+  FF.tumbleVY = -dir * (1.2 + rnd() * 0.7);
+  FF.tumbleRecoverT = fromHit ? 1.45 : 2.1;
 
   // On one of the sky-glances, briefly reveal the barely-perceptible Ancient One silhouette in front of the sun
   if (!FF.sunEntityShown && (FF.hitCount >= 1 || !fromHit)) {
@@ -1405,6 +1489,33 @@ function initFreefall() {
   FF.pz = 0;
   FF.vx = 0;
   FF.vz = 0;
+  FF.bankX = 0;
+  FF.bankZ = 0;
+  FF.limbLagX = 0;
+  FF.limbLagZ = 0;
+  FF.uwPitch = 0;
+  if (FF.fallBody && FF.fallGroup && FF.fallBody.parent !== FF.fallGroup) {
+    FF.fallGroup.add(FF.fallBody);
+  }
+  if (FF.fallBody) {
+    FF.fallBody.visible = !FP;
+    FF.fallBody.scale.setScalar(1);
+  }
+  if (FF.uwTrailPos) {
+    for (let i = 0; i < FF.uwTrailVel.length; i++) {
+      FF.uwTrailPos[i * 3 + 1] = -999;
+      FF.uwTrailVel[i].life = 0;
+    }
+    if (FF.uwTrailBubbles) FF.uwTrailBubbles.geometry.attributes.position.needsUpdate = true;
+  }
+  if ($('airHud')) {
+    $('airHud').style.display = 'none';
+    $('airHud').classList.remove('low');
+  }
+  if ($('swimDir')) {
+    $('swimDir').textContent = '';
+    $('swimDir').className = '';
+  }
   FF.tumblePitch = 0;
   FF.tumbleRoll = 0;
   FF.tumbleYaw = 0;
@@ -1479,12 +1590,20 @@ function cleanupFreefall() {
   if (FF.root) FF.root.visible = false;
   clearFFObstacles();
   setFFWind(0, 400);
-  if ($('airHud')) $('airHud').style.display = 'none';
+  if ($('airHud')) {
+    $('airHud').style.display = 'none';
+    $('airHud').classList.remove('low');
+  }
+  if ($('swimDir')) {
+    $('swimDir').textContent = '';
+    $('swimDir').className = '';
+  }
   if ($('solarGlare')) $('solarGlare').style.opacity = '0';
   if ($('uwTint')) $('uwTint').style.opacity = '0';
   if ($('bloodPressure')) $('bloodPressure').style.opacity = '0';
   setEyelids(0);
   $('turnHint').classList.remove('on');
+  $('turnHint').textContent = '';
   P.visible = true;
   D.visible = true;
   cam.up.set(0, 1, 0);
@@ -1541,47 +1660,78 @@ function updateFFFall(dt, play) {
     dist = FF.maxAlt - FF.alt;
     FF.hitGrace = Math.max(0, FF.hitGrace - dt);
 
-    // Difficult skydiving controls: sluggish responsiveness, strong inertia, wind buffeting, degraded while tumbling
+    // Responsive skydiving controls with subtle wind buffeting and clean return-to-neutral banking
     const ix = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
     const iz = (keysDown.arrowdown || keysDown.s ? 1 : 0) - (keysDown.arrowup || keysDown.w ? 1 : 0);
-    const controlFactor = FF.tumbleRecoverT > 0 ? 0.35 : 1.0;
-    const windX = Math.sin(t * 2.3) * 4.2 + Math.cos(t * 5.1) * 1.8;
-    const windZ = Math.cos(t * 1.9) * 3.8 + Math.sin(t * 4.7) * 1.6;
-    FF.vx += (ix * 14.5 * controlFactor + windX - FF.vx * 1.35) * dt;
-    FF.vz += (iz * 14.5 * controlFactor + windZ - FF.vz * 1.35) * dt;
-    FF.px = Math.max(-8.5, Math.min(8.5, FF.px + FF.vx * dt));
-    FF.pz = Math.max(-8.5, Math.min(8.5, FF.pz + FF.vz * dt));
+    const controlFactor = FF.tumbleRecoverT > 0 ? 0.55 : 1.0;
+    const windX = Math.sin(t * 2.1) * 1.15 + Math.cos(t * 4.7) * 0.45;
+    const windZ = Math.cos(t * 1.8) * 1.0 + Math.sin(t * 4.3) * 0.4;
+    FF.vx += (ix * 18.5 * controlFactor + windX - FF.vx * 2.2) * dt;
+    FF.vz += (iz * 18.5 * controlFactor + windZ - FF.vz * 2.2) * dt;
+    FF.px = Math.max(-8.2, Math.min(8.2, FF.px + FF.vx * dt));
+    FF.pz = Math.max(-8.2, Math.min(8.2, FF.pz + FF.vz * dt));
+
+    // Smooth input-driven banking that returns cleanly to 0 when no lateral input is held
+    const bankTargetX = ix !== 0 ? ix : Math.max(-0.35, Math.min(0.35, FF.vx * 0.04));
+    const bankTargetZ = iz !== 0 ? iz : Math.max(-0.35, Math.min(0.35, FF.vz * 0.04));
+    FF.bankX += (bankTargetX - FF.bankX) * Math.min(1, dt * 7.2);
+    FF.bankZ += (bankTargetZ - FF.bankZ) * Math.min(1, dt * 7.2);
+    FF.limbLagX += (FF.bankX - FF.limbLagX) * Math.min(1, dt * 4.2);
+    FF.limbLagZ += (FF.bankZ - FF.limbLagZ) * Math.min(1, dt * 4.2);
 
     // Guarantee at least one brief wind-gust sky glance around 58% if player dodged everything, so they can see the sun/Ancient One
     if (!FF.sunEntityShown && p >= 0.58 && FF.tumbleRecoverT <= 0) {
       triggerFFTumble(false);
     }
 
-    // Spawn falling life-debris obstacles (stop spawning near splashdown)
-    if (p < 0.90) {
+    // Progressive obstacle density: sparse at top (learning) -> dense, aimed dodging near bottom
+    if (p < 0.91) {
       FF.spawnTimer -= dt;
       if (FF.spawnTimer <= 0) {
-        spawnFFObstacle();
-        if (p > 0.35 && rnd() < 0.32) spawnFFObstacle();
-        FF.spawnTimer = 0.68 - p * 0.16 + rnd() * 0.25;
+        const aimed = p > 0.28 && rnd() < lerp(0.25, 0.68, p);
+        spawnFFObstacle(p, aimed);
+        if (p > 0.30 && rnd() < lerp(0.22, 0.78, (p - 0.30) / 0.61)) {
+          spawnFFObstacle(p, false);
+        }
+        if (p > 0.68 && rnd() < 0.42) {
+          spawnFFObstacle(p, true);
+        }
+        FF.spawnTimer = lerp(0.84, 0.25, Math.pow(p, 1.15)) + rnd() * lerp(0.20, 0.09, p);
       }
     }
 
     // Update obstacles rushing upward toward player
     for (let i = FF.obs.length - 1; i >= 0; i--) {
       const o = FF.obs[i];
-      o.mesh.position.y += FF.fallSpeed * 0.96 * dt;
+      o.mesh.position.y += FF.fallSpeed * 0.98 * dt;
       o.mesh.position.x += o.vx * dt;
       o.mesh.position.z += o.vz * dt;
-      o.mesh.rotation.x += o.rx * dt;
-      o.mesh.rotation.y += o.ry * dt;
-      o.mesh.rotation.z += o.rz * dt;
+      const rotTarget = o.inner || o.mesh;
+      rotTarget.rotation.x += o.rx * dt;
+      rotTarget.rotation.y += o.ry * dt;
+      rotTarget.rotation.z += o.rz * dt;
+
+      const dx = o.mesh.position.x - FF.px;
+      const dz = o.mesh.position.z - FF.pz;
+      const hDist = Math.hypot(dx, dz);
+
+      // Threat readability: highlight approaching obstacles aligned with the player's trajectory (~1.3s warning)
+      if (o.threatRing) {
+        const y = o.mesh.position.y;
+        const onCourse = !o.hit && y > -96 && y < -2.5 && hDist < o.radius + 1.85;
+        if (onCourse) {
+          const proximity = Math.max(0, Math.min(1, (y + 96) / 93.5));
+          const pulse = 0.78 + Math.sin(t * 16 + i) * 0.22;
+          o.threatRing.material.opacity = (0.28 + proximity * 0.58) * pulse;
+          o.threatRing.scale.setScalar(1.0 + (1 - proximity) * 0.22);
+        } else {
+          o.threatRing.material.opacity = 0;
+        }
+      }
 
       // Collision check near player y = 0
-      if (!o.hit && Math.abs(o.mesh.position.y) < 1.55) {
-        const dx = o.mesh.position.x - FF.px;
-        const dz = o.mesh.position.z - FF.pz;
-        if (Math.hypot(dx, dz) < o.radius + 0.52) {
+      if (!o.hit && Math.abs(o.mesh.position.y) < 1.8) {
+        if (hDist < o.radius + 0.58) {
           o.hit = true;
           if (FF.hitGrace <= 0) triggerFFTumble(true);
         }
@@ -1593,19 +1743,19 @@ function updateFFFall(dt, play) {
       }
     }
 
-    // Underdamped spring recovery for tumble/sway ("balançar durante algum tempo até conseguir se recolocar")
+    // Well-damped recovery so the character smoothly returns upright after a hit/gust (never stuck upside down)
     if (FF.tumbleRecoverT > 0) FF.tumbleRecoverT = Math.max(0, FF.tumbleRecoverT - dt);
-    const springK = FF.tumbleRecoverT > 1.8 ? 4.2 : 7.5;
-    const damp = FF.tumbleRecoverT > 1.0 ? 1.45 : 2.6;
+    const springK = FF.tumbleRecoverT > 0.6 ? 7.5 : 13.5;
+    const damp = FF.tumbleRecoverT > 0.6 ? 3.8 : 6.2;
     FF.tumbleVP += (-springK * FF.tumblePitch - damp * FF.tumbleVP) * dt;
     FF.tumbleVR += (-springK * FF.tumbleRoll - damp * FF.tumbleVR) * dt;
     FF.tumbleVY += (-springK * FF.tumbleYaw - damp * FF.tumbleVY) * dt;
-    FF.tumblePitch += FF.tumbleVP * dt;
-    FF.tumbleRoll += FF.tumbleVR * dt;
-    FF.tumbleYaw += FF.tumbleVY * dt;
+    FF.tumblePitch = Math.max(-1.65, Math.min(1.65, FF.tumblePitch + FF.tumbleVP * dt));
+    FF.tumbleRoll = Math.max(-1.25, Math.min(1.25, FF.tumbleRoll + FF.tumbleVR * dt));
+    FF.tumbleYaw = Math.max(-0.95, Math.min(0.95, FF.tumbleYaw + FF.tumbleVY * dt));
 
-    // Slight dread recovery when flying cleanly
-    dread = Math.max(0.18, dread - dt * 0.018);
+    // Gentle dread recovery when flying cleanly (slower so hits maintain real tension)
+    dread = Math.max(0.18, dread - dt * 0.012);
 
     // Wind audio intensity
     setFFWind(0.14 + p * 0.06, 480 + p * 260);
@@ -1686,74 +1836,79 @@ function updateFFFall(dt, play) {
   // Ensure mc_boy GLB is attached as soon as assets finish loading
   if (!FF.boyGlb && typeof ASSETS !== 'undefined' && ASSETS.mc_boy) attachFFModels();
 
-  // Update falling boy body pose (semi-open flailing arms trying uselessly to brake)
+  // Update falling boy body pose: belly-down skydiving, proportional banking & wind-buffeted limbs with lag
   FF.fallBody.visible = !FP;
   FF.fallBody.position.set(FF.px, 0, FF.pz);
   FF.fallBody.rotation.order = 'YXZ';
   FF.fallBody.rotation.set(
-    FF.tumblePitch + FF.vz * 0.025,
-    FF.tumbleYaw,
-    FF.tumbleRoll - FF.vx * 0.04
+    FF.tumblePitch + FF.bankZ * 0.28,
+    FF.tumbleYaw - FF.bankX * 0.14,
+    FF.tumbleRoll - FF.bankX * 0.44
   );
-  const flail = Math.sin(t * 16) * 0.14;
+  // Organic multi-frequency wind flutter (not swimming strokes) + smooth banking lag
+  const windA = Math.sin(t * 7.4) * 0.065 + Math.sin(t * 13.2 + 1.1) * 0.032;
+  const windB = Math.cos(t * 6.8 + 0.7) * 0.06 + Math.sin(t * 11.9 + 2.3) * 0.028;
+  const lagX = FF.limbLagX, lagZ = FF.limbLagZ;
   if (FF.boyBones) {
     const b = FF.boyBones;
-    // Semi-open arms raised/spread against the rushing air, fluttering uselessly
+    if (b.Spine) {
+      b.Spine.bone.rotation.set(b.Spine.base.x - 0.14 - lagZ * 0.08, b.Spine.base.y + lagX * 0.10, b.Spine.base.z - lagX * 0.12);
+    }
     if (b.LeftArm) {
       b.LeftArm.bone.rotation.set(
-        b.LeftArm.base.x - 0.55 + Math.cos(t * 13) * 0.14,
-        b.LeftArm.base.y - 0.35,
-        b.LeftArm.base.z + 0.48 + flail
+        b.LeftArm.base.x - 0.48 - lagZ * 0.14 + windA,
+        b.LeftArm.base.y - 0.38,
+        b.LeftArm.base.z + 0.56 + Math.max(0, -lagX) * 0.22 + windB
       );
     }
     if (b.RightArm) {
       b.RightArm.bone.rotation.set(
-        b.RightArm.base.x - 0.55 - Math.cos(t * 13) * 0.14,
-        b.RightArm.base.y + 0.35,
-        b.RightArm.base.z - 0.48 - flail
+        b.RightArm.base.x - 0.48 - lagZ * 0.14 + windB,
+        b.RightArm.base.y + 0.38,
+        b.RightArm.base.z - 0.56 - Math.max(0, lagX) * 0.22 - windA
       );
     }
     if (b.LeftForeArm) {
       b.LeftForeArm.bone.rotation.set(
-        b.LeftForeArm.base.x - 0.32,
+        b.LeftForeArm.base.x - 0.36 + windB * 1.1,
         b.LeftForeArm.base.y,
-        b.LeftForeArm.base.z + 0.25 + flail * 0.6
+        b.LeftForeArm.base.z + 0.28 + windA * 0.9
       );
     }
     if (b.RightForeArm) {
       b.RightForeArm.bone.rotation.set(
-        b.RightForeArm.base.x - 0.32,
+        b.RightForeArm.base.x - 0.36 + windA * 1.1,
         b.RightForeArm.base.y,
-        b.RightForeArm.base.z - 0.25 - flail * 0.6
+        b.RightForeArm.base.z - 0.28 - windB * 0.9
       );
     }
     if (b.LeftUpLeg) {
       b.LeftUpLeg.bone.rotation.set(
-        b.LeftUpLeg.base.x - 0.18 + Math.sin(t * 14) * 0.16,
+        b.LeftUpLeg.base.x - 0.14 + lagZ * 0.10 + windA * 0.7,
         b.LeftUpLeg.base.y,
-        b.LeftUpLeg.base.z + 0.14
+        b.LeftUpLeg.base.z + 0.16 - lagX * 0.08
       );
     }
     if (b.RightUpLeg) {
       b.RightUpLeg.bone.rotation.set(
-        b.RightUpLeg.base.x - 0.18 - Math.sin(t * 14) * 0.16,
+        b.RightUpLeg.base.x - 0.14 + lagZ * 0.10 + windB * 0.7,
         b.RightUpLeg.base.y,
-        b.RightUpLeg.base.z - 0.14
+        b.RightUpLeg.base.z - 0.16 - lagX * 0.08
       );
     }
     if (b.LeftLeg) {
-      b.LeftLeg.bone.rotation.set(b.LeftLeg.base.x + 0.45 + Math.sin(t * 14) * 0.12, b.LeftLeg.base.y, b.LeftLeg.base.z);
+      b.LeftLeg.bone.rotation.set(b.LeftLeg.base.x + 0.48 + windB * 0.8, b.LeftLeg.base.y, b.LeftLeg.base.z);
     }
     if (b.RightLeg) {
-      b.RightLeg.bone.rotation.set(b.RightLeg.base.x + 0.45 - Math.sin(t * 14) * 0.12, b.RightLeg.base.y, b.RightLeg.base.z);
+      b.RightLeg.bone.rotation.set(b.RightLeg.base.x + 0.48 + windA * 0.8, b.RightLeg.base.y, b.RightLeg.base.z);
     }
   } else {
-    FF.fallArmL.rotation.z = -0.35 + flail;
-    FF.fallArmR.rotation.z = 0.35 - flail;
-    FF.fallArmL.rotation.y = 0.25 + Math.cos(t * 13) * 0.1;
-    FF.fallArmR.rotation.y = -0.25 - Math.cos(t * 13) * 0.1;
-    FF.fallLegL.rotation.x = Math.sin(t * 14) * 0.18;
-    FF.fallLegR.rotation.x = -Math.sin(t * 14) * 0.18;
+    FF.fallArmL.rotation.z = -0.45 - Math.max(0, -lagX) * 0.18 + windA;
+    FF.fallArmR.rotation.z = 0.45 + Math.max(0, lagX) * 0.18 - windB;
+    FF.fallArmL.rotation.y = 0.28 + windB * 0.8;
+    FF.fallArmR.rotation.y = -0.28 - windA * 0.8;
+    FF.fallLegL.rotation.x = 0.18 + windA * 0.9;
+    FF.fallLegR.rotation.x = 0.18 + windB * 0.9;
   }
 
   // Camera: looks straight down (-Y) behind the falling boy, and spins/tilts with the body on hit!
@@ -1852,6 +2007,12 @@ function enterUnderwater() {
   FF.uwGroup.visible = true;
   FF.uwBiteGroup.visible = false;
   FF.uwLegsGroup.visible = false;
+  FF.uwPitch = -0.18;
+  // Move player body into underwater group so the swimmer is clearly visible & lit during the climb
+  if (FF.fallBody && FF.uwGroup) {
+    FF.uwGroup.add(FF.fallBody);
+    FF.fallBody.visible = false; // shown once swim phase begins
+  }
   if ($('solarGlare')) $('solarGlare').style.opacity = '0';
   if ($('uwTint')) $('uwTint').style.opacity = '1';
   if ($('bloodPressure')) $('bloodPressure').style.opacity = '0';
@@ -1862,10 +2023,10 @@ function enterUnderwater() {
 
   scene.background.setHex(0x062232);
   scene.fog.color.setHex(0x062232);
-  scene.fog.density = 0.044;
-  hemi.color.setHex(0x6ec8e0);
-  hemi.groundColor.setHex(0x04121c);
-  hemi.intensity = 0.92;
+  scene.fog.density = 0.042;
+  hemi.color.setHex(0x7ed4ec);
+  hemi.groundColor.setHex(0x061b2a);
+  hemi.intensity = 1.08;
   cam.up.set(0, 1, 0);
 }
 
@@ -1944,28 +2105,53 @@ function updateFFUnderwater(dt, play) {
 
   if (FF.subPhase === 'swim') {
     const th = $('turnHint');
-    th.textContent = typeof tUI === 'function' ? tUI('hintSwimUp') : '↑ SWIM TO THE SURFACE (W / ↑ / SPACE)';
+    const mode = typeof lastInputMode !== 'undefined' ? lastInputMode : 'kb';
+    const hintKey = mode === 'touch' ? 'hintSwimUpTouch' : mode === 'gp' ? 'hintSwimUpGp' : 'hintSwimUp';
+    th.textContent = typeof tUI === 'function' ? tUI(hintKey) : 'HOLD W / ↑ / SPACE TO SWIM UP';
     th.classList.add('on');
 
+    const up = play && !!(keysDown.arrowup || keysDown.w || keysDown[' ']);
+    const lr = play ? ((keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0)) : 0;
+
     if (play) {
-      const up = keysDown.arrowup || keysDown.w || keysDown[' '];
-      const lr = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
       if (up) {
-        FF.swimKickT += dt * 7.2;
-        FF.uwVy += (3.05 - FF.uwVy) * Math.min(1, dt * 4.2);
+        FF.swimKickT += dt * 8.6;
+        FF.uwVy += (3.85 - FF.uwVy) * Math.min(1, dt * 5.2);
       } else {
-        FF.uwVy += (-0.75 - FF.uwVy) * Math.min(1, dt * 2.5);
+        FF.swimKickT += dt * 1.4;
+        FF.uwVy += (-1.35 - FF.uwVy) * Math.min(1, dt * 3.8);
       }
-      FF.uwX = Math.max(-5.5, Math.min(5.5, FF.uwX + lr * 3.8 * dt));
+      FF.uwX = Math.max(-5.5, Math.min(5.5, FF.uwX + lr * 4.2 * dt));
       FF.uwY = Math.min(-0.1, Math.max(-52, FF.uwY + FF.uwVy * dt));
 
+      // Sliding/push-out collision against floating underwater furniture (never traps the player!)
+      const swimZ = FF.uwZ - 2.4;
+      for (const it of FF.uwMemItems) {
+        const mp = it.mesh.position;
+        const rMin = (it.rad || 1.35) + 0.72;
+        const dx = FF.uwX - mp.x;
+        const dy = FF.uwY - mp.y;
+        const dz = swimZ - mp.z;
+        const dist3 = Math.hypot(dx, dy, dz);
+        if (dist3 < rMin && dist3 > 0.001) {
+          const pen = rMin - dist3;
+          // Push smoothly sideways around the obstacle; if holding UP, also slide upward cleanly
+          const sidePush = Math.abs(dx) > 0.08 ? Math.sign(dx) : (FF.uwX >= 0 ? -1 : 1);
+          FF.uwX = Math.max(-5.5, Math.min(5.5, FF.uwX + sidePush * Math.max(pen * 0.9, 2.8 * dt)));
+          if (up) {
+            FF.uwY = Math.min(-0.1, FF.uwY + Math.max(0.6, pen * 0.45) * dt * 2.5);
+          }
+        }
+      }
+
       // Drain air steadily — if oxygen runs out before reaching the surface, the player drowns!
-      FF.air = Math.max(0, FF.air - dt * 0.058);
+      FF.air = Math.max(0, FF.air - dt * 0.056);
       if (FF.air <= 0) {
         updateAirHud();
         setEyelids(1);
         flash = 0.85;
         shake = 0.8;
+        if (FF.fallBody) FF.fallBody.visible = false;
         die(typeof tUI === 'function' ? tUI('drownDead') : 'DROWNED', 'drown');
         return;
       }
@@ -1986,6 +2172,7 @@ function updateFFUnderwater(dt, play) {
         FF.maelstromAmt = 0;
         FF.islandX = FF.uwX;
         FF.islandZ = FF.uwZ - 290;
+        if (FF.fallBody) FF.fallBody.visible = false;
         FF.uwGroup.visible = false;
         FF.oceanGroup.visible = true;
         FF.oceanGroup.position.set(FF.uwX, 0, FF.uwZ);
@@ -1995,23 +2182,99 @@ function updateFFUnderwater(dt, play) {
         }
         if (FF.surfSpray) FF.surfSpray.visible = false;
         th.classList.remove('on');
+        if ($('airHud')) $('airHud').classList.remove('low');
+        if ($('swimDir')) { $('swimDir').textContent = ''; $('swimDir').className = ''; }
         playFFSplash();
         if ($('uwTint')) $('uwTint').style.opacity = '0';
         return;
       }
     }
 
-    // Camera looking steeply upward from underwater toward the shimmering Snell's window surface
-    const strokeBob = Math.sin(FF.swimKickT) * 0.22;
-    cam.position.set(FF.uwX, FF.uwY + strokeBob, FF.uwZ);
-    cam.lookAt(FF.uwX * 0.65, FF.uwY + 15.0, FF.uwZ - 3.4);
-    cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * 0.06);
+    // Immediate visual feedback: swimmer tilts sharply upward & kicks with bubble trail when holding UP, relaxes & sinks when released
+    const targetUwPitch = up ? 0.68 : -0.24;
+    FF.uwPitch += (targetUwPitch - FF.uwPitch) * Math.min(1, dt * 7.5);
+    const swimZ = FF.uwZ - 2.4;
+    if (FF.fallBody) {
+      FF.fallBody.visible = !FP;
+      FF.fallBody.position.set(FF.uwX, FF.uwY, swimZ);
+      FF.fallBody.rotation.order = 'YXZ';
+      FF.fallBody.rotation.set(FF.uwPitch, lr * -0.22, -lr * 0.25 + Math.cos(FF.swimKickT * 0.5) * (up ? 0.08 : 0.02));
+      const stroke = Math.sin(FF.swimKickT);
+      const kick = Math.sin(FF.swimKickT * 1.35);
+      if (FF.boyBones) {
+        const b = FF.boyBones;
+        const amp = up ? 1.0 : 0.18;
+        if (b.LeftArm) b.LeftArm.bone.rotation.set(b.LeftArm.base.x - (up ? 0.85 : 0.2) + stroke * 0.52 * amp, b.LeftArm.base.y - 0.2, b.LeftArm.base.z + 0.35 + Math.cos(FF.swimKickT) * 0.32 * amp);
+        if (b.RightArm) b.RightArm.bone.rotation.set(b.RightArm.base.x - (up ? 0.85 : 0.2) - stroke * 0.52 * amp, b.RightArm.base.y + 0.2, b.RightArm.base.z - 0.35 - Math.cos(FF.swimKickT) * 0.32 * amp);
+        if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.set(b.LeftUpLeg.base.x + kick * 0.42 * amp, b.LeftUpLeg.base.y, b.LeftUpLeg.base.z + 0.08);
+        if (b.RightUpLeg) b.RightUpLeg.bone.rotation.set(b.RightUpLeg.base.x - kick * 0.42 * amp, b.RightUpLeg.base.y, b.RightUpLeg.base.z - 0.08);
+        if (b.LeftLeg) b.LeftLeg.bone.rotation.set(b.LeftLeg.base.x + 0.25 + Math.abs(kick) * 0.22 * amp, b.LeftLeg.base.y, b.LeftLeg.base.z);
+        if (b.RightLeg) b.RightLeg.bone.rotation.set(b.RightLeg.base.x + 0.25 + Math.abs(kick) * 0.22 * amp, b.RightLeg.base.y, b.RightLeg.base.z);
+      }
+    }
+    if (FF.uwPlayerLight) {
+      FF.uwPlayerLight.position.set(FF.uwX + 0.5, FF.uwY + 1.1, swimZ + 1.6);
+      FF.uwPlayerLight.intensity = up ? 3.2 : 2.3;
+    }
+
+    // Emit continuous rising bubble stream from the swimmer when holding UP
+    if (FF.uwTrailBubbles && FF.uwTrailPos) {
+      const emitN = up ? 3 : 0;
+      for (let e = 0; e < emitN; e++) {
+        const idx = FF.uwTrailIdx;
+        FF.uwTrailIdx = (FF.uwTrailIdx + 1) % FF.uwTrailVel.length;
+        FF.uwTrailPos[idx * 3] = FF.uwX + (rnd() - 0.5) * 0.95;
+        FF.uwTrailPos[idx * 3 + 1] = FF.uwY - 0.35 + (rnd() - 0.5) * 0.6;
+        FF.uwTrailPos[idx * 3 + 2] = swimZ + (rnd() - 0.5) * 0.7;
+        FF.uwTrailVel[idx].vx = (rnd() - 0.5) * 0.7;
+        FF.uwTrailVel[idx].vy = 3.2 + rnd() * 2.4;
+        FF.uwTrailVel[idx].vz = (rnd() - 0.5) * 0.5;
+        FF.uwTrailVel[idx].life = 0.85 + rnd() * 0.65;
+      }
+      for (let i = 0; i < FF.uwTrailVel.length; i++) {
+        const v = FF.uwTrailVel[i];
+        if (v.life > 0) {
+          v.life -= dt;
+          FF.uwTrailPos[i * 3] += (v.vx + Math.sin(t * 4 + i) * 0.25) * dt;
+          FF.uwTrailPos[i * 3 + 1] += v.vy * dt;
+          FF.uwTrailPos[i * 3 + 2] += v.vz * dt;
+          if (v.life <= 0 || FF.uwTrailPos[i * 3 + 1] > -0.1) {
+            v.life = 0;
+            FF.uwTrailPos[i * 3 + 1] = -999;
+          }
+        }
+      }
+      FF.uwTrailBubbles.geometry.attributes.position.needsUpdate = true;
+    }
+
+    // Camera: 3rd-person behind & slightly below the lit swimmer looking up toward Snell's window (or 1st-person if toggled)
+    const strokeBob = Math.sin(FF.swimKickT) * (up ? 0.16 : 0.05);
+    if (FP) {
+      cam.position.set(FF.uwX, FF.uwY + strokeBob, FF.uwZ);
+      cam.lookAt(FF.uwX * 0.7, FF.uwY + (up ? 15.0 : 8.5), FF.uwZ - 3.6);
+    } else {
+      cam.position.set(FF.uwX, FF.uwY - 1.15 + strokeBob * 0.6, FF.uwZ + 1.35);
+      cam.lookAt(FF.uwX * 0.88, FF.uwY + (up ? 2.8 : 0.9), swimZ - 2.2);
+    }
+    cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * (up ? 0.05 : 0.015));
+
+    // HUD direction indicator (rising vs sinking) + crisp 0.1m depth readout
+    const dirEl = $('swimDir');
+    if (dirEl) {
+      if (up) {
+        dirEl.textContent = typeof tUI === 'function' ? tUI('swimRising') : '▲ RISING';
+        dirEl.className = 'rising';
+      } else {
+        dirEl.textContent = typeof tUI === 'function' ? tUI('swimSinking') : '▼ SINKING';
+        dirEl.className = 'sinking';
+      }
+    }
 
     updateAirHud();
     $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudDepth') : 'Depth';
-    $('dist').textContent = Math.abs(Math.floor(FF.uwY)) + ' m';
+    $('dist').textContent = Math.abs(FF.uwY).toFixed(1) + ' m';
     $('pbar').style.width = Math.max(0, Math.min(100, (1 - Math.abs(FF.uwY) / 48) * 100)).toFixed(1) + '%';
-    $('vig').style.opacity = (0.35 + (1 - FF.air) * 0.55).toFixed(2);
+    $('vig').style.opacity = (0.30 + (1 - FF.air) * 0.58).toFixed(2);
     return;
   }
 
@@ -2338,10 +2601,13 @@ function updateFFUnderwater(dt, play) {
 
 function updateAirHud() {
   const bar = $('airBar');
+  const hud = $('airHud');
   if (!bar) return;
   bar.style.width = (FF.air * 100).toFixed(1) + '%';
-  if (FF.air < 0.32) {
-    bar.style.background = 'linear-gradient(90deg, #b81d2c, #ff6a5c)';
+  const low = FF.air < 0.35;
+  if (hud) hud.classList.toggle('low', low);
+  if (low) {
+    bar.style.background = 'linear-gradient(90deg, #ff1e38, #ff9a7a)';
   } else {
     bar.style.background = 'linear-gradient(90deg, #2fb8e6, #a8f4ff)';
   }

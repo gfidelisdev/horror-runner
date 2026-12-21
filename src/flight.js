@@ -4,6 +4,29 @@
 
 let heavenHell = 0;
 
+// Named flight pacing constants (II.4 — Caminhada nas Nuvens)
+const FLIGHT_SPEED_CONFIG = {
+  START_SPEED: 15.5,       // m/s — calm initial learning pace
+  END_SPEED: 31.5,         // m/s — fast, tense final stretch
+  RAMP_START_DIST: 140,    // m — begin accelerating smoothly after onboarding
+  RAMP_END_DIST: 1850,     // m — reach peak cruise speed before the 2,000 m goal
+  CURVE_POWER: 1.35,       // progressive acceleration curve exponent
+  DIVE_BONUS_MAX: 3.5      // extra m/s when diving downward
+};
+
+function getFlightSpeedProgress(distM, goalM) {
+  const startD = FLIGHT_SPEED_CONFIG.RAMP_START_DIST;
+  const endD = Math.min(goalM || 2000, FLIGHT_SPEED_CONFIG.RAMP_END_DIST);
+  const raw = Math.max(0, Math.min(1, (distM - startD) / Math.max(1, endD - startD)));
+  return Math.pow(raw, FLIGHT_SPEED_CONFIG.CURVE_POWER);
+}
+
+function getFlightTargetSpeed(distM, goalM, diveNorm = 0) {
+  const prog = getFlightSpeedProgress(distM, goalM);
+  const base = lerp(FLIGHT_SPEED_CONFIG.START_SPEED, FLIGHT_SPEED_CONFIG.END_SPEED, prog);
+  return base + Math.max(0, Math.min(1, diveNorm)) * FLIGHT_SPEED_CONFIG.DIVE_BONUS_MAX;
+}
+
 const FLIGHT_FX = {
   inited: false,
   active: false,
@@ -60,6 +83,8 @@ const FLIGHT_FX = {
   trailAccum: 0,
   motesPoints: null,
   motesData: [],
+  windLines: null,
+  windData: [],
   pulseMesh: null
 };
 
@@ -157,6 +182,34 @@ function ensureFlightVisuals() {
   mPts.frustumCulled = false;
   grp.add(mPts);
   FLIGHT_FX.motesPoints = mPts;
+
+  // 2b) Fast wind streak lines streaming near the camera (scale opacity & length with speed)
+  const WIND_N = 28;
+  const wPos = new Float32Array(WIND_N * 6);
+  for (let i = 0; i < WIND_N; i++) {
+    wPos[i * 6 + 1] = -999;
+    wPos[i * 6 + 4] = -999;
+    const ang = (i / WIND_N) * Math.PI * 2 + Math.random() * 0.4;
+    const rad = 2.6 + Math.random() * 4.8;
+    FLIGHT_FX.windData.push({
+      lat: Math.cos(ang) * rad,
+      up: Math.sin(ang) * rad * 0.65,
+      fwd: Math.random() * 26 - 4,
+      spd: 1.15 + Math.random() * 0.75
+    });
+  }
+  const wGeo = new THREE.BufferGeometry();
+  wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+  const wMat = new THREE.LineBasicMaterial({
+    color: 0xeef6ff,
+    transparent: true,
+    opacity: 0.25,
+    depthWrite: false
+  });
+  const wLines = new THREE.LineSegments(wGeo, wMat);
+  wLines.frustumCulled = false;
+  grp.add(wLines);
+  FLIGHT_FX.windLines = wLines;
 
   // 3) Golden aura ring around player when collecting a cherub
   const pulseMat = new THREE.MeshBasicMaterial({
@@ -844,9 +897,12 @@ function updateFlightAudio(dt, h) {
 
   try {
     a.master.gain.setTargetAtTime(1.0, now, 0.18);
-    // Wind pitch drops from airy Paradise (680Hz) to ominous low Hell rumble (155Hz)
-    a.windFlt.frequency.setTargetAtTime(lerp(680, 155, h), now, 0.2);
-    a.windGain.gain.setTargetAtTime(lerp(0.028, 0.055, h), now, 0.2);
+    // Wind rises audibly with flight speed (and deepens in Hell)
+    const speedNorm = Math.max(0, Math.min(1, (speed - FLIGHT_SPEED_CONFIG.START_SPEED) / Math.max(1, FLIGHT_SPEED_CONFIG.END_SPEED - FLIGHT_SPEED_CONFIG.START_SPEED)));
+    const baseFreq = lerp(640, 185, h) + speedNorm * lerp(420, 180, h);
+    const baseGain = lerp(0.026, 0.052, h) + speedNorm * 0.036;
+    a.windFlt.frequency.setTargetAtTime(baseFreq, now, 0.16);
+    a.windGain.gain.setTargetAtTime(baseGain, now, 0.16);
 
     // Ethereal choir is lush in Paradise, detunes unsettlingly in transition, fades out in deep Hell
     const choirVol = Math.max(0.002, (1 - h * 0.85) * 0.024);
@@ -1624,70 +1680,108 @@ function _applyFlightRigPose(dt, climb, dive, bankNorm, clingAmt, joltAmt) {
     );
   }
 
-  // Arms: relaxed swept-back human wings; climb sweeps them down/back, dive lifts them, outer arm opens wider on curves
-  const armSweep = 0.28 + climb * 0.28 - dive * 0.30 - lp * 0.16;
-  const openL = 0.54 + Math.max(0, -lr) * 0.28 + driftA;
-  const openR = 0.54 + Math.max(0, lr) * 0.28 + driftB;
+  // Arms: NiGHTS-inspired relaxed/sedated swept-back human wings (heavy, soft elbows — never swimming or heroic fists)
+  const armSweep = 0.44 + climb * 0.26 - dive * 0.28 - lp * 0.16;
+  const openL = 0.66 + Math.max(0, -lr) * 0.28 + driftA;
+  const openR = 0.66 + Math.max(0, lr) * 0.28 + driftB;
   const flail = clingAmt > 0.01 ? Math.sin(t * 18) * 0.28 * clingAmt : 0;
 
   if (b.LeftArm) {
     b.LeftArm.bone.rotation.set(
-      armSweep + joltAmt * 0.32 + flail,
-      -0.36,
+      armSweep + joltAmt * 0.30 + flail,
+      -0.42,
       openL
     );
   }
   if (b.RightArm) {
     b.RightArm.bone.rotation.set(
-      armSweep - joltAmt * 0.32 - flail,
-      0.36,
+      armSweep - joltAmt * 0.30 - flail,
+      0.42,
       -openR
     );
   }
   if (b.LeftForeArm) {
     b.LeftForeArm.bone.rotation.set(
-      -0.20 + dive * 0.14 + driftB * 0.6,
+      -0.28 + dive * 0.12 + driftB * 0.5,
       0,
-      -0.12
+      -0.18
     );
   }
   if (b.RightForeArm) {
     b.RightForeArm.bone.rotation.set(
-      -0.20 + dive * 0.14 - driftA * 0.6,
+      -0.28 + dive * 0.12 - driftA * 0.5,
       0,
-      0.12
+      0.18
     );
   }
 
-  // Legs: symmetric & relaxed together (NEVER use baseRx captured mid-run!), gentle floating sway
-  const floatSway = Math.sin(t * 1.45) * 0.075 + Math.sin(t * 0.82 + 0.9) * 0.045;
-  const hipExt = 0.12 + climb * 0.14 - dive * 0.08 - lp * 0.08 + floatSway;
-  const kneeBend = Math.max(0.08, 0.26 - climb * 0.14 + dive * 0.10 - floatSway * 0.5);
+  // Legs: kept cleanly together with feet pointed back (sedated glide — NEVER kicking unless an imp clings)
+  const floatSway = Math.sin(t * 1.25) * 0.045 + Math.sin(t * 0.72 + 0.9) * 0.025;
+  const hipExt = 0.14 + climb * 0.12 - dive * 0.08 - lp * 0.06 + floatSway;
+  const kneeBend = Math.max(0.06, 0.20 - climb * 0.10 + dive * 0.08 - floatSway * 0.4);
   if (b.LeftUpLeg) {
     b.LeftUpLeg.bone.rotation.set(
-      hipExt + 0.02 + kickL,
+      hipExt + kickL,
       0,
-      0.04
+      0.015
     );
   }
   if (b.RightUpLeg) {
     b.RightUpLeg.bone.rotation.set(
-      hipExt - 0.02 + kickR,
+      hipExt + kickR,
       0,
-      -0.04
+      -0.015
     );
   }
   if (b.LeftLeg) b.LeftLeg.bone.rotation.set(kneeBend + Math.abs(kickL) * 0.6, 0, 0);
   if (b.RightLeg) b.RightLeg.bone.rotation.set(kneeBend + Math.abs(kickR) * 0.6, 0, 0);
-  if (b.LeftFoot) b.LeftFoot.bone.rotation.set(0.42, 0, 0);
-  if (b.RightFoot) b.RightFoot.bone.rotation.set(0.42, 0, 0);
+  if (b.LeftFoot) b.LeftFoot.bone.rotation.set(0.56, 0, 0);
+  if (b.RightFoot) b.RightFoot.bone.rotation.set(0.56, 0, 0);
+}
+
+// Prevent flight camera from clipping inside asylum walls / celestial gates
+function resolveFlightCameraCollision(camPos, playerPos) {
+  if (typeof obs === 'undefined' || !obs || !obs.length) return;
+  const margin = 0.95;
+  for (let i = 0; i < obs.length; i++) {
+    const o = obs[i];
+    if (!o || !o.seg || o.kind === 'imp') continue;
+    if (o.seg !== curSeg && o.seg !== curSeg.next && o.seg !== curSeg.parent) continue;
+    const smO = o.seg.sample(o.s);
+    const dx = camPos.x - smO.pos.x;
+    const dz = camPos.z - smO.pos.z;
+    const along = dx * smO.fwd.x + dz * smO.fwd.z;
+    const lat = dx * smO.right.x + dz * smO.right.z;
+    const relY = camPos.y - smO.pos.y;
+    const hd = (o.hd || 0.75) + margin;
+    const hw = (o.hw || 1.2) + margin;
+    const yMin = (o.yb != null ? o.yb : 0) - 0.75;
+    const yMax = (o.yt != null ? o.yt : 5.5) + 0.75;
+    if (Math.abs(along) < hd && Math.abs(lat - o.x) < hw && relY > yMin && relY < yMax) {
+      // Pull camera cleanly forward toward the player (just past the wall face) to avoid clipping
+      const toPlayer = playerPos.clone().sub(camPos);
+      const len = toPlayer.length();
+      if (len > 2.2) {
+        const pull = Math.min(len - 2.1, (hd - along) + 0.65);
+        if (pull > 0) {
+          camPos.addScaledVector(toPlayer.normalize(), pull);
+        }
+      }
+      // Also nudge vertically/laterally clear if still very close
+      const latSign = lat >= o.x ? 1 : -1;
+      const latClear = (hw - Math.abs(lat - o.x)) * 0.35;
+      camPos.addScaledVector(smO.right, latSign * Math.min(0.85, latClear));
+    }
+  }
 }
 
 function updateFlightPresentation(dt, sm, pWorld, fallen) {
   ensureFlightVisuals();
   FLIGHT_FX.active = true;
   if (FLIGHT_FX.group) FLIGHT_FX.group.visible = true;
-  if (FLIGHT_FX.motesPoints) FLIGHT_FX.motesPoints.visible = false;
+  const speedNorm = Math.max(0, Math.min(1, (speed - FLIGHT_SPEED_CONFIG.START_SPEED) / Math.max(1, FLIGHT_SPEED_CONFIG.END_SPEED - FLIGHT_SPEED_CONFIG.START_SPEED)));
+  if (FLIGHT_FX.motesPoints) FLIGHT_FX.motesPoints.visible = true;
+  if (FLIGHT_FX.windLines) FLIGHT_FX.windLines.visible = state === 'play';
 
   const safeDt = Math.max(0.001, Math.min(0.05, dt));
   const rawAx = (flyVx - FLIGHT_FX.prevVx) / safeDt;
@@ -1817,10 +1911,58 @@ function updateFlightPresentation(dt, sm, pWorld, fallen) {
     }
   }
 
-  // Brief subtle FOV pulse on cherub pickup / dive (keeps cruising speed comfortable!)
-  const targetFovBoost = play ? (FLIGHT_FX.cherubPulseT * 4.5 + dive * 2.2) : 0;
+  // Speed-responsive cloud motes & wind streak lines rushing past the camera
+  const cfW = fwdVec(curYaw), crW = rightVec(curYaw);
+  if (FLIGHT_FX.motesPoints) {
+    const mArr = FLIGHT_FX.motesPoints.geometry.attributes.position.array;
+    const moteRate = Math.max(12, speed * (1.05 + speedNorm * 0.75 + dive * 0.35));
+    FLIGHT_FX.motesPoints.material.opacity = 0.28 + speedNorm * 0.36;
+    for (let i = 0; i < FLIGHT_FX.motesData.length; i++) {
+      const md = FLIGHT_FX.motesData[i];
+      md.fwd -= moteRate * md.spd * safeDt;
+      if (md.fwd < -6) {
+        md.fwd = 24 + Math.random() * 14;
+        md.lat = (Math.random() - 0.5) * 16;
+        md.up = (Math.random() - 0.5) * 9;
+      }
+      mArr[i * 3] = P.position.x + crW.x * md.lat + cfW.x * md.fwd;
+      mArr[i * 3 + 1] = P.position.y + md.up;
+      mArr[i * 3 + 2] = P.position.z + crW.z * md.lat + cfW.z * md.fwd;
+    }
+    FLIGHT_FX.motesPoints.geometry.attributes.position.needsUpdate = true;
+  }
+  if (FLIGHT_FX.windLines && play) {
+    const wArr = FLIGHT_FX.windLines.geometry.attributes.position.array;
+    const windRate = Math.max(18, speed * (1.5 + speedNorm * 1.1 + dive * 0.5));
+    const streakLen = 1.4 + speedNorm * 3.4 + dive * 1.4;
+    FLIGHT_FX.windLines.material.opacity = Math.min(0.68, 0.14 + speedNorm * 0.42 + dive * 0.18);
+    for (let i = 0; i < FLIGHT_FX.windData.length; i++) {
+      const wd = FLIGHT_FX.windData[i];
+      wd.fwd -= windRate * wd.spd * safeDt;
+      if (wd.fwd < -8) {
+        wd.fwd = 18 + Math.random() * 14;
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 2.4 + Math.random() * 5.0;
+        wd.lat = Math.cos(ang) * rad;
+        wd.up = Math.sin(ang) * rad * 0.65;
+      }
+      const bx = P.position.x + crW.x * wd.lat + cfW.x * wd.fwd;
+      const by = P.position.y + wd.up;
+      const bz = P.position.z + crW.z * wd.lat + cfW.z * wd.fwd;
+      wArr[i * 6] = bx;
+      wArr[i * 6 + 1] = by;
+      wArr[i * 6 + 2] = bz;
+      wArr[i * 6 + 3] = bx - cfW.x * streakLen;
+      wArr[i * 6 + 4] = by;
+      wArr[i * 6 + 5] = bz - cfW.z * streakLen;
+    }
+    FLIGHT_FX.windLines.geometry.attributes.position.needsUpdate = true;
+  }
+
+  // FOV scales up smoothly on fast stretches, dives, and cherub pickups
+  const targetFovBoost = play ? (speedNorm * 8.5 + dive * 3.8 + FLIGHT_FX.cherubPulseT * 4.2) : 0;
   FLIGHT_FX.fovBoost += (targetFovBoost - FLIGHT_FX.fovBoost) * Math.min(1, safeDt * 4.5);
-  FLIGHT_FX.camRoll += (FLIGHT_FX.roll * 0.22 - FLIGHT_FX.camRoll) * Math.min(1, safeDt * 6.0);
+  FLIGHT_FX.camRoll += (FLIGHT_FX.roll * 0.24 - FLIGHT_FX.camRoll) * Math.min(1, safeDt * 6.0);
 
   // Update clinging/diving imps, orbiting cherubs, setpieces, continuous Heaven/Hell visuals & audio
   updateFlightImps(safeDt);

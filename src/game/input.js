@@ -93,7 +93,25 @@ $('go3').onclick = () => start(2);
 $('go4').onclick = () => start(3);
 if ($('goCh3Alt')) $('goCh3Alt').onclick = () => startCh3FreeRoam();
 if ($('goContinueStory')) $('goContinueStory').onclick = () => { if (typeof continueStory === 'function') continueStory(); };
-if ($('btnHowToPlay')) $('btnHowToPlay').onclick = () => { if (typeof replayTutorial === 'function') replayTutorial(); };
+const _htpDlg = $('howToPlayOv');
+if ($('btnHowToPlay')) {
+  $('btnHowToPlay').onclick = () => {
+    if (_htpDlg) {
+      if (!_htpDlg.open) _htpDlg.showModal();
+    } else if (typeof replayTutorial === 'function') {
+      replayTutorial();
+    }
+  };
+}
+if ($('htpStartTutBtn')) {
+  $('htpStartTutBtn').onclick = () => {
+    if (_htpDlg && _htpDlg.open) { _htpDlg.close(); _htpDlg.returnValue = ''; }
+    if (typeof replayTutorial === 'function') replayTutorial();
+  };
+}
+if ($('htpCloseBtn') && _htpDlg) {
+  $('htpCloseBtn').onclick = () => { _htpDlg.close(); _htpDlg.returnValue = ''; };
+}
 if ($('muteHudBtn')) $('muteHudBtn').onclick = e => { if (typeof toggleMute === 'function') toggleMute(); e.currentTarget.blur(); };
 if ($('muteMenuBtn')) $('muteMenuBtn').onclick = e => { if (typeof toggleMute === 'function') toggleMute(); e.currentTarget.blur(); };
 if ($('btnDebugCutscenes')) {

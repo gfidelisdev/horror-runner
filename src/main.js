@@ -53,9 +53,14 @@ function update(dt) {
     : Math.min(1, Math.max(0, (dist - 250) / Math.max(1200, GOAL * .75)));
   // Extra late-stage surge on the final 1.5 km of the Finale
   const finaleSurge = isFinale ? Math.pow(Math.max(0, (dist - 2500) / 2500), 1.4) * 3.5 : 0;
-  const speedCap = isFinale ? 43.0 : 26.5;
+  const speedCap = isFinale ? 43.0 : (cfg.flight ? 36.0 : 26.5);
   const forkSpdMult = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile.speedMult : 1.0;
-  const target = play ? Math.min(speedCap, (baseSpd * introScale + maxBoost * distRamp + finaleSurge) * forkSpdMult) : state === 'title' ? 5 : 0;
+  const flightDiveNorm = cfg.flight ? Math.max(0, Math.min(1, -flyVy / 9.5)) : 0;
+  const target = play
+    ? (cfg.flight && typeof getFlightTargetSpeed === 'function'
+      ? Math.min(speedCap, getFlightTargetSpeed(dist, GOAL, flightDiveNorm) * forkSpdMult)
+      : Math.min(speedCap, (baseSpd * introScale + maxBoost * distRamp + finaleSurge) * forkSpdMult))
+    : state === 'title' ? 5 : 0;
   const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
   let mv = 0;
   slow -= dt; inv -= dt; stumbleT = Math.max(0, stumbleT - dt);
@@ -841,6 +846,10 @@ function update(dt) {
     const lxOff = cfg.flight ? (FP ? px : px * .65) : (FP ? px * .85 : px * .3);
     const lyOff = cfg.flight ? (FP ? py + .12 : py + .15) : (FP ? eyeY + py - .52 : 1.4);
     const camPlayPos = sm.pos.clone().addScaledVector(cr, cxOff).addScaledVector(cf, -czOff).add(new THREE.Vector3(0, cyOff, 0));
+    if (cfg.flight && !FP && typeof resolveFlightCameraCollision === 'function') {
+      const pCamRef = sm.pos.clone().addScaledVector(cr, px).add(new THREE.Vector3(0, py, 0));
+      resolveFlightCameraCollision(camPlayPos, pCamRef);
+    }
     const camTitlePos = sm.pos.clone().addScaledVector(cr, 2.5).addScaledVector(cf, 6.5).add(new THREE.Vector3(0, 2.3, 0));
     const lookPlay = sm.pos.clone().addScaledVector(cr, lxOff).addScaledVector(cf, FP ? 13 : 9).add(new THREE.Vector3(0, lyOff, 0));
     const lookTitle = sm.pos.clone().addScaledVector(cf, -10).add(new THREE.Vector3(0, 4.2, 0));

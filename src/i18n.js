@@ -100,7 +100,21 @@ const I18N_UI = {
     hintSideLeftOk: '[✓ SAÍDA ESQUERDA]',
     hintSideRight: '(OU RETO) SAÍDA LATERAL → E/PgDn/RB',
     hintSideRightOk: '[✓ SAÍDA DIREITA]',
-    hintSwimUp: '↑ NADE ATÉ A SUPERFÍCIE (W / ↑ / ESPAÇO)',
+    hintSwimUp: 'SEGURE W / ↑ / ESPAÇO PARA SUBIR',
+    hintSwimUpTouch: 'SEGURE O TOQUE PARA SUBIR',
+    hintSwimUpGp: 'SEGURE A / ↑ PARA SUBIR',
+    swimRising: '▲ SUBINDO',
+    swimSinking: '▼ AFUNDANDO',
+    htpTitle: 'Como jogar',
+    htpBodyHtml:
+      '<p><strong>Corrida:</strong> ← → / A D trocam de faixa · ↑ / W / Espaço pula · ↓ / S desliza. No toque, deslize para mover, pular ou deslizar. No gamepad, use D-Pad / analógico e A/B.</p>' +
+      '<p><strong>Bifurcações:</strong> Q / E (ou Del / PgDn · LB / RB) escolhe o caminho antes da curva — hesitar aumenta o Pavor.</p>' +
+      '<p><strong>Pavor &amp; Anéis:</strong> Tropeçar sobe o Pavor; anéis e querubins reduzem o Pavor e ajudam a sobreviver.</p>' +
+      '<p><strong>Queda Livre &amp; Natação:</strong> Desvie com WASD / Setas. Debaixo d’água, <strong>segure</strong> W / ↑ / Espaço (ou segure o toque) para subir até a superfície.</p>' +
+      '<p><strong>Voo:</strong> Mova livremente com WASD / Setas (ou arraste no toque), pegue querubins e desvie de paredes e diabinhos.</p>' +
+      '<p><strong>Atalhos:</strong> V alterna câmera · M silencia o som · Esc / Start pausa.</p>',
+    htpTutNote: 'Quer praticar na hora? O botão abaixo inicia um treino jogável no Ermo (3 km) com dicas contextuais na tela. Aperte Esc a qualquer momento para pausar ou voltar ao menu.',
+    htpStartTut: 'Iniciar tutorial jogável (Ermo — 3 km)',
     hintSwimSurface: 'NADE — WASD / SETAS',
     hintSwimIsland: 'NADE EM DIREÇÃO À ILHA — WASD / SETAS',
     hintVortexPull: 'O VÓRTICE RECOMEÇOU — ELE ESTÁ TE PUXANDO!',
@@ -200,7 +214,21 @@ const I18N_UI = {
     hintSideLeftOk: '[✓ SIDE EXIT LEFT]',
     hintSideRight: '(OR STRAIGHT) SIDE EXIT → E/PgDn/RB',
     hintSideRightOk: '[✓ SIDE EXIT RIGHT]',
-    hintSwimUp: '↑ SWIM TO THE SURFACE (W / ↑ / SPACE)',
+    hintSwimUp: 'HOLD W / ↑ / SPACE TO SWIM UP',
+    hintSwimUpTouch: 'HOLD TOUCH TO SWIM UP',
+    hintSwimUpGp: 'HOLD A / ↑ TO SWIM UP',
+    swimRising: '▲ RISING',
+    swimSinking: '▼ SINKING',
+    htpTitle: 'How to Play',
+    htpBodyHtml:
+      '<p><strong>Running:</strong> ← → / A D switch lanes · ↑ / W / Space jump · ↓ / S slide. On touch, swipe to steer, jump, or slide. On gamepad, use D-Pad / stick and A/B.</p>' +
+      '<p><strong>Forks:</strong> Q / E (or Del / PgDn · LB / RB) picks a path ahead — hesitating raises Dread.</p>' +
+      '<p><strong>Dread &amp; Rings:</strong> Stumbles raise Dread; glowing rings and cherubs lower Dread and keep you alive.</p>' +
+      '<p><strong>Free Fall &amp; Swimming:</strong> Steer with WASD / Arrows. Underwater, <strong>hold</strong> W / ↑ / Space (or hold touch) to swim up to the surface.</p>' +
+      '<p><strong>Flight:</strong> Move freely with WASD / Arrows (or touch drag), collect cherubs, and dodge walls and imps.</p>' +
+      '<p><strong>Shortcuts:</strong> V switches camera · M toggles mute · Esc / Start pauses.</p>',
+    htpTutNote: 'Want hands-on practice? The button below starts a playable tutorial run in the Wilderness (3 km) with on-screen tips. Press Esc anytime to pause or exit to menu.',
+    htpStartTut: 'Start Playable Tutorial (Wilderness — 3 km)',
     hintSwimSurface: 'SWIM — WASD / ARROWS',
     hintSwimIsland: 'SWIM TOWARD THE ISLAND — WASD / ARROWS',
     hintVortexPull: 'THE MAELSTROM RESTARTED — IT IS PULLING YOU IN!',
@@ -211,7 +239,7 @@ const I18N_UI = {
 const CUTSCENES_PT = {
   ch1_intro: {
     act: 'ATO I — A QUEDA',
-    title: 'Capítulo 1: Sem Saída',
+    title: 'Capítulo 1: Os Valentões',
     body: 'Mesmo em plena luz do dia, uma tarde comum não oferece abrigo. Percorra os quarteirões do bairro e chegue ao outro lado antes que fechem todas as ruas — não fique preso andando em círculos.',
     btn: 'Correr'
   },
@@ -625,6 +653,11 @@ function applyI18nUI() {
   setTxt('setLangLabel', 'setLang');
   setTxt('setCloseBtn', 'setClose');
   setTxt('fragCloseBtn', 'setClose');
+  setTxt('htpTitle', 'htpTitle');
+  setTxt('htpTutNote', 'htpTutNote');
+  setTxt('htpStartTutBtn', 'htpStartTut');
+  setTxt('htpCloseBtn', 'setClose');
+  if ($('htpBody')) $('htpBody').innerHTML = tUI('htpBodyHtml');
   if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
   const sg = $('setGfx');
   if (sg && sg.options.length >= 2) { sg.options[0].textContent = tUI('optHigh'); sg.options[1].textContent = tUI('optLow'); }

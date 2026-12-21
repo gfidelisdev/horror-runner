@@ -3,7 +3,7 @@
 const CUTSCENES = {
   ch1_intro: {
     act: 'ACT I — THE FALL',
-    title: 'Chapter 1: No Way Out',
+    title: 'Chapter 1: The Bullies',
     body: 'Even in broad daylight, an ordinary afternoon offers no shelter. Navigate the neighborhood blocks and reach the far end before they cut off every street—do not get caught going in circles.',
     btn: 'Run'
   },
@@ -182,17 +182,21 @@ function playCutscene(id, onDone) {
   state = 'cutscene';
   $('ov').classList.add('off');
   $('turnHint').classList.remove('on');
+  $('turnHint').textContent = '';
+  const isDay = typeof curCfg === 'function' && curCfg() && !!curCfg().daylight;
+  $('cutscene').classList.toggle('daylight', isDay);
   $('csAct').textContent = cs.act;
   $('csTitle').textContent = cs.title;
   $('csBody').textContent = cs.body;
   $('csBtn').textContent = cs.btn;
   activeCutsceneDone = () => {
-    $('cutscene').classList.remove('on');
-    const cb = activeCutsceneDone;
+    $('cutscene').classList.remove('on', 'daylight');
     activeCutsceneDone = null;
     if (onDone) onDone();
   };
   $('cutscene').classList.add('on');
+  if (typeof syncHudVisibility === 'function') syncHudVisibility();
+  if ($('csBtn')) $('csBtn').focus();
 }
 
 function advanceCutscene() {

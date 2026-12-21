@@ -2240,7 +2240,12 @@ function updateWeapon(dt) {
   }
 }
 
-function mkBully(seg, s, tx) {
+function mkBully(seg, s, tx, forceClassic = false) {
+  // ~42% chance to spawn the more aggressive Malachai bully (jump-in + punch attack), keeping classic delinquent_teen too
+  if (!forceClassic && typeof ASSETS !== 'undefined' && ASSETS.bully_malachai && rnd() < 0.42) {
+    mkMalachaiBully(seg, s, tx);
+    return;
+  }
   const g = new THREE.Group();
   const teenModel = cloneAsset('delinquent_teen', 1.0);
   let legL = null, legR = null;
@@ -2263,10 +2268,16 @@ function mkBully(seg, s, tx) {
     kind: 'bully', hw: .6, hd: .55, yb: 0, yt: 2.05,
     upd(o, dt, ds) {
       if (o.downed) {
-        o.downT = (o.downT || 0) + dt;
+        const stepDt = Math.min(0.05, dt || 0.016);
+        o.downT = (o.downT || 0) + stepDt;
+        if ((o.y || 0) > 0 || (o.vy || 0) > 0) {
+          o.vy = (o.vy || 0) - 24 * stepDt;
+          o.y = Math.max(0, (o.y || 0) + o.vy * stepDt);
+          if (o.y <= 0) o.vy = 0;
+        }
         placeOnSeg(o.m, o.seg, o.s, o.x);
         o.m.rotation.x = -Math.min(Math.PI / 2, o.downT * 8.5);
-        o.m.position.y = .15;
+        o.m.position.y += (o.y || 0) + .12;
         return;
       }
       const tt = performance.now() / 1000;
@@ -2301,6 +2312,119 @@ function mkBully(seg, s, tx) {
         legL.rotation.x = Math.sin(tt * 14 + ph) * .65;
         legR.rotation.x = -Math.sin(tt * 14 + ph) * .65;
       }
+    }
+  });
+}
+
+// Aggressive bully variant (Malachai): leaps into the player's path (Jump clip), punches (Punch clip), collapses when shot (Dying clip)
+function mkMalachaiBully(seg, s, tx) {
+  const g = new THREE.Group();
+  const model = cloneAsset('bully_malachai', 1.0, 'Jump') || cloneAsset('delinquent_teen', 1.0);
+  let actJump = null, actPunch = null, actDying = null;
+  if (model) {
+    g.add(model);
+    const anims = typeof ASSET_ANIMS !== 'undefined' ? ASSET_ANIMS.bully_malachai : null;
+    const mixer = model.userData && model.userData.mixer;
+    if (mixer && anims && anims.length) {
+      const cJump = THREE.AnimationClip.findByName(anims, 'Jump') || anims[0];
+      const cPunch = THREE.AnimationClip.findByName(anims, 'Punch') || anims[1] || anims[0];
+      const cDying = THREE.AnimationClip.findByName(anims, 'Dying') || null;
+      mixer.stopAllAction();
+      actJump = mixer.clipAction(cJump);
+      actJump.setLoop(THREE.LoopOnce, 1);
+      actJump.clampWhenFinished = true;
+      actPunch = mixer.clipAction(cPunch);
+      actPunch.setLoop(THREE.LoopRepeat, Infinity);
+      actPunch.timeScale = 1.25;
+      if (cDying) {
+        actDying = mixer.clipAction(cDying);
+        actDying.setLoop(THREE.LoopOnce, 1);
+        actDying.clampWhenFinished = true;
+        actDying.timeScale = 1.2;
+      }
+      // Hold coiled ready pose on first frame of Jump until leaping
+      actJump.reset().play();
+      mixer.timeScale = 0.01;
+    }
+  } else {
+    const tr = new THREE.Mesh(new THREE.BoxGeometry(.72, 1.05, .4), mBully); tr.position.y = 1.2;
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBlack); hd.position.y = 1.9;
+    g.add(tr, hd);
+  }
+  const startX = rnd() < .5 ? -3.9 : 3.9;
+  addObs(g, seg, s, startX, {
+    kind: 'bully', variant: 'malachai', hw: .66, hd: .62, yb: 0, yt: 2.25,
+    phase: 'wait', lockedX: tx, y: 0, vy: 0, dyingStarted: false,
+    upd(o, dt, ds) {
+      const stepDt = Math.min(0.05, dt || 0.016);
+      const mixer = model && model.userData && model.userData.mixer;
+      if (o.downed) {
+        o.downT = (o.downT || 0) + stepDt;
+        // Always apply gravity if shot mid-jump so the body drops cleanly onto the ground (never floats)
+        if (o.y > 0 || o.vy > 0) {
+          o.vy -= 26.0 * stepDt;
+          o.y = Math.max(0, o.y + o.vy * stepDt);
+          if (o.y <= 0) o.vy = 0;
+        }
+        placeOnSeg(o.m, o.seg, o.s, o.x);
+        if (mixer && actDying) {
+          if (!o.dyingStarted) {
+            o.dyingStarted = true;
+            mixer.stopAllAction();
+            mixer.timeScale = 1.0;
+            actDying.reset().play();
+          }
+          o.m.rotation.x = 0;
+          o.m.position.y += o.y;
+        } else {
+          if (mixer) mixer.timeScale = 0;
+          o.m.rotation.x = -Math.min(Math.PI / 2, o.downT * 8.5);
+          o.m.position.y += o.y + .12;
+        }
+        return;
+      }
+      const triggerDist = curCfg().hasWeapon ? 31 : 27;
+
+      if (o.phase === 'wait' && ds < triggerDist && ds > 3) {
+        // Leap aggressively in front of the player's current lane
+        o.phase = 'jump';
+        o.lockedX = Math.max(-3.0, Math.min(3.0, px));
+        o.vy = 7.4;
+        o.y = 0.05;
+        if (mixer && actJump) {
+          mixer.timeScale = 1.15;
+          actJump.reset().play();
+        }
+      } else if (o.phase === 'jump') {
+        // Track player slightly during early leap, lock before landing for a fair dodge window
+        if (ds > 9.5) {
+          o.lockedX += (Math.max(-3.0, Math.min(3.0, px)) - o.lockedX) * Math.min(1, stepDt * 3.5);
+        }
+        o.x += (o.lockedX - o.x) * Math.min(1, stepDt * 6.2);
+        o.s = Math.max(1.2, o.s - stepDt * 2.8);
+        o.vy -= 21.0 * stepDt;
+        o.y = Math.max(0, o.y + o.vy * stepDt);
+        if (o.y <= 0) {
+          o.y = 0;
+          o.vy = 0;
+          o.phase = 'punch';
+          if (mixer && actPunch) {
+            mixer.timeScale = 1.25;
+            actPunch.reset().play();
+            if (actJump) actPunch.crossFadeFrom(actJump, 0.14, true);
+          }
+        }
+      } else if (o.phase === 'punch') {
+        // Press forward throwing punches in front of the player
+        if (ds > -1.0) o.s = Math.max(1.0, o.s - stepDt * 3.2);
+        if (ds > 5.5) {
+          const diff = px - o.x;
+          if (Math.abs(diff) > 0.25) o.x += Math.sign(diff) * Math.min(Math.abs(diff), 2.4 * stepDt);
+        }
+      }
+
+      placeOnSeg(o.m, o.seg, o.s, o.x);
+      o.m.position.y += o.y;
     }
   });
 }
@@ -3077,8 +3201,18 @@ function spawnOnSeg(seg) {
     if (d >= 400) pool.push('bed', 'strap');
     if (d >= 800) pool.push('med', 'bell');
     if (d >= 1200) pool.push('vortex');
-    // First ~10s onboarding: show a telegraphed imp early alongside the cherub arc so player learns both roles quickly
-    const pick = d < 95 ? 'imp' : ((d >= 1250 && rnd() < 0.09) ? 'hand' : pool[Math.floor(rnd() * pool.length)]);
+    // Early guided imp encounters in the first third (d < 650) so the player learns imps vs cherubs right away
+    let pick;
+    if (d < 210) {
+      pick = 'imp';
+    } else if (d >= 320 && d < 410) {
+      pick = 'imp';
+    } else {
+      pick = (d >= 1250 && rnd() < 0.09) ? 'hand' : pool[Math.floor(rnd() * pool.length)];
+    }
+
+    const impX = d < 210 ? ((rnd() < 0.5 ? -1 : 1) * (1.1 + rnd() * 0.9)) : rx;
+    const impY = d < 210 ? (3.1 + rnd() * 1.1) : ry;
 
     if (pick === 'gate') mkCelestialGate(seg, s, rx, ry);
     else if (pick === 'wall') mkSkyWall(seg, s, rx, ry);
@@ -3089,8 +3223,8 @@ function spawnOnSeg(seg) {
     else if (pick === 'vortex') mkCloudVortex(seg, s, rx, ry);
     else if (pick === 'hand') mkOrderlyHand(seg, s, rx >= 0 ? 2.4 : -2.4);
     else {
-      mkImp(seg, s, rx, ry);
-      if (d >= 350 && rnd() < .45) mkImp(seg, Math.min(seg.len - 2, s + 6), -rx * .8, 2.0 + rnd() * 4.2);
+      mkImp(seg, s, impX, impY);
+      if (d >= 350 && rnd() < .45) mkImp(seg, Math.min(seg.len - 2, s + 6), -impX * .8, 2.0 + rnd() * 4.2);
     }
     // Guide procession / sweeping arc of 3 Cherubs tracing a safe route around the obstacle
     const safeSide = rx >= 0 ? -1 : 1;
