@@ -105,6 +105,9 @@ const I18N_UI = {
     hintSwimUpGp: 'SEGURE A / ↑ PARA SUBIR',
     swimRising: '▲ SUBINDO',
     swimSinking: '▼ AFUNDANDO',
+    ffInverted: '⚠ CONTROLES INVERTIDOS',
+    ffRecovering: '✓ RECUPERANDO CONTROLE...',
+    ffNearMiss: 'QUASE!',
     htpTitle: 'Como jogar',
     htpBodyHtml:
       '<p><strong>Corrida:</strong> ← → / A D trocam de faixa · ↑ / W / Espaço pula · ↓ / S desliza. No toque, deslize para mover, pular ou deslizar. No gamepad, use D-Pad / analógico e A/B.</p>' +
@@ -219,6 +222,9 @@ const I18N_UI = {
     hintSwimUpGp: 'HOLD A / ↑ TO SWIM UP',
     swimRising: '▲ RISING',
     swimSinking: '▼ SINKING',
+    ffInverted: '⚠ CONTROLS INVERTED',
+    ffRecovering: '✓ RECOVERING CONTROLS...',
+    ffNearMiss: 'CLOSE CALL!',
     htpTitle: 'How to Play',
     htpBodyHtml:
       '<p><strong>Running:</strong> ← → / A D switch lanes · ↑ / W / Space jump · ↓ / S slide. On touch, swipe to steer, jump, or slide. On gamepad, use D-Pad / stick and A/B.</p>' +

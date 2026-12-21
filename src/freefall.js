@@ -1,5 +1,12 @@
 // Act II.0 — Free Fall -> Ocean Maelstrom -> Underwater Memories -> Leg Bite -> First-Person Bed & Syringe Cutscene
 
+// Named constants for Free Fall inversion & intentional invulnerability (II.1)
+const FF_INVERT_CONFIG = {
+  INVERT_DURATION: 2.2,    // seconds controls stay inverted after hitting debris
+  INVULN_DURATION: 2.9,    // seconds of intentional invulnerability so impacts never chain
+  RECOVERY_FADE_SEC: 0.75  // final recovery cue window before controls normalize
+};
+
 const FF = {
   active: false,
   subPhase: 'fall', // 'fall' | 'sink' | 'swim' | 'bite' | 'blackout' | 'bed'
@@ -25,6 +32,9 @@ const FF = {
   tumbleRecoverT: 0,
   hitGrace: 0,
   hitCount: 0,
+  invertT: 0,
+  nearMissCount: 0,
+  nearMissCueT: 0,
   // Ancient One silhouette in front of the sun
   sunEntityShown: false,
   sunEntityT: 0,
@@ -141,9 +151,63 @@ function ensureFFWindAudio() {
 
 function setFFWind(gain, freq = 520) {
   if (!FF.windGain || !AC) return;
-  const g = muted ? 0 : gain;
+  const volScale = typeof sfxVol === 'number' ? sfxVol : 1.0;
+  const g = muted ? 0 : gain * volScale;
   FF.windGain.gain.setTargetAtTime(g, AC.currentTime, 0.08);
   if (FF.windFilter) FF.windFilter.frequency.setTargetAtTime(freq, AC.currentTime, 0.08);
+}
+
+function playFFNearMissWhoosh() {
+  if (!AC || muted) return;
+  try {
+    const n = AC.currentTime;
+    const vol = 0.24 * (typeof sfxVol === 'number' ? sfxVol : 1.0);
+    const len = Math.floor(AC.sampleRate * 0.28);
+    const buf = AC.createBuffer(1, len, AC.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.sin((i / len) * Math.PI);
+      d[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = AC.createBufferSource();
+    src.buffer = buf;
+    const flt = AC.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(520, n);
+    flt.frequency.exponentialRampToValueAtTime(140, n + 0.26);
+    flt.Q.value = 1.6;
+    const g = AC.createGain();
+    g.gain.setValueAtTime(Math.max(0.001, vol), n);
+    g.gain.exponentialRampToValueAtTime(0.001, n + 0.27);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(AC.destination);
+    src.start(n);
+  } catch (e) {}
+}
+
+function playFFInvertImpact() {
+  if (!AC || muted) return;
+  try {
+    const n = AC.currentTime;
+    const vol = 0.34 * (typeof sfxVol === 'number' ? sfxVol : 1.0);
+    const osc = AC.createOscillator();
+    const flt = AC.createBiquadFilter();
+    const g = AC.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(135, n);
+    osc.frequency.exponentialRampToValueAtTime(42, n + 0.36);
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(340, n);
+    flt.frequency.exponentialRampToValueAtTime(110, n + 0.36);
+    g.gain.setValueAtTime(Math.max(0.001, vol), n);
+    g.gain.exponentialRampToValueAtTime(0.001, n + 0.38);
+    osc.connect(flt);
+    flt.connect(g);
+    g.connect(AC.destination);
+    osc.start(n);
+    osc.stop(n + 0.4);
+  } catch (e) {}
 }
 
 function playFFSplash() {
@@ -1440,18 +1504,21 @@ function spawnFFObstacle(p = 0, aimed = false) {
     rx: (rnd() - 0.5) * 2.1,
     ry: (rnd() - 0.5) * 2.1,
     rz: (rnd() - 0.5) * 2.1,
-    hit: false
+    hit: false,
+    nearMissed: false
   });
 }
 
 function triggerFFTumble(fromHit = true) {
   if (fromHit) {
     FF.hitCount++;
-    FF.hitGrace = 0.58;
-    flash = 0.72;
-    shake = 0.78;
-    thump(0.75);
+    FF.invertT = FF_INVERT_CONFIG.INVERT_DURATION;
+    FF.hitGrace = FF_INVERT_CONFIG.INVULN_DURATION;
+    if (!reduceFlashes) flash = 0.72;
+    if (screenShakeEnabled && !reduceMotion) shake = 0.78;
+    thump(0.75 * (typeof sfxVol === 'number' ? sfxVol : 1.0));
     playFFHitSfx();
+    playFFInvertImpact();
     // Perceptible Dread penalty on collision for real tension (capped below lethal in this narrative fall)
     if (!immortal) {
       dread = Math.min(0.95, dread + 0.16);
@@ -1525,6 +1592,9 @@ function initFreefall() {
   FF.tumbleRecoverT = 0;
   FF.hitGrace = 0;
   FF.hitCount = 0;
+  FF.invertT = 0;
+  FF.nearMissCount = 0;
+  FF.nearMissCueT = 0;
   FF.sunEntityShown = false;
   FF.sunEntityT = 0;
   FF.vortexFlashDone = false;
@@ -1606,6 +1676,12 @@ function cleanupFreefall() {
   $('turnHint').textContent = '';
   P.visible = true;
   D.visible = true;
+  if ($('turnHint')) {
+    $('turnHint').classList.remove('on', 'invert-warn', 'invert-rec');
+    $('turnHint').textContent = '';
+  }
+  cam.fov = cam.aspect < 1 ? 84 : 68;
+  cam.updateProjectionMatrix();
   cam.up.set(0, 1, 0);
   const baseFov = cam.aspect < 1 ? 84 : 68;
   cam.fov = baseFov;
@@ -1659,10 +1735,13 @@ function updateFFFall(dt, play) {
     FF.alt = Math.max(0, FF.alt - FF.fallSpeed * dt);
     dist = FF.maxAlt - FF.alt;
     FF.hitGrace = Math.max(0, FF.hitGrace - dt);
+    FF.invertT = Math.max(0, FF.invertT - dt);
+    FF.nearMissCueT = Math.max(0, FF.nearMissCueT - dt);
 
-    // Responsive skydiving controls with subtle wind buffeting and clean return-to-neutral banking
-    const ix = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
-    const iz = (keysDown.arrowdown || keysDown.s ? 1 : 0) - (keysDown.arrowup || keysDown.w ? 1 : 0);
+    // Responsive skydiving controls; temporarily inverted after impact with clear HUD feedback & intentional invulnerability
+    const invSign = FF.invertT > 0 ? -1 : 1;
+    const ix = ((keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0)) * invSign;
+    const iz = ((keysDown.arrowdown || keysDown.s ? 1 : 0) - (keysDown.arrowup || keysDown.w ? 1 : 0)) * invSign;
     const controlFactor = FF.tumbleRecoverT > 0 ? 0.55 : 1.0;
     const windX = Math.sin(t * 2.1) * 1.15 + Math.cos(t * 4.7) * 0.45;
     const windZ = Math.cos(t * 1.8) * 1.0 + Math.sin(t * 4.3) * 0.4;
@@ -1729,11 +1808,19 @@ function updateFFFall(dt, play) {
         }
       }
 
-      // Collision check near player y = 0
+      // Collision check near player y = 0 (intentional invulnerability during hitGrace prevents chained inversions)
       if (!o.hit && Math.abs(o.mesh.position.y) < 1.8) {
         if (hDist < o.radius + 0.58) {
           o.hit = true;
           if (FF.hitGrace <= 0) triggerFFTumble(true);
+        } else if (!o.nearMissed && hDist < o.radius + 2.35) {
+          // Near-miss: thrilling whoosh + slight dread spike, never punished as collision
+          o.nearMissed = true;
+          FF.nearMissCount++;
+          FF.nearMissCueT = 0.85;
+          playFFNearMissWhoosh();
+          if (!immortal) dread = Math.min(0.88, dread + 0.045);
+          if (screenShakeEnabled && !reduceMotion) shake = Math.max(shake, 0.22);
         }
       }
 
@@ -1757,8 +1844,28 @@ function updateFFFall(dt, play) {
     // Gentle dread recovery when flying cleanly (slower so hits maintain real tension)
     dread = Math.max(0.18, dread - dt * 0.012);
 
-    // Wind audio intensity
-    setFFWind(0.14 + p * 0.06, 480 + p * 260);
+    // Wind audio intensity rises strongly as altitude drops
+    setFFWind(0.11 + Math.pow(p, 1.15) * 0.16, 420 + p * 540);
+
+    // Inversion & near-miss feedback on HUD (clear recovery cue before normalizing)
+    const thFall = $('turnHint');
+    if (thFall) {
+      if (FF.invertT > 0) {
+        const recovering = FF.invertT <= FF_INVERT_CONFIG.RECOVERY_FADE_SEC;
+        thFall.textContent = recovering
+          ? (typeof tUI === 'function' ? tUI('ffRecovering') : '✓ RECOVERING CONTROLS...')
+          : ((typeof tUI === 'function' ? tUI('ffInverted') : '⚠ CONTROLS INVERTED') + ` (${FF.invertT.toFixed(1)}s)`);
+        thFall.classList.add('on');
+        thFall.classList.toggle('invert-warn', !recovering);
+        thFall.classList.toggle('invert-rec', recovering);
+      } else if (FF.nearMissCueT > 0) {
+        thFall.textContent = typeof tUI === 'function' ? tUI('ffNearMiss') : 'CLOSE CALL!';
+        thFall.classList.add('on');
+        thFall.classList.remove('invert-warn', 'invert-rec');
+      } else {
+        thFall.classList.remove('on', 'invert-warn', 'invert-rec');
+      }
+    }
 
     // Splashdown!
     if (FF.alt <= 0) {
@@ -1769,18 +1876,21 @@ function updateFFFall(dt, play) {
     setFFWind(0, 400);
   }
 
-  // Animate rushing wind lines
+  // Animate rushing wind lines (faster & longer as altitude drops)
   for (let i = 0; i < FF.windPos.length; i += 6) {
-    const spd = (play ? FF.fallSpeed * 1.45 : 22) * dt;
+    const spd = (play ? FF.fallSpeed * (1.35 + p * 0.85) : 22) * dt;
     FF.windPos[i + 1] += spd;
     FF.windPos[i + 4] += spd;
     if (FF.windPos[i + 1] > 45) {
       const y = -45 - rnd() * 20;
       FF.windPos[i + 1] = y;
-      FF.windPos[i + 4] = y + 5.2;
+      FF.windPos[i + 4] = y + 4.8 + p * 4.2;
     }
   }
   FF.windLines.geometry.attributes.position.needsUpdate = true;
+  if (FF.windLines && FF.windLines.material) {
+    FF.windLines.material.opacity = lerp(0.32, 0.78, p);
+  }
 
   // Animate clouds rushing upward
   for (const cg of FF.clouds) {
@@ -1928,8 +2038,9 @@ function updateFFFall(dt, play) {
     FF.pz + backVec.z + (rnd() - 0.5) * (0.08 + shake * 0.55)
   );
 
-  // High FOV for intense terminal-velocity rush
-  const targetFov = (cam.aspect < 1 ? 92 : 84) + p * 6;
+  // High FOV for intense terminal-velocity rush (respects reduceMotion setting!)
+  const dynFov = (typeof reduceMotion !== 'undefined' && reduceMotion) ? 0 : (p * 11.5);
+  const targetFov = (cam.aspect < 1 ? 90 : 80) + dynFov;
   cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 6);
   cam.updateProjectionMatrix();
 
@@ -1971,7 +2082,7 @@ function updateFFFall(dt, play) {
   if (eldritchPulse > 0.1) fogBase.lerp(new THREE.Color(0x3a0b16), eldritchPulse * 0.45);
   scene.background.copy(fogBase);
   scene.fog.color.copy(fogBase);
-  scene.fog.density = lerp(0.0082, 0.0052, p) * (1 - glare * 0.55);
+  scene.fog.density = lerp(0.0115, 0.0036, Math.pow(p, 0.85)) * (1 - glare * 0.55);
   if (FF.oceanMat) {
     FF.oceanMat.uniforms.uFogColor.value.copy(fogBase);
     FF.oceanMat.uniforms.uFogDensity.value = scene.fog.density;
@@ -2027,6 +2138,12 @@ function enterUnderwater() {
   hemi.color.setHex(0x7ed4ec);
   hemi.groundColor.setHex(0x061b2a);
   hemi.intensity = 1.08;
+  if ($('turnHint')) {
+    $('turnHint').classList.remove('on', 'invert-warn', 'invert-rec');
+    $('turnHint').textContent = '';
+  }
+  cam.fov = cam.aspect < 1 ? 84 : 68;
+  cam.updateProjectionMatrix();
   cam.up.set(0, 1, 0);
 }
 

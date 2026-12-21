@@ -833,6 +833,17 @@ button.chap-future {
   opacity: .95;
 }
 
+#turnHint.invert-warn {
+  color: #ff6b5a;
+  text-shadow: 0 0 16px rgba(255, 65, 50, .85), 0 2px 12px #000;
+  animation: dreadPulse .4s ease-in-out infinite alternate;
+}
+
+#turnHint.invert-rec {
+  color: #ffe28a;
+  text-shadow: 0 0 12px rgba(255, 220, 120, .65), 0 2px 12px #000;
+}
+
 #tutBanner {
   position: fixed;
   left: 50%;
