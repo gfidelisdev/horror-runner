@@ -844,6 +844,42 @@ button.chap-future {
   text-shadow: 0 0 12px rgba(255, 220, 120, .65), 0 2px 12px #000;
 }
 
+#turnHint.hesitating {
+  color: var(--amber);
+  animation: dreadPulse .38s ease-in-out infinite alternate;
+}
+
+#routeHud {
+  margin-top: 6px;
+  width: min(42vw, 200px);
+}
+
+#routeHudTxt {
+  display: block;
+  font-style: normal !important;
+  font-size: .76rem !important;
+  letter-spacing: .06em;
+  color: var(--bone) !important;
+  opacity: .92;
+  margin-bottom: 3px;
+}
+
+.route-bar {
+  display: block;
+  height: 4px;
+  background: rgba(127, 227, 196, .42);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+#routeRiskFill {
+  display: block;
+  height: 100%;
+  width: 50%;
+  background: linear-gradient(90deg, #e86b42, #e8a850);
+  transition: width .25s ease;
+}
+
 #tutBanner {
   position: fixed;
   left: 50%;

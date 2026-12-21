@@ -204,11 +204,36 @@ function formatForkPrompt(seg, queuedDir) {
   const ch = assignForkChoices(seg);
   if (!ch) return '';
   const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
-  const lName = `${ch.left.icon} ${pt ? ch.left.pt : ch.left.en}`;
-  const rName = `${ch.right.icon} ${pt ? ch.right.pt : ch.right.en}`;
+  const catLbl = p => p.category === 'risk'
+    ? (pt ? 'RISCO · anéis/frag' : 'RISK · rings/frag')
+    : (pt ? 'FUGA · mais seguro' : 'FLIGHT · safer');
+  const lName = `${ch.left.icon} ${catLbl(ch.left)}`;
+  const rName = `${ch.right.icon} ${catLbl(ch.right)}`;
   const lTag = queuedDir === 1 ? `[✓ ${lName}]` : `← Q: ${lName}`;
   const rTag = queuedDir === -1 ? `[✓ ${rName}]` : `E →: ${rName}`;
   return `${lTag}  |  ${rTag}`;
+}
+
+function syncRouteHud() {
+  const el = $('routeHud');
+  if (!el) return;
+  const cfg = typeof curCfg === 'function' ? curCfg() : null;
+  const total = routeMemory.risk + routeMemory.flight;
+  const show = state === 'play' && cfg && !cfg.freefall && !cfg.flight && (cfg.endingOnWin || total > 0);
+  el.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+  const txt = $('routeHudTxt');
+  if (txt) {
+    txt.textContent = pt
+      ? `⚡ Risco ${routeMemory.risk} · ☾ Fuga ${routeMemory.flight}`
+      : `⚡ Risk ${routeMemory.risk} · ☾ Flight ${routeMemory.flight}`;
+  }
+  const fill = $('routeRiskFill');
+  if (fill) {
+    const pct = total > 0 ? Math.round((routeMemory.risk / total) * 100) : 50;
+    fill.style.width = pct + '%';
+  }
 }
 
 function activateForkChoice(seg, dir, timedOut = false) {
@@ -225,6 +250,8 @@ function activateForkChoice(seg, dir, timedOut = false) {
   };
   if (picked.category === 'risk') routeMemory.risk++;
   else routeMemory.flight++;
+  syncRouteHud();
+  if (typeof playForkConfirmSfx === 'function') playForkConfirmSfx(picked.category === 'risk');
 
   setHesitationUI(false);
   if (timedOut) {
@@ -263,6 +290,8 @@ function playHesitationWhisper() {
 function setHesitationUI(active) {
   const dr = document.querySelector('.dr');
   if (dr) dr.classList.toggle('hesitating', !!active);
+  const th = $('turnHint');
+  if (th) th.classList.toggle('hesitating', !!active);
 }
 
 function updateForkStretch(dt) {
@@ -285,13 +314,24 @@ function resetForkState() {
   routeMemory = { risk: 0, flight: 0 };
   _hesitateWhisperT = 0;
   setHesitationUI(false);
+  syncRouteHud();
 }
 
 function formatRouteMemorySummary() {
   if (routeMemory.risk + routeMemory.flight === 0) return '';
   const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
-  if (pt) return `Escolhas de rota: risco ${routeMemory.risk}× · fuga ${routeMemory.flight}×`;
-  return `Route choices: risk ${routeMemory.risk}× · flight ${routeMemory.flight}×`;
+  const counts = pt
+    ? `Escolhas de rota: risco ${routeMemory.risk}× · fuga ${routeMemory.flight}×`
+    : `Route choices: risk ${routeMemory.risk}× · flight ${routeMemory.flight}×`;
+  let reason = '';
+  if (routeMemory.risk > routeMemory.flight) {
+    reason = pt ? 'Você escolheu o risco até o fim.' : 'You chose risk to the very end.';
+  } else if (routeMemory.flight > routeMemory.risk) {
+    reason = pt ? 'Você fugiu sempre que pôde.' : 'You chose flight whenever you could.';
+  } else {
+    reason = pt ? 'Suas escolhas oscilaram entre risco e fuga.' : 'Your choices balanced between risk and flight.';
+  }
+  return `${counts} — ${reason}`;
 }
 
 function syncFragmentsUI() {

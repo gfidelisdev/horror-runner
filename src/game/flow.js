@@ -473,6 +473,7 @@ function syncHudVisibility() {
   h.classList.toggle('on', show);
   const immEl = $('immBadge');
   if (immEl) immEl.style.display = immortal ? '' : 'none';
+  if (typeof syncRouteHud === 'function') syncRouteHud();
 }
 
 function hideGameOverScreen() {
