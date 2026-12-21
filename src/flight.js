@@ -11,7 +11,8 @@ const FLIGHT_SPEED_CONFIG = {
   RAMP_START_DIST: 140,    // m — begin accelerating smoothly after onboarding
   RAMP_END_DIST: 1850,     // m — reach peak cruise speed before the 2,000 m goal
   CURVE_POWER: 1.35,       // progressive acceleration curve exponent
-  DIVE_BONUS_MAX: 3.5      // extra m/s when diving downward
+  DIVE_BONUS_MAX: 3.5,     // extra m/s when diving downward
+  MAX_CLINGING_IMPS: 2     // cap simultaneous clinging imps so flight is always escapable
 };
 
 function getFlightSpeedProgress(distM, goalM) {
@@ -1052,8 +1053,8 @@ function attachImpToPlayer(impMesh) {
   if (!impMesh) return;
   // Hide telegraph ring once attached
   if (impMesh.userData && impMesh.userData.warnRing) impMesh.userData.warnRing.visible = false;
-  if (FLIGHT_FX.clingingImps.length >= 2) {
-    // Cap at 2 simultaneous clinging imps so flight stays fair; extra imp just dives away laughing
+  if (FLIGHT_FX.clingingImps.length >= FLIGHT_SPEED_CONFIG.MAX_CLINGING_IMPS) {
+    // Cap simultaneous clinging imps so flight stays fair; extra imp just dives away laughing
     _sendImpDiving(impMesh, 1);
     return;
   }
@@ -1071,8 +1072,9 @@ function attachImpToPlayer(impMesh) {
   });
   FLIGHT_FX.impClingT = Math.max(FLIGHT_FX.impClingT, 2.05);
   FLIGHT_FX.hhOffset = Math.min(0.55, FLIGHT_FX.hhOffset + 0.14);
-  if (typeof shake !== 'undefined') shake = Math.max(shake, 0.36);
-  if (typeof flash !== 'undefined') flash = Math.max(flash, 0.25);
+  if (typeof playImpSfx === 'function') playImpSfx('cling');
+  if (typeof shake !== 'undefined' && (typeof screenShakeEnabled === 'undefined' || screenShakeEnabled) && !(typeof reduceMotion !== 'undefined' && reduceMotion)) shake = Math.max(shake, 0.36);
+  if (typeof flash !== 'undefined' && !(typeof reduceFlashes !== 'undefined' && reduceFlashes)) flash = Math.max(flash, 0.25);
   if (typeof thump === 'function') thump(0.42);
 }
 
@@ -1962,10 +1964,11 @@ function updateFlightPresentation(dt, sm, pWorld, fallen) {
     FLIGHT_FX.windLines.geometry.attributes.position.needsUpdate = true;
   }
 
-  // FOV scales up smoothly on fast stretches, dives, and cherub pickups
-  const targetFovBoost = play ? (speedNorm * 8.5 + dive * 3.8 + FLIGHT_FX.cherubPulseT * 4.2) : 0;
+  // FOV scales up smoothly on fast stretches, dives, and cherub pickups (respects reduceMotion)
+  const allowDynFov = !(typeof reduceMotion !== 'undefined' && reduceMotion);
+  const targetFovBoost = (play && allowDynFov) ? (speedNorm * 8.5 + dive * 3.8 + FLIGHT_FX.cherubPulseT * 4.2) : 0;
   FLIGHT_FX.fovBoost += (targetFovBoost - FLIGHT_FX.fovBoost) * Math.min(1, safeDt * 4.5);
-  FLIGHT_FX.camRoll += (FLIGHT_FX.roll * 0.24 - FLIGHT_FX.camRoll) * Math.min(1, safeDt * 6.0);
+  FLIGHT_FX.camRoll += ((allowDynFov ? FLIGHT_FX.roll * 0.24 : 0) - FLIGHT_FX.camRoll) * Math.min(1, safeDt * 6.0);
 
   // Update clinging/diving imps, orbiting cherubs, setpieces, continuous Heaven/Hell visuals & audio
   updateFlightImps(safeDt);
