@@ -142,6 +142,34 @@ function playCherubReliefSfx() {
   } catch (e) {}
 }
 
+function playBullyTauntSfx() {
+  if (!AC || muted) return;
+  try {
+    const n = AC.currentTime;
+    // Brief mocking 3-syllable vocal-formant burst before a bully lunges
+    [290, 255, 220].forEach((hz, i) => {
+      const t0 = n + i * 0.085;
+      const o = AC.createOscillator();
+      const f = AC.createBiquadFilter();
+      const g = AC.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(hz, t0);
+      o.frequency.exponentialRampToValueAtTime(hz * 0.82, t0 + 0.07);
+      f.type = 'bandpass';
+      f.frequency.value = 920;
+      f.Q.value = 3.2;
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(_sfxGain(0.065), t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.075);
+      o.connect(f);
+      f.connect(g);
+      g.connect(_audioOut());
+      o.start(t0);
+      o.stop(t0 + 0.085);
+    });
+  } catch (e) {}
+}
+
 function thump(v) {
   if (!AC || muted) return;
   const n = AC.currentTime;

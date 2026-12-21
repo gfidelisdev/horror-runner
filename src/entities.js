@@ -2284,6 +2284,7 @@ function mkBully(seg, s, tx, forceClassic = false) {
       const aggr = !!curCfg().hasWeapon;
       if (!o.go && ds < (aggr ? 32 : 28)) {
         o.go = 1;
+        if (typeof playBullyTauntSfx === 'function') playBullyTauntSfx();
         const aimX = aggr ? px : tx;
         o.vx = (aimX - o.x) / Math.max(.22, (ds - 2) / Math.max(speed, 8));
         o.vy = 6.2;
@@ -2388,6 +2389,7 @@ function mkMalachaiBully(seg, s, tx) {
       if (o.phase === 'wait' && ds < triggerDist && ds > 3) {
         // Leap aggressively in front of the player's current lane
         o.phase = 'jump';
+        if (typeof playBullyTauntSfx === 'function') playBullyTauntSfx();
         o.lockedX = Math.max(-3.0, Math.min(3.0, px));
         o.vy = 7.4;
         o.y = 0.05;

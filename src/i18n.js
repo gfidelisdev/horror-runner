@@ -81,13 +81,13 @@ const I18N_UI = {
     goDistLabel: 'Distância',
     goBestLabel: 'Recorde',
     stumbleCue: 'Tropeçou! Recupere o fôlego!',
-    causeObsLow: 'Você tropeçou no obstáculo. Ele ouviu.',
-    causeObsHigh: 'Você bateu no obstáculo acima e perdeu o passo.',
-    causeObsSpikes: 'Os ganchos enferrujados não perdoam um passo em falso.',
-    causeWrongFork: 'O caminho errado era um beco.',
-    causeDreadMax: 'O Pavor venceu antes dele.',
-    causePursuer: 'Ele alcançou você na escuridão.',
-    causeDrown: 'O ar acabou antes de alcançar a superfície.',
+    causeObsLow: 'Você tropeçou num obstáculo baixo. Dica: pule (↑ / Espaço) ou troque de faixa (← →).',
+    causeObsHigh: 'Você bateu num obstáculo alto. Dica: deslize (↓ / S) para passar por baixo.',
+    causeObsSpikes: 'Os ganchos enferrujados não perdoam. Dica: observe o balanço e mude de faixa antes.',
+    causeWrongFork: 'O caminho errado era um beco. Dica: escolha antes da curva com Q / E ou toque nas laterais.',
+    causeDreadMax: 'O Pavor chegou ao limite. Dica: pegue anéis brilhantes e evite tropeços seguidos.',
+    causePursuer: 'Ele alcançou você na escuridão. Dica: mantenha o ritmo limpo e colete anéis para afastá-lo.',
+    causeDrown: 'O ar acabou antes da superfície. Dica: mantenha W / ↑ / Espaço, toque ou clique segurado para subir.',
     dieFreefallSub: 'Pressione Enter/Espaço ou clique em Tentar Novamente para tentar esta fase outra vez.',
     drownDead: 'AFOGADO',
     dieRunSub: (d, b) => `Você correu ${d} m (melhor: ${b} m). Deseja tentar novamente nesta fase?`,
@@ -201,13 +201,13 @@ const I18N_UI = {
     goDistLabel: 'Distance',
     goBestLabel: 'Best',
     stumbleCue: 'Stumbled! Recover your stride!',
-    causeObsLow: 'You tripped on the obstacle. It heard you.',
-    causeObsHigh: 'You hit the overhead obstacle and lost your stride.',
-    causeObsSpikes: 'The rusted hooks forgive no misstep.',
-    causeWrongFork: 'The wrong path was a dead end.',
-    causeDreadMax: 'Dread broke you before it did.',
-    causePursuer: 'It caught up to you in the dark.',
-    causeDrown: 'Your lungs gave out before reaching the surface.',
+    causeObsLow: 'You tripped on a low obstacle. Tip: jump (↑ / Space) or switch lanes (← →).',
+    causeObsHigh: 'You hit an overhead obstacle. Tip: slide (↓ / S) underneath.',
+    causeObsSpikes: 'The rusted hooks forgive no misstep. Tip: watch the swing and change lanes early.',
+    causeWrongFork: 'The wrong path was a dead end. Tip: pick ahead with Q / E or tap the sides.',
+    causeDreadMax: 'Dread reached its limit. Tip: grab glowing rings and avoid back-to-back stumbles.',
+    causePursuer: 'It caught up to you in the dark. Tip: keep a clean stride and collect rings to push it back.',
+    causeDrown: 'Your lungs gave out before the surface. Tip: hold W / ↑ / Space, touch, or mouse to swim up.',
     dieFreefallSub: 'Press Enter/Space or click Try Again to fall again.',
     drownDead: 'DROWNED',
     dieRunSub: (d, b) => `You ran ${d} m (best: ${b} m). Try this stage again?`,
@@ -252,8 +252,8 @@ const CUTSCENES_PT = {
   ch1_intro: {
     act: 'ATO I — A QUEDA',
     title: 'Capítulo 1: Os Valentões',
-    body: 'Mesmo em plena luz do dia, uma tarde comum não oferece abrigo. Percorra os quarteirões do bairro e chegue ao outro lado antes que fechem todas as ruas — não fique preso andando em círculos.',
-    btn: 'Correr'
+    body: 'Plena luz do dia, mas sem abrigo. Atravesse os quarteirões do bairro antes que eles fechem todas as ruas.',
+    btn: 'Correr (1,8 km)'
   },
   ch1_end: {
     act: 'ATO I — ENCURRALADO',
@@ -263,8 +263,8 @@ const CUTSCENES_PT = {
   },
   ch2_intro: {
     act: 'ATO I — CAPÍTULO 2',
-    title: 'Ferro Frio',
-    body: 'Horas depois. Suas mãos ainda tremem enquanto seguram um rifle compacto a caminho da escola. Pressione F ou clique para atirar nos valentões no caminho (ou alinhe-se com eles para disparar automaticamente).',
+    title: 'Capítulo 2: Rumo à Escola',
+    body: 'Horas depois. Mãos trêmulas segurando um rifle compacto rumo à escola. Pressione F ou clique para atirar nos valentões (ou alinhe-se para disparo automático).',
     btn: 'Correr para a Escola (2 km)'
   },
   ch2_end: {
@@ -275,8 +275,8 @@ const CUTSCENES_PT = {
   },
   ch3_intro: {
     act: 'ATO I — CAPÍTULO 3',
-    title: 'Sirenes no Entardecer',
-    body: 'Os tiros ecoaram. Agora sirenes uivam atrás dos muros da escola. A luz do fim de tarde se estende pelas ruas da cidade — corra em direção à mata antes que te cerquem.',
+    title: 'Capítulo 3: Sirenes',
+    body: 'Os tiros ecoaram e sirenes uivam no fim de tarde. Corra em direção à mata antes que a polícia te cerque.',
     btn: 'Correr (3 km)'
   },
   ch3_end: {

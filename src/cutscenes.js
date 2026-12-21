@@ -4,8 +4,8 @@ const CUTSCENES = {
   ch1_intro: {
     act: 'ACT I — THE FALL',
     title: 'Chapter 1: The Bullies',
-    body: 'Even in broad daylight, an ordinary afternoon offers no shelter. Navigate the neighborhood blocks and reach the far end before they cut off every street—do not get caught going in circles.',
-    btn: 'Run'
+    body: 'Broad daylight offers no shelter. Cross the neighborhood blocks before they cut off every street.',
+    btn: 'Run (1.8 km)'
   },
   ch1_end: {
     act: 'ACT I — TRAPPED',
@@ -15,8 +15,8 @@ const CUTSCENES = {
   },
   ch2_intro: {
     act: 'ACT I — CHAPTER 2',
-    title: 'Cold Iron',
-    body: 'Hours later. Your hands are still trembling, gripping a compact rifle as you head straight for the school. Press F or Click to shoot bullies in your path (or line up with them to fire automatically).',
+    title: 'Chapter 2: To School',
+    body: 'Hours later. Your hands tremble around a compact rifle on the road to school. Press F or Click to shoot bullies ahead (or align with them to auto-fire).',
     btn: 'Run to School (2 km)'
   },
   ch2_end: {
@@ -27,8 +27,8 @@ const CUTSCENES = {
   },
   ch3_intro: {
     act: 'ACT I — CHAPTER 3',
-    title: 'Sirens in the Dusk',
-    body: 'Shots echoed. Now sirens wail behind the school walls. Late afternoon light stretches across the city streets—run toward the woods before they box you in.',
+    title: 'Chapter 3: Sirens',
+    body: 'Shots echoed. Sirens wail behind the school walls as dusk falls—sprint toward the woods before they box you in.',
     btn: 'Run (3 km)'
   },
   ch3_end: {
