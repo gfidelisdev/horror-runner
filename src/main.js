@@ -34,9 +34,11 @@ function update(dt) {
   if (typeof updateForkStretch === 'function') updateForkStretch(dt);
   if (paused || state === 'video_cutscene') {
     if (typeof stopFlightAudio === 'function') stopFlightAudio();
+    if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     return;
   }
   if (curCfg().freefall && typeof updateFreefall === 'function') {
+    if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     updateFreefall(dt);
     return;
   }
@@ -242,6 +244,10 @@ function update(dt) {
     } else if (curSeg.type === 'fork' || curSeg.type === 'yfork') {
       const th = $('turnHint'), endS = curSeg.type === 'yfork' ? 13.5 : 15.5;
       if (play && segS >= 1.5 && segS < endS && !curSeg.chosen) {
+        if (!curSeg._forkSfxPlayed) {
+          curSeg._forkSfxPlayed = true;
+          if (typeof playForkAppearSfx === 'function') playForkAppearSfx();
+        }
         const q = curSeg.queuedTurn || 0;
         th.textContent = typeof formatForkPrompt === 'function'
           ? formatForkPrompt(curSeg, q)
@@ -921,6 +927,9 @@ function update(dt) {
   }
   if (typeof vortexFx !== 'undefined' && (curCfg().pursuer !== 'eldritch' || (state !== 'play' && state !== 'title' && state !== 'absorbed'))) {
     vortexFx.amt = 0;
+  }
+  if (typeof updatePursuerAudio === 'function') {
+    updatePursuerAudio(dread, play && !cfg.flight && !cfg.freefall);
   }
   $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : .15 + dread * .85).toFixed(2);
   $('hit').style.opacity = flash.toFixed(2);

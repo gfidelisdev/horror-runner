@@ -2277,11 +2277,17 @@ function updateFFUnderwater(dt, play) {
         }
       }
 
-      // Heartbeat accelerates as air gets low
+      // Heartbeat & muffled underwater pressure accelerate as air runs low (synced with .low air bar)
+      if (FF.air < 0.35) {
+        const lowFrac = Math.max(0, Math.min(1, FF.air / 0.35));
+        setFFWind(0.09 + (1 - lowFrac) * 0.10, lerp(105, 195, lowFrac));
+      } else {
+        setFFWind(0.055, 220);
+      }
       hb -= dt;
       if (hb <= 0) {
-        thump(0.18 + (1 - FF.air) * 0.45);
-        hb = 0.95 - (1 - FF.air) * 0.55;
+        thump(0.20 + (1 - FF.air) * 0.48);
+        hb = Math.max(0.32, 0.92 - (1 - FF.air) * 0.58);
       }
 
       // Player actually reaches the water surface and breaks through into open water — a distant island beckons!

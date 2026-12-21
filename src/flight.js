@@ -896,11 +896,13 @@ function updateFlightAudio(dt, h) {
   const now = AC.currentTime;
 
   try {
-    a.master.gain.setTargetAtTime(1.0, now, 0.18);
+    const mv = typeof musicVol === 'number' ? musicVol : 1.0;
+    const sv = typeof sfxVol === 'number' ? sfxVol : 1.0;
+    a.master.gain.setTargetAtTime(Math.max(0, Math.min(1, mv)), now, 0.18);
     // Wind rises audibly with flight speed (and deepens in Hell)
     const speedNorm = Math.max(0, Math.min(1, (speed - FLIGHT_SPEED_CONFIG.START_SPEED) / Math.max(1, FLIGHT_SPEED_CONFIG.END_SPEED - FLIGHT_SPEED_CONFIG.START_SPEED)));
     const baseFreq = lerp(640, 185, h) + speedNorm * lerp(420, 180, h);
-    const baseGain = lerp(0.026, 0.052, h) + speedNorm * 0.036;
+    const baseGain = (lerp(0.026, 0.052, h) + speedNorm * 0.036) * sv;
     a.windFlt.frequency.setTargetAtTime(baseFreq, now, 0.16);
     a.windGain.gain.setTargetAtTime(baseGain, now, 0.16);
 
@@ -1296,6 +1298,7 @@ function triggerFlightCherubPulse(worldPos) {
   FLIGHT_FX.cherubPulseT = 1.0;
   FLIGHT_FX.hhOffset = Math.max(-0.45, FLIGHT_FX.hhOffset - 0.16);
   releaseAllClingingImps(true);
+  if (typeof playCherubReliefSfx === 'function') playCherubReliefSfx();
   const ox = worldPos ? worldPos.x : P.position.x;
   const oy = worldPos ? worldPos.y : P.position.y;
   const oz = worldPos ? worldPos.z : P.position.z;

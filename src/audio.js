@@ -1,18 +1,43 @@
-// Procedural Web Audio API drone & heartbeat synthesis
-let AC, drone;
+// Procedural Web Audio API drone, heartbeat & horror warning synthesis
+let AC, drone, _masterComp = null, _pursuerAudio = null;
+
+function _audioOut() {
+  if (!AC) return null;
+  if (!_masterComp && typeof AC.createDynamicsCompressor === 'function') {
+    _masterComp = AC.createDynamicsCompressor();
+    _masterComp.threshold.value = -12;
+    _masterComp.knee.value = 18;
+    _masterComp.ratio.value = 6;
+    _masterComp.attack.value = 0.005;
+    _masterComp.release.value = 0.15;
+    _masterComp.connect(AC.destination);
+  }
+  return _masterComp || AC.destination;
+}
+
+function _sfxGain(base) {
+  const sv = typeof sfxVol === 'number' ? sfxVol : 1.0;
+  return Math.max(0.0005, Math.min(0.65, base * sv));
+}
+
+function _musicGain(base) {
+  const mv = typeof musicVol === 'number' ? musicVol : 1.0;
+  return Math.max(0, Math.min(0.4, base * mv));
+}
 
 function audio() {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     if (AC.state === 'suspended') AC.resume();
+    const out = _audioOut();
     if (!drone) {
       const f = AC.createBiquadFilter();
       const g = AC.createGain();
       f.type = 'lowpass';
       f.frequency.value = 160;
-      g.gain.value = muted ? 0 : .05;
+      g.gain.value = muted ? 0 : _musicGain(.05);
       f.connect(g);
-      g.connect(AC.destination);
+      g.connect(out);
       for (const hz of [41, 43.2]) {
         const o = AC.createOscillator();
         o.type = 'sawtooth';
@@ -22,6 +47,98 @@ function audio() {
       }
       drone = g;
     }
+    if (!_pursuerAudio) {
+      // Continuous low raspy breath/whisper layer scaling with pursuer proximity / Dread
+      const bufLen = AC.sampleRate * 2;
+      const nBuf = AC.createBuffer(1, bufLen, AC.sampleRate);
+      const ch = nBuf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) ch[i] = Math.random() * 2 - 1;
+      const src = AC.createBufferSource();
+      src.buffer = nBuf;
+      src.loop = true;
+      const flt = AC.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.value = 260;
+      flt.Q.value = 2.6;
+      const g = AC.createGain();
+      g.gain.value = 0;
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(out);
+      src.start();
+      _pursuerAudio = { flt, g };
+    }
+  } catch (e) {}
+}
+
+function updatePursuerAudio(dreadLevel, active) {
+  if (!AC || !_pursuerAudio) return;
+  const now = AC.currentTime;
+  const prox = active && !muted ? Math.max(0, Math.min(1, (dreadLevel - 0.30) / 0.70)) : 0;
+  const pulse = 0.78 + Math.sin(now * (2.6 + prox * 4.2)) * 0.22;
+  const targetGain = prox > 0.01 ? _sfxGain((0.012 + prox * prox * 0.095) * pulse) : 0;
+  const targetFreq = 190 + prox * 420;
+  try {
+    _pursuerAudio.g.gain.setTargetAtTime(targetGain, now, 0.12);
+    _pursuerAudio.flt.frequency.setTargetAtTime(targetFreq, now, 0.14);
+  } catch (e) {}
+}
+
+function playForkAppearSfx() {
+  if (!AC || muted) return;
+  try {
+    const n = AC.currentTime;
+    const o = AC.createOscillator();
+    const g = AC.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(310, n);
+    o.frequency.exponentialRampToValueAtTime(420, n + 0.14);
+    g.gain.setValueAtTime(0.001, n);
+    g.gain.linearRampToValueAtTime(_sfxGain(0.055), n + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0005, n + 0.22);
+    o.connect(g);
+    g.connect(_audioOut());
+    o.start(n);
+    o.stop(n + 0.24);
+  } catch (e) {}
+}
+
+function playForkConfirmSfx(isRisk) {
+  if (!AC || muted) return;
+  try {
+    const n = AC.currentTime;
+    const o = AC.createOscillator();
+    const g = AC.createGain();
+    o.type = isRisk ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(isRisk ? 195 : 440, n);
+    o.frequency.exponentialRampToValueAtTime(isRisk ? 128 : 560, n + 0.16);
+    g.gain.setValueAtTime(0.001, n);
+    g.gain.linearRampToValueAtTime(_sfxGain(0.075), n + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0005, n + 0.20);
+    o.connect(g);
+    g.connect(_audioOut());
+    o.start(n);
+    o.stop(n + 0.22);
+  } catch (e) {}
+}
+
+function playCherubReliefSfx() {
+  if (!AC || muted) return;
+  try {
+    const n = AC.currentTime;
+    [523.25, 659.25, 783.99].forEach((hz, idx) => {
+      const o = AC.createOscillator();
+      const g = AC.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(hz, n + idx * 0.045);
+      g.gain.setValueAtTime(0.001, n + idx * 0.045);
+      g.gain.linearRampToValueAtTime(_sfxGain(0.055), n + idx * 0.045 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0005, n + idx * 0.045 + 0.36);
+      o.connect(g);
+      g.connect(_audioOut());
+      o.start(n + idx * 0.045);
+      o.stop(n + idx * 0.045 + 0.38);
+    });
   } catch (e) {}
 }
 
@@ -32,10 +149,10 @@ function thump(v) {
   const g = AC.createGain();
   o.frequency.setValueAtTime(70, n);
   o.frequency.exponentialRampToValueAtTime(35, n + .18);
-  g.gain.setValueAtTime(v, n);
+  g.gain.setValueAtTime(_sfxGain(v), n);
   g.gain.exponentialRampToValueAtTime(.001, n + .25);
   o.connect(g);
-  g.connect(AC.destination);
+  g.connect(_audioOut());
   o.start();
   o.stop(n + .3);
 }
