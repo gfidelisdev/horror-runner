@@ -1,4 +1,14 @@
 // Global constants, asset catalog, and level/chapter definitions
+// Named difficulty presets (affect speed, Dread gain & obstacle spacing; never lock endings or fragments)
+const DIFFICULTY_PRESETS = {
+  story:     { speedMult: 0.88, dreadMult: 0.72, gapMult: 1.18 },
+  normal:    { speedMult: 1.00, dreadMult: 1.00, gapMult: 1.00 },
+  nightmare: { speedMult: 1.12, dreadMult: 1.28, gapMult: 0.86 }
+};
+function getDifficultyPreset() {
+  const k = typeof difficultyMode !== 'undefined' ? difficultyMode : 'normal';
+  return DIFFICULTY_PRESETS[k] || DIFFICULTY_PRESETS.normal;
+}
 const LANES = [-2.4, 0, 2.4];
 const LANE_LAYOUTS = { 1: [0], 2: [-1.2, 1.2], 3: [-2.4, 0, 2.4] };
 const LANE_ROAD_WIDTH = { 1: 2.6, 2: 4.2, 3: 5.8 };

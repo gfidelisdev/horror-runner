@@ -58,10 +58,11 @@ function update(dt) {
   const speedCap = isFinale ? 43.0 : (cfg.flight ? 36.0 : 26.5);
   const forkSpdMult = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile.speedMult : 1.0;
   const flightDiveNorm = cfg.flight ? Math.max(0, Math.min(1, -flyVy / 9.5)) : 0;
+  const diffPreset = typeof getDifficultyPreset === 'function' ? getDifficultyPreset() : { speedMult: 1.0 };
   const target = play
     ? (cfg.flight && typeof getFlightTargetSpeed === 'function'
-      ? Math.min(speedCap, getFlightTargetSpeed(dist, GOAL, flightDiveNorm) * forkSpdMult)
-      : Math.min(speedCap, (baseSpd * introScale + maxBoost * distRamp + finaleSurge) * forkSpdMult))
+      ? Math.min(speedCap, getFlightTargetSpeed(dist, GOAL, flightDiveNorm) * forkSpdMult * diffPreset.speedMult)
+      : Math.min(speedCap, (baseSpd * introScale + maxBoost * distRamp + finaleSurge) * forkSpdMult * diffPreset.speedMult))
     : state === 'title' ? 5 : 0;
   const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
   let mv = 0;
@@ -199,6 +200,20 @@ function update(dt) {
     mv = v * dt;
     if (play) {
       t += dt; dist += mv;
+      // Generous midpoint checkpoint on long stages (> 2,000 m) when enabled in Settings
+      if (checkpointsEnabled && GOAL > 2000 && !cfg.freefall && !cfg.freeRoam && _checkpointDist === 0 && dist >= GOAL * 0.5) {
+        _checkpointLv = LV;
+        _checkpointDist = Math.floor(GOAL * 0.5);
+        const tb = $('tutBanner');
+        if (tb) {
+          const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+          tb.textContent = pt
+            ? `✦ Checkpoint alcançado (${_checkpointDist.toLocaleString('pt-BR')} m)`
+            : `✦ Checkpoint reached (${_checkpointDist.toLocaleString('en-US')} m)`;
+          tb.classList.add('on');
+          setTimeout(() => { if (tb && (!TUT || !TUT.activeKey)) tb.classList.remove('on'); }, 2600);
+        }
+      }
       if (cfg.timeLimit && !immortal) {
         timeLeft = Math.max(0, timeLeft - dt);
         if (timeLeft <= 0) die(typeof tUI === 'function' ? tUI('dieTimeOut') : 'Time ran out—they cut off every street.', 'pursuer_caught');

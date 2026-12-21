@@ -31,6 +31,12 @@ const CUTSCENES = {
     body: 'Shots echoed. Sirens wail behind the school walls as dusk falls—sprint toward the woods before they box you in.',
     btn: 'Run (3 km)'
   },
+  ch3_freeroam_intro: {
+    act: 'EXTRA MODE — 3D FREE-ROAM',
+    title: 'Police Escape (3D Controls)',
+    body: 'Move freely in 360° with WASD / Arrows and look with the mouse. Follow the illuminated road toward the woods (3 km). The Police Proximity bar rises when sirens close in—manage Stamina (Shift) and crouch (Ctrl) through shortcuts.',
+    btn: 'Start Free-Roam (3 km)'
+  },
   ch3_end: {
     act: 'ACT I — CAPTURED',
     title: 'Under Arrest',

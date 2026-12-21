@@ -279,6 +279,12 @@ const CUTSCENES_PT = {
     body: 'Os tiros ecoaram e sirenes uivam no fim de tarde. Corra em direção à mata antes que a polícia te cerque.',
     btn: 'Correr (3 km)'
   },
+  ch3_freeroam_intro: {
+    act: 'MODO EXTRA — 3D LIVRE',
+    title: 'Fuga Policial Livre (Controles 3D)',
+    body: 'Mova-se livremente em 360° com WASD / Setas e olhe com o mouse. Siga a rua iluminada rumo à mata (3 km). A barra de Proximidade Policial sobe conforme as sirenes se aproximam — controle o Fôlego (Shift) e agache (Ctrl) nos atalhos.',
+    btn: 'Iniciar Fuga 3D (3 km)'
+  },
   ch3_end: {
     act: 'ATO I — CAPTURADO',
     title: 'Preso',

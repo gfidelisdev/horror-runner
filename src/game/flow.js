@@ -88,8 +88,10 @@ function getActiveMods() {
 }
 
 let _dieTimer = null;
+let _checkpointLv = -1;
+let _checkpointDist = 0;
 
-function reset() {
+function reset(startDist = 0) {
   if (_dieTimer) { clearTimeout(_dieTimer); _dieTimer = null; }
   if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);
   if ($('cutscene')) {
@@ -111,6 +113,12 @@ function reset() {
     $('swimDir').className = '';
   }
   t = dist = deathT = beatT = nextHit = crackLeft = spiralRoll = twistedSpiralLeft = slide = inv = py = vy = px = pxVel = flyVx = flyVy = timeLeft = flash = slow = stumbleT = 0;
+  if (startDist > 0 && startDist < GOAL) {
+    dist = startDist;
+  } else if (LV !== _checkpointLv) {
+    _checkpointLv = LV;
+    _checkpointDist = 0;
+  }
   lastDeathCause = '';
   stamina = 1;
   staminaExhausted = false;
@@ -192,12 +200,14 @@ function reset() {
   }
 }
 
-function start(n = LV) {
+function start(n = LV, fromCheckpoint = false) {
   if (document.activeElement) document.activeElement.blur();
   hideGameOverScreen();
   audio();
+  const useCp = fromCheckpoint && checkpointsEnabled && n === _checkpointLv && _checkpointDist > 0;
   applyLevel(n);
-  reset();
+  if (!useCp) { _checkpointLv = n; _checkpointDist = 0; }
+  reset(useCp ? _checkpointDist : 0);
   state = 'play';
   $('goNext').style.display = 'none';
   $('ov').classList.add('off');
@@ -239,9 +249,9 @@ function startCh3FreeRoam() {
   audio();
   applyLevel(15);
   reset();
-  state = 'play';
-  $('goNext').style.display = 'none';
-  $('ov').classList.add('off');
+  playCutscene('ch3_freeroam_intro', () => {
+    state = 'play';
+  });
 }
 
 function startAct2(phaseIdx) {
@@ -338,17 +348,18 @@ function hurt(source = 'obs_low') {
   }
 
   // First collision: stumble! Light shake, monster steps closer (+dread), ~1.5s invulnerability to recover
-  dread += .28;
+  const dp = typeof getDifficultyPreset === 'function' ? getDifficultyPreset() : { dreadMult: 1.0 };
+  dread += .28 * dp.dreadMult;
   if (dread >= 1) {
-    shake = .85;
-    flash = 1;
+    if (screenShakeEnabled && !reduceMotion) shake = .85;
+    if (!reduceFlashes) flash = 1;
     die(null, 'dread_max');
     return;
   }
   stumbleT = 4.2;
   inv = 1.5;
-  shake = .52;
-  flash = .65;
+  if (screenShakeEnabled && !reduceMotion) shake = .52;
+  if (!reduceFlashes) flash = .65;
   slow = .5;
   thump(.5);
 }
@@ -564,11 +575,15 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
     }
   }
   const retryBtn = $('goRetryBtn');
+  const hasCp = state === 'dead' && checkpointsEnabled && retryLv === _checkpointLv && _checkpointDist > 0;
   if (retryBtn) {
-    retryBtn.textContent = typeof tUI === 'function' ? tUI('btnRetry') : 'Tentar novamente';
+    const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+    retryBtn.textContent = hasCp
+      ? (pt ? `Continuar do Checkpoint (${_checkpointDist.toLocaleString('pt-BR')} m)` : `Resume Checkpoint (${_checkpointDist.toLocaleString('en-US')} m)`)
+      : (typeof tUI === 'function' ? tUI('btnRetry') : 'Tentar novamente');
     retryBtn.onclick = () => {
       hideGameOverScreen();
-      start(retryLv);
+      start(retryLv, hasCp);
     };
   }
   const nextBtn = $('goNextChapBtn');
@@ -578,6 +593,14 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
       nextBtn.onclick = () => {
         hideGameOverScreen();
         onNext();
+      };
+      nextBtn.style.display = '';
+    } else if (hasCp) {
+      const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+      nextBtn.textContent = pt ? 'Recomeçar do início (0 m)' : 'Restart from 0 m';
+      nextBtn.onclick = () => {
+        hideGameOverScreen();
+        start(retryLv, false);
       };
       nextBtn.style.display = '';
     } else {
