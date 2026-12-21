@@ -2144,16 +2144,20 @@ function updateFFUnderwater(dt, play) {
         }
       }
 
-      // Drain air steadily — if oxygen runs out before reaching the surface, the player drowns!
-      FF.air = Math.max(0, FF.air - dt * 0.056);
-      if (FF.air <= 0) {
-        updateAirHud();
-        setEyelids(1);
-        flash = 0.85;
-        shake = 0.8;
-        if (FF.fallBody) FF.fallBody.visible = false;
-        die(typeof tUI === 'function' ? tUI('drownDead') : 'DROWNED', 'drown');
-        return;
+      // Drain air steadily — Ctrl+I (immortal) grants infinite air and prevents drowning
+      if (immortal) {
+        FF.air = 1.0;
+      } else {
+        FF.air = Math.max(0, FF.air - dt * 0.056);
+        if (FF.air <= 0) {
+          updateAirHud();
+          setEyelids(1);
+          flash = 0.85;
+          shake = 0.8;
+          if (FF.fallBody) FF.fallBody.visible = false;
+          die(typeof tUI === 'function' ? tUI('drownDead') : 'DROWNED', 'drown');
+          return;
+        }
       }
 
       // Heartbeat accelerates as air gets low

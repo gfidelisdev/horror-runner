@@ -471,6 +471,8 @@ function syncHudVisibility() {
   const dbgOpen = $('debugOv') && $('debugOv').classList.contains('on');
   const show = state === 'play' && !paused && !menuOpen && !goOpen && !cutOpen && !dbgOpen;
   h.classList.toggle('on', show);
+  const immEl = $('immBadge');
+  if (immEl) immEl.style.display = immortal ? '' : 'none';
 }
 
 function hideGameOverScreen() {
@@ -727,10 +729,30 @@ function playVideoCutscene(srcOrList, onDone) {
 
 function playWinEndingVideo(winLv) {
   const cfg = LVC[winLv] || curCfg();
-  playVideoCutscene(['assets/videos/ending-manicomio.mp4', 'assets/videos/ending-message.mp4'], () => {
+  const rm = typeof routeMemory !== 'undefined' ? routeMemory : { risk: 0, flight: 0 };
+  const isEscapeEnding = rm.flight > rm.risk && rm.flight >= 2;
+  const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+
+  const showWinCard = () => {
     state = 'win';
     if (typeof resetEndingScene === 'function') resetEndingScene();
     bedGroup.visible = false;
+    if (isEscapeEnding) {
+      if (typeof showGameOverScreen === 'function') {
+        showGameOverScreen({
+          title: pt ? 'Alvorecer Além do Ermo' : 'Dawn Beyond the Wilderness',
+          causeText: pt ? 'FIM — FUGA' : 'THE END — ESCAPE',
+          sub: pt
+            ? 'Você evitou a armadilha do manicômio escolhendo a fuga sempre que pôde. Pela primeira vez, o horizonte clareia sem paredes à vista.'
+            : 'You broke the madhouse loop by choosing flight whenever you could. For the first time, the horizon brightens with no walls in sight.',
+          distM: GOAL,
+          goalM: GOAL,
+          bestM: best,
+          retryLv: winLv
+        });
+      }
+      return;
+    }
     const cs = typeof tCutscene === 'function' ? tCutscene('game_ending') : null;
     if (typeof showGameOverScreen === 'function') {
       showGameOverScreen({
@@ -743,7 +765,14 @@ function playWinEndingVideo(winLv) {
         retryLv: winLv
       });
     }
-  });
+  };
+
+  // Escape ending skips the Madhouse recapture video; Eternal Suffering plays the Madhouse ending video cleanly (no stray absorption clip)
+  if (isEscapeEnding) {
+    showWinCard();
+  } else {
+    playVideoCutscene(['assets/videos/ending-manicomio.mp4'], showWinCard);
+  }
 }
 
 function playAbsorbedEndingVideo(retryLv, runDist, finalBest) {

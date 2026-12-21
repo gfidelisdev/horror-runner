@@ -384,6 +384,10 @@ addEventListener('blur', () => { for (const k in keysDown) keysDown[k] = false; 
 let frMouseDrag = false;
 $('c').addEventListener('mousedown', e => {
   if (state !== 'play') return;
+  if (curCfg().freefall && typeof FF !== 'undefined' && FF.subPhase === 'swim') {
+    keysDown[' '] = true;
+    return;
+  }
   if (curCfg().hasWeapon && typeof fireWeapon === 'function') {
     fireWeapon();
     return;
@@ -394,7 +398,10 @@ $('c').addEventListener('mousedown', e => {
     try { $('c').requestPointerLock(); } catch (err) {}
   }
 });
-addEventListener('mouseup', () => { frMouseDrag = false; });
+addEventListener('mouseup', () => {
+  frMouseDrag = false;
+  if (typeof curCfg === 'function' && curCfg().freefall) keysDown[' '] = false;
+});
 addEventListener('mousemove', e => {
   if (state !== 'play' || !curCfg().freeRoam) return;
   if (document.pointerLockElement === $('c') || frMouseDrag) {

@@ -185,12 +185,28 @@ function playCutscene(id, onDone) {
   $('turnHint').textContent = '';
   const isDay = typeof curCfg === 'function' && curCfg() && !!curCfg().daylight;
   $('cutscene').classList.toggle('daylight', isDay);
+  // Brighten sky & ambient light during daylight intro card (e.g. Ch. 1 "broad daylight") without affecting gameplay
+  let restoreDaylight = null;
+  if (isDay && typeof bgBase !== 'undefined' && typeof hemi !== 'undefined' && typeof scene !== 'undefined') {
+    const prevBg = bgBase.getHex();
+    const prevHemi = baseHemi;
+    const prevFog = scene.fog ? scene.fog.density : 0.016;
+    bgBase.setHex(0xb8dcf6);
+    baseHemi = 1.48;
+    if (scene.fog) scene.fog.density = 0.007;
+    restoreDaylight = () => {
+      bgBase.setHex(prevBg);
+      baseHemi = prevHemi;
+      if (scene.fog) scene.fog.density = prevFog;
+    };
+  }
   $('csAct').textContent = cs.act;
   $('csTitle').textContent = cs.title;
   $('csBody').textContent = cs.body;
   $('csBtn').textContent = cs.btn;
   activeCutsceneDone = () => {
     $('cutscene').classList.remove('on', 'daylight');
+    if (restoreDaylight) restoreDaylight();
     activeCutsceneDone = null;
     if (onDone) onDone();
   };
