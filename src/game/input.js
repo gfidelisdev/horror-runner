@@ -126,6 +126,30 @@ if ($('btnSettings') && _setDlg) {
 if ($('setCloseBtn') && _setDlg) {
   $('setCloseBtn').onclick = () => { _setDlg.close(); _setDlg.returnValue = ''; };
 }
+let _resetProgArmed = false;
+let _resetProgTimer = null;
+if ($('btnResetProgress')) {
+  $('btnResetProgress').onclick = () => {
+    const btn = $('btnResetProgress');
+    if (!_resetProgArmed) {
+      _resetProgArmed = true;
+      btn.textContent = typeof tUI === 'function' ? tUI('btnResetProgressConfirm') : 'Confirmar: apagar tudo?';
+      if (_resetProgTimer) clearTimeout(_resetProgTimer);
+      _resetProgTimer = setTimeout(() => {
+        _resetProgArmed = false;
+        btn.textContent = typeof tUI === 'function' ? tUI('btnResetProgress') : 'Apagar progresso salvo';
+      }, 5000);
+      return;
+    }
+    _resetProgArmed = false;
+    if (_resetProgTimer) { clearTimeout(_resetProgTimer); _resetProgTimer = null; }
+    if (typeof resetSavedProgress === 'function') resetSavedProgress();
+    btn.textContent = typeof tUI === 'function' ? tUI('btnResetProgressDone') : 'Progresso apagado';
+    setTimeout(() => {
+      btn.textContent = typeof tUI === 'function' ? tUI('btnResetProgress') : 'Apagar progresso salvo';
+    }, 2200);
+  };
+}
 if ($('setGfx')) {
   $('setGfx').onchange = e => {
     try { localStorage.setItem('oldone-gfx', e.target.value); } catch (err) {}

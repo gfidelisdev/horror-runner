@@ -299,8 +299,29 @@ button.chap-done {
   border-color: rgba(127, 227, 196, .55);
 }
 
+button.chap-done::after {
+  content: " ✓";
+  color: var(--sigil);
+}
+
 button.chap-future {
   opacity: .74;
+}
+
+.danger-btn {
+  width: 100%;
+  min-block-size: 44px;
+  font-size: .92rem;
+  border-color: rgba(215, 72, 72, .55);
+  color: #f08a8a;
+  background: rgba(32, 10, 12, .65);
+}
+
+.danger-btn:hover,
+.danger-btn:focus-visible {
+  background: rgba(138, 31, 45, .92);
+  color: #fff;
+  border-color: #ff6b6b;
 }
 
 /* Simple Settings Modal */

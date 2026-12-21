@@ -445,19 +445,66 @@ function toggleMute(force) {
   syncMuteUI();
 }
 
+function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function safeStorageSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+function safeStorageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+function resetSavedProgress() {
+  safeStorageRemove('oldone-progress');
+  safeStorageRemove('oldone-fragments');
+  safeStorageRemove('oldone-tut-done');
+  for (let i = 0; i < (typeof LVC !== 'undefined' ? LVC.length : 20); i++) {
+    safeStorageRemove('oldone-best' + i);
+  }
+  best = 0;
+  if (typeof TUT !== 'undefined') {
+    TUT.done = false;
+    for (const k in TUT.seen) TUT.seen[k] = false;
+  }
+  syncStoryProgressUI();
+  if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
+  if (typeof syncMenuRecords === 'function') syncMenuRecords();
+}
+
 function applySettings() {
-  try {
-    const g = localStorage.getItem('oldone-gfx');
-    if (g === 'low' || g === 'high') gfxQuality = g;
-    const ts = parseFloat(localStorage.getItem('oldone-touch-sens'));
-    if (!isNaN(ts) && ts >= 0.5 && ts <= 2.0) touchSens = ts;
-    if (localStorage.getItem('oldone-muted') === '1') muted = true;
-  } catch (e) {}
+  const g = safeStorageGet('oldone-gfx');
+  if (g === 'low' || g === 'high' || g === 'auto') gfxQuality = g;
+  const ts = parseFloat(safeStorageGet('oldone-touch-sens'));
+  if (!isNaN(ts) && ts >= 0.5 && ts <= 2.0) touchSens = ts;
+  if (safeStorageGet('oldone-muted') === '1') muted = true;
+  reduceMotion = safeStorageGet('oldone-reduce-motion') === '1';
+  highContrast = safeStorageGet('oldone-high-contrast') === '1';
+  screenShakeEnabled = safeStorageGet('oldone-shake') !== '0';
+  reduceFlashes = safeStorageGet('oldone-reduce-flashes') === '1';
+  largeText = safeStorageGet('oldone-large-text') === '1';
+  const sv = parseFloat(safeStorageGet('oldone-sfx-vol'));
+  if (!isNaN(sv) && sv >= 0 && sv <= 1) sfxVol = sv;
+  const mv = parseFloat(safeStorageGet('oldone-music-vol'));
+  if (!isNaN(mv) && mv >= 0 && mv <= 1) musicVol = mv;
+  const dm = safeStorageGet('oldone-diff');
+  if (dm === 'story' || dm === 'normal' || dm === 'nightmare') difficultyMode = dm;
+  checkpointsEnabled = safeStorageGet('oldone-checkpoints') !== '0';
+
   if (typeof R !== 'undefined' && R.setPixelRatio) {
     R.setPixelRatio(gfxQuality === 'low' ? 1 : Math.min(devicePixelRatio || 1, 2));
   }
+  document.body.classList.toggle('high-contrast', !!highContrast);
+  document.body.classList.toggle('large-text', !!largeText);
+  document.body.classList.toggle('reduce-motion', !!reduceMotion);
+  if (typeof drone !== 'undefined' && drone) {
+    drone.gain.value = muted ? 0 : (paused ? .018 : .05) * musicVol;
+  }
   if ($('setGfx')) $('setGfx').value = gfxQuality;
   if ($('setTouch')) $('setTouch').value = String(touchSens);
+  if ($('setReduceMotion')) $('setReduceMotion').checked = reduceMotion;
+  if ($('setHighContrast')) $('setHighContrast').checked = highContrast;
+  if ($('setShake')) $('setShake').checked = screenShakeEnabled;
+  if ($('setReduceFlashes')) $('setReduceFlashes').checked = reduceFlashes;
+  if ($('setLargeText')) $('setLargeText').checked = largeText;
+  if ($('setSfxVol')) $('setSfxVol').value = String(Math.round(sfxVol * 100));
+  if ($('setMusicVol')) $('setMusicVol').value = String(Math.round(musicVol * 100));
+  if ($('setDiff')) $('setDiff').value = difficultyMode;
+  if ($('setCheckpoints')) $('setCheckpoints').checked = checkpointsEnabled;
   syncMuteUI();
   syncStoryProgressUI();
 }

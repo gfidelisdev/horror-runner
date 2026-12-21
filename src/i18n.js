@@ -71,6 +71,9 @@ const I18N_UI = {
     setTouch: 'Sensibilidade de toque',
     setLang: 'Idioma',
     setClose: 'Fechar',
+    btnResetProgress: 'Apagar progresso salvo',
+    btnResetProgressConfirm: 'Confirmar: apagar progresso, fragmentos e recordes?',
+    btnResetProgressDone: 'Progresso apagado ✓',
     optHigh: 'Alta',
     optMed: 'Média',
     optLow: 'Baixa',
@@ -188,6 +191,9 @@ const I18N_UI = {
     setTouch: 'Touch Sensitivity',
     setLang: 'Language',
     setClose: 'Close',
+    btnResetProgress: 'Reset Saved Progress',
+    btnResetProgressConfirm: 'Confirm: erase progress, fragments & records?',
+    btnResetProgressDone: 'Progress erased ✓',
     optHigh: 'High',
     optMed: 'Medium',
     optLow: 'Low',
@@ -664,6 +670,7 @@ function applyI18nUI() {
   setTxt('setTouchLabel', 'setTouch');
   setTxt('setLangLabel', 'setLang');
   setTxt('setCloseBtn', 'setClose');
+  setTxt('btnResetProgress', 'btnResetProgress');
   setTxt('fragCloseBtn', 'setClose');
   setTxt('htpTitle', 'htpTitle');
   setTxt('htpTutNote', 'htpTutNote');
