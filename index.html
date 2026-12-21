@@ -171,9 +171,11 @@
 
   <div id="pauseOv">
     <h2 id="pauseTitle">Pausado</h2>
+    <p id="pauseStatus"></p>
     <p id="pauseSub">Pressione Esc ou Start para continuar.</p>
     <div class="pause-btns">
       <button id="btnResume" class="primary">Continuar</button>
+      <button id="btnRestartPause">Reiniciar fase</button>
       <button id="btnExitGame">Sair do Jogo</button>
     </div>
     <div class="lang-switch">
@@ -204,7 +206,16 @@
       <label id="setGfxLabel" for="setGfx">Qualidade gráfica</label>
       <select id="setGfx">
         <option value="high">Alta</option>
+        <option value="auto">Automática</option>
         <option value="low">Baixa</option>
+      </select>
+    </div>
+    <div class="set-row">
+      <label id="setDiffLabel" for="setDiff">Dificuldade</label>
+      <select id="setDiff">
+        <option value="story">História</option>
+        <option value="normal" selected>Normal</option>
+        <option value="nightmare">Pesadelo</option>
       </select>
     </div>
     <div class="set-row">
@@ -214,6 +225,38 @@
         <option value="1">Média</option>
         <option value="1.45">Alta</option>
       </select>
+    </div>
+    <div class="set-row">
+      <label id="setSfxLabel" for="setSfxVol">Volume SFX</label>
+      <input id="setSfxVol" type="range" min="0" max="100" value="100">
+    </div>
+    <div class="set-row">
+      <label id="setMusicLabel" for="setMusicVol">Volume Ambiente</label>
+      <input id="setMusicVol" type="range" min="0" max="100" value="100">
+    </div>
+    <div class="set-row">
+      <label id="setCheckpointsLabel" for="setCheckpoints">Checkpoints (&gt;2 km)</label>
+      <input id="setCheckpoints" type="checkbox" checked>
+    </div>
+    <div class="set-row">
+      <label id="setReduceMotionLabel" for="setReduceMotion">Reduzir movimento</label>
+      <input id="setReduceMotion" type="checkbox">
+    </div>
+    <div class="set-row">
+      <label id="setShakeLabel" for="setShake">Tremor de tela</label>
+      <input id="setShake" type="checkbox" checked>
+    </div>
+    <div class="set-row">
+      <label id="setReduceFlashesLabel" for="setReduceFlashes">Reduzir flashes</label>
+      <input id="setReduceFlashes" type="checkbox">
+    </div>
+    <div class="set-row">
+      <label id="setHighContrastLabel" for="setHighContrast">Alto contraste</label>
+      <input id="setHighContrast" type="checkbox">
+    </div>
+    <div class="set-row">
+      <label id="setLargeTextLabel" for="setLargeText">Texto grande</label>
+      <input id="setLargeText" type="checkbox">
     </div>
     <div class="set-row">
       <span id="setLangLabel">Idioma</span>

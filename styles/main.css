@@ -346,7 +346,58 @@ button.chap-future {
 #settingsOv[open] {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.set-row input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--sigil);
+  cursor: pointer;
+}
+
+.set-row input[type="range"] {
+  width: 130px;
+  accent-color: var(--sigil);
+  cursor: pointer;
+}
+
+#pauseStatus {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--sigil);
+  letter-spacing: .06em;
+}
+
+#pauseStatus:empty {
+  display: none;
+}
+
+body.high-contrast {
+  --bone: #ffffff;
+  --mist: #d8ebe6;
+  --sigil: #9affdf;
+  --amber: #ffd166;
+}
+
+body.high-contrast button,
+body.high-contrast #tutBanner,
+body.high-contrast #airHud i,
+body.high-contrast .dr i {
+  border-width: 2px;
+  background: rgba(2, 5, 8, .92);
+}
+
+body.large-text #hud span,
+body.large-text #turnHint,
+body.large-text #tutBanner,
+body.large-text #airHud span {
+  font-size: 1.24em;
+}
+
+body.large-text #dist {
+  font-size: 2.15rem;
 }
 
 #settingsOv:modal {

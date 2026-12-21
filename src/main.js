@@ -811,7 +811,8 @@ function update(dt) {
     if (!cfg.editorLevel && (cfg.biome === 'woods' || cfg.biome === 'act4_finale')) bgBase.setHex(cfg.bg).lerp(weirdC, weird() * .7);
     if (isAct3Swamp) { bgBase.setHex(0x0c1412); scene.fog.density = .04; }
     bolt = Math.max(0, bolt - dt);
-    const lv = bolt > 0 ? (Math.sin(bolt * 45) > 0 ? 1 : .25) * Math.min(1, bolt * 4) : 0;
+    const rawLv = bolt > 0 ? (Math.sin(bolt * 45) > 0 ? 1 : .25) * Math.min(1, bolt * 4) : 0;
+    const lv = (typeof reduceFlashes !== 'undefined' && reduceFlashes) ? rawLv * 0.25 : rawLv;
     hemi.intensity = (isAct3Swamp ? .58 : baseHemi) + lv * 2.2;
     scene.background.copy(bgBase).lerp(bgFlash, lv * .55);
     if (crack > 0) scene.background.lerp(_tmpColC.setHex(0x280408), crack * .95);
@@ -855,9 +856,10 @@ function update(dt) {
     );
     const camTitlePos = sm.pos.clone().addScaledVector(rightVec(curYaw), 2.5).addScaledVector(fwdVec(curYaw), 6.5).add(new THREE.Vector3(0, 2.3, 0));
     const lookTitle = sm.pos.clone().addScaledVector(fwdVec(curYaw), -10).add(new THREE.Vector3(0, 4.2, 0));
+    const effShake = ((typeof screenShakeEnabled === 'undefined' || screenShakeEnabled) && !(typeof reduceMotion !== 'undefined' && reduceMotion)) ? shake : 0;
     cam.position.lerpVectors(camTitlePos, camPlayPos, e);
-    cam.position.x += (rnd() - .5) * shake * .5;
-    cam.position.y += (rnd() - .5) * shake * .5;
+    cam.position.x += (rnd() - .5) * effShake * .5;
+    cam.position.y += (rnd() - .5) * effShake * .5;
     cam.lookAt(new THREE.Vector3().lerpVectors(lookTitle, lookPlay, e));
   } else {
     const cf = fwdVec(camYaw), cr = rightVec(camYaw);
@@ -874,9 +876,10 @@ function update(dt) {
     const camTitlePos = sm.pos.clone().addScaledVector(cr, 2.5).addScaledVector(cf, 6.5).add(new THREE.Vector3(0, 2.3, 0));
     const lookPlay = sm.pos.clone().addScaledVector(cr, lxOff).addScaledVector(cf, FP ? 13 : 9).add(new THREE.Vector3(0, lyOff, 0));
     const lookTitle = sm.pos.clone().addScaledVector(cf, -10).add(new THREE.Vector3(0, 4.2, 0));
+    const effShake = ((typeof screenShakeEnabled === 'undefined' || screenShakeEnabled) && !(typeof reduceMotion !== 'undefined' && reduceMotion)) ? shake : 0;
     cam.position.lerpVectors(camTitlePos, camPlayPos, e);
-    cam.position.x += (rnd() - .5) * shake * .5;
-    cam.position.y += (rnd() - .5) * shake * .5;
+    cam.position.x += (rnd() - .5) * effShake * .5;
+    cam.position.y += (rnd() - .5) * effShake * .5;
     cam.lookAt(new THREE.Vector3().lerpVectors(lookTitle, lookPlay, e));
   }
   if (mods.spiral && play) {
@@ -899,7 +902,7 @@ function update(dt) {
     lampL.intensity = FP ? 3.2 : 2.2;
     lampL.distance = FP ? 36 : 24;
   }
-  const effFovWobble = cfg.fovWobble || (mods.cracks ? .02 : 0);
+  const effFovWobble = (typeof reduceMotion !== 'undefined' && reduceMotion) ? 0 : (cfg.fovWobble || (mods.cracks ? .02 : 0));
   if ((effFovWobble || crack > 0) && play) {
     cam.fov = baseFov + Math.sin(t * 2.1) * (effFovWobble * 120) + crack * 14;
     cam.updateProjectionMatrix();

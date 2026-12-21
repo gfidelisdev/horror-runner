@@ -152,38 +152,48 @@ if ($('btnResetProgress')) {
 }
 if ($('setGfx')) {
   $('setGfx').onchange = e => {
-    try { localStorage.setItem('oldone-gfx', e.target.value); } catch (err) {}
-    const _fragDlg = $('fragmentsOv');
-if ($('btnFragments') && _fragDlg) {
-  $('btnFragments').onclick = () => {
-    if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
-    if (!_fragDlg.open) _fragDlg.showModal();
-  };
-}
-if ($('fragCloseBtn') && _fragDlg) {
-  $('fragCloseBtn').onclick = () => { _fragDlg.close(); _fragDlg.returnValue = ''; };
-}
-if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
-if (typeof applySettings === 'function') applySettings();
+    if (typeof safeStorageSet === 'function') safeStorageSet('oldone-gfx', e.target.value);
+    if (typeof applySettings === 'function') applySettings();
   };
 }
 if ($('setTouch')) {
   $('setTouch').onchange = e => {
-    try { localStorage.setItem('oldone-touch-sens', e.target.value); } catch (err) {}
-    const _fragDlg = $('fragmentsOv');
-if ($('btnFragments') && _fragDlg) {
-  $('btnFragments').onclick = () => {
-    if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
-    if (!_fragDlg.open) _fragDlg.showModal();
+    if (typeof safeStorageSet === 'function') safeStorageSet('oldone-touch-sens', e.target.value);
+    if (typeof applySettings === 'function') applySettings();
   };
 }
-if ($('fragCloseBtn') && _fragDlg) {
-  $('fragCloseBtn').onclick = () => { _fragDlg.close(); _fragDlg.returnValue = ''; };
-}
-if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
-if (typeof applySettings === 'function') applySettings();
+if ($('setDiff')) {
+  $('setDiff').onchange = e => {
+    if (typeof safeStorageSet === 'function') safeStorageSet('oldone-diff', e.target.value);
+    if (typeof applySettings === 'function') applySettings();
   };
 }
+if ($('setSfxVol')) {
+  $('setSfxVol').oninput = e => {
+    if (typeof safeStorageSet === 'function') safeStorageSet('oldone-sfx-vol', (Number(e.target.value) / 100).toFixed(2));
+    if (typeof applySettings === 'function') applySettings();
+  };
+}
+if ($('setMusicVol')) {
+  $('setMusicVol').oninput = e => {
+    if (typeof safeStorageSet === 'function') safeStorageSet('oldone-music-vol', (Number(e.target.value) / 100).toFixed(2));
+    if (typeof applySettings === 'function') applySettings();
+  };
+}
+const _bindBoolSet = (id, key) => {
+  const el = $(id);
+  if (!el) return;
+  el.onchange = e => {
+    if (typeof safeStorageSet === 'function') safeStorageSet(key, e.target.checked ? '1' : '0');
+    if (typeof applySettings === 'function') applySettings();
+  };
+};
+_bindBoolSet('setCheckpoints', 'oldone-checkpoints');
+_bindBoolSet('setReduceMotion', 'oldone-reduce-motion');
+_bindBoolSet('setShake', 'oldone-shake');
+_bindBoolSet('setReduceFlashes', 'oldone-reduce-flashes');
+_bindBoolSet('setHighContrast', 'oldone-high-contrast');
+_bindBoolSet('setLargeText', 'oldone-large-text');
 const _fragDlg = $('fragmentsOv');
 if ($('btnFragments') && _fragDlg) {
   $('btnFragments').onclick = () => {
@@ -198,6 +208,7 @@ if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
 if (typeof applySettings === 'function') applySettings();
 if ($('debugClose')) $('debugClose').onclick = () => { if (typeof toggleDebugMenu === 'function') toggleDebugMenu(false); };
 if ($('btnResume')) $('btnResume').onclick = () => resumeGame();
+if ($('btnRestartPause')) $('btnRestartPause').onclick = () => { resumeGame(); start(LV, false); };
 if ($('btnExitGame')) $('btnExitGame').onclick = () => exitToMenu();
 const _goDlg = $('gameOverOv');
 if (_goDlg) {

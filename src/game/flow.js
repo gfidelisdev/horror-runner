@@ -647,7 +647,13 @@ function pauseGame() {
   if (document.pointerLockElement && document.exitPointerLock) {
     try { document.exitPointerLock(); } catch (e) {}
   }
-  if (drone && !muted) drone.gain.value = .018;
+  if (drone && !muted) drone.gain.value = .018 * (typeof musicVol === 'number' ? musicVol : 1.0);
+  const ps = $('pauseStatus');
+  if (ps) {
+    const lbl = $('hudLabel') ? $('hudLabel').textContent : '';
+    const dst = $('dist') ? $('dist').textContent : '';
+    ps.textContent = (lbl && dst) ? `${lbl}: ${dst}` : dst;
+  }
   if ($('pauseOv')) $('pauseOv').classList.add('on');
   syncHudVisibility();
 }
@@ -655,7 +661,9 @@ function pauseGame() {
 function resumeGame() {
   if (!paused) return;
   paused = false;
-  if (drone && !muted) drone.gain.value = .05;
+  // Brief recovery grace (~0.65s) so resuming from pause never kills the player unfairly
+  inv = Math.max(inv, 0.65);
+  if (drone && !muted) drone.gain.value = .05 * (typeof musicVol === 'number' ? musicVol : 1.0);
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
   syncHudVisibility();
 }

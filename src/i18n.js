@@ -58,6 +58,7 @@ const I18N_UI = {
     pauseTitle: 'Pausado',
     pauseSub: 'Pressione Esc ou Start para continuar.',
     btnResume: 'Continuar',
+    btnRestartPause: 'Reiniciar fase',
     btnExitGame: 'Sair do Jogo',
     btnRetry: 'Tentar novamente',
     btnBackMenu: 'Voltar ao menu',
@@ -68,6 +69,19 @@ const I18N_UI = {
     soundOff: 'Mudo',
     setTitle: 'Configurações',
     setGfx: 'Qualidade gráfica',
+    setDiff: 'Dificuldade',
+    setSfx: 'Volume SFX',
+    setMusic: 'Volume Ambiente',
+    setCheckpoints: 'Checkpoints (>2 km)',
+    setReduceMotion: 'Reduzir movimento',
+    setShake: 'Tremor de tela',
+    setReduceFlashes: 'Reduzir flashes',
+    setHighContrast: 'Alto contraste',
+    setLargeText: 'Texto grande',
+    optAuto: 'Automática',
+    optStory: 'História',
+    optNormal: 'Normal',
+    optNightmare: 'Pesadelo',
     setTouch: 'Sensibilidade de toque',
     setLang: 'Idioma',
     setClose: 'Fechar',
@@ -178,6 +192,7 @@ const I18N_UI = {
     pauseTitle: 'Paused',
     pauseSub: 'Press Esc or Start to resume.',
     btnResume: 'Continue',
+    btnRestartPause: 'Restart Stage',
     btnExitGame: 'Exit to Menu',
     btnRetry: 'Try Again',
     btnBackMenu: 'Back to Menu',
@@ -188,6 +203,19 @@ const I18N_UI = {
     soundOff: 'Muted',
     setTitle: 'Settings',
     setGfx: 'Graphics Quality',
+    setDiff: 'Difficulty',
+    setSfx: 'SFX Volume',
+    setMusic: 'Ambient Volume',
+    setCheckpoints: 'Checkpoints (>2 km)',
+    setReduceMotion: 'Reduce Motion',
+    setShake: 'Screen Shake',
+    setReduceFlashes: 'Reduce Flashes',
+    setHighContrast: 'High Contrast',
+    setLargeText: 'Large Text',
+    optAuto: 'Auto',
+    optStory: 'Story',
+    optNormal: 'Normal',
+    optNightmare: 'Nightmare',
     setTouch: 'Touch Sensitivity',
     setLang: 'Language',
     setClose: 'Close',
@@ -664,6 +692,7 @@ function applyI18nUI() {
   setTxt('pauseTitle', 'pauseTitle');
   setTxt('pauseSub', 'pauseSub');
   setTxt('btnResume', 'btnResume');
+  setTxt('btnRestartPause', 'btnRestartPause');
   setTxt('btnExitGame', 'btnExitGame');
   setTxt('goDistLabel', 'goDistLabel');
   setTxt('goBestLabel', 'goBestLabel');
@@ -673,7 +702,16 @@ function applyI18nUI() {
   setTxt('btnSettings', 'btnSettings');
   setTxt('setTitle', 'setTitle');
   setTxt('setGfxLabel', 'setGfx');
+  setTxt('setDiffLabel', 'setDiff');
   setTxt('setTouchLabel', 'setTouch');
+  setTxt('setSfxLabel', 'setSfx');
+  setTxt('setMusicLabel', 'setMusic');
+  setTxt('setCheckpointsLabel', 'setCheckpoints');
+  setTxt('setReduceMotionLabel', 'setReduceMotion');
+  setTxt('setShakeLabel', 'setShake');
+  setTxt('setReduceFlashesLabel', 'setReduceFlashes');
+  setTxt('setHighContrastLabel', 'setHighContrast');
+  setTxt('setLargeTextLabel', 'setLargeText');
   setTxt('setLangLabel', 'setLang');
   setTxt('setCloseBtn', 'setClose');
   setTxt('btnResetProgress', 'btnResetProgress');
@@ -685,7 +723,9 @@ function applyI18nUI() {
   if ($('htpBody')) $('htpBody').innerHTML = tUI('htpBodyHtml');
   if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
   const sg = $('setGfx');
-  if (sg && sg.options.length >= 2) { sg.options[0].textContent = tUI('optHigh'); sg.options[1].textContent = tUI('optLow'); }
+  if (sg && sg.options.length >= 3) { sg.options[0].textContent = tUI('optHigh'); sg.options[1].textContent = tUI('optAuto'); sg.options[2].textContent = tUI('optLow'); }
+  const sd = $('setDiff');
+  if (sd && sd.options.length >= 3) { sd.options[0].textContent = tUI('optStory'); sd.options[1].textContent = tUI('optNormal'); sd.options[2].textContent = tUI('optNightmare'); }
   const st = $('setTouch');
   if (st && st.options.length >= 3) { st.options[0].textContent = tUI('optLow'); st.options[1].textContent = tUI('optMed'); st.options[2].textContent = tUI('optHigh'); }
   if (typeof syncStoryProgressUI === 'function') syncStoryProgressUI();
