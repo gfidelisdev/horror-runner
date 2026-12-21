@@ -32,7 +32,10 @@ function update(dt) {
   if (typeof syncHudVisibility === 'function') syncHudVisibility();
   if (typeof updateTutorial === 'function') updateTutorial(dt);
   if (typeof updateForkStretch === 'function') updateForkStretch(dt);
-  if (paused || state === 'video_cutscene') return;
+  if (paused || state === 'video_cutscene') {
+    if (typeof stopFlightAudio === 'function') stopFlightAudio();
+    return;
+  }
   if (curCfg().freefall && typeof updateFreefall === 'function') {
     updateFreefall(dt);
     return;
@@ -334,8 +337,10 @@ function update(dt) {
     if (cfg.flight) {
       const ix = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
       const iy = (keysDown.arrowup || keysDown.w || keysDown[' '] ? 1 : 0) - (keysDown.arrowdown || keysDown.s ? 1 : 0);
-      flyVx += (ix * 11.5 - flyVx) * Math.min(1, dt * 7.5);
-      flyVy += (iy * 9.5 - flyVy) * Math.min(1, dt * 7.5);
+      const sed = (typeof FLIGHT_FX !== 'undefined' && FLIGHT_FX.sedatedT > 0) ? 0.58 : 1.0;
+      const resp = (typeof FLIGHT_FX !== 'undefined' && FLIGHT_FX.sedatedT > 0) ? 3.2 : 7.5;
+      flyVx += (ix * 11.5 * sed - flyVx) * Math.min(1, dt * resp);
+      flyVy += (iy * 9.5 * sed - flyVy) * Math.min(1, dt * resp);
       px = Math.max(-5.4, Math.min(5.4, px + flyVx * dt));
       py = Math.max(.9, Math.min(7.4, py + flyVy * dt));
       bot = py - .55; top = py + .65;
@@ -379,24 +384,43 @@ function update(dt) {
         }
         if (!o.hit && Math.abs(ds) < o.hd + .35 && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
           o.hit = true;
-          if (inv <= 0) hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
+          if (cfg.flight && o.kind === 'imp' && typeof attachImpToPlayer === 'function') {
+            obs.splice(i, 1);
+            attachImpToPlayer(o.m);
+          } else if (cfg.flight && o.kind === 'med_cloud' && typeof triggerFlightSedation === 'function') {
+            triggerFlightSedation(2.6);
+          } else if (inv <= 0) {
+            hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
+          }
         }
       }
     }
     for (let i = sigs.length - 1; i >= 0; i--) {
       const s = sigs[i], ds = segDistFromPlayer(s.seg, s.s);
-      s.m.rotation.y += dt * 2.6;
-      if (s.m.userData && s.m.userData.wings) {
-        const w = Math.sin(t * 10 + i) * .45;
-        s.m.userData.wings[0].rotation.z = .35 + w;
-        s.m.userData.wings[1].rotation.z = -.35 - w;
+      if (cfg.flight && s.isCherub && typeof updateFlightCherubEntry === 'function') {
+        const morphed = updateFlightCherubEntry(s, dt, ds, i);
+        if (morphed) { sigs.splice(i, 1); continue; }
+      } else {
+        s.m.rotation.y += dt * 2.6;
+        if (s.m.userData && s.m.userData.wings) {
+          const w = Math.sin(t * 10 + i) * .45;
+          s.m.userData.wings[0].rotation.z = .35 + w;
+          s.m.userData.wings[1].rotation.z = -.35 - w;
+        }
       }
       const sy = s.y != null ? s.y : 1.15;
       const hitSig = cfg.flight
         ? (Math.abs(ds) < 1.35 && Math.abs(s.x - px) < 1.35 && Math.abs(sy - py) < 1.35)
         : (Math.abs(ds) < 1.1 && Math.abs(s.x - px) < .95 && py < 1.8 && top > .5);
       if (hitSig) {
-        scene.remove(s.m); sigs.splice(i, 1);
+        if (cfg.flight && typeof triggerFlightCherubPulse === 'function') {
+          triggerFlightCherubPulse(s.m.position);
+          if (s.isCherub && typeof startOrbitingCherub === 'function') startOrbitingCherub(s.m);
+          else scene.remove(s.m);
+        } else {
+          scene.remove(s.m);
+        }
+        sigs.splice(i, 1);
         dread = Math.max(0, dread - .2);
         dist = Math.min(GOAL, dist + 20);
       } else if (ds < -10 || s.seg.deadStub) {
@@ -565,16 +589,9 @@ function update(dt) {
       legs[0].rotation.x = 0; legs[1].rotation.x = 0;
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : 0;
     } else if (cfg.flight) {
-      // Dragon Ball-style horizontal plank flight: head pointing forward (-Z), legs trailing behind (+Z)
-      P.rotation.order = 'YXZ';
-      P.position.set(pWorld.x, pWorld.y + py + Math.sin(t * 3.2) * .1, pWorld.z);
-      P.rotation.y = curYaw;
-      legs[0].rotation.x = Math.sin(t * 4) * .05;
-      legs[1].rotation.x = -Math.sin(t * 4) * .05;
-      const upDeg = flyVy >= 0 ? 30 + Math.min(1, flyVy / 9.5) * 30 : 30 - Math.min(1, -flyVy / 9.5) * 10;
-      const targetRx = -(90 - upDeg) * Math.PI / 180;
-      P.rotation.z += (-flyVx * .055 - P.rotation.z) * Math.min(1, dt * 10);
-      P.rotation.x += ((fallen ? -1.5 : targetRx) - P.rotation.x) * Math.min(1, dt * 10);
+      if (typeof updateFlightPresentation === 'function') {
+        updateFlightPresentation(dt, sm, pWorld, fallen);
+      }
     } else if (cfg.freeRoam) {
       P.rotation.order = 'YXZ';
       P.position.set(frX, sm.pos.y + py + (py < .01 && !fallen && speed > .5 ? Math.abs(Math.sin(phase)) * .06 : 0), frZ);
@@ -600,11 +617,14 @@ function update(dt) {
       const targetRx = fallen ? -1.5 : (!activePlayerModel ? (-0.24 * crouchBlend + (speed > 2 && crouchBlend < .2 ? 0.08 : 0)) : 0);
       P.rotation.x += (targetRx - P.rotation.x) * Math.min(1, dt * (fallen ? 5 : 14));
     }
-    if (activePlayerModel && activePlayerModel.userData.mixer) {
+    if (!cfg.flight && typeof FLIGHT_FX !== 'undefined' && FLIGHT_FX.active && typeof resetFlightPresentation === 'function') {
+      resetFlightPresentation();
+    }
+    if (!cfg.flight && activePlayerModel && activePlayerModel.userData.mixer) {
       const stepBoost = !cfg.freeRoam ? Math.min(0.85, Math.abs(pxVel) * 0.07) : 0;
       activePlayerModel.userData.mixer.timeScale = speed > .4 ? Math.max(.4, speed / 8.5 + stepBoost) : .02;
     }
-    const handledByRealAnim = typeof updateRealisticPlayerAnim === 'function' && updateRealisticPlayerAnim(dt);
+    const handledByRealAnim = !cfg.flight && typeof updateRealisticPlayerAnim === 'function' && updateRealisticPlayerAnim(dt);
     if (!handledByRealAnim && typeof applyPlayerCrouchPose === 'function' && !fallen && state !== 'skid_turn' && !cfg.flight) {
       applyPlayerCrouchPose(crouchBlend, dt);
     }
@@ -748,7 +768,9 @@ function update(dt) {
 
   // Dynamic daylight -> rainy woods -> dark nocturnal swamp in Act III.1
   const isAct3Swamp = cfg.biome === 'act3_calling' && dist >= 2000;
-  if (effNoStorm && !isAct3Swamp) {
+  if (cfg.flight && typeof FLIGHT_FX !== 'undefined' && FLIGHT_FX.active) {
+    // Heaven/Hell dichotomy in src/flight.js owns sky, fog, and lighting during act2_3_clouds
+  } else if (effNoStorm && !isAct3Swamp) {
     bolt = 0;
     const dusk = cfg.biome === 'act3_calling' && dist >= 1000 ? Math.min(1, (dist - 1000) / 1000) : 0;
     hemi.intensity = baseHemi * (raining ? .72 : 1) * (1 - dusk * .35) * (1 - crack * .55);
@@ -840,7 +862,8 @@ function update(dt) {
     else cam.rotateZ(spiralRoll);
   }
   const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) : 0;
-  const baseFov = (cam.aspect < 1 ? 84 : 68) + fpFovBoost + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
+  const flightFovBoost = (cfg.flight && play && typeof FLIGHT_FX !== 'undefined') ? FLIGHT_FX.fovBoost : 0;
+  const baseFov = (cam.aspect < 1 ? 84 : 68) + fpFovBoost + flightFovBoost + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
   // Subtle forward rim/track illumination in First Person so approaching obstacles read clearly without brightening the dark mood
   if (typeof lampL !== 'undefined' && play && !cfg.daylight) {
     lampL.intensity = FP ? 3.2 : 2.2;
@@ -855,7 +878,7 @@ function update(dt) {
     cam.fov += (baseFov - cam.fov) * Math.min(1, dt * 5);
     cam.updateProjectionMatrix();
   }
-  if (cfg.flight && play) cam.rotateZ(-flyVx * .018);
+  if (cfg.flight && play) cam.rotateZ(typeof FLIGHT_FX !== 'undefined' ? FLIGHT_FX.camRoll : -flyVx * .018);
   else if (FP) cam.rotateZ(Math.max(-0.09, Math.min(0.09, -pxVel * 0.016)) + stumRoll * 0.65);
 
   if (state !== 'dead') {

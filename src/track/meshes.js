@@ -387,33 +387,25 @@ function buildSegMesh(seg) {
       g.add(it);
     }
   } else if (biome === 'dream_clouds') {
-    // Simpsons Arcade-inspired lush sea of clouds below, beside, and overhead (open sky flight)
-    for (let i = 0; i < 22; i++) {
-      const s = (i / 22) * seg.len + (rnd() - .5) * 1.4;
-      const sm = seg.sample(Math.max(0, Math.min(seg.len, s)));
-      // Cloud carpet below
-      const cg = new THREE.Group();
-      const puffs = 3 + Math.floor(rnd() * 3);
-      for (let p = 0; p < puffs; p++) {
-        const cf = new THREE.Mesh(gSph, p === 0 ? mTrail : mBone);
-        cf.position.set((rnd() - .5) * 3.8, (rnd() - .5) * .9, (rnd() - .5) * 2.4);
-        cf.scale.set(1.8 + rnd() * 2.2, .85 + rnd() * .65, 1.6 + rnd() * 1.8);
-        cg.add(cf);
+    // Layered instanced cloud sea + parallax flanking banks + high clouds + soft billboard sprites
+    if (typeof buildFlightCloudSegment === 'function') {
+      buildFlightCloudSegment(seg, g);
+    } else {
+      for (let i = 0; i < 22; i++) {
+        const s = (i / 22) * seg.len + (rnd() - .5) * 1.4;
+        const sm = seg.sample(Math.max(0, Math.min(seg.len, s)));
+        const cg = new THREE.Group();
+        const puffs = 3 + Math.floor(rnd() * 3);
+        for (let p = 0; p < puffs; p++) {
+          const cf = new THREE.Mesh(gSph, p === 0 ? mTrail : mBone);
+          cf.position.set((rnd() - .5) * 3.8, (rnd() - .5) * .9, (rnd() - .5) * 2.4);
+          cf.scale.set(1.8 + rnd() * 2.2, .85 + rnd() * .65, 1.6 + rnd() * 1.8);
+          cg.add(cf);
+        }
+        const lat = (rnd() - .5) * 28;
+        cg.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, -1.8 - rnd() * 1.4, 0));
+        g.add(cg);
       }
-      const lat = (rnd() - .5) * 28;
-      cg.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, -1.8 - rnd() * 1.4, 0));
-      g.add(cg);
-    }
-    // Flanking & overhead drifting clouds
-    for (let i = 0; i < 12; i++) {
-      const s = rnd() * seg.len, sm = seg.sample(s), sd = rnd() < .5 ? -1 : 1;
-      const overhead = i % 3 === 0;
-      const lat = overhead ? (rnd() - .5) * 18 : sd * (8.5 + rnd() * 10);
-      const cy = overhead ? (10.5 + rnd() * 4.5) : (1.5 + rnd() * 7.5);
-      const cl = dreamProp(0, 'dream_clouds');
-      cl.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, cy, 0));
-      cl.scale.setScalar(1.1 + rnd() * .8);
-      g.add(cl);
     }
   } else if (biome.startsWith('dream_')) {
     // Act II Medicated Dreams: floating platforms, impossible geometry, surreal props

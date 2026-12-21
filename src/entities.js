@@ -1738,16 +1738,61 @@ function updateEndingBed(sm, bt) {
   }
 }
 
-// Floating winged Cherub / Angel collectible (Act II.3 Cloud Walk)
+// Floating winged Cherub / Angel guide & collectible (Act II.3 Cloud Walk)
+const _mCherubRobe = new THREE.MeshStandardMaterial({ color: 0xf6f3ea, emissive: 0x30291c, roughness: .75, flatShading: true });
+const _mCherubWing = new THREE.MeshStandardMaterial({ color: 0xfffaf0, emissive: 0x423820, roughness: .65, flatShading: true });
+const _mCherubHalo = new THREE.MeshBasicMaterial({ color: 0xffe484 });
+const _mCherubMembrane = new THREE.MeshStandardMaterial({ color: 0x26090e, emissive: 0x2e0608, roughness: .7, flatShading: true });
+const _mCherubEye = new THREE.MeshBasicMaterial({ color: 0x161418 });
+
 function mkCherub() {
   const g = new THREE.Group();
-  const robe = new THREE.Mesh(new THREE.ConeGeometry(.22, .52, 7), mBone); robe.position.y = -.05;
-  const hd = new THREE.Mesh(new THREE.SphereGeometry(.14, 7, 6), mBone); hd.position.y = .28;
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(.14, .022, 5, 12), mSig); halo.rotation.x = Math.PI / 2; halo.position.y = .46;
-  const wL = new THREE.Mesh(new THREE.BoxGeometry(.36, .16, .04), mSig); wL.position.set(-.24, .14, -.06); wL.rotation.z = .35;
-  const wR = new THREE.Mesh(new THREE.BoxGeometry(.36, .16, .04), mSig); wR.position.set(.24, .14, -.06); wR.rotation.z = -.35;
-  g.add(robe, hd, halo, wL, wR);
+  const robe = new THREE.Mesh(new THREE.ConeGeometry(.24, .56, 8), _mCherubRobe);
+  robe.position.y = -.06;
+
+  // Separate head group so uncanny cherubs can slowly turn their head to track the player
+  const headGrp = new THREE.Group();
+  headGrp.position.y = .30;
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(.15, 8, 6), _mCherubRobe);
+  headGrp.add(hd);
+  for (const sx of [-.05, .05]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.02, 5, 4), _mCherubEye);
+    eye.position.set(sx, .01, .135);
+    headGrp.add(eye);
+  }
+  const haloMat = _mCherubHalo.clone();
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(.16, .026, 6, 14), haloMat);
+  halo.rotation.x = Math.PI / 2;
+  halo.position.y = .21;
+  headGrp.add(halo);
+
+  // Layered feathered silhouette wings (readable from a distance)
+  const mkWing = (side) => {
+    const wg = new THREE.Group();
+    wg.position.set(side * .12, .16, -.06);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(.42, .14, .04), _mCherubWing);
+    upper.position.set(side * .20, .05, 0);
+    upper.rotation.z = side * .22;
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(.30, .11, .035), _mCherubWing);
+    lower.position.set(side * .16, -.07, -.01);
+    lower.rotation.z = -side * .16;
+    wg.add(upper, lower);
+    return wg;
+  };
+  const wL = mkWing(-1);
+  const wR = mkWing(1);
+
+  // Hidden membranous wings revealed only during a rare telegraphed mimic transformation
+  const dwL = new THREE.Mesh(new THREE.BoxGeometry(.54, .24, .04), _mCherubMembrane);
+  dwL.position.set(-.36, .18, -.09); dwL.rotation.z = .3; dwL.visible = false;
+  const dwR = new THREE.Mesh(new THREE.BoxGeometry(.54, .24, .04), _mCherubMembrane);
+  dwR.position.set(.36, .18, -.09); dwR.rotation.z = -.3; dwR.visible = false;
+
+  g.add(robe, headGrp, wL, wR, dwL, dwR);
   g.userData.wings = [wL, wR];
+  g.userData.darkWings = [dwL, dwR];
+  g.userData.headGrp = headGrp;
+  g.userData.haloMat = haloMat;
   return g;
 }
 
@@ -2317,7 +2362,18 @@ function mkDreamArch(seg, s) {
   addObs(g, seg, s, 0, { hw: 4.2, hd: .45, yb: 1.35, yt: 2.15 });
 }
 
-// Aerial Cloud-Flight Obstacles (Act II.3 NiGHTS-style free flight)
+// Aerial Cloud-Flight Obstacles with Asylum/Heaven-Hell Meaning (Act II.3 Cloud Walk)
+const _mAsylumGlass = new THREE.MeshStandardMaterial({ color: 0xb8c8cc, emissive: 0x1a2628, roughness: .4, transparent: true, opacity: .78 });
+const _mAsylumIron = new THREE.MeshStandardMaterial({ color: 0x3b3e44, roughness: .72, metalness: .45, flatShading: true });
+const _mMedSyringe = new THREE.MeshStandardMaterial({ color: 0x9cf0c8, emissive: 0x1a4834, roughness: .35, transparent: true, opacity: .82 });
+const _mMedPillA = new THREE.MeshStandardMaterial({ color: 0xd64545, emissive: 0x2a0808, roughness: .5 });
+const _mMedPillB = new THREE.MeshStandardMaterial({ color: 0xf0ece0, roughness: .5 });
+const _mBrassBell = new THREE.MeshStandardMaterial({ color: 0xb89642, emissive: 0x261c08, roughness: .45, metalness: .6, flatShading: true });
+const _mOrderlySkin = new THREE.MeshStandardMaterial({ color: 0x9e8c82, emissive: 0x1a100e, roughness: .88, flatShading: true });
+const _mOrderlySleeve = new THREE.MeshStandardMaterial({ color: 0xd4d8d4, emissive: 0x141816, roughness: .9, flatShading: true });
+const _mStrapCloth = new THREE.MeshStandardMaterial({ color: 0xd2cab6, emissive: 0x181410, roughness: .92, flatShading: true });
+
+// 1) Celestial gate that morphs into a barred asylum door as heavenHell rises; opens/closes to a bell rhythm in Hell
 function mkCelestialGate(seg, s, x, y) {
   const g = new THREE.Group();
   for (const sx of [-1.8, 1.8]) {
@@ -2327,20 +2383,278 @@ function mkCelestialGate(seg, s, x, y) {
   }
   const top = new THREE.Mesh(new THREE.BoxGeometry(4.2, .45, .52), mSig); top.position.set(0, y + 1.25, 0);
   const bot = new THREE.Mesh(new THREE.BoxGeometry(4.2, .35, .52), mStone); bot.position.set(0, y - 1.25, 0);
-  for (let bx = -1.2; bx <= 1.2; bx += .6) {
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 2.3, 5), mSig); bar.position.set(bx, y, 0); g.add(bar);
+  // Two sliding barred door leaves (open gently in Paradise, slam shut/open in bell rhythm in Hell)
+  const leafL = new THREE.Group(); leafL.position.set(-1.55, y, 0);
+  const leafR = new THREE.Group(); leafR.position.set(1.55, y, 0);
+  for (let i = 0; i < 3; i++) {
+    const bL = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.35, 5), _mAsylumIron);
+    bL.position.set(.25 + i * .52, 0, 0); leafL.add(bL);
+    const bR = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.35, 5), _mAsylumIron);
+    bR.position.set(-.25 - i * .52, 0, 0); leafR.add(bR);
   }
-  g.add(top, bot);
-  addObs(g, seg, s, x, { hw: 2.0, hd: .55, yb: y - 1.35, yt: y + 1.35 });
+  const barH1 = new THREE.Mesh(new THREE.BoxGeometry(1.55, .1, .08), _mAsylumIron); barH1.position.set(.75, 0, 0); leafL.add(barH1);
+  const barH2 = new THREE.Mesh(new THREE.BoxGeometry(1.55, .1, .08), _mAsylumIron); barH2.position.set(-.75, 0, 0); leafR.add(barH2);
+  g.add(top, bot, leafL, leafR);
+  const ph = rnd() * 6.28;
+  addObs(g, seg, s, x, {
+    kind: 'celestial_gate', hw: 2.0, hd: .55, yb: y - 1.35, yt: y + 1.35, lastBell: 0,
+    upd(o, dt, ds) {
+      const h = typeof heavenHell !== 'undefined' ? heavenHell : 0;
+      const tt = performance.now() / 1000;
+      if (h > 0.55) {
+        const cyc = 0.5 + 0.5 * Math.sin(tt * 2.4 + ph);
+        leafL.rotation.y = cyc * 1.15;
+        leafR.rotation.y = -cyc * 1.15;
+        // Door leaves open wide enough to fly through when cyc > 0.65
+        o.hw = cyc > 0.65 ? 0.55 : 1.95;
+        if (cyc < 0.08 && ds > 2 && ds < 26 && tt - o.lastBell > 1.8) {
+          o.lastBell = tt;
+          if (typeof playFlightObsSfx === 'function') playFlightObsSfx('bell');
+        }
+      } else {
+        const shut = Math.min(1, h / 0.55);
+        leafL.rotation.y = (1 - shut) * 1.1;
+        leafR.rotation.y = -(1 - shut) * 1.1;
+        o.hw = 2.0;
+      }
+    }
+  });
 }
 
+// 2) Floating psychiatric ward wall with barred frosted-glass window and watching eyes/silhouettes behind
 function mkSkyWall(seg, s, x, y) {
   const g = new THREE.Group();
   const wall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, .65), mStone); wall.position.y = y;
   const trimT = new THREE.Mesh(new THREE.BoxGeometry(4.4, .22, .78), mBone); trimT.position.y = y + 1.3;
   const trimB = new THREE.Mesh(new THREE.BoxGeometry(4.4, .22, .78), mBone); trimB.position.y = y - 1.3;
-  g.add(wall, trimT, trimB);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.25), _mAsylumGlass);
+  glass.position.set(0, y + .15, .35);
+  // Dark silhouette + watching eyes behind frosted glass
+  const sil = new THREE.Mesh(new THREE.SphereGeometry(.26, 7, 5), mBlack);
+  sil.scale.set(1.0, 1.35, .3); sil.position.set(0, y + .12, .33);
+  const eyeL = new THREE.Mesh(gEye, mEye); eyeL.position.set(-.09, y + .22, .36); eyeL.scale.setScalar(.85);
+  const eyeR = new THREE.Mesh(gEye, mEye); eyeR.position.set(.09, y + .22, .36); eyeR.scale.setScalar(.85);
+  g.add(wall, trimT, trimB, glass, sil, eyeL, eyeR);
+  for (let bx = -.75; bx <= .76; bx += .38) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(.032, .032, 1.3, 5), _mAsylumIron);
+    bar.position.set(bx, y + .15, .38); g.add(bar);
+  }
   addObs(g, seg, s, x, { hw: 2.1, hd: .55, yb: y - 1.35, yt: y + 1.35 });
+}
+
+// 3) Slowly rotating floating hospital bed with loose sheets & dangling restraint straps
+function mkFloatingBed(seg, s, x, y) {
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, .18, 1.35), _mAsylumIron);
+  const matt = new THREE.Mesh(new THREE.BoxGeometry(2.45, .28, 1.22), mBone); matt.position.y = .22;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.15, 1.35), _mAsylumIron); head.position.set(-1.26, .5, 0);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(.14, .85, 1.35), _mAsylumIron); foot.position.set(1.26, .35, 0);
+  const straps = [];
+  for (const sx of [-.65, .55]) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.1, .05), _mStrapCloth);
+    st.position.set(sx, -.55, .64);
+    g.add(st); straps.push(st);
+  }
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(1.5, .85, .06), _mStrapCloth);
+  sheet.position.set(.2, -.35, -.64);
+  g.add(frame, matt, head, foot, sheet);
+  g.position.y = y;
+  const ph = rnd() * 6.28;
+  addObs(g, seg, s, x, {
+    kind: 'floating_bed', hw: 1.45, hd: .85, yb: y - .75, yt: y + .95,
+    upd(o, dt) {
+      const tt = performance.now() / 1000;
+      o.m.rotation.z = Math.sin(tt * 0.75 + ph) * 0.28;
+      o.m.rotation.x = Math.cos(tt * 0.62 + ph) * 0.22;
+      for (let i = 0; i < straps.length; i++) straps[i].rotation.x = Math.sin(tt * 3.8 + ph + i) * 0.35;
+    }
+  });
+}
+
+// 4) Chains & straitjacket straps crossing the flight corridor horizontally or vertically
+function mkStraitStrap(seg, s, x, y, vertical = false) {
+  const g = new THREE.Group();
+  const len = vertical ? 4.4 : 6.4;
+  const strap = new THREE.Mesh(
+    vertical ? new THREE.BoxGeometry(.36, len, .14) : new THREE.BoxGeometry(len, .36, .14),
+    _mStrapCloth
+  );
+  const chain = new THREE.Mesh(
+    vertical ? new THREE.CylinderGeometry(.065, .065, len, 6) : new THREE.CylinderGeometry(.065, .065, len, 6),
+    _mAsylumIron
+  );
+  if (!vertical) chain.rotation.z = Math.PI / 2;
+  chain.position.z = .12;
+  g.add(strap, chain);
+  for (const k of [-1.2, 0, 1.2]) {
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(.44, .44, .22), _mAsylumIron);
+    if (vertical) buckle.position.y = k; else buckle.position.x = k;
+    g.add(buckle);
+  }
+  g.position.y = y;
+  addObs(g, seg, s, x, {
+    kind: 'strait_strap',
+    hw: vertical ? .45 : 3.2,
+    hd: .45,
+    yb: vertical ? y - 2.2 : y - .38,
+    yt: vertical ? y + 2.2 : y + .38,
+    warned: false,
+    upd(o, dt, ds) {
+      if (!o.warned && ds > 2 && ds < 16) {
+        o.warned = true;
+        if (typeof playFlightObsSfx === 'function') playFlightObsSfx('chain');
+      }
+    }
+  });
+}
+
+// 5) Localized rain of giant syringes & pills (flying through sedates controls & blurs vision briefly, no inversion!)
+function mkMedCloud(seg, s, x, y) {
+  const g = new THREE.Group();
+  const items = [];
+  for (let i = 0; i < 6; i++) {
+    const isSyr = i % 2 === 0;
+    const it = new THREE.Group();
+    if (isSyr) {
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .85, 7), _mMedSyringe);
+      const needle = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .45, 4), _mAsylumIron);
+      needle.position.y = -.62;
+      const plunger = new THREE.Mesh(new THREE.BoxGeometry(.24, .06, .24), _mMedPillB);
+      plunger.position.y = .48;
+      it.add(cyl, needle, plunger);
+    } else {
+      const pA = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .26, 7), _mMedPillA); pA.position.y = .13;
+      const pB = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .26, 7), _mMedPillB); pB.position.y = -.13;
+      it.add(pA, pB);
+    }
+    it.position.set((rnd() - .5) * 3.0, (rnd() - .5) * 2.2, (rnd() - .5) * 1.4);
+    it.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+    g.add(it);
+    items.push(it);
+  }
+  const haze = new THREE.Mesh(new THREE.SphereGeometry(1.9, 8, 6), new THREE.MeshBasicMaterial({ color: 0x72c8a4, transparent: true, opacity: .16, depthWrite: false }));
+  g.add(haze);
+  g.position.y = y;
+  addObs(g, seg, s, x, {
+    kind: 'med_cloud', hw: 1.85, hd: 1.1, yb: y - 1.35, yt: y + 1.35,
+    upd(o, dt) {
+      const stepDt = Math.min(0.05, dt || 0.016);
+      for (let i = 0; i < items.length; i++) {
+        items[i].rotation.z += stepDt * (1.4 + i * 0.25);
+        items[i].position.y -= stepDt * 1.6;
+        if (items[i].position.y < -1.3) items[i].position.y = 1.3;
+      }
+    }
+  });
+}
+
+// 6) Asylum bell whose swinging clapper emits shockwave rings pushing the player downward
+function mkAsylumBell(seg, s, x, y) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(.78, 1.35, 10, 1, true), _mBrassBell);
+  body.position.y = .25;
+  const topCap = new THREE.Mesh(new THREE.SphereGeometry(.42, 8, 6), _mBrassBell);
+  topCap.position.y = .85;
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(.18, 6, 5), _mAsylumIron);
+  clapper.position.y = -.45;
+  const waveMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: .65, side: THREE.DoubleSide, depthWrite: false });
+  const wave = new THREE.Mesh(new THREE.TorusGeometry(.9, .055, 6, 18), waveMat);
+  wave.rotation.x = Math.PI / 2;
+  wave.position.y = -.45;
+  g.add(body, topCap, clapper, wave);
+  g.position.y = y;
+  const ph = rnd() * 6.28;
+  addObs(g, seg, s, x, {
+    kind: 'asylum_bell', hw: 1.05, hd: .85, yb: y - .8, yt: y + 1.15, lastToll: 0,
+    upd(o, dt, ds) {
+      const tt = performance.now() / 1000;
+      const swing = Math.sin(tt * 3.1 + ph);
+      o.m.rotation.z = swing * 0.34;
+      clapper.position.x = -swing * 0.24;
+      const pulse = (tt * 1.1 + ph) % 1;
+      wave.scale.setScalar(0.8 + pulse * 3.4);
+      wave.position.y = -0.45 - pulse * 1.6;
+      waveMat.opacity = (1 - pulse) * 0.65;
+      if (ds > -2 && ds < 16 && Math.abs(o.x - px) < 3.6 && py < y + 1.2) {
+        // Gentle downward shockwave push
+        py = Math.max(0.9, py - (dt || 0.016) * 2.4);
+        if (tt - o.lastToll > 1.6) {
+          o.lastToll = tt;
+          if (typeof playFlightObsSfx === 'function') playFlightObsSfx('bell');
+        }
+      }
+    }
+  });
+}
+
+// 7) Dark cloud whirlpool pulling the player toward its center (nearby cherubs mark the escape path)
+function mkCloudVortex(seg, s, x, y) {
+  const g = new THREE.Group();
+  const rings = [];
+  for (let i = 0; i < 3; i++) {
+    const rm = new THREE.Mesh(
+      new THREE.TorusGeometry(0.9 + i * 0.55, 0.14, 6, 16),
+      i === 0 ? mBlack : _mAsylumIron
+    );
+    rm.position.z = -i * 0.15;
+    g.add(rm);
+    rings.push(rm);
+  }
+  const core = new THREE.Mesh(new THREE.CircleGeometry(0.75, 14), mBlack);
+  g.add(core);
+  g.position.y = y;
+  addObs(g, seg, s, x, {
+    kind: 'cloud_vortex', hw: 1.35, hd: .75, yb: y - 1.35, yt: y + 1.35,
+    upd(o, dt, ds) {
+      const stepDt = Math.min(0.05, dt || 0.016);
+      for (let i = 0; i < rings.length; i++) rings[i].rotation.z += stepDt * (2.6 + i * 1.1);
+      if (ds > 0 && ds < 20 && state === 'play') {
+        const pull = (1 - ds / 20) * 2.8 * stepDt;
+        px += Math.sign(o.x - px) * Math.min(Math.abs(o.x - px), pull);
+        py = Math.max(0.9, Math.min(7.4, py + Math.sign(y - py) * Math.min(Math.abs(y - py), pull * 0.8)));
+      }
+    }
+  });
+}
+
+// 8) Rare telegraphed giant orderly hand rising slowly from below the clouds to grab
+function mkOrderlyHand(seg, s, x) {
+  const g = new THREE.Group();
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.68, .85, 3.2, 8), _mOrderlySleeve);
+  sleeve.position.y = -1.6;
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.35, .55), _mOrderlySkin);
+  palm.position.y = .55;
+  g.add(sleeve, palm);
+  for (let i = 0; i < 4; i++) {
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(.15, .18, 1.35, 6), _mOrderlySkin);
+    f.position.set(-.54 + i * .36, 1.75, .08);
+    f.rotation.x = .26;
+    g.add(f);
+  }
+  const thumb = new THREE.Mesh(new THREE.CylinderGeometry(.17, .20, 1.05, 6), _mOrderlySkin);
+  thumb.position.set(x >= 0 ? -.92 : .92, .85, .18);
+  thumb.rotation.z = x >= 0 ? .55 : -.55;
+  g.add(thumb);
+  const startY = -5.0;
+  const targetY = 2.6;
+  g.position.y = startY;
+  addObs(g, seg, s, x, {
+    kind: 'orderly_hand', hw: 1.25, hd: .75, yb: startY, yt: startY + 2.5, warned: false, curY: startY,
+    upd(o, dt, ds) {
+      const stepDt = Math.min(0.05, dt || 0.016);
+      if (ds < 32 && ds > -4) {
+        if (!o.warned) {
+          o.warned = true;
+          if (typeof playFlightObsSfx === 'function') playFlightObsSfx('hand');
+        }
+        const riseT = Math.max(0, Math.min(1, (32 - ds) / 16));
+        o.curY = lerp(startY, targetY, riseT * riseT * (3 - 2 * riseT));
+        o.m.position.y = o.seg.sample(o.s).pos.y + o.curY;
+        o.yb = o.curY - 1.5;
+        o.yt = o.curY + 2.4;
+      }
+    }
+  });
 }
 
 function mkImp(seg, s, tx, ty) {
@@ -2354,18 +2668,49 @@ function mkImp(seg, s, tx, ty) {
   }
   const wL = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wL.position.set(-.42, .22, -.08);
   const wR = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wR.position.set(.42, .22, -.08);
-  g.add(bd, hd, wL, wR);
-  const ph = rnd() * 6.28, ampX = 1.4 + rnd() * 1.4, ampY = .8 + rnd() * .9;
+  // Subtle crimson telegraph ring that pulses briefly before the imp lunges
+  const warnMat = new THREE.MeshBasicMaterial({ color: 0xff2b20, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+  const warnRing = new THREE.Mesh(new THREE.RingGeometry(.52, .66, 16), warnMat);
+  warnRing.visible = false;
+  g.add(bd, hd, wL, wR, warnRing);
+  g.userData.wings = [wL, wR];
+  g.userData.warnRing = warnRing;
+  const ph = rnd() * 6.28, ampX = 1.2 + rnd() * 1.1, ampY = .65 + rnd() * .75;
   addObs(g, seg, s, tx, {
-    hw: .65, hd: .55, yb: ty - .6, yt: ty + .65,
-    upd(o) {
+    kind: 'imp', hw: .68, hd: .60, yb: ty - .6, yt: ty + .65,
+    curX: tx, curY: ty, warned: false, locked: false,
+    upd(o, dt, ds) {
       const tt = performance.now() / 1000;
-      o.x = Math.max(-4.8, Math.min(4.8, tx + Math.sin(tt * 2.6 + ph) * ampX));
-      const cy = Math.max(1.2, Math.min(7.0, ty + Math.cos(tt * 3.1 + ph) * ampY));
+      const stepDt = Math.min(0.05, dt || 0.016);
+      if (typeof FLIGHT_FX !== 'undefined' && ds > -3 && ds < 26) {
+        FLIGHT_FX.impNearFrame++;
+      }
+      if (ds > 5.0 && ds < 24.0 && !o.locked) {
+        // Brief lateral/vertical chase with fair telegraph & dodge window
+        const chaseRate = Math.min(1, stepDt * 2.1);
+        o.curX += (Math.max(-4.8, Math.min(4.8, px)) - o.curX) * chaseRate;
+        o.curY += (Math.max(1.2, Math.min(7.0, py)) - o.curY) * chaseRate;
+        warnRing.visible = true;
+        warnRing.scale.setScalar(0.95 + Math.sin(tt * 22) * 0.22);
+        warnMat.opacity = 0.55 + Math.sin(tt * 22) * 0.25;
+        if (!o.warned) {
+          o.warned = true;
+          if (typeof playImpSfx === 'function') playImpSfx('warn');
+        }
+      } else if (ds <= 5.0) {
+        // Lock trajectory at close range so a quick last-moment dodge always succeeds
+        o.locked = true;
+        warnRing.visible = false;
+      } else {
+        o.curX = Math.max(-4.8, Math.min(4.8, tx + Math.sin(tt * 2.4 + ph) * ampX));
+        o.curY = Math.max(1.2, Math.min(7.0, ty + Math.cos(tt * 2.8 + ph) * ampY));
+        warnRing.visible = false;
+      }
+      o.x = o.curX;
       placeOnSeg(o.m, o.seg, o.s, o.x);
-      o.m.position.y += cy;
-      o.yb = cy - .6; o.yt = cy + .65;
-      const fl = Math.sin(tt * 16 + ph) * .55;
+      o.m.position.y += o.curY;
+      o.yb = o.curY - .6; o.yt = o.curY + .65;
+      const fl = Math.sin(tt * (o.warned ? 24 : 15) + ph) * .58;
       wL.rotation.z = .25 + fl; wR.rotation.z = -.25 - fl;
     }
   });
@@ -2662,24 +3007,52 @@ function spawnOnSeg(seg) {
     else if (r < .72) mkStaff(seg, s, LANES[ls[0]], rnd() < .5 ? 'doc' : 'infirmier');
     else mkBully(seg, s, LANES[ls[0]]);
   } else if (biome === 'dream_clouds') {
-    const rx = (rnd() - .5) * 7.6, ry = 1.8 + rnd() * 4.6;
-    if (r < .35) mkSkyWall(seg, s, rx, ry);
-    else if (r < .68) mkCelestialGate(seg, s, rx, ry);
+    // Progressive 400m introduction (at most 2 new obstacle types per 400m stretch!)
+    // 0..400m: Celestial Gate, Psychiatric Sky Wall (+ Imps)
+    // 400..800m: + Floating Hospital Bed, Chains/Straitjacket Straps
+    // 800..1200m: + Localized Medication Rain, Asylum Bell with shockwaves
+    // 1200m+: + Dark Cloud Whirlpool, rare telegraphed Giant Orderly Hand
+    const rx = (rnd() - .5) * 7.2, ry = 2.0 + rnd() * 4.2;
+    const pool = ['gate', 'wall', 'imp'];
+    if (d >= 400) pool.push('bed', 'strap');
+    if (d >= 800) pool.push('med', 'bell');
+    if (d >= 1200) pool.push('vortex');
+    const pick = (d >= 1250 && rnd() < 0.09) ? 'hand' : pool[Math.floor(rnd() * pool.length)];
+
+    if (pick === 'gate') mkCelestialGate(seg, s, rx, ry);
+    else if (pick === 'wall') mkSkyWall(seg, s, rx, ry);
+    else if (pick === 'bed') mkFloatingBed(seg, s, rx, ry);
+    else if (pick === 'strap') mkStraitStrap(seg, s, pick === 'strap' && rnd() < .5 ? rx : 0, ry, rnd() < .5);
+    else if (pick === 'med') mkMedCloud(seg, s, rx, ry);
+    else if (pick === 'bell') mkAsylumBell(seg, s, rx, Math.max(3.6, ry));
+    else if (pick === 'vortex') mkCloudVortex(seg, s, rx, ry);
+    else if (pick === 'hand') mkOrderlyHand(seg, s, rx >= 0 ? 2.4 : -2.4);
     else {
       mkImp(seg, s, rx, ry);
-      if (rnd() < .55) mkImp(seg, Math.min(seg.len - 2, s + 6), -rx * .8, 2.0 + rnd() * 4.2);
+      if (d >= 350 && rnd() < .45) mkImp(seg, Math.min(seg.len - 2, s + 6), -rx * .8, 2.0 + rnd() * 4.2);
     }
-    // NiGHTS-style sweeping arc of 3 Cherubs to fly through
-    const ax = (rnd() - .5) * 6.5, ay = 2.0 + rnd() * 4.2;
+    // Guide procession / sweeping arc of 3 Cherubs tracing a safe route around the obstacle
+    const safeSide = rx >= 0 ? -1 : 1;
+    const ax = safeSide * (2.2 + rnd() * 2.0);
+    const ay = Math.max(1.8, Math.min(5.8, ry > 4.2 ? 2.4 + rnd() * 1.4 : 4.2 + rnd() * 1.4));
+    const hhNow = typeof heavenHell !== 'undefined' ? heavenHell : 0;
+    const allowMimic = nextSegDist > 450 && hhNow >= 0.42 && rnd() < 0.14;
     for (let i = 0; i < 3; i++) {
       const ch = mkCherub();
       const ss = Math.max(2, Math.min(seg.len - 2, s - 6 + i * 6));
-      const lat = Math.max(-4.6, Math.min(4.6, ax + (i - 1) * 1.1));
-      const sy = Math.max(1.3, Math.min(6.8, ay + Math.sin(i * 1.2) * 1.1));
+      const lat = Math.max(-4.6, Math.min(4.6, ax + (i - 1) * 0.85 * safeSide));
+      const sy = Math.max(1.4, Math.min(6.6, ay + Math.sin(i * 1.15) * 0.95));
       const sm = seg.sample(ss);
       ch.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, sy, 0));
+      ch.rotation.y = sm.yaw + Math.PI;
       scene.add(ch);
-      sigs.push({ m: ch, seg, s: ss, x: lat, y: sy });
+      sigs.push({
+        m: ch, seg, s: ss, x: lat, y: sy,
+        isCherub: true,
+        uncannySeed: rnd(),
+        mimic: allowMimic && i === 2,
+        mimicWarned: false
+      });
     }
     return;
   } else if (biome === 'dream_cracks') {

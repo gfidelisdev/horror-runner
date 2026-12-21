@@ -206,6 +206,12 @@ try { if (localStorage.getItem('oldone-fp') === '1') setView(true); } catch (e) 
 addEventListener('keydown', e => {
   if (typeof setInputMode === 'function') setInputMode('kb');
   const k = e.key;
+  if (curCfg().flight && typeof setHeavenHellDebug === 'function') {
+    if (k === '7') { setHeavenHellDebug(0); return; }
+    if (k === '8') { setHeavenHellDebug(0.5); return; }
+    if (k === '9') { setHeavenHellDebug(1); return; }
+    if (k === '0') { setHeavenHellDebug(null); return; }
+  }
   if (k === 'F9') {
     e.preventDefault();
     if (typeof toggleDebugMenu === 'function') toggleDebugMenu();

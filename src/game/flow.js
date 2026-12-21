@@ -94,6 +94,7 @@ function reset() {
   if ($('gameOverBanner')) $('gameOverBanner').classList.remove('on');
   if (typeof resetTutorialRunState === 'function') resetTutorialRunState();
   if (typeof resetForkState === 'function') resetForkState();
+  if (typeof resetFlightPresentation === 'function') resetFlightPresentation();
   paused = false;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
   t = dist = deathT = beatT = nextHit = crackLeft = spiralRoll = twistedSpiralLeft = slide = inv = py = vy = px = pxVel = flyVx = flyVy = timeLeft = flash = slow = stumbleT = 0;
@@ -272,6 +273,7 @@ function startAct4Finale() {
 
 function hurt(source = 'obs_low') {
   if (immortal) return;
+  if (curCfg().flight && typeof triggerFlightHitJolt === 'function') triggerFlightHitJolt();
   if (curCfg().freeRoam) {
     if (source === 'patrol_cop' || source === 'pursuer_caught') {
       // Held briefly (~0.55s) by the officer before breaking free
