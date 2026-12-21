@@ -343,7 +343,7 @@ function update(dt) {
       flyVy += (iy * 9.5 * sed - flyVy) * Math.min(1, dt * resp);
       px = Math.max(-5.4, Math.min(5.4, px + flyVx * dt));
       py = Math.max(.9, Math.min(7.4, py + flyVy * dt));
-      bot = py - .55; top = py + .65;
+      bot = py - .42; top = py + .45;
     } else if (cfg.freeRoam) {
       vy -= 27 * dt; py += vy * dt;
       if (py < 0) { py = 0; vy = 0; }

@@ -1747,6 +1747,22 @@ const _mCherubEye = new THREE.MeshBasicMaterial({ color: 0x161418 });
 
 function mkCherub() {
   const g = new THREE.Group();
+  const sp = typeof getFlightSprites === 'function' ? getFlightSprites() : null;
+  if (sp && sp.cherub && typeof curCfg === 'function' && curCfg().flight) {
+    const sMat = new THREE.SpriteMaterial({ map: sp.cherub, transparent: true, fog: true });
+    const spr = new THREE.Sprite(sMat);
+    spr.scale.set(1.25, 1.25, 1);
+    spr.position.y = 0.08;
+    // Hidden dark wings still supported for mimic telegraph
+    const dwL = new THREE.Mesh(new THREE.BoxGeometry(.54, .24, .04), _mCherubMembrane);
+    dwL.position.set(-.36, .18, -.09); dwL.rotation.z = .3; dwL.visible = false;
+    const dwR = new THREE.Mesh(new THREE.BoxGeometry(.54, .24, .04), _mCherubMembrane);
+    dwR.position.set(.36, .18, -.09); dwR.rotation.z = -.3; dwR.visible = false;
+    g.add(spr, dwL, dwR);
+    g.userData.spriteMat = sMat;
+    g.userData.darkWings = [dwL, dwR];
+    return g;
+  }
   const robe = new THREE.Mesh(new THREE.ConeGeometry(.24, .56, 8), _mCherubRobe);
   robe.position.y = -.06;
 
@@ -1811,8 +1827,10 @@ const mRimHigh = new THREE.MeshStandardMaterial({ color: 0xa4cec6, emissive: 0x2
 const mRimBlock = new THREE.MeshStandardMaterial({ color: 0xc46452, emissive: 0x481a16, emissiveIntensity: .6, roughness: .68 });
 
 function addObs(g, seg, s, lat, o) {
+  const yOff = g.position.y || 0;
   o.seg = seg; o.s = s; o.x = lat; o.m = g;
   placeOnSeg(g, seg, s, lat);
+  if (yOff) g.position.y += yOff;
   scene.add(g); obs.push(o);
 }
 
@@ -2376,6 +2394,36 @@ const _mStrapCloth = new THREE.MeshStandardMaterial({ color: 0xd2cab6, emissive:
 // 1) Celestial gate that morphs into a barred asylum door as heavenHell rises; opens/closes to a bell rhythm in Hell
 function mkCelestialGate(seg, s, x, y) {
   const g = new THREE.Group();
+  const sp = typeof getFlightSprites === 'function' ? getFlightSprites() : null;
+  if (sp && sp.gate && typeof curCfg === 'function' && curCfg().flight) {
+    const gMat = new THREE.MeshBasicMaterial({ map: sp.gate, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, fog: true });
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.6), gMat);
+    card.position.y = y;
+    g.add(card);
+    const ph = rnd() * 6.28;
+    addObs(g, seg, s, x, {
+      kind: 'celestial_gate', hw: 1.95, hd: .50, yb: y - 1.25, yt: y + 1.25, lastBell: 0,
+      upd(o, dt, ds) {
+        const h = typeof heavenHell !== 'undefined' ? heavenHell : 0;
+        const tt = performance.now() / 1000;
+        // Tint from warm ivory/gold in Paradise to ominous crimson-gray in Hell
+        gMat.color.setRGB(lerp(1.0, 0.72, h), lerp(0.98, 0.36, h), lerp(0.94, 0.34, h));
+        if (h > 0.55) {
+          const cyc = 0.5 + 0.5 * Math.sin(tt * 2.4 + ph);
+          card.scale.x = lerp(1.0, 0.55, cyc);
+          o.hw = cyc > 0.65 ? 0.55 : 1.95;
+          if (cyc < 0.08 && ds > 2 && ds < 26 && tt - o.lastBell > 1.8) {
+            o.lastBell = tt;
+            if (typeof playFlightObsSfx === 'function') playFlightObsSfx('bell');
+          }
+        } else {
+          card.scale.x = 1.0;
+          o.hw = 1.95;
+        }
+      }
+    });
+    return;
+  }
   for (const sx of [-1.8, 1.8]) {
     const pil = new THREE.Mesh(new THREE.BoxGeometry(.48, 2.7, .48), mBone); pil.position.set(sx, y, 0);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(.3, 7, 5), mSig); cap.position.set(sx, y + 1.45, 0);
@@ -2397,7 +2445,7 @@ function mkCelestialGate(seg, s, x, y) {
   g.add(top, bot, leafL, leafR);
   const ph = rnd() * 6.28;
   addObs(g, seg, s, x, {
-    kind: 'celestial_gate', hw: 2.0, hd: .55, yb: y - 1.35, yt: y + 1.35, lastBell: 0,
+    kind: 'celestial_gate', hw: 1.95, hd: .50, yb: y - 1.25, yt: y + 1.25, lastBell: 0,
     upd(o, dt, ds) {
       const h = typeof heavenHell !== 'undefined' ? heavenHell : 0;
       const tt = performance.now() / 1000;
@@ -2439,7 +2487,7 @@ function mkSkyWall(seg, s, x, y) {
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(.032, .032, 1.3, 5), _mAsylumIron);
     bar.position.set(bx, y + .15, .38); g.add(bar);
   }
-  addObs(g, seg, s, x, { hw: 2.1, hd: .55, yb: y - 1.35, yt: y + 1.35 });
+  addObs(g, seg, s, x, { hw: 2.0, hd: .50, yb: y - 1.25, yt: y + 1.25 });
 }
 
 // 3) Slowly rotating floating hospital bed with loose sheets & dangling restraint straps
@@ -2461,7 +2509,7 @@ function mkFloatingBed(seg, s, x, y) {
   g.position.y = y;
   const ph = rnd() * 6.28;
   addObs(g, seg, s, x, {
-    kind: 'floating_bed', hw: 1.45, hd: .85, yb: y - .75, yt: y + .95,
+    kind: 'floating_bed', hw: 1.35, hd: .75, yb: y - .35, yt: y + .80,
     upd(o, dt) {
       const tt = performance.now() / 1000;
       o.m.rotation.z = Math.sin(tt * 0.75 + ph) * 0.28;
@@ -2494,10 +2542,10 @@ function mkStraitStrap(seg, s, x, y, vertical = false) {
   g.position.y = y;
   addObs(g, seg, s, x, {
     kind: 'strait_strap',
-    hw: vertical ? .45 : 3.2,
-    hd: .45,
-    yb: vertical ? y - 2.2 : y - .38,
-    yt: vertical ? y + 2.2 : y + .38,
+    hw: vertical ? .32 : 3.1,
+    hd: .40,
+    yb: vertical ? y - 2.1 : y - .24,
+    yt: vertical ? y + 2.1 : y + .24,
     warned: false,
     upd(o, dt, ds) {
       if (!o.warned && ds > 2 && ds < 16) {
@@ -2536,7 +2584,7 @@ function mkMedCloud(seg, s, x, y) {
   g.add(haze);
   g.position.y = y;
   addObs(g, seg, s, x, {
-    kind: 'med_cloud', hw: 1.85, hd: 1.1, yb: y - 1.35, yt: y + 1.35,
+    kind: 'med_cloud', hw: 1.65, hd: 1.0, yb: y - 1.15, yt: y + 1.15,
     upd(o, dt) {
       const stepDt = Math.min(0.05, dt || 0.016);
       for (let i = 0; i < items.length; i++) {
@@ -2565,7 +2613,7 @@ function mkAsylumBell(seg, s, x, y) {
   g.position.y = y;
   const ph = rnd() * 6.28;
   addObs(g, seg, s, x, {
-    kind: 'asylum_bell', hw: 1.05, hd: .85, yb: y - .8, yt: y + 1.15, lastToll: 0,
+    kind: 'asylum_bell', hw: .85, hd: .75, yb: y - .55, yt: y + .95, lastToll: 0,
     upd(o, dt, ds) {
       const tt = performance.now() / 1000;
       const swing = Math.sin(tt * 3.1 + ph);
@@ -2604,7 +2652,7 @@ function mkCloudVortex(seg, s, x, y) {
   g.add(core);
   g.position.y = y;
   addObs(g, seg, s, x, {
-    kind: 'cloud_vortex', hw: 1.35, hd: .75, yb: y - 1.35, yt: y + 1.35,
+    kind: 'cloud_vortex', hw: 1.25, hd: .65, yb: y - 1.15, yt: y + 1.15,
     upd(o, dt, ds) {
       const stepDt = Math.min(0.05, dt || 0.016);
       for (let i = 0; i < rings.length; i++) rings[i].rotation.z += stepDt * (2.6 + i * 1.1);
@@ -2650,8 +2698,8 @@ function mkOrderlyHand(seg, s, x) {
         const riseT = Math.max(0, Math.min(1, (32 - ds) / 16));
         o.curY = lerp(startY, targetY, riseT * riseT * (3 - 2 * riseT));
         o.m.position.y = o.seg.sample(o.s).pos.y + o.curY;
-        o.yb = o.curY - 1.5;
-        o.yt = o.curY + 2.4;
+        o.yb = o.curY - 1.2;
+        o.yt = o.curY + 2.1;
       }
     }
   });
@@ -2659,21 +2707,31 @@ function mkOrderlyHand(seg, s, x) {
 
 function mkImp(seg, s, tx, ty) {
   const g = new THREE.Group();
-  const bd = new THREE.Mesh(new THREE.SphereGeometry(.34, 8, 6), mBlood); bd.scale.set(.9, 1.15, .8);
-  const hd = new THREE.Mesh(new THREE.SphereGeometry(.24, 7, 5), mBlood); hd.position.y = .46;
-  for (const sx of [-.12, .12]) {
-    const hn = new THREE.Mesh(new THREE.ConeGeometry(.05, .24, 4), mBlack);
-    hn.position.set(sx, .68, 0); hn.rotation.z = -sx * 2.2; g.add(hn);
-    const e = new THREE.Mesh(gEye, mEye); e.position.set(sx * .7, .48, .2); e.scale.setScalar(.55); g.add(e);
-  }
-  const wL = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wL.position.set(-.42, .22, -.08);
-  const wR = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wR.position.set(.42, .22, -.08);
+  const sp = typeof getFlightSprites === 'function' ? getFlightSprites() : null;
+  let wL = null, wR = null, impSpr = null;
   // Subtle crimson telegraph ring that pulses briefly before the imp lunges
   const warnMat = new THREE.MeshBasicMaterial({ color: 0xff2b20, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
-  const warnRing = new THREE.Mesh(new THREE.RingGeometry(.52, .66, 16), warnMat);
+  const warnRing = new THREE.Mesh(new THREE.RingGeometry(.58, .72, 16), warnMat);
   warnRing.visible = false;
-  g.add(bd, hd, wL, wR, warnRing);
-  g.userData.wings = [wL, wR];
+  if (sp && sp.imp && typeof curCfg === 'function' && curCfg().flight) {
+    const sMat = new THREE.SpriteMaterial({ map: sp.imp, transparent: true, fog: true });
+    impSpr = new THREE.Sprite(sMat);
+    impSpr.scale.set(1.55, 1.55, 1);
+    impSpr.position.y = 0.12;
+    g.add(impSpr, warnRing);
+  } else {
+    const bd = new THREE.Mesh(new THREE.SphereGeometry(.34, 8, 6), mBlood); bd.scale.set(.9, 1.15, .8);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(.24, 7, 5), mBlood); hd.position.y = .46;
+    for (const sx of [-.12, .12]) {
+      const hn = new THREE.Mesh(new THREE.ConeGeometry(.05, .24, 4), mBlack);
+      hn.position.set(sx, .68, 0); hn.rotation.z = -sx * 2.2; g.add(hn);
+      const e = new THREE.Mesh(gEye, mEye); e.position.set(sx * .7, .48, .2); e.scale.setScalar(.55); g.add(e);
+    }
+    wL = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wL.position.set(-.42, .22, -.08);
+    wR = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wR.position.set(.42, .22, -.08);
+    g.add(bd, hd, wL, wR, warnRing);
+    g.userData.wings = [wL, wR];
+  }
   g.userData.warnRing = warnRing;
   const ph = rnd() * 6.28, ampX = 1.2 + rnd() * 1.1, ampY = .65 + rnd() * .75;
   addObs(g, seg, s, tx, {
@@ -2686,7 +2744,6 @@ function mkImp(seg, s, tx, ty) {
         FLIGHT_FX.impNearFrame++;
       }
       if (ds > 5.0 && ds < 24.0 && !o.locked) {
-        // Brief lateral/vertical chase with fair telegraph & dodge window
         const chaseRate = Math.min(1, stepDt * 2.1);
         o.curX += (Math.max(-4.8, Math.min(4.8, px)) - o.curX) * chaseRate;
         o.curY += (Math.max(1.2, Math.min(7.0, py)) - o.curY) * chaseRate;
@@ -2698,7 +2755,6 @@ function mkImp(seg, s, tx, ty) {
           if (typeof playImpSfx === 'function') playImpSfx('warn');
         }
       } else if (ds <= 5.0) {
-        // Lock trajectory at close range so a quick last-moment dodge always succeeds
         o.locked = true;
         warnRing.visible = false;
       } else {
@@ -2710,8 +2766,12 @@ function mkImp(seg, s, tx, ty) {
       placeOnSeg(o.m, o.seg, o.s, o.x);
       o.m.position.y += o.curY;
       o.yb = o.curY - .6; o.yt = o.curY + .65;
-      const fl = Math.sin(tt * (o.warned ? 24 : 15) + ph) * .58;
-      wL.rotation.z = .25 + fl; wR.rotation.z = -.25 - fl;
+      if (wL && wR) {
+        const fl = Math.sin(tt * (o.warned ? 24 : 15) + ph) * .58;
+        wL.rotation.z = .25 + fl; wR.rotation.z = -.25 - fl;
+      } else if (impSpr) {
+        impSpr.material.rotation = Math.sin(tt * (o.warned ? 18 : 7) + ph) * 0.14;
+      }
     }
   });
 }
@@ -3017,7 +3077,8 @@ function spawnOnSeg(seg) {
     if (d >= 400) pool.push('bed', 'strap');
     if (d >= 800) pool.push('med', 'bell');
     if (d >= 1200) pool.push('vortex');
-    const pick = (d >= 1250 && rnd() < 0.09) ? 'hand' : pool[Math.floor(rnd() * pool.length)];
+    // First ~10s onboarding: show a telegraphed imp early alongside the cherub arc so player learns both roles quickly
+    const pick = d < 95 ? 'imp' : ((d >= 1250 && rnd() < 0.09) ? 'hand' : pool[Math.floor(rnd() * pool.length)]);
 
     if (pick === 'gate') mkCelestialGate(seg, s, rx, ry);
     else if (pick === 'wall') mkSkyWall(seg, s, rx, ry);

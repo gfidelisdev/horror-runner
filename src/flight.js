@@ -21,6 +21,10 @@ const FLIGHT_FX = {
   clingingImps: [],
   divingImps: [],
   orbitingCherubs: [],
+  setpieces: [],
+  sp600Done: false,
+  sp1200Done: false,
+  sp1850Done: false,
   impNearFrame: 0,
   impContam: 0,
   sedatedT: 0,
@@ -275,7 +279,7 @@ function _makeCloudPuffTexture() {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 128;
   const ctx = c.getContext('2d');
-  // Clustered irregular soft cloud puffs with feathered alpha edges
+  // Clustered irregular soft cloud puffs with feathered alpha edges (instant fallback while cloud.png loads)
   const puffs = [
     [64, 66, 36, 0.55],
     [42, 68, 28, 0.45],
@@ -299,9 +303,35 @@ function _makeCloudPuffTexture() {
   return tex;
 }
 
+const FLIGHT_SPRITES = { loaded: false, cherub: null, imp: null, cloud: null, gate: null };
+function getFlightSprites() {
+  if (FLIGHT_SPRITES.loaded || typeof THREE === 'undefined') return FLIGHT_SPRITES;
+  FLIGHT_SPRITES.loaded = true;
+  const tl = new THREE.TextureLoader();
+  const loadTex = (key, url, onReady) => {
+    tl.load(url, tex => {
+      tex.encoding = THREE.sRGBEncoding || THREE.LinearEncoding;
+      FLIGHT_SPRITES[key] = tex;
+      if (onReady) onReady(tex);
+    }, undefined, () => {});
+  };
+  loadTex('cherub', 'assets/sprites/cherub.png?v=1');
+  loadTex('imp', 'assets/sprites/imp.png?v=1');
+  loadTex('gate', 'assets/sprites/gate.png?v=1');
+  loadTex('cloud', 'assets/sprites/cloud.png?v=1', tex => {
+    if (FLIGHT_FX.cloudMats && FLIGHT_FX.cloudMats.sprite) {
+      FLIGHT_FX.cloudMats.sprite.map = tex;
+      FLIGHT_FX.cloudMats.sprite.opacity = 0.72;
+      FLIGHT_FX.cloudMats.sprite.needsUpdate = true;
+    }
+  });
+  return FLIGHT_SPRITES;
+}
+
 function getFlightCloudMaterials() {
   if (FLIGHT_FX.cloudMats) return FLIGHT_FX.cloudMats;
-  const puffTex = _makeCloudPuffTexture();
+  const sp = getFlightSprites();
+  const puffTex = sp.cloud || _makeCloudPuffTexture();
   FLIGHT_FX.cloudMats = {
     geo: new THREE.IcosahedronGeometry(1, 1),
     top: new THREE.MeshStandardMaterial({
@@ -324,7 +354,7 @@ function getFlightCloudMaterials() {
       map: puffTex,
       color: 0xf4f6fc,
       transparent: true,
-      opacity: 0.46,
+      opacity: sp.cloud ? 0.72 : 0.46,
       depthWrite: false,
       fog: true
     })
@@ -545,7 +575,7 @@ function updateHeavenHellAtmosphere(dt, sm) {
     baseHH = 1.0 - ((dist - 1800) / 200) * 0.72;
   }
 
-  FLIGHT_FX.hhOffset *= Math.exp(-safeDt * 0.10);
+  FLIGHT_FX.hhOffset = Math.max(-0.38, Math.min(0.42, FLIGHT_FX.hhOffset * Math.exp(-safeDt * 0.12)));
   const targetHH = FLIGHT_FX.hhDebugOverride !== null
     ? FLIGHT_FX.hhDebugOverride
     : Math.max(0, Math.min(1, baseHH + FLIGHT_FX.hhOffset));
@@ -588,7 +618,10 @@ function updateHeavenHellAtmosphere(dt, sm) {
     _lerp3Color(0xcbdaf0, 0x4c4e5a, 0x421112, hCloud, cm.belly.color);
     _lerp3Color(0x162030, 0x0b0b10, 0x520b08, hCloud, cm.belly.emissive);
     _lerp3Color(0xf6f8ff, 0x7e808a, 0x4a1618, hCloud, cm.sprite.color);
-    cm.sprite.opacity = hCloud <= 0.5 ? lerp(0.46, 0.38, hCloud * 2) : lerp(0.38, 0.34, (hCloud - 0.5) * 2);
+    const hasCloudTex = !!(FLIGHT_SPRITES && FLIGHT_SPRITES.cloud);
+    cm.sprite.opacity = hasCloudTex
+      ? (hCloud <= 0.5 ? lerp(0.76, 0.62, hCloud * 2) : lerp(0.62, 0.54, (hCloud - 0.5) * 2))
+      : (hCloud <= 0.5 ? lerp(0.46, 0.38, hCloud * 2) : lerp(0.38, 0.34, (hCloud - 0.5) * 2));
   }
   if (FLIGHT_FX.hellUnderLight) {
     const hellAmt = Math.max(0, (hCloud - 0.32) / 0.68);
@@ -1100,6 +1133,7 @@ function updateFlightCherubEntry(s, dt, ds, idx) {
     if (ds > 15.5) {
       const pulse = 0.5 + 0.5 * Math.sin(t * 24);
       if (ud.haloMat) ud.haloMat.color.setRGB(1.0, 0.18 + pulse * 0.2, 0.22);
+      if (ud.spriteMat) ud.spriteMat.color.setRGB(1.0, 0.28 + pulse * 0.2, 0.28);
       if (ud.wings) { ud.wings[0].visible = false; ud.wings[1].visible = false; }
       if (ud.darkWings) {
         ud.darkWings[0].visible = true;
@@ -1124,6 +1158,16 @@ function updateFlightCherubEntry(s, dt, ds, idx) {
   }
 
   const uncanny = h >= 0.40 && (s.uncannySeed != null ? s.uncannySeed < (h - 0.22) : false);
+  if (ud.spriteMat) {
+    // Billboard cherub: gently bobs in Paradise; completely still & cold-tinted when uncanny
+    if (uncanny) {
+      ud.spriteMat.color.setRGB(0.84, 0.85, 0.90);
+      ud.spriteMat.rotation = 0;
+    } else {
+      ud.spriteMat.color.setRGB(1.0, 0.99, 0.95);
+      ud.spriteMat.rotation = Math.sin(t * 3.2 + idx) * 0.08;
+    }
+  }
   if (uncanny) {
     // Uncanny: completely still wings & body; only the head slowly turns to track the player
     if (ud.wings) {
@@ -1222,9 +1266,225 @@ function triggerFlightHitJolt() {
   FLIGHT_FX.hhOffset = Math.min(0.45, FLIGHT_FX.hhOffset + 0.18);
 }
 
+function _clearFlightSetpieces() {
+  for (const sp of FLIGHT_FX.setpieces) {
+    if (sp.mesh && sp.mesh.parent) sp.mesh.parent.remove(sp.mesh);
+  }
+  FLIGHT_FX.setpieces.length = 0;
+  FLIGHT_FX.sp600Done = false;
+  FLIGHT_FX.sp1200Done = false;
+  FLIGHT_FX.sp1850Done = false;
+}
+
+// Prompt 7 — Three non-blocking narrative setpieces during act2_3_clouds (never takes control from player)
+function _spawnSetpiece600(sm) {
+  ensureFlightVisuals();
+  const f = fwdVec(curYaw), r = rightVec(curYaw);
+  const g = new THREE.Group();
+  // Empty hospital bed carried horizontally across the flight path by 4 cherubs
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.8, .18, 1.35), typeof _mAsylumIron !== 'undefined' ? _mAsylumIron : mStone);
+  const matt = new THREE.Mesh(new THREE.BoxGeometry(2.6, .26, 1.22), mBone); matt.position.y = .20;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.0, 1.35), typeof _mAsylumIron !== 'undefined' ? _mAsylumIron : mStone); head.position.set(-1.35, .45, 0);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(.14, .75, 1.35), typeof _mAsylumIron !== 'undefined' ? _mAsylumIron : mStone); foot.position.set(1.35, .32, 0);
+  g.add(frame, matt, head, foot);
+  const bearers = [];
+  if (typeof mkCherub === 'function') {
+    for (const [cx, cz] of [[-1.35, -.75], [1.35, -.75], [-1.35, .75], [1.35, .75]]) {
+      const ch = mkCherub();
+      ch.position.set(cx, .65, cz);
+      g.add(ch);
+      bearers.push(ch);
+    }
+  }
+  const basePos = sm.pos.clone().addScaledVector(f, 34);
+  g.position.copy(basePos).addScaledVector(r, -10).add(new THREE.Vector3(0, 4.7, 0));
+  g.rotation.y = curYaw;
+  FLIGHT_FX.group.add(g);
+  FLIGHT_FX.setpieces.push({
+    kind: 'sp600',
+    mesh: g,
+    basePos,
+    right: r.clone(),
+    lat: -10,
+    bearers,
+    life: 14
+  });
+  _playParadiseChime();
+}
+
+function _spawnSetpiece1200(sm) {
+  ensureFlightVisuals();
+  const f = fwdVec(curYaw);
+  const g = new THREE.Group();
+  // Grand celestial arch opening into a dark endless psychiatric corridor behind it
+  const pilMat = mBone, archMat = mSig;
+  const ironMat = typeof _mAsylumIron !== 'undefined' ? _mAsylumIron : mStone;
+  for (const sx of [-4.4, 4.4]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.0, 8.6, 1.0), pilMat);
+    pil.position.set(sx, 4.3, 0);
+    g.add(pil);
+  }
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.0, 1.2), archMat);
+  archTop.position.set(0, 8.8, 0);
+  g.add(archTop);
+
+  // Two swinging barred leaves that open as player approaches
+  const leafL = new THREE.Group(); leafL.position.set(-3.9, 4.2, 0);
+  const leafR = new THREE.Group(); leafR.position.set(3.9, 4.2, 0);
+  for (let i = 0; i < 4; i++) {
+    const bL = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 7.8, 5), ironMat); bL.position.set(.5 + i * .9, 0, 0); leafL.add(bL);
+    const bR = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 7.8, 5), ironMat); bR.position.set(-.5 - i * .9, 0, 0); leafR.add(bR);
+  }
+  g.add(leafL, leafR);
+
+  // Deep psychiatric corridor illusion behind the gate (-Z in local space)
+  const corrWallMat = new THREE.MeshStandardMaterial({ color: 0x26292d, emissive: 0x0a0d0e, roughness: 0.92, side: THREE.DoubleSide });
+  const corrFloor = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 34), corrWallMat);
+  corrFloor.rotation.x = -Math.PI / 2; corrFloor.position.set(0, 0.3, -17.5);
+  const corrCeil = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 34), corrWallMat);
+  corrCeil.rotation.x = Math.PI / 2; corrCeil.position.set(0, 8.2, -17.5);
+  const corrL = new THREE.Mesh(new THREE.PlaneGeometry(34, 8.0), corrWallMat);
+  corrL.rotation.y = Math.PI / 2; corrL.position.set(-4.1, 4.25, -17.5);
+  const corrR = new THREE.Mesh(new THREE.PlaneGeometry(34, 8.0), corrWallMat);
+  corrR.rotation.y = -Math.PI / 2; corrR.position.set(4.1, 4.25, -17.5);
+  g.add(corrFloor, corrCeil, corrL, corrR);
+
+  const flLights = [];
+  const flMat = new THREE.MeshBasicMaterial({ color: 0xd8f0e8 });
+  for (let z = -5; z >= -30; z -= 6.5) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.35), flMat);
+    strip.position.set(0, 8.05, z);
+    g.add(strip);
+    flLights.push(strip);
+  }
+
+  g.position.copy(sm.pos).addScaledVector(f, 44);
+  g.rotation.y = curYaw;
+  FLIGHT_FX.group.add(g);
+  FLIGHT_FX.setpieces.push({
+    kind: 'sp1200',
+    mesh: g,
+    leafL,
+    leafR,
+    flLights,
+    impsReleased: false,
+    life: 16
+  });
+  playFlightObsSfx('bell');
+}
+
+function _spawnSetpiece1850(sm) {
+  ensureFlightVisuals();
+  const f = fwdVec(curYaw);
+  const g = new THREE.Group();
+
+  // 6 cherubs lining both sides of the False Dawn path — ALL turned away from the player!
+  if (typeof mkCherub === 'function') {
+    for (let i = 0; i < 6; i++) {
+      const ch = mkCherub();
+      const side = i % 2 === 0 ? -1 : 1;
+      const zOff = -i * 6.5;
+      ch.position.set(side * 4.4, 3.6 + (i % 3) * 0.65, zOff);
+      // Turned completely away (facing -Z, showing only their backs)
+      ch.rotation.y = Math.PI;
+      if (ch.userData && ch.userData.wings) {
+        ch.userData.wings[0].rotation.z = 0.16;
+        ch.userData.wings[1].rotation.z = -0.16;
+      }
+      g.add(ch);
+    }
+  }
+
+  // Final grand gate opening into the psychiatric ward at the end of the corridor
+  const ironMat = typeof _mAsylumIron !== 'undefined' ? _mAsylumIron : mStone;
+  const wardMat = new THREE.MeshStandardMaterial({ color: 0x32383c, emissive: 0x101416, roughness: 0.9, side: THREE.DoubleSide });
+  const gateZ = -42;
+  for (const sx of [-4.6, 4.6]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.1, 9.0, 1.1), mBone);
+    p.position.set(sx, 4.5, gateZ);
+    g.add(p);
+  }
+  const topB = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.1, 1.2), mSig);
+  topB.position.set(0, 9.2, gateZ);
+  g.add(topB);
+  const wardFloor = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 26), wardMat);
+  wardFloor.rotation.x = -Math.PI / 2; wardFloor.position.set(0, 0.2, gateZ - 13);
+  const wardL = new THREE.Mesh(new THREE.PlaneGeometry(26, 8.6), wardMat);
+  wardL.rotation.y = Math.PI / 2; wardL.position.set(-4.3, 4.5, gateZ - 13);
+  const wardR = new THREE.Mesh(new THREE.PlaneGeometry(26, 8.6), wardMat);
+  wardR.rotation.y = -Math.PI / 2; wardR.position.set(4.3, 4.5, gateZ - 13);
+  const wardBack = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 8.6), ironMat);
+  wardBack.position.set(0, 4.5, gateZ - 26);
+  g.add(wardFloor, wardL, wardR, wardBack);
+
+  g.position.copy(sm.pos).addScaledVector(f, 38);
+  g.rotation.y = curYaw;
+  FLIGHT_FX.group.add(g);
+  FLIGHT_FX.setpieces.push({
+    kind: 'sp1850',
+    mesh: g,
+    life: 20
+  });
+  _playParadiseChime();
+}
+
+function updateFlightSetpieces(dt, sm) {
+  if (state !== 'play' || !sm) return;
+  const safeDt = Math.max(0.001, Math.min(0.05, dt));
+
+  if (!FLIGHT_FX.sp600Done && dist >= 580 && dist < 660) {
+    FLIGHT_FX.sp600Done = true;
+    _spawnSetpiece600(sm);
+  }
+  if (!FLIGHT_FX.sp1200Done && dist >= 1180 && dist < 1260) {
+    FLIGHT_FX.sp1200Done = true;
+    _spawnSetpiece1200(sm);
+  }
+  if (!FLIGHT_FX.sp1850Done && dist >= 1835 && dist < 1960) {
+    FLIGHT_FX.sp1850Done = true;
+    _spawnSetpiece1850(sm);
+  }
+
+  for (let i = FLIGHT_FX.setpieces.length - 1; i >= 0; i--) {
+    const sp = FLIGHT_FX.setpieces[i];
+    sp.life -= safeDt;
+    if (sp.kind === 'sp600') {
+      sp.lat += safeDt * 3.1;
+      sp.mesh.position.copy(sp.basePos).addScaledVector(sp.right, sp.lat).add(new THREE.Vector3(0, 4.7 + Math.sin(t * 2.1) * 0.25, 0));
+      for (let b = 0; b < sp.bearers.length; b++) {
+        const w = sp.bearers[b].userData && sp.bearers[b].userData.wings;
+        if (w) {
+          const fl = Math.sin(t * 10 + b) * 0.42;
+          w[0].rotation.z = 0.32 + fl;
+          w[1].rotation.z = -0.32 - fl;
+        }
+      }
+    } else if (sp.kind === 'sp1200') {
+      const distToGate = sp.mesh.position.distanceTo(P.position);
+      const openAmt = Math.max(0, Math.min(1, (38 - distToGate) / 18));
+      sp.leafL.rotation.y = openAmt * 1.45;
+      sp.leafR.rotation.y = -openAmt * 1.45;
+      for (let k = 0; k < sp.flLights.length; k++) {
+        sp.flLights[k].visible = Math.sin(t * (18 + k * 4)) > -0.65;
+      }
+      if (!sp.impsReleased && distToGate < 28 && typeof mkImp === 'function' && curSeg) {
+        sp.impsReleased = true;
+        const spawnS = Math.min(curSeg.len - 2, segS + 16);
+        mkImp(curSeg, spawnS, -2.4, 3.2);
+        mkImp(curSeg, spawnS, 2.4, 4.6);
+      }
+    }
+    if (sp.life <= 0) {
+      if (sp.mesh && sp.mesh.parent) sp.mesh.parent.remove(sp.mesh);
+      FLIGHT_FX.setpieces.splice(i, 1);
+    }
+  }
+}
+
 function resetFlightPresentation() {
   _restoreFlightMaterials();
   stopFlightAudio();
+  _clearFlightSetpieces();
   for (const c of FLIGHT_FX.clingingImps) { if (c.mesh && c.mesh.parent) c.mesh.parent.remove(c.mesh); }
   for (const d of FLIGHT_FX.divingImps) { if (d.mesh && d.mesh.parent) d.mesh.parent.remove(d.mesh); }
   for (const oc of FLIGHT_FX.orbitingCherubs) { if (oc.mesh && oc.mesh.parent) oc.mesh.parent.remove(oc.mesh); }
@@ -1562,9 +1822,10 @@ function updateFlightPresentation(dt, sm, pWorld, fallen) {
   FLIGHT_FX.fovBoost += (targetFovBoost - FLIGHT_FX.fovBoost) * Math.min(1, safeDt * 4.5);
   FLIGHT_FX.camRoll += (FLIGHT_FX.roll * 0.22 - FLIGHT_FX.camRoll) * Math.min(1, safeDt * 6.0);
 
-  // Update clinging/diving imps, orbiting cherubs, continuous Heaven/Hell visuals & audio
+  // Update clinging/diving imps, orbiting cherubs, setpieces, continuous Heaven/Hell visuals & audio
   updateFlightImps(safeDt);
   updateOrbitingCherubs(safeDt);
+  updateFlightSetpieces(safeDt, sm);
   updateHeavenHellAtmosphere(safeDt, sm);
   updateFlightAudio(safeDt, Math.max(0, Math.min(1, heavenHell)));
 }
