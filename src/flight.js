@@ -785,7 +785,7 @@ function _ensureFlightAudio() {
     master.gain.value = 0;
     master.connect(AC.destination);
 
-    // 1) Continuous filtered wind (soft airy 680Hz in Paradise -> deep ominous 155Hz in Hell)
+    // 1) Continuous airy altitude wind (wide, gentle Q so it sounds like sky breeze, never an engine)
     const bufLen = AC.sampleRate * 2;
     const nBuf = AC.createBuffer(1, bufLen, AC.sampleRate);
     const ch = nBuf.getChannelData(0);
@@ -795,10 +795,10 @@ function _ensureFlightAudio() {
     windSrc.loop = true;
     const windFlt = AC.createBiquadFilter();
     windFlt.type = 'bandpass';
-    windFlt.frequency.value = 680;
-    windFlt.Q.value = 1.4;
+    windFlt.frequency.value = 920;
+    windFlt.Q.value = 0.65;
     const windGain = AC.createGain();
-    windGain.gain.value = 0.035;
+    windGain.gain.value = 0.028;
     windSrc.connect(windFlt);
     windFlt.connect(windGain);
     windGain.connect(master);
@@ -829,10 +829,17 @@ function _ensureFlightAudio() {
 
 function stopFlightAudio() {
   const a = FLIGHT_FX.audio;
-  if (!a || typeof AC === 'undefined' || !AC) return;
-  try {
-    a.master.gain.setTargetAtTime(0, AC.currentTime, 0.06);
-  } catch (e) {}
+  if (typeof AC !== 'undefined' && AC) {
+    try {
+      if (a) a.master.gain.setTargetAtTime(0, AC.currentTime, 0.06);
+      // Restore global horror drone when leaving flight
+      if (typeof drone !== 'undefined' && drone) {
+        const mv = typeof musicVol === 'number' ? musicVol : 1.0;
+        const target = (typeof muted !== 'undefined' && muted) ? 0 : ((typeof paused !== 'undefined' && paused) ? 0.018 : 0.05) * mv;
+        drone.gain.setTargetAtTime(target, AC.currentTime, 0.14);
+      }
+    } catch (e) {}
+  }
 }
 
 function _playStereoWhisper(panDir, isHell) {
@@ -899,11 +906,15 @@ function updateFlightAudio(dt, h) {
   try {
     const mv = typeof musicVol === 'number' ? musicVol : 1.0;
     const sv = typeof sfxVol === 'number' ? sfxVol : 1.0;
+    // Mute the low 41/43Hz sawtooth ground drone during Cloud Walk so it never rumbles like a combustion engine
+    if (typeof drone !== 'undefined' && drone) {
+      drone.gain.setTargetAtTime(0, now, 0.12);
+    }
     a.master.gain.setTargetAtTime(Math.max(0, Math.min(1, mv)), now, 0.18);
-    // Wind rises audibly with flight speed (and deepens in Hell)
+    // Airy sky wind rises cleanly with flight speed (920Hz Paradise -> 380Hz Hell, wide soft Q)
     const speedNorm = Math.max(0, Math.min(1, (speed - FLIGHT_SPEED_CONFIG.START_SPEED) / Math.max(1, FLIGHT_SPEED_CONFIG.END_SPEED - FLIGHT_SPEED_CONFIG.START_SPEED)));
-    const baseFreq = lerp(640, 185, h) + speedNorm * lerp(420, 180, h);
-    const baseGain = (lerp(0.026, 0.052, h) + speedNorm * 0.036) * sv;
+    const baseFreq = lerp(920, 380, h) + speedNorm * lerp(420, 220, h);
+    const baseGain = (lerp(0.022, 0.038, h) + speedNorm * 0.024) * sv;
     a.windFlt.frequency.setTargetAtTime(baseFreq, now, 0.16);
     a.windGain.gain.setTargetAtTime(baseGain, now, 0.16);
 

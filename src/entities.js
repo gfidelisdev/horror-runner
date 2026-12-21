@@ -2835,16 +2835,12 @@ function mkImp(seg, s, tx, ty) {
   const g = new THREE.Group();
   const sp = typeof getFlightSprites === 'function' ? getFlightSprites() : null;
   let wL = null, wR = null, impSpr = null;
-  // Subtle crimson telegraph ring that pulses briefly before the imp lunges
-  const warnMat = new THREE.MeshBasicMaterial({ color: 0xff2b20, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
-  const warnRing = new THREE.Mesh(new THREE.RingGeometry(.58, .72, 16), warnMat);
-  warnRing.visible = false;
   if (sp && sp.imp && typeof curCfg === 'function' && curCfg().flight) {
     const sMat = new THREE.SpriteMaterial({ map: sp.imp, transparent: true, fog: true });
     impSpr = new THREE.Sprite(sMat);
     impSpr.scale.set(1.55, 1.55, 1);
     impSpr.position.y = 0.12;
-    g.add(impSpr, warnRing);
+    g.add(impSpr);
   } else {
     const bd = new THREE.Mesh(new THREE.SphereGeometry(.34, 8, 6), mBlood); bd.scale.set(.9, 1.15, .8);
     const hd = new THREE.Mesh(new THREE.SphereGeometry(.24, 7, 5), mBlood); hd.position.y = .46;
@@ -2855,10 +2851,9 @@ function mkImp(seg, s, tx, ty) {
     }
     wL = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wL.position.set(-.42, .22, -.08);
     wR = new THREE.Mesh(new THREE.BoxGeometry(.55, .24, .05), mBlack); wR.position.set(.42, .22, -.08);
-    g.add(bd, hd, wL, wR, warnRing);
+    g.add(bd, hd, wL, wR);
     g.userData.wings = [wL, wR];
   }
-  g.userData.warnRing = warnRing;
   const ph = rnd() * 6.28, ampX = 1.2 + rnd() * 1.1, ampY = .65 + rnd() * .75;
   addObs(g, seg, s, tx, {
     kind: 'imp', hw: .68, hd: .60, yb: ty - .6, yt: ty + .65,
@@ -2873,20 +2868,15 @@ function mkImp(seg, s, tx, ty) {
         const chaseRate = Math.min(1, stepDt * 2.1);
         o.curX += (Math.max(-4.8, Math.min(4.8, px)) - o.curX) * chaseRate;
         o.curY += (Math.max(1.2, Math.min(7.0, py)) - o.curY) * chaseRate;
-        warnRing.visible = true;
-        warnRing.scale.setScalar(0.95 + Math.sin(tt * 22) * 0.22);
-        warnMat.opacity = 0.55 + Math.sin(tt * 22) * 0.25;
         if (!o.warned) {
           o.warned = true;
           if (typeof playImpSfx === 'function') playImpSfx('warn');
         }
       } else if (ds <= 5.0) {
         o.locked = true;
-        warnRing.visible = false;
       } else {
         o.curX = Math.max(-4.8, Math.min(4.8, tx + Math.sin(tt * 2.4 + ph) * ampX));
         o.curY = Math.max(1.2, Math.min(7.0, ty + Math.cos(tt * 2.8 + ph) * ampY));
-        warnRing.visible = false;
       }
       o.x = o.curX;
       placeOnSeg(o.m, o.seg, o.s, o.x);

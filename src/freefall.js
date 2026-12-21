@@ -1472,20 +1472,6 @@ function spawnFFObstacle(p = 0, aimed = false) {
   const wrap = new THREE.Group();
   wrap.add(mesh);
 
-  // Subtle high-contrast threat halo shown when this obstacle is aligned with the player's fall path
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: 0xff6b4a,
-    transparent: true,
-    opacity: 0,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  const threatRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.78, radius * 1.08, 24), ringMat);
-  threatRing.rotation.x = -Math.PI / 2;
-  threatRing.position.y = 0.6;
-  wrap.add(threatRing);
-
   // Progressive tightening: wide & forgiving early (learning), tight & aimed late (constant dodging)
   const spread = aimed ? 1.15 : lerp(4.1, 2.15, Math.min(1, p * 1.15));
   const ox = Math.max(-8.0, Math.min(8.0, FF.px + (rnd() - 0.5) * spread * 2));
@@ -1496,7 +1482,6 @@ function spawnFFObstacle(p = 0, aimed = false) {
   FF.obs.push({
     mesh: wrap,
     inner: mesh,
-    threatRing,
     kind,
     radius,
     vx: (rnd() - 0.5) * 1.15,
@@ -1793,20 +1778,6 @@ function updateFFFall(dt, play) {
       const dx = o.mesh.position.x - FF.px;
       const dz = o.mesh.position.z - FF.pz;
       const hDist = Math.hypot(dx, dz);
-
-      // Threat readability: highlight approaching obstacles aligned with the player's trajectory (~1.3s warning)
-      if (o.threatRing) {
-        const y = o.mesh.position.y;
-        const onCourse = !o.hit && y > -96 && y < -2.5 && hDist < o.radius + 1.85;
-        if (onCourse) {
-          const proximity = Math.max(0, Math.min(1, (y + 96) / 93.5));
-          const pulse = 0.78 + Math.sin(t * 16 + i) * 0.22;
-          o.threatRing.material.opacity = (0.28 + proximity * 0.58) * pulse;
-          o.threatRing.scale.setScalar(1.0 + (1 - proximity) * 0.22);
-        } else {
-          o.threatRing.material.opacity = 0;
-        }
-      }
 
       // Collision check near player y = 0 (intentional invulnerability during hitGrace prevents chained inversions)
       if (!o.hit && Math.abs(o.mesh.position.y) < 1.8) {
