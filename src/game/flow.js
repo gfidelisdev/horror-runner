@@ -656,6 +656,26 @@ function playVideoCutscene(srcOrList, onDone) {
   playNext();
 }
 
+function playWinEndingVideo(winLv) {
+  const cfg = LVC[winLv] || curCfg();
+  playVideoCutscene('assets/videos/ending-manicomio.mp4', () => {
+    state = 'win';
+    if (typeof resetEndingScene === 'function') resetEndingScene();
+    playCutscene('game_ending', () => {
+      bedGroup.visible = false;
+      if (typeof showGameOverScreen === 'function') {
+        showGameOverScreen({
+          title: typeof tLevel === 'function' ? tLevel(cfg, 'winTtl') : cfg.winTtl,
+          sub: typeof tLevel === 'function' ? tLevel(cfg, 'winSub') : cfg.winSub,
+          distM: GOAL,
+          bestM: best,
+          retryLv: winLv
+        });
+      }
+    });
+  });
+}
+
 function playAbsorbedEndingVideo(retryLv, runDist, finalBest) {
   const cfg = LVC[retryLv] || curCfg();
   playVideoCutscene(['assets/videos/absorbed.mp4', 'assets/videos/ending-message.mp4'], () => {
@@ -811,13 +831,13 @@ function win() {
     return;
   }
   if (c.endingOnWin) {
-    state = 'finale_capture';
-    beatT = 0;
-    nextHit = .55;
     py = 0;
     vy = 0;
     slide = 0;
     thump(.75);
+    // Procedural ending (finale_capture -> ending_bed in src/ending.js) is preserved for Debug/fallback;
+    // normal game completion now presents the web-optimized Madhouse ending video.
+    playWinEndingVideo(LV);
     return;
   }
   state = 'win';

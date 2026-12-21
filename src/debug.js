@@ -128,6 +128,9 @@ function runDebugCutscene3D(kind) {
     } else {
       state = 'absorbed'; beatT = 0; nextHit = 0.35; py = 0; vy = 0; slide = 0;
     }
+  } else if (kind === 'ending_video') {
+    debugPrepLevel('act4_finale');
+    if (typeof playWinEndingVideo === 'function') playWinEndingVideo(LV);
   } else if (kind === 'finale_capture') {
     debugPrepLevel('act4_finale');
     state = 'finale_capture'; beatT = 0; nextHit = 0.55; py = 0; vy = 0; slide = 0;
@@ -170,7 +173,8 @@ function populateDebugMenu() {
     ['ff_bite', pt ? 'Free Fall · Abismo + Sangue' : 'Free Fall · Abyssal Drag & Blood'],
     ['ff_bed', pt ? 'Free Fall · Maca / Hospital + Seringa' : 'Free Fall · Hospital Bed & Syringe'],
     ['absorbed', pt ? 'Final · Absorção (Ancient One)' : 'Finale · Ancient One Absorption'],
-    ['finale_capture', pt ? 'Final · 3 Enfermeiros + Sequência Final' : 'Finale · 3 Nurses + Full Ending'],
+    ['ending_video', pt ? 'Final · Vídeo Manicômio (Vitória)' : 'Finale · Madhouse Video (Win)'],
+    ['finale_capture', pt ? 'Final (Procedural) · 3 Enfermeiros + Sequência Final' : 'Finale (Procedural) · 3 Nurses + Full Ending'],
     ['ending_sequence', pt ? 'Final · Cela / Choque / Lobotomia / Espiral' : 'Finale · Padded Cell / Shock / Lobotomy / Spiral'],
     ['ending_limbo', pt ? 'Final · Limbo Claro + Espiral de Loucura' : 'Finale · Bright Limbo + Spiral of Madness']
   ];
