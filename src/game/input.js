@@ -288,6 +288,11 @@ addEventListener('keydown', e => {
     return;
   }
   if (k === 'Escape') {
+    if (state === 'cutscene' && $('csMenuBtn') && $('csMenuBtn').style.display !== 'none') {
+      e.preventDefault();
+      $('csMenuBtn').click();
+      return;
+    }
     if (state === 'play' || paused) {
       e.preventDefault();
       togglePause();

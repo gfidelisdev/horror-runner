@@ -1202,8 +1202,10 @@ button.primary:focus-visible {
   #vidSkipBtn {
     right: max(18px, env(safe-area-inset-right));
     bottom: max(28px, env(safe-area-inset-bottom));
-    min-height: 48px;
-    min-width: 124px;
+    min-height: 54px;
+    min-width: 152px;
+    padding: 14px 28px;
+    font-size: 1.08rem;
   }
 
   #hud {
@@ -1526,6 +1528,19 @@ button.primary:focus-visible {
   min-height: 4.5em;
 }
 
+.cs-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+}
+
+.cs-btns button {
+  min-height: 46px;
+  padding: 11px 26px;
+}
+
 #csBtn {
   border-color: var(--sigil);
   color: var(--sigil);
@@ -1534,6 +1549,18 @@ button.primary:focus-visible {
 #csBtn:hover,
 #csBtn:focus-visible {
   background: var(--sigil);
+  color: var(--bg);
+}
+
+#csMenuBtn {
+  border-color: rgba(207, 200, 176, .6);
+  color: var(--bone);
+  background: rgba(8, 14, 18, .72);
+}
+
+#csMenuBtn:hover,
+#csMenuBtn:focus-visible {
+  background: var(--bone);
   color: var(--bg);
 }
 
@@ -1633,25 +1660,26 @@ button.primary:focus-visible {
 
 #vidSkipBtn {
   position: fixed;
-  right: max(20px, env(safe-area-inset-right));
-  bottom: max(20px, env(safe-area-inset-bottom));
-  z-index: 38;
-  min-height: 48px;
-  min-width: 116px;
-  padding: 12px 24px;
-  font-size: 1rem;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 40;
+  min-height: 54px;
+  min-width: 152px;
+  padding: 14px 30px;
+  font-size: 1.1rem;
   font-weight: 700;
   letter-spacing: .14em;
   text-transform: uppercase;
-  background: rgba(5, 9, 12, .88);
-  color: var(--bone);
-  border: 1.5px solid rgba(207, 200, 176, .78);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, .82);
+  background: rgba(4, 8, 12, .92);
+  color: #f4f1e6;
+  border: 2px solid rgba(235, 228, 208, .9);
+  border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .92);
   cursor: pointer;
 }
 
 #vidSkipBtn:hover, #vidSkipBtn:focus-visible {
   border-color: var(--sigil);
   color: var(--sigil);
-  background: rgba(12, 22, 24, .92);
+  background: rgba(12, 24, 28, .96);
 }

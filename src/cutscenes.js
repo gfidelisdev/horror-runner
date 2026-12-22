@@ -216,8 +216,22 @@ function playCutscene(id, onDone) {
   $('csTitle').textContent = cs.title;
   $('csBody').textContent = cs.body;
   $('csBtn').textContent = cs.btn;
+  const menuBtn = $('csMenuBtn');
+  const isEndCard = typeof id === 'string' && id.endsWith('_end');
+  if (menuBtn) {
+    menuBtn.textContent = typeof tUI === 'function' ? tUI('btnBackMenu') : 'Voltar ao menu';
+    menuBtn.style.display = isEndCard ? '' : 'none';
+    menuBtn.onclick = isEndCard ? () => {
+      if (document.activeElement) document.activeElement.blur();
+      $('cutscene').classList.remove('on', 'daylight');
+      if (restoreDaylight) restoreDaylight();
+      activeCutsceneDone = null;
+      if (typeof exitToMenu === 'function') exitToMenu();
+    } : null;
+  }
   activeCutsceneDone = () => {
     $('cutscene').classList.remove('on', 'daylight');
+    if (menuBtn) menuBtn.style.display = 'none';
     if (restoreDaylight) restoreDaylight();
     activeCutsceneDone = null;
     if (onDone) onDone();

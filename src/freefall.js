@@ -52,6 +52,7 @@ const FF = {
   air: 1.0,
   swimKickT: 0,
   uwPitch: 0,
+  uwCamY: -10,
   uwPlayerLight: null,
   uwTrailBubbles: null,
   uwTrailPos: null,
@@ -1357,32 +1358,43 @@ function populateUnderwaterMemories() {
     addMem(bm, bx, by, bz, 0.15, i === 1 ? -0.6 : 0.6, (i - 1) * 0.2);
   }
 
-  // School chairs & desks
-  addMem(buildFFSchoolChair(), -2.8, -26, -3.6, 0.6, 1.1, 0.4);
-  addMem(buildFFSchoolChair(), 3.6, -18.5, -3.2, -0.5, 0.4, 0.7);
-  addMem(buildFFSchoolChair(), -4.5, -12, -3.0, 0.9, -0.8, 0.3);
+  // School chairs & desks (scaled coherently with the ~1.86m protagonist, kept off the center HUD lane)
+  const addChair = (x, y, z, rx, ry, rz) => {
+    const ch = buildFFSchoolChair();
+    ch.scale.setScalar(0.76);
+    addMem(ch, x, y, z, rx, ry, rz, 0.95);
+  };
+  addChair(-3.4, -26, -5.2, 0.5, 1.1, 0.3);
+  addChair(3.8, -18.5, -4.8, -0.45, 0.4, 0.55);
+  addChair(-4.6, -12, -4.6, 0.7, -0.8, 0.25);
 
   // The weapon used in the attack (prominently lit & slowly rotating)
   const wpn = buildFFWeapon();
-  const wGlow = new THREE.PointLight(0x9ee8ff, 2.2, 8);
+  wpn.scale.setScalar(0.85);
+  const wGlow = new THREE.PointLight(0x9ee8ff, 2.4, 9);
   wpn.add(wGlow);
-  addMem(wpn, 1.9, -22.5, -3.4, 0.2, 0.8, 0.35);
+  addMem(wpn, 2.3, -22.5, -4.4, 0.2, 0.8, 0.35, 0.85);
 
-  // School lockers & additional new school assets floating underwater
-  addMem(buildFFSchoolLocker(), 5.5, -26.5, -5.2, 0.35, -0.4, 0.52);
-  addMem(buildFFSchoolLocker(), -5.8, -19.5, -4.8, -0.42, 0.9, -0.35);
+  // School lockers & additional school assets at realistic, character-coherent scales
+  const addLocker = (x, y, z, rx, ry, rz) => {
+    const lk = buildFFSchoolLocker();
+    lk.scale.setScalar(0.82);
+    addMem(lk, x, y, z, rx, ry, rz, 1.15);
+  };
+  addLocker(5.4, -26.5, -6.2, 0.3, -0.4, 0.42);
+  addLocker(-5.6, -19.5, -5.8, -0.35, 0.85, -0.28);
   if (typeof ASSETS !== 'undefined') {
     const extraSchool = [
-      ['school_lockers', -4.2, -33, -5.5, 1.05],
-      ['school_classroom', 5.2, -36, -6.4, 0.95],
-      ['school_supplies', 2.4, -15, -3.8, 1.15],
-      ['school_sign', -6.2, -28, -5.8, 1.0],
-      ['school_bus', 7.8, -40, -9.0, 1.1]
+      ['school_lockers', -4.8, -32, -7.2, 0.76, 1.2],
+      ['school_classroom', 5.8, -35, -8.8, 0.56, 1.35],
+      ['school_supplies', 2.8, -15, -4.6, 0.38, 0.65],
+      ['school_sign', -6.4, -27, -7.4, 0.62, 1.0],
+      ['school_bus', 8.4, -39, -12.5, 0.72, 1.8]
     ];
-    for (const [k, sx, sy, sz, sc] of extraSchool) {
+    for (const [k, sx, sy, sz, sc, rad] of extraSchool) {
       if (ASSETS[k]) {
         const m = cloneAsset(k, sc);
-        if (m) addMem(m, sx, sy, sz, (rnd() - 0.5) * 0.7, rnd() * 6.28, (rnd() - 0.5) * 0.7);
+        if (m) addMem(m, sx, sy, sz, (rnd() - 0.5) * 0.55, rnd() * 6.28, (rnd() - 0.5) * 0.55, rad);
       }
     }
   }
@@ -2103,12 +2115,13 @@ function enterUnderwater() {
   flash = 0.85;
   shake = 0.95;
 
-  scene.background.setHex(0x062232);
-  scene.fog.color.setHex(0x062232);
-  scene.fog.density = 0.042;
-  hemi.color.setHex(0x7ed4ec);
-  hemi.groundColor.setHex(0x061b2a);
-  hemi.intensity = 1.08;
+  scene.background.setHex(0x07293c);
+  scene.fog.color.setHex(0x07293c);
+  scene.fog.density = 0.034;
+  hemi.color.setHex(0x8ce2f8);
+  hemi.groundColor.setHex(0x0a2538);
+  hemi.intensity = 1.26;
+  FF.uwCamY = FF.uwY - 0.5;
   if ($('turnHint')) {
     $('turnHint').classList.remove('on', 'invert-warn', 'invert-rec');
     $('turnHint').textContent = '';
@@ -2289,9 +2302,9 @@ function updateFFUnderwater(dt, play) {
     }
 
     // Immediate visual feedback: swimmer tilts sharply upward & kicks with bubble trail when holding UP, relaxes & sinks when released
-    const targetUwPitch = up ? 0.68 : -0.24;
+    const targetUwPitch = up ? 0.62 : -0.22;
     FF.uwPitch += (targetUwPitch - FF.uwPitch) * Math.min(1, dt * 7.5);
-    const swimZ = FF.uwZ - 2.4;
+    const swimZ = FF.uwZ - 2.1;
     if (FF.fallBody) {
       FF.fallBody.visible = !FP;
       FF.fallBody.position.set(FF.uwX, FF.uwY, swimZ);
@@ -2311,8 +2324,8 @@ function updateFFUnderwater(dt, play) {
       }
     }
     if (FF.uwPlayerLight) {
-      FF.uwPlayerLight.position.set(FF.uwX + 0.5, FF.uwY + 1.1, swimZ + 1.6);
-      FF.uwPlayerLight.intensity = up ? 3.2 : 2.3;
+      FF.uwPlayerLight.position.set(FF.uwX + 0.4, FF.uwY + 1.0, swimZ + 1.5);
+      FF.uwPlayerLight.intensity = up ? 3.5 : 2.7;
     }
 
     // Emit continuous rising bubble stream from the swimmer when holding UP
@@ -2345,16 +2358,19 @@ function updateFFUnderwater(dt, play) {
       FF.uwTrailBubbles.geometry.attributes.position.needsUpdate = true;
     }
 
-    // Camera: 3rd-person behind & slightly below the lit swimmer looking up toward Snell's window (or 1st-person if toggled)
-    const strokeBob = Math.sin(FF.swimKickT) * (up ? 0.16 : 0.05);
+    // Camera: smooth 3rd-person framing keeping the swimmer centered & well-proportioned while showing the sunlit surface above
+    const strokeBob = Math.sin(FF.swimKickT) * (up ? 0.12 : 0.04);
+    const targetCamY = FF.uwY - 0.55;
+    FF.uwCamY += (targetCamY - FF.uwCamY) * Math.min(1, dt * 6.5);
     if (FP) {
       cam.position.set(FF.uwX, FF.uwY + strokeBob, FF.uwZ);
-      cam.lookAt(FF.uwX * 0.7, FF.uwY + (up ? 15.0 : 8.5), FF.uwZ - 3.6);
+      cam.lookAt(FF.uwX * 0.8, FF.uwY + (up ? 14.0 : 8.0), FF.uwZ - 3.6);
     } else {
-      cam.position.set(FF.uwX, FF.uwY - 1.15 + strokeBob * 0.6, FF.uwZ + 1.35);
-      cam.lookAt(FF.uwX * 0.88, FF.uwY + (up ? 2.8 : 0.9), swimZ - 2.2);
+      const camBack = cam.aspect < 1 ? 1.45 : 1.05;
+      cam.position.set(FF.uwX, FF.uwCamY + strokeBob * 0.5, FF.uwZ + camBack);
+      cam.lookAt(FF.uwX, FF.uwCamY + (up ? 1.45 : 0.85), swimZ - 1.2);
     }
-    cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * (up ? 0.05 : 0.015));
+    cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * (up ? 0.04 : 0.012));
 
     // HUD direction indicator (rising vs sinking) + crisp 0.1m depth readout
     const dirEl = $('swimDir');
