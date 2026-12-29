@@ -130,6 +130,34 @@ const { chromium } = require('playwright');
     assert.ok(impacts.remaining > 2);
     assert.ok(impacts.dread <= .95 && impacts.state === 'play');
     console.log('Consecutive freefall impacts:', impacts);
+    const alley=await page.evaluate(()=>{
+      start(4,false,'ch1_alley');
+      immortal=true;dread=.1;dist=1799;
+      resetHorrorDirector();update(.016);
+      const early={fog:scene.fog.density,hemi:hemi.intensity,bg:scene.background.getHex()};
+      initTrack(1670);
+      const stages=[];let seg=curSeg;
+      while(seg){
+        stages.push({special:seg.special,lanes:seg.lanes,trackStart:seg.trackStart,
+          wallMeshes:seg.group.children.filter(o=>o.name==='alley-funnel-wall').length});
+        if(seg.type==='haven')break;seg=seg.next;
+      }
+      let target=curSeg;
+      while(target.next&&target.special!=='alley_funnel_1')target=target.next;
+      curSeg=target;segS=4;dread=.1;dist=1799;
+      // Advance deterministic presentation to the funnel without skipping its geometry.
+      for(let i=0;i<100;i++)horrorDirector.update(.1,{chapter:'ch1_alley',dread:.1,distance:1799,pathDistance:target.trackStart,goal:GOAL,funnel:true});
+      update(.016);
+      const late={fog:scene.fog.density,hemi:hemi.intensity,bg:scene.background.getHex(),atmosphere:horrorDirectorStats().atmosphere};
+      immortal=false;exitToMenu();
+      return {stages,early,late};
+    });
+    console.log('Alley finale and presentation:',JSON.stringify(alley));
+    const funnelStages=alley.stages.filter(s=>s.special);
+    assert.ok(funnelStages.some(s=>s.special==='alley_funnel_2'&&s.lanes===2&&s.wallMeshes===2));
+    assert.ok(funnelStages.some(s=>s.special==='alley_funnel_1'&&s.lanes===1&&s.wallMeshes===2));
+    assert.equal(funnelStages.at(-1).special,'alley_deadend');
+    assert.ok(alley.late.fog>alley.early.fog&&alley.late.hemi<alley.early.hemi*.75&&alley.late.bg!==alley.early.bg,JSON.stringify(alley));
     const actors = await page.evaluate(async () => {
       const keys = ['mc_boy','mc_adult','mc_hat','mc_straitjacket','old_one_vortex'];
       const loads = await Promise.all(keys.map(k=>assetQueue.request(k,0,true)));
@@ -165,21 +193,24 @@ const { chromium } = require('playwright');
         const continuity=actor.target===gait && gait.getEffectiveTimeScale()>0;
         actor.pose.restoreClean();
         const uprightHead=point('Head');
-        const beforeLegs=['LeftLeg','RightLeg','LeftFoot','RightFoot'].map(point);
+        const beforeLegs=['LeftFoot','RightFoot'].map(point);
+        const beforeHip=point('Hips');
         applyRunningDuckPose(1);
         const lowHead=point('Head');
-        const afterLegs=['LeftLeg','RightLeg','LeftFoot','RightFoot'].map(point);
+        const afterLegs=['LeftFoot','RightFoot'].map(point);
+        const afterHip=point('Hips');
         const duckMotion=Math.max(...duckKnees)-Math.min(...duckKnees);
         const legChange=Math.max(...beforeLegs.map((p,i)=>compare(p,afterLegs[i])));
-        const headDrop=uprightHead[1]-lowHead[1];
+        const headDrop=uprightHead[1]-lowHead[1], hipDrop=beforeHip[1]-afterHip[1];
         // Actual 3D joint geometry, not merely the animation-state label.
         const oldPhase=phase; phase=NaN;
         const air=[];
-        for (const [height,velocity] of [[.70,6.3],[1.5,0],[.68,-6.5]]) {
+        for (const [height,velocity] of [[.70,6.3],[1.50,3.3],[1.5,0],[.68,-6.5]]) {
           for (let i=0;i<7;i++) animatePlayerFrame(.016,0,{py:height,vy:velocity,speed:12,stumble:0});
           const lead=_jumpLead, trail=lead==='Left'?'Right':'Left';
           air.push({lead,kneeGap:point(trail+'Leg')[2]-point(lead+'Leg')[2],
-            leadFoot:point(lead+'Foot'),trailFoot:point(trail+'Foot')});
+            leadFoot:point(lead+'Foot'),trailFoot:point(trail+'Foot'),
+            leadKnee:point(lead+'Leg'),trailKnee:point(trail+'Leg'),trailHip:point(trail+'UpLeg'),head:point('Head'),hips:point('Hips')});
         }
         const jump=actor.stats();
         const invalidJump=invalid();
@@ -188,7 +219,7 @@ const { chromium } = require('playwright');
         animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
         const land = actor.stats();
         for (let i=0;i<30;i++) animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
-        results.push({form,run,duck,continuity,duckMotion,legChange,headDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
+        results.push({form,run,duck,continuity,duckMotion,legChange,headDrop,hipDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
       }
       FP = oldFP;
       exitToMenu();
@@ -206,11 +237,14 @@ const { chromium } = require('playwright');
       assert.equal(entry.duck.state,'duck');
       assert.ok(entry.continuity,JSON.stringify(entry));
       assert.ok(entry.duckMotion>.035,JSON.stringify(entry));
-      assert.ok(entry.legChange<.001,JSON.stringify(entry));
-      assert.ok(entry.headDrop>.065,JSON.stringify(entry));
+      assert.ok(entry.legChange<.06,JSON.stringify(entry));
+      assert.ok(entry.headDrop>.35,JSON.stringify(entry));
+      assert.ok(entry.hipDrop>.05,JSON.stringify(entry));
       assert.ok(entry.air[1].kneeGap>.12,JSON.stringify(entry));
-      assert.equal(entry.air[0].lead,entry.air[2].lead);
-      const reach=Math.hypot(...entry.air[0].leadFoot.map((n,i)=>n-entry.air[2].leadFoot[i]));
+      assert.ok(entry.air[1].leadFoot[2]<entry.air[1].leadKnee[2]-.12,JSON.stringify(entry));
+      assert.ok(Math.abs(entry.air[1].trailKnee[0]-entry.air[1].trailHip[0])>.12,JSON.stringify(entry));
+      assert.equal(entry.air[0].lead,entry.air[3].lead);
+      const reach=Math.hypot(...entry.air[0].leadFoot.map((n,i)=>n-entry.air[3].leadFoot[i]));
       assert.ok(reach>.04,JSON.stringify(entry));
       assert.equal(entry.jump.state,'jump');
       assert.equal(entry.land.state,'land');

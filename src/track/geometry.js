@@ -84,7 +84,7 @@ function markSubtreeDead(root, removeImmediately = false) {
 function ribbonGeo(samples, w, yOff) {
   const pos = [], uv = [], idx = [];
   for (let i = 0; i < samples.length; i++) {
-    const sp = samples[i], r = rightVec(sp.yaw).multiplyScalar(w * .5);
+    const sp = samples[i], width = typeof w === "function" ? w(sp, i / (samples.length - 1)) : w, r = rightVec(sp.yaw).multiplyScalar(width * .5);
     const v = (sp.s || 0) / 8;
     pos.push(sp.pos.x - r.x, sp.pos.y + yOff, sp.pos.z - r.z, sp.pos.x + r.x, sp.pos.y + yOff, sp.pos.z + r.z);
     uv.push(0, v, 1, v);
@@ -101,22 +101,35 @@ function ribbonGeo(samples, w, yOff) {
   return g;
 }
 
-function wallGeo(samples, lat, h0, h1) {
-  const pos = [], idx = [];
-  for (let i = 0; i < samples.length; i++) {
-    const sp = samples[i], r = rightVec(sp.yaw).multiplyScalar(lat);
-    pos.push(sp.pos.x + r.x, sp.pos.y + h0, sp.pos.z + r.z, sp.pos.x + r.x, sp.pos.y + h1, sp.pos.z + r.z);
-    if (i < samples.length - 1) {
-      const b = i * 2;
-      if (lat < 0) idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
-      else idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+// New variable-width textured ribbon; numeric call sites remain compatible.
+function wallGeo(samples,lat,h0,h1,trackStart=0) {
+  const pos=[],uv=[],idx=[];
+  for(let i=0;i<samples.length;i++){
+    const sp=samples[i],offset=typeof lat==='function'?lat(sp,i/(samples.length-1)):lat;
+    const r=rightVec(sp.yaw).multiplyScalar(offset);
+    pos.push(sp.pos.x+r.x,sp.pos.y+h0,sp.pos.z+r.z,sp.pos.x+r.x,sp.pos.y+h1,sp.pos.z+r.z);
+    const u=(trackStart+(sp.s||0))/3.2;
+    uv.push(u,h0/3.2,u,h1/3.2);
+    if(i<samples.length-1){
+      const b=i*2;
+      if(offset<0)idx.push(b,b+2,b+1,b+1,b+2,b+3);
+      else idx.push(b,b+1,b+2,b+1,b+3,b+2);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  if(typeof lat==='function')g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+}
+function isAlleyFinale(seg) {
+  return ['alley_funnel_2','alley_funnel_1','alley_deadend'].includes(seg?.special);
+}
+function alleyWallHalfWidth(seg,u) {
+  const widths={1:2.45,2:3.45,3:4.65};
+  const end=widths[seg.lanes]||widths[3];
+  const start=widths[seg.alleyStartLanes ?? (isAlleyFinale(seg.parent)?seg.parent.lanes:3)]||widths[3];
+  const t=Math.max(0,Math.min(1,u)),ease=t*t*(3-2*t);
+  return start+(end-start)*ease;
 }
 
 const segs = [];
@@ -155,6 +168,7 @@ function makeSeg(type, startPos, startYaw, opts = {}) {
     edgeTexture: ec && ec.texture ? ec.texture : null,
     lanes: opts.lanes || (ec && ec.lanes) || 3,
     special: opts.special || null,
+    alleyStartLanes:isAlleyFinale(opts.parent)?opts.parent.lanes:3,
     denseWoods: !!opts.denseWoods,
     isBranchStart: !!opts.isBranchStart,
     parent: opts.parent || null,

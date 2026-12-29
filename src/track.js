@@ -1,6 +1,7 @@
 // Procedural track orchestrator: segment selection, non-overlapping spawning, and track lifecycle
 function nextSegType() {
-  if (nextSegDist >= GOAL || dist >= GOAL - 24) return 'haven';
+  // Score distance can include ring rewards; only physical path distance can end a stage.
+  if (nextSegDist >= GOAL || (curCfg().biome !== 'alley' && dist >= GOAL - 24)) return 'haven';
   const rawBiome = curCfg().biome, r = rnd();
   const biome = resolveBiome(rawBiome, nextSegDist);
   if (biome === 'woods' || biome === 'swamp' || biome === 'rural') {
@@ -44,6 +45,14 @@ function nextSegType() {
   }
 }
 
+function alleyFinaleSpec(prev,nextDistance,goal) {
+  if(nextDistance<goal-120 && !['alley_funnel_2','alley_funnel_1'].includes(prev.special))return null;
+  const last=prev.special;
+  if(last==='alley_funnel_1'&&nextDistance>=goal) return {type:'haven',opts:{lanes:1,special:'alley_deadend'}};
+  if(last==='alley_funnel_1'||(last==='alley_funnel_2'&&nextDistance>=goal-48))
+    return {type:'straight',opts:{lanes:1,special:'alley_funnel_1'}};
+  return {type:'straight',opts:{lanes:2,special:'alley_funnel_2'}};
+}
 function spawnNextFrom(prev) {
   if (prev.type === 'haven') return null;
   nextSegDist = prev.trackStart + prev.len;
@@ -80,13 +89,10 @@ function spawnNextFrom(prev) {
   let forced = null;
   const opts = { parent: prev, sinceJunc: (prev.sinceJunc || 0) + 1 };
   if (rawBiome === 'alley') {
-    if (nextSegDist >= GOAL) {
-      forced = 'haven'; opts.lanes = 1; opts.special = 'alley_deadend';
-    } else if (nextSegDist >= GOAL - 48) {
-      forced = 'straight'; opts.lanes = 1; opts.special = 'alley_funnel_1';
-    } else if (nextSegDist >= GOAL - 120) {
-      forced = 'straight'; opts.lanes = 2; opts.special = 'alley_funnel_2';
-    }
+    // The three stages must appear in order on every branch, even after
+    // score bonuses or a late approach. Never generate a bare haven here.
+    const final=alleyFinaleSpec(prev,nextSegDist,GOAL);
+    if(final){forced=final.type;Object.assign(opts,final.opts);}
   } else if (rawBiome === 'street') {
     if (nextSegDist >= GOAL) {
       forced = 'haven'; opts.special = 'school_entrance';

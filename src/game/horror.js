@@ -16,29 +16,30 @@ class HorrorDirector {
   constructor() { this.reset(); }
   reset() {
     this.chapter=null; this.phase='calm'; this.dwell=0; this.vignette=0; this.audio=1;
-    this.cue=null; this.cueTime=0; this.seen=new Set(); this.lastDread=0;
+    this.cue=null; this.cueTime=0; this.seen=new Set(); this.lastDread=0; this.atmosphere=0;
   }
   snapshot(comfort=false,visible=true) {
     return {chapter:this.chapter,phase:this.phase,dread:this.lastDread,
       vignette:visible?(comfort?0:this.vignette):0,audio:visible?this.audio:1,
-      cue:visible?this.cue:null};
+      cue:visible?this.cue:null,atmosphere:visible?this.atmosphere*(comfort ? .68 : 1):0};
   }
-  update(dt,{chapter,active=true,paused=false,dread=0,distance=0,goal=1,profile=null,comfort=false}={}) {
+  update(dt,{chapter,active=true,paused=false,dread=0,distance=0,pathDistance=distance,goal=1,profile=null,comfort=false,funnel=false}={}) {
     if (!Object.hasOwn(HORROR_CUES,chapter)) { this.reset(); return this.snapshot(comfort,false); }
     if (this.chapter!==chapter) { this.reset(); this.chapter=chapter; }
     if (!active || paused) return this.snapshot(comfort,false);
     dt=Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0));
     dread=Math.max(0,Math.min(1,Number.isFinite(dread)?dread:0));
-    const progress=goal>0?distance/goal:0;
+    const progress=goal>0?Math.max(0,Math.min(1,pathDistance/goal)):0;
+    const alley=chapter==='ch1_alley';
     this.lastDread=dread; this.dwell+=dt;
     this.cueTime=Math.max(0,this.cueTime-dt);
     if (!this.cueTime) this.cue=null;
     let next='calm';
-    if (progress>=.85 && dread>=.58) next='climax';
+    if ((alley&&funnel)||(progress>=.85&&dread>=.58)) next='climax';
     else if (dread>=.65 || (this.phase==='pressure' && dread>.49)) next='pressure';
     else if ((['pressure','climax'].includes(this.phase) && dread<=.49) ||
         (this.phase==='relief' && this.dwell<5 && dread<.60)) next='relief';
-    else if (distance>120 && (dread>=.35 || profile==='clean_stalk')) next='omen';
+    else if (distance>120 && (dread>=.35 || profile==='clean_stalk' || (alley&&progress>.28))) next='omen';
     if (next!==this.phase && (this.dwell>=2 || dread>=.85)) {
       this.phase=next; this.dwell=0;
       const cue=HORROR_CUES[chapter][next];
@@ -49,6 +50,15 @@ class HorrorDirector {
     const [v,a]=HORROR_PRESENTATION[this.phase];
     const k=1-Math.exp(-dt*2);
     this.vignette+=(v-this.vignette)*k; this.audio+=(a-this.audio)*k;
+    // A visible daylight-to-overcast arc independent of lucky low dread.
+    // At the physical funnel the atmosphere is strongest even with rings.
+    if(alley){
+      const p=Math.max(0,Math.min(1,(progress-.12)/.76));
+      const baseline=p*p*(3-2*p)*.77;
+      const pressure=this.phase==='climax' ? .2 : this.phase==='pressure' ? .13 : this.phase==='omen' ? .06 : this.phase==='relief' ? -.10 : 0;
+      const target=funnel?1:Math.max(0,Math.min(.90,baseline+pressure));
+      this.atmosphere+=(target-this.atmosphere)*(1-Math.exp(-dt*.55));
+    }
     return this.snapshot(comfort);
   }
 }

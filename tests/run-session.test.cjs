@@ -190,3 +190,31 @@ test('fork checkpoint restores the snapshot rather than choices made after it',(
   assert.equal(run('activeForkStretch.fragmentId'),'test');
   assert.equal(run('activeForkStretch.endDist'),1640);
 });
+
+
+test('alley score bonuses cannot skip the two-lane and one-lane approaches to the end wall',()=>{
+  const {run,c}=trackContext({biome:'alley'});
+  c.GOAL=1800;c.dist=1799;
+  run("const early=makeSeg('straight',new THREE.Vector3(),0,{trackStart:1450}); const after=spawnNextFrom(early)");
+  assert.notEqual(run('after.type'),'haven');
+  assert.equal(run('after.special'),null);
+  run(`let tail=makeSeg('straight',new THREE.Vector3(),0,{trackStart:1660});
+    const sequence=[];
+    for(let i=0;i<10&&tail.type!=='haven';i++){tail=spawnNextFrom(tail);sequence.push(tail);}
+  `);
+  const a=plain(run("sequence.map(s=>({special:s.special,lanes:s.lanes,start:alleyWallHalfWidth(s,0),end:alleyWallHalfWidth(s,1),type:s.type,at:s.trackStart}))"));
+  assert.ok(a[0].special==='alley_funnel_2'&&a[0].lanes===2);
+  assert.ok(a.some(s=>s.special==='alley_funnel_1'&&s.lanes===1));
+  assert.equal(a.at(-1).special,'alley_deadend');
+  assert.equal(a.at(-1).type,'haven');
+  assert.ok(a.at(-1).at>=1800);
+  for(let i=1;i<a.length;i++)assert.ok(Math.abs(a[i].start-a[i-1].end)<1e-6);
+  assert.ok(a[0].start>a[0].end&&a.at(-1).end<a[0].end);
+});
+test('even after a late branch the alley finale cannot bypass either narrowing stage',()=>{
+  const {run,c}=trackContext({biome:'alley'});c.GOAL=1800;c.dist=1800;
+  run(`const late=makeSeg('straight', new THREE.Vector3(),0,{trackStart:1798,isBranchStart:true});
+    const two=spawnNextFrom(late);const one=spawnNextFrom(two);const wall=spawnNextFrom(one)`);
+  assert.deepEqual(plain(run('[two.special,one.special,wall.special]')),['alley_funnel_2','alley_funnel_1','alley_deadend']);
+  assert.deepEqual(plain(run('[two.lanes,one.lanes,wall.lanes]')),[2,1,1]);
+});
