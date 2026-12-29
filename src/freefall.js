@@ -1,9 +1,8 @@
 // Act II.0 — Free Fall -> Ocean Maelstrom -> Underwater Memories -> Leg Bite -> First-Person Bed & Syringe Cutscene
 
-// Named constants for Free Fall inversion & intentional invulnerability (II.1)
+// Named constants for Free Fall inversion (Act II.0; impacts are non-lethal)
 const FF_INVERT_CONFIG = {
   INVERT_DURATION: 2.2,    // seconds controls stay inverted after hitting debris
-  INVULN_DURATION: 2.9,    // seconds of intentional invulnerability so impacts never chain
   RECOVERY_FADE_SEC: 0.75  // final recovery cue window before controls normalize
 };
 
@@ -30,7 +29,6 @@ const FF = {
   tumbleVR: 0,
   tumbleVY: 0,
   tumbleRecoverT: 0,
-  hitGrace: 0,
   hitCount: 0,
   invertT: 0,
   nearMissCount: 0,
@@ -1310,15 +1308,18 @@ function attachFFModels() {
   }
 }
 
-function populateUnderwaterMemories() {
-  // Clear old memory objects
-  for (const item of FF.uwMemItems) FF.uwGroup.remove(item.mesh);
+function clearFFMemories() {
+  for (const item of FF.uwMemItems) releaseTrackRoot(item.mesh);
   FF.uwMemItems.length = 0;
+}
+
+function populateUnderwaterMemories() {
+  clearFFMemories();
 
   const addMem = (mesh, x, y, z, rx, ry, rz, rad = 1.35) => {
     mesh.position.set(x, y, z);
     mesh.rotation.set(rx, ry, rz);
-    FF.uwGroup.add(mesh);
+    FF.uwGroup.add(ownTrackRoot(mesh));
     FF.uwMemItems.push({
       mesh,
       baseY: y,
@@ -1416,7 +1417,7 @@ function setEyelids(closedAmt) {
 }
 
 function clearFFObstacles() {
-  for (const o of FF.obs) FF.fallGroup.remove(o.mesh);
+  for (const o of FF.obs) releaseTrackRoot(o.mesh);
   FF.obs.length = 0;
 }
 
@@ -1490,7 +1491,7 @@ function spawnFFObstacle(p = 0, aimed = false) {
   const oz = Math.max(-8.0, Math.min(8.0, FF.pz + (rnd() - 0.5) * spread * 2));
   wrap.position.set(ox, -112, oz);
   mesh.rotation.set(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI);
-  FF.fallGroup.add(wrap);
+  FF.fallGroup.add(ownTrackRoot(wrap));
   FF.obs.push({
     mesh: wrap,
     inner: mesh,
@@ -1506,11 +1507,21 @@ function spawnFFObstacle(p = 0, aimed = false) {
   });
 }
 
+function intersectsFFContactBand(previousY, currentY) {
+  return Math.min(previousY, currentY) < 1.8 && Math.max(previousY, currentY) > -1.8;
+}
+
+function registerFFImpact(obstacle) {
+  if (obstacle.hit) return false;
+  obstacle.hit = true; // One impact per obstacle, not one per frame.
+  triggerFFTumble(true);
+  return true;
+}
+
 function triggerFFTumble(fromHit = true) {
   if (fromHit) {
     FF.hitCount++;
     FF.invertT = FF_INVERT_CONFIG.INVERT_DURATION;
-    FF.hitGrace = FF_INVERT_CONFIG.INVULN_DURATION;
     if (!reduceFlashes) flash = 0.72;
     if (screenShakeEnabled && !reduceMotion) shake = 0.78;
     thump(0.75 * (typeof sfxVol === 'number' ? sfxVol : 1.0));
@@ -1539,7 +1550,7 @@ function initFreefall() {
   buildFFScene();
   attachFFModels();
   clearFFObstacles();
-  populateUnderwaterMemories();
+  clearFFMemories();
   ensureFFWindAudio();
 
   // Ensure dread stays low/non-lethal during this narrative phase
@@ -1587,7 +1598,6 @@ function initFreefall() {
   FF.tumbleVR = 0;
   FF.tumbleVY = 0;
   FF.tumbleRecoverT = 0;
-  FF.hitGrace = 0;
   FF.hitCount = 0;
   FF.invertT = 0;
   FF.nearMissCount = 0;
@@ -1656,6 +1666,7 @@ function cleanupFreefall() {
   }
   if (FF.root) FF.root.visible = false;
   clearFFObstacles();
+  clearFFMemories();
   setFFWind(0, 400);
   if ($('airHud')) {
     $('airHud').style.display = 'none';
@@ -1731,11 +1742,10 @@ function updateFFFall(dt, play) {
     FF.fallSpeed = 58 + p * 12;
     FF.alt = Math.max(0, FF.alt - FF.fallSpeed * dt);
     dist = FF.maxAlt - FF.alt;
-    FF.hitGrace = Math.max(0, FF.hitGrace - dt);
     FF.invertT = Math.max(0, FF.invertT - dt);
     FF.nearMissCueT = Math.max(0, FF.nearMissCueT - dt);
 
-    // Responsive skydiving controls; temporarily inverted after impact with clear HUD feedback & intentional invulnerability
+    // Responsive skydiving controls; temporarily inverted after impact with clear HUD feedback
     const invSign = FF.invertT > 0 ? -1 : 1;
     const ix = ((keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0)) * invSign;
     const iz = ((keysDown.arrowdown || keysDown.s ? 1 : 0) - (keysDown.arrowup || keysDown.w ? 1 : 0)) * invSign;
@@ -1779,6 +1789,7 @@ function updateFFFall(dt, play) {
     // Update obstacles rushing upward toward player
     for (let i = FF.obs.length - 1; i >= 0; i--) {
       const o = FF.obs[i];
+      const previousY = o.mesh.position.y;
       o.mesh.position.y += FF.fallSpeed * 0.98 * dt;
       o.mesh.position.x += o.vx * dt;
       o.mesh.position.z += o.vz * dt;
@@ -1791,11 +1802,10 @@ function updateFFFall(dt, play) {
       const dz = o.mesh.position.z - FF.pz;
       const hDist = Math.hypot(dx, dz);
 
-      // Collision check near player y = 0 (intentional invulnerability during hitGrace prevents chained inversions)
-      if (!o.hit && Math.abs(o.mesh.position.y) < 1.8) {
+      // Each distinct obstacle can hit, even during an existing tumble/inversion.
+      if (!o.hit && intersectsFFContactBand(previousY, o.mesh.position.y)) {
         if (hDist < o.radius + 0.58) {
-          o.hit = true;
-          if (FF.hitGrace <= 0) triggerFFTumble(true);
+          registerFFImpact(o);
         } else if (!o.nearMissed && hDist < o.radius + 2.35) {
           // Near-miss: thrilling whoosh + slight dread spike, never punished as collision
           o.nearMissed = true;
@@ -1808,7 +1818,7 @@ function updateFFFall(dt, play) {
       }
 
       if (o.mesh.position.y > 42) {
-        FF.fallGroup.remove(o.mesh);
+        releaseTrackRoot(o.mesh);
         FF.obs.splice(i, 1);
       }
     }
@@ -2080,6 +2090,9 @@ function updateFFFall(dt, play) {
 }
 
 function enterUnderwater() {
+  clearFFObstacles();
+  populateUnderwaterMemories();
+  attachFFModels();
   FF.subPhase = 'sink';
   FF.subT = 0;
   FF.uwY = -0.5;
@@ -2897,3 +2910,6 @@ function updateFFBedCutscene(dt) {
   }
 }
 
+
+// Free-fall furniture palette is reused across obstacles and underwater memories.
+protectTrackResources([_ffWoodMat, _ffLockerMat, _ffMetalMat, _ffFenceMat]);

@@ -145,7 +145,7 @@
   <script src="src/config.js?v=22"></script>
   <script src="src/game/resources.js?v=1"></script>
   <script src="src/state.js?v=sprint2"></script>
-  <script src="src/assets.js?v=sprint2"></script>
+  <script src="src/assets.js?v=sprint3"></script>
   <script src="src/textures.js?v=sprint2"></script>
   <script src="src/scenery.js?v=sprint2"></script>
   <script src="src/track/geometry.js?v=sprint2"></script>
@@ -155,7 +155,7 @@
   <script src="src/track.js?v=sprint2"></script>
   <script src="src/entities.js?v=sprint2"></script>
   <script>
-    startAssetLoading();
+    startAssetLoading({all: true});
     let manifest = { overrides: {}, custom: [] };
     const setStatus = (msg, err = false) => {
       const el = $('status');

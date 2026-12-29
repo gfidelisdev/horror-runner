@@ -26,13 +26,6 @@ function projectFreeRoamToTrack(wx, wz) {
   return { seg: bestSeg, s: bestS, lat, sm: bestSm };
 }
 
-// Named quality profiles + debug FPS & non-intrusive error logging
-const QUALITY_PROFILES = {
-  high: { maxPixelRatio: 2.0 },
-  low:  { maxPixelRatio: 1.0 }
-};
-let _fpsAccum = 0, _fpsFrames = 0, _lowFpsSec = 0;
-
 window.addEventListener('error', e => {
   console.warn('[OldOneHunts][runtime]', { lv: LV, state, msg: e.message, file: e.filename, line: e.lineno });
 });
@@ -42,29 +35,6 @@ window.addEventListener('unhandledrejection', e => {
 
 // Main simulation loop (update), scene initialization, and animation frame driver
 function update(dt) {
-  _fpsAccum += dt;
-  _fpsFrames++;
-  if (_fpsAccum >= 0.5) {
-    const fps = Math.round(_fpsFrames / _fpsAccum);
-    const showFps = immortal || (typeof location !== 'undefined' && location.search.includes('debug=1'));
-    const fb = $('fpsBadge');
-    if (fb) {
-      fb.style.display = showFps ? '' : 'none';
-      if (showFps) fb.textContent = fps + ' FPS';
-    }
-    if (typeof gfxQuality !== 'undefined' && gfxQuality === 'auto' && state === 'play') {
-      if (fps < 28) {
-        _lowFpsSec += _fpsAccum;
-        if (_lowFpsSec >= 3.0 && typeof R !== 'undefined' && R.setPixelRatio) {
-          R.setPixelRatio(QUALITY_PROFILES.low.maxPixelRatio);
-        }
-      } else {
-        _lowFpsSec = 0;
-      }
-    }
-    _fpsAccum = 0;
-    _fpsFrames = 0;
-  }
   if (typeof pollGamepad === 'function') pollGamepad();
   if (typeof syncHudVisibility === 'function') syncHudVisibility();
   if (typeof updateTutorial === 'function') updateTutorial(dt);
@@ -1008,7 +978,10 @@ function update(dt) {
 // Warps ONLY the 3D environment (_vortexRT), keeping the Ancient One (_monsterRT) unwarped from another reality
 let _vortexRT = null, _monsterRT = null, _vortexPostScene = null, _vortexPostCam = null, _vortexPostMat = null;
 function ensureVortexPost() {
-  const w = Math.max(1, R.domElement.width), h = Math.max(1, R.domElement.height);
+  const scale = currentGraphicsProfile().postScale;
+  const w = Math.max(1, Math.round(R.domElement.width * scale));
+  const h = Math.max(1, Math.round(R.domElement.height * scale));
+  const aspect = Math.max(1, R.domElement.width) / Math.max(1, R.domElement.height);
   if (!_vortexRT) {
     const rtOpts = {
       minFilter: THREE.LinearFilter,
@@ -1026,7 +999,7 @@ function ensureVortexPost() {
         uTime: { value: 0 },
         uAmt: { value: 0 },
         uCenter: { value: new THREE.Vector2(0.5, 0.8) },
-        uAspect: { value: w / h },
+        uAspect: { value: aspect },
         uDread: { value: 0 },
         uCoreRad: { value: VORTEX_CFG.coreRadius },
         uDistRad: { value: VORTEX_CFG.distortRadius },
@@ -1151,8 +1124,8 @@ function ensureVortexPost() {
   } else if (_vortexRT.width !== w || _vortexRT.height !== h) {
     _vortexRT.setSize(w, h);
     _monsterRT.setSize(w, h);
-    _vortexPostMat.uniforms.uAspect.value = w / h;
   }
+  _vortexPostMat.uniforms.uAspect.value = aspect;
 }
 
 const _vortexProj = new THREE.Vector3();
@@ -1231,14 +1204,18 @@ function initializeGame() {
   if (typeof applyI18nUI === 'function') applyI18nUI();
   applyLevel(0);
   initTrack();
-  startAssetLoading();
+  startAssetLoading({all: new URLSearchParams(location.search).has('exportBuiltin')});
   if (typeof initRealisticModelManifest === 'function') initRealisticModelManifest();
 
+  R.info.autoReset = false;
   let last = performance.now();
   function loop(now) {
-    const dt = Math.min(.05, (now - last) / 1000);
+    const elapsedMs = Math.max(0, now - last);
+    const dt = Math.min(.05, elapsedMs / 1000);
     last = now;
+    recordFramePerformance(elapsedMs);
     update(dt);
+    R.info.reset();
     renderMainFrame();
     requestAnimationFrame(loop);
   }
