@@ -267,28 +267,37 @@ function playerJumpEnvelope(height, velocity) {
   return {air,tuck,takeoff,landing};
 }
 
-// Hurdler technique in player space. The lead knee drives up, the lead
-// foot extends over the barrier, then snaps down; the trailing knee opens
-// laterally and circles forward under the hips. Torso dives toward the lead
-// thigh, then rises on touchdown. Values are angles in degrees.
+// Original forward running leap. The front knee leads and extends while the
+// rear leg folds behind the body, never sweeping out sideways. The arms rise
+// through flight and recover into the running cycle. Angles are sagittal.
 const RUNNING_JUMP_KEYS = [
-  // t, lead thigh, trail thigh, lead shin, trail shin, trail abduction, trail shin abduction, torso, opposite arm, same arm
-  [0,    42,-24, -9,-46,  8,  8, 19, 28,-26],
-  [.13,  86,-13, 22,-77, 18, 14, 34, 64,-29],
-  [.32,  99, 12, 84,-72, 48, 28, 48, 84,-34],
-  [.49,  88, 29, 70,-51, 48, 43, 46, 72,-30],
-  [.67,  52, 55, 38,-21, 30, 21, 35, 48,-18],
-  [.83,  18, 63, 11,-12, 13,  7, 21, 24,  1],
-  [1,     5, 49,  0,-23,  3,  0, 12, -5, 24]
+  // t, lead thigh, trail thigh, lead shin, trail shin, torso, opposite arm, same arm
+  [0,    42,-25,-8,-52,18, 35,-28],
+  [.14,  61,-34, 6,-82,15, 65, -5],
+  [.34,  64,-22,32,-89,10, 85, 35],
+  [.52,  49, -9,25,-68,12, 67, 46],
+  [.72,  32,  8,18,-42,18, 35, 25],
+  [.88,  17, 28, 8,-25,22,  5, -5],
+  [1,     5, 40, 1,-18,19,-12, 29]
 ];
+// Monotone cubic Hermite interpolation: continuous velocity through keys,
+// without the overshoot or repeated stops of independently eased segments.
+function jumpAngleAt(keys,i,k,u) {
+  const a=keys[i-1],b=keys[i],h=b[0]-a[0],sec=(b[k]-a[k])/h;
+  const before=i>1?(a[k]-keys[i-2][k])/(a[0]-keys[i-2][0]):sec;
+  const after=i<keys.length-1?(keys[i+1][k]-b[k])/(keys[i+1][0]-b[0]):sec;
+  const tangent=(x,y)=>x*y<=0?0:2*x*y/(x+y);
+  const m0=h*tangent(before,sec),m1=h*tangent(sec,after),u2=u*u,u3=u2*u;
+  return (2*u3-3*u2+1)*a[k]+(u3-2*u2+u)*m0+(-2*u3+3*u2)*b[k]+(u3-u2)*m1;
+}
 function runningJumpStride(velocity,height) {
   const progress=Math.max(0,Math.min(1,(9.2-actorNumber(velocity))/18.4));
   let i=1;
   while(i<RUNNING_JUMP_KEYS.length-1 && progress>RUNNING_JUMP_KEYS[i][0])i++;
   const a=RUNNING_JUMP_KEYS[i-1],b=RUNNING_JUMP_KEYS[i];
-  let u=(progress-a[0])/(b[0]-a[0]);u=u*u*(3-2*u);
-  const angles=a.slice(1).map((v,k)=>v+(b[k+1]-v)*u);
-  const [leadThigh,trailThigh,leadShin,trailShin,trailOut,trailShinOut,torso,oppositeArm,sameArm]=angles;
-  return {progress,leadThigh,trailThigh,leadShin,trailShin,trailOut,trailShinOut,torso,oppositeArm,sameArm,
+  const u=(progress-a[0])/(b[0]-a[0]);
+  const angles=a.slice(1).map((_,k)=>jumpAngleAt(RUNNING_JUMP_KEYS,i,k+1,u));
+  const [leadThigh,trailThigh,leadShin,trailShin,torso,oppositeArm,sameArm]=angles;
+  return {progress,leadThigh,trailThigh,leadShin,trailShin,torso,oppositeArm,sameArm,
     weight:Math.max(.25,Math.min(1,actorNumber(height)/.22+progress*.8))};
 }
