@@ -6,6 +6,10 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 (async () => {
+  const suite=process.argv[2]||'all';
+  const suites=['startup','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing'];
+  assert.ok(suite==='all'||suites.includes(suite),'Unknown smoke suite: '+suite);
+  const enabled=name=>suite==='all'||suite===name;
   const root = path.resolve(__dirname, '../dist');
   const rigs = require('./inspect-rigs.cjs').inspectRigs(root);
   console.log('Rig contracts:', JSON.stringify(rigs));
@@ -29,6 +33,7 @@ const { chromium } = require('playwright');
     async function openGame(seed=null){
       const page=await browser.newPage();
       page.on('pageerror',error=>errors.push(error.message));
+      page.on('console',msg=>{if(msg.text().startsWith('[smoke]'))console.log(msg.text());});
       page.on('crash',()=>console.error('Chromium page crashed'));
       page.on('framenavigated',f=>{if(f===page.mainFrame())console.log('Browser navigation:',f.url());});
       if(seed!==null)await page.addInitScript(seed=>{
@@ -46,7 +51,16 @@ const { chromium } = require('playwright');
       await page.waitForFunction(() => document.documentElement.dataset.gameReady, null, { timeout: 90000 });
       return page;
     }
-    browser=await launch();let page=await openGame();
+    const evidenceDir=path.resolve(__dirname,'../artifacts/playtest');
+    fs.mkdirSync(evidenceDir,{recursive:true});
+    const saveImage=(name,data)=>{if(data)fs.writeFileSync(path.join(evidenceDir,name),Buffer.from(data.split(',')[1],'base64'));};
+    let page;
+    async function fresh(seed=null){
+      if(browser)await browser.close();
+      browser=await launch();page=await openGame(seed);
+    }
+    if(enabled('startup')){
+    await fresh();
     const readiness = await page.evaluate(() => ({
       ready: document.documentElement.dataset.gameReady,
       detail: document.getElementById('bootDetail').textContent
@@ -141,12 +155,12 @@ const { chromium } = require('playwright');
     assert.ok(impacts.remaining > 2);
     assert.ok(impacts.dread <= .95 && impacts.state === 'play');
     console.log('Consecutive freefall impacts:', impacts);
-    const evidenceDir=path.resolve(__dirname,'../artifacts/playtest');
-    fs.mkdirSync(evidenceDir,{recursive:true});
-    const saveImage=(name,data)=>{if(data)fs.writeFileSync(path.join(evidenceDir,name),Buffer.from(data.split(',')[1],'base64'));};
     // Freefall and checkpoint stress tests have streamed many assets already.
     // Isolate the lane-runner fixture in a fresh software-renderer process.
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('urban')){
+    console.log('Smoke suite: urban');
+    await fresh(3209);
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Compare the previous presentation and the new street composer on
     // identical authored fixtures, camera, light, character and path geometry.
@@ -154,10 +168,16 @@ const { chromium } = require('playwright');
     // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
     await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const environment=await page.evaluate(async()=>{
-      await assetQueue.request('mc_boy',0,true);
+      // Legacy streaming legitimately renders with only a portion of the
+      // catalog resident. Keeping every alternative GLB decoded at once
+      // exceeded Chromium memory on the baseline master workflow.
+      assetFullPreload=true;assetQueue.limit=1;
+      const originalKeys=['mc_boy','bld_brick','bld_concrete','bld_lbrick','fence_wood','fence_brick','fence_metal','fence_drystone','fence_plaster','fence_plackard','urban_trashcan','urban_busstop','lamp_real','tree_bare'];
+      for(const key of originalKeys){
+        const status=await assetQueue.request(key,0,true);
+        console.log('[smoke] urban asset '+key+': '+status);
+      }
       start(4,false,'ch1_alley');immortal=true;
-      const originalKeys=Object.keys(ASSET_DEFS).filter(k=>/^(bld_|fence_|urban_|lamp_|tree_bare|tree_dead|tree_plane|tree_oak|bench_log)/.test(k));
-      await Promise.all(originalKeys.map(k=>assetQueue.request(k,1,false)));
       refreshEntityModels();updatePlayerAppearance('boy');
       for(let i=0;i<20;i++)animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
       function install(seg,legacy){
@@ -169,7 +189,7 @@ const { chromium } = require('playwright');
         return Array.from(ctx.getImageData(0,0,64,36).data);
       };
       function fixture(label,d,legacy){
-        clearTrack();state='title';GOAL=1800;
+        clearTrack();state='title';GOAL=1800;window.__pacingSetSeed(3209+d);
         let prev=null,first=null;
         for(let i=0;i<3;i++){
           const last=label==='funnel'&&i===2,opts={len:TL,noMesh:true,trackStart:d+i*TL,parent:prev};
@@ -253,7 +273,10 @@ const { chromium } = require('playwright');
     assert.equal(environment.baseline.roots,environment.after.roots);
     assert.equal(environment.baseline.disposableResources,environment.after.disposableResources);
     // Release the visual fixture and start the original playtest fresh.
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('madhouse')){
+    console.log('Smoke suite: madhouse');
+    await fresh();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Sprint 10: real renderer evidence on the same route, camera and lighting.
     // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
@@ -374,7 +397,10 @@ const { chromium } = require('playwright');
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));
       assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('wilderness')){
+    console.log('Smoke suite: wilderness');
+    await fresh();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Sprint 11: before/after renders of the real natural track generators,
     // including the continuous biome boundary and unchanged story setpieces.
@@ -502,7 +528,10 @@ const { chromium } = require('playwright');
     for(const r of wilderness.resources){
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
-    await browser.close();browser=await launch();page=await openGame(3212);
+    }
+    if(enabled('dreams')){
+    console.log('Smoke suite: dreams');
+    await fresh(3212);
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Sprint 12: actual rendering of all five Act II chapters, visual-only
     // clearances and a full freefall lifecycle (including existing hit regression).
@@ -654,7 +683,8 @@ const { chromium } = require('playwright');
       FF.swimKickT=Math.PI;updateFreefall(0);
       const alternate=rig.arms[0].hand.position.z>firstWrist[0].z+.20&&rig.arms[1].hand.position.z<firstWrist[1].z-.20;
       const lengths=rig.arms.every(a=>Math.abs(a.upper.position.distanceTo(a.fore.position)-.43)<1e-6&&Math.abs(a.fore.position.distanceTo(a.hand.position)-.42)<1e-6);
-      const opposite=render();pairs.push(compare('surface-swim-opposite',swimBefore,opposite,1));
+      rig.root.visible=false;const oppositeBefore=render();rig.root.visible=true;
+      const opposite=render();pairs.push(compare('surface-swim-opposite',oppositeBefore,opposite,1));
       delete keysDown.w;FF.subT=121;updateFreefall(.016);
       const hiddenVortex=FF.subPhase==='surface_vortex'&&!rig.root.visible;
       exitToMenu();const hiddenAfterExit=!FF.root.visible&&!FF.active&&!rig.root.visible;
@@ -681,7 +711,10 @@ const { chromium } = require('playwright');
     for(const r of dreams.resources){
       assert.equal(r.after.roots,r.before.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.before.disposableResources,JSON.stringify(r));
     }
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('alley')){
+    console.log('Smoke suite: alley');
+    await fresh();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     const alley=await page.evaluate(async()=>{
       await assetQueue.request('mc_boy',0,true);
@@ -769,7 +802,10 @@ const { chromium } = require('playwright');
     // Fresh browser process isolates the high-memory software-rendering
     // actor gallery from track streaming, freefall and graph stress tests.
     // Retain all actual page errors from both sessions.
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('actors')){
+    console.log('Smoke suite: actors');
+    await fresh();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     const actors = await page.evaluate(async () => {
       const keys = ['mc_boy','mc_adult','mc_hat','mc_straitjacket','old_one_vortex'];
@@ -931,7 +967,10 @@ const { chromium } = require('playwright');
     }
     // The real Calling haven and its rig, through the real gameplay renderer.
     // Isolate the large monster/forest assets in a new WebGL process.
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('calling')){
+    console.log('Smoke suite: calling');
+    await fresh();
     const calling=await page.evaluate(async()=>{
       await assetQueue.request('old_one_vortex',0,true);
       await assetQueue.request('mc_adult',0,true);
@@ -1003,7 +1042,10 @@ const { chromium } = require('playwright');
     // Real runtime obstacle factories across every on-foot story chapter,
     // all three presets and three distance bands. No mocked collision boxes.
     // Seed browser RNG before state.js captures Math.random; not a new game API.
-    await browser.close();browser=await launch();page=await openGame(8675309);
+    }
+    if(enabled('pacing')){
+    console.log('Smoke suite: pacing');
+    await fresh(8675309);
     const pacing=await page.evaluate(()=>{
       const modes=['story','normal','nightmare'];
       const indices=[4,5,6,7,8,10,11,12,1,2,3,13];
@@ -1116,6 +1158,7 @@ const { chromium } = require('playwright');
     assert.equal(pacing.baseline.roots,pacing.after.roots);
     assert.equal(pacing.baseline.disposableResources,pacing.after.disposableResources);
     assert.ok(pacing.collision.motionRecovered&&pacing.collision.jumped&&pacing.collision.standingHit&&pacing.collision.height<1.2&&pacing.collision.visualScale===.72&&pacing.collision.jumping.longitudinalFrames>0&&pacing.collision.jumping.contactFrames===pacing.collision.jumping.longitudinalFrames&&pacing.collision.jumping.groundContact===0&&pacing.collision.standing.groundContact>0&&pacing.collision.jumping.invalidFrames===0&&pacing.collision.standing.invalidFrames===0&&pacing.collision.jumping.invalidContactFrames===0&&pacing.collision.standing.invalidContactFrames===0,JSON.stringify(pacing.collision));
+    }
     await page.waitForTimeout(350);
     assert.deepEqual(errors, []);
   } finally {
