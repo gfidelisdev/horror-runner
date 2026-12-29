@@ -179,6 +179,7 @@ const { chromium } = require('playwright');
         hemi.intensity=label==='funnel'?.75:1.05;
         moonL.intensity=.75;cam.position.set(0,2.65,1.5);cam.lookAt(0,1.7,-25);
         P.position.set(0,0,-5.8);P.rotation.y=0;P.visible=true;D.visible=false;
+        syncUrbanSky(!legacy);
         R.info.reset();R.render(scene,cam);
         const pixels=readPixels(), stats={calls:R.info.render.calls,triangles:R.info.render.triangles};
         return {picture:R.domElement.toDataURL('image/png'),pixels,stats};
@@ -228,8 +229,9 @@ const { chromium } = require('playwright');
         }
       }
       const after=trackResourceStats();
-      D.visible=true;immortal=false;exitToMenu();
-      return {pairs,streetCount,minClearance,nearLaneVertices,maxBatches,maxTriangles,baseline,after};
+      D.visible=true;immortal=false;exitToMenu();syncUrbanSky();
+      const skyHiddenAfterExit=!!urbanSkyDome&&!urbanSkyDome.visible;
+      return {skyHiddenAfterExit,pairs,streetCount,minClearance,nearLaneVertices,maxBatches,maxTriangles,baseline,after};
     });
     for(const p of environment.pairs){
       saveImage('s9-'+p.label+'-before.png',p.before);saveImage('s9-'+p.label+'-after.png',p.after);
@@ -240,6 +242,7 @@ const { chromium } = require('playwright');
     console.log('Sprint 9 environment:',JSON.stringify(environment));
     fs.writeFileSync(path.join(evidenceDir,'sprint9-environment.json'),JSON.stringify(environment,null,2)+'\n');
     assert.equal(environment.streetCount,20);
+    assert.equal(environment.skyHiddenAfterExit,true);
     assert.equal(environment.nearLaneVertices,0,JSON.stringify(environment));
     assert.ok(environment.maxBatches<=12&&environment.maxTriangles<22000,JSON.stringify(environment));
     assert.equal(environment.baseline.roots,environment.after.roots);

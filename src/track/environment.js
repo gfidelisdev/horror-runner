@@ -69,7 +69,9 @@ const URBAN_SURFACES = Object.freeze({
   paving: { size:2.4, roughness:.91, bump:.045 },
   foliage: { size:2.0, roughness:.98, bump:0 },
   marketSign: { size:1, roughness:.86, bump:0 },
-  repairSign: { size:1, roughness:.86, bump:0 }
+  repairSign: { size:1, roughness:.86, bump:0 },
+  laundrySign: { size:1, roughness:.86, bump:0 },
+  pharmacySign: { size:1, roughness:.86, bump:0 }
 });
 let urbanPalette = null;
 function makeUrbanTexture(kind) {
@@ -77,10 +79,12 @@ function makeUrbanTexture(kind) {
   if(kind.endsWith('Sign')){
     const c=document.createElement('canvas');c.width=256;c.height=64;
     const ctx=c.getContext('2d');
-    ctx.fillStyle=kind==='marketSign'?'#485a56':'#69604f';ctx.fillRect(0,0,256,64);
+    const signs={marketSign:['MARKET','#485a56'],repairSign:['REPAIRS','#69604f'],laundrySign:['LAUNDRY','#586976'],pharmacySign:['PHARMACY','#78605b']};
+    const [label,tint]=signs[kind];
+    ctx.fillStyle=tint;ctx.fillRect(0,0,256,64);
     ctx.strokeStyle='#aba998';ctx.lineWidth=2;ctx.strokeRect(5,5,246,54);
     ctx.fillStyle='#e1dbca';ctx.font='bold 32px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(kind==='marketSign'?'MARKET':'REPAIRS',128,33);
+    ctx.fillText(label,128,33,230);
     return new THREE.CanvasTexture(c);
   }
   const n = 256, canvas = document.createElement('canvas');
@@ -279,10 +283,14 @@ function buildUrbanLot(batch,seg,lot,district) {
       const x=-w*.17,glw=w*.50;
       urbanWindow(add,x,1.57,glw,1.90,0xa7a397,false);
       add('glass',x,1.53,.19,glw*.91,1.6,.033,0x43565a);
+      for(const offset of [-.22,.22])add('metal',x+glw*offset,1.52,.216,.048,1.74,.047,0xa4a49a);
+      add('glass',x,1.93,.212,glw*.88,.27,.026,0x667c80);
+      if(r()<.40)add('metal',x,2.02,.235,glw*.95,.64,.067,accent);
+      else add('timber',x,1.14,.215,glw*.88,.09,.045,0xaaa291);
       // Display shelf and a closed awning; no interactive signage/obstacle.
       add('timber',x,.62,.23,glw,.09,.13,0x8c8071);
       add('metal',0,2.82,.36,w*.91,.23,.87,accent,{rx:.15});
-      add('marketSign',0,3.22,.10,w*.87,.47,.10,0xffffff);
+      add(['marketSign','laundrySign','pharmacySign'][Math.floor(r()*3)],0,3.22,.10,w*.87,.47,.10,0xffffff);
     }else if(type==='garage'||type==='workshop'){
       const doorW=w*.64;
       add('concrete',-w*.08,1.38,.05,doorW+.12,2.8,.16,0x8f8c81);
@@ -290,7 +298,7 @@ function buildUrbanLot(batch,seg,lot,district) {
       for(let j=1;j<9;j++)add('metal',-w*.08,j*.27,.23,doorW,.028,.045,0x585a54);
       add('metal',w*.38,.80,.13,.65,1.62,.16,0x555b56);
       add('concrete',0,2.93,.08,w*.79,.16,.29,0xaba395);
-      if(type==='workshop')add('repairSign',-w*.08,3.26,.08,w*.61,.36,.11,0xffffff);
+      if(type==='workshop'&&r()<.69)add('repairSign',-w*.08,3.26,.08,w*.61,.36,.11,0xffffff);
     }else{
       urbanDoor(add,0,accent);
       for(const x of [-w*.33,w*.33])urbanWindow(add,x,1.67,Math.min(1.2,w*.29),1.25,0xbabdb5,false);
@@ -370,6 +378,7 @@ function buildUrbanStreet(seg,g){
   const layout=planUrbanLots(seg,GOAL), batch=new EnvironmentBatch();
   for(const lot of layout.lots)buildUrbanLot(batch,seg,lot,layout.district);
   buildUrbanStreetFurniture(batch,seg,layout);
+  buildUrbanContactShadows(seg,g,layout.lots.filter(l=>l.type!=='garden').map(l=>({s:l.s,side:l.side,lat:l.setback-.44,width:l.width+.35,depth:2.8})));
   const root=batch.finish(g);
   root.userData.district=layout.district;root.userData.lots=layout.lots;
   return root;
@@ -377,7 +386,7 @@ function buildUrbanStreet(seg,g){
 function buildUrbanFunnelRoofline(seg,g){
   // The existing variable-width wall remains authoritative. Add occupied
   // volumes above/behind it: roof parapets, chimneys, vents and conduits.
-  const batch=new EnvironmentBatch();
+  const batch=new EnvironmentBatch(),shadows=[];
   for(const side of [-1,1]){
     const layout=alleyFacadeLayout(seg.trackStart,seg.len,side);
     for(const bay of layout){
@@ -386,6 +395,7 @@ function buildUrbanFunnelRoofline(seg,g){
       const r=environmentRandom(environmentSeed('funnel-roof',seg.trackStart,side,bay.from));
       const add=(...args)=>batch.shape(frame,...args);
       const depth=2.3+r()*1.4,h=bay.height;
+      shadows.push({s,side,lat:alleyWallHalfWidth(seg,s/seg.len)-.20,width:w+.2,depth:2.2});
       add('concrete',0,h+.08,-depth*.5,w,.22,depth,0x85837b);
       add('brick',0,h+.36,-.12,w,.66,.24,bay.tint);
       if(bay.type!=='garage'){
@@ -396,6 +406,7 @@ function buildUrbanFunnelRoofline(seg,g){
       add('metal',w*.35,h-.20,-.12,.13,.36,.48,0x676b65);
     }
   }
+  buildUrbanContactShadows(seg,g,shadows);
   return batch.finish(g,'urban-funnel-roofline');
 }
 // New material for facade meshes whose UVs are already in metre-scale units.
@@ -421,4 +432,85 @@ function buildUrbanDeadEnd(arch,seg){
   add('brick',.3,7.25,-.65,width*.84,1.1,1.6,0x807b72);
   const root=batch.finish(arch,'urban-dead-end-detail');
   root.name='alley-dead-end-wall';
+}
+
+// Soft, low-frequency baked contact shadows. This is a single transparent
+// batch per segment, not an extra light or a shadow map. It grounds façades
+// without obscuring the road or demanding new GPU shadow passes.
+let urbanContactMaterial=null;
+function buildUrbanContactShadows(seg,group,patches){
+  if(!patches.length)return;
+  if(!urbanContactMaterial){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+    const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(32,32,2,32,32,32);
+    grad.addColorStop(0,'rgba(28,29,26,.60)');grad.addColorStop(.42,'rgba(28,29,26,.43)');grad.addColorStop(1,'rgba(28,29,26,0)');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
+    urbanContactMaterial=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,opacity:.75,depthWrite:false});
+    protectTrackResources(urbanContactMaterial);
+  }
+  const pos=[],uv=[],idx=[];
+  for(const patch of patches){
+    const f=urbanFrame(seg,patch.s,patch.side,patch.lat),o=pos.length/3;
+    for(const [x,z,u,v] of [[-1,-1,0,0],[-1,1,0,1],[1,-1,1,0],[1,1,1,1]]){
+      const p=urbanLocalPoint(f,x*patch.width/2,.034,z*patch.depth/2);
+      pos.push(p.x,p.y,p.z);uv.push(u,v);
+    }
+    idx.push(o,o+1,o+2,o+1,o+3,o+2);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);
+  const mesh=new THREE.Mesh(geo,urbanContactMaterial);mesh.name='urban-contact-shadows';group.add(mesh);
+}
+
+// One inexpensive camera-centred dome, a baked cloud-noise texture and
+// horizon-matched colour. Static cloudy daylight follows the existing fog
+// and fear director; other chapters and the title retain their original sky.
+let urbanSkyDome=null;
+function syncUrbanSky(show=state!=='title'&&supportsUrbanEnvironment(curCfg())){
+  const active=show&&scene.background?.isColor;
+  if(!active){if(urbanSkyDome)urbanSkyDome.visible=false;return;}
+  if(!urbanSkyDome){
+    const canvas=document.createElement('canvas'),w=512,h=128;
+    canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h),r=environmentRandom(932171);
+    const fields=[[8,4,.56],[24,8,.30],[64,16,.14]].map(([nx,ny,amp])=>({nx,ny,amp,data:Array.from({length:nx*ny},()=>r())}));
+    const smooth=(t)=>t*t*(3-2*t);
+    function sample(f,x,y){
+      const xx=x/w*f.nx,yy=y/h*(f.ny-1),a=Math.floor(xx),b=Math.floor(yy),u=smooth(xx-a),v=smooth(yy-b);
+      const at=(i,j)=>f.data[Math.min(f.ny-1,j)*f.nx+i%f.nx];
+      return (at(a,b)*(1-u)+at(a+1,b)*u)*(1-v)+(at(a,b+1)*(1-u)+at(a+1,b+1)*u)*v;
+    }
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const noise=fields.reduce((a,f)=>a+sample(f,x,y)*f.amp,0);
+      const o=(y*w+x)*4;image.data[o]=image.data[o+1]=image.data[o+2]=Math.round(noise*255);image.data[o+3]=255;
+    }
+    ctx.putImageData(image,0,0);
+    const tex=new THREE.CanvasTexture(canvas);tex.wrapS=THREE.RepeatWrapping;
+    const material=new THREE.ShaderMaterial({
+      uniforms:{uBase:{value:new THREE.Color()},uCloud:{value:tex}},
+      vertexShader:`
+        varying vec3 vDir; varying vec2 vUv;
+        void main(){vDir=position;vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
+      `,
+      fragmentShader:`
+        varying vec3 vDir; varying vec2 vUv;
+        uniform vec3 uBase; uniform sampler2D uCloud;
+        void main(){
+          float y=max(0.0,normalize(vDir).y);
+          float fade=smoothstep(0.015,0.36,y);
+          float cloud=smoothstep(0.33,0.72,texture2D(uCloud,vec2(vUv.x,vUv.y*1.65)).r);
+          vec3 blue=uBase*vec3(0.78,0.86,0.92);
+          vec3 grey=mix(uBase,vec3(dot(uBase,vec3(0.299,0.587,0.114))),0.58)*1.18;
+          vec3 col=mix(uBase,mix(blue,grey,cloud*0.86),fade);
+          gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
+        }
+      `,
+      side:THREE.BackSide,depthWrite:false,toneMapped:false
+    });
+    urbanSkyDome=new THREE.Mesh(new THREE.SphereGeometry(180,24,12),material);
+    urbanSkyDome.name='urban-overcast-sky';urbanSkyDome.renderOrder=-1000;urbanSkyDome.frustumCulled=false;
+    scene.add(urbanSkyDome);protectTrackResources(urbanSkyDome);
+  }
+  urbanSkyDome.visible=true;urbanSkyDome.position.copy(cam.position);
+  urbanSkyDome.material.uniforms.uBase.value.copy(scene.background);
 }
