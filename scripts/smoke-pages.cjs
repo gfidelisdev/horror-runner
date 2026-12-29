@@ -675,6 +675,7 @@ const { chromium } = require('playwright');
       const surfaced=FF.subPhase==='surface_swim';
       FF.subT=1;FF.swimKickT=0;updateFreefall(0);
       const firstWrist=rig.arms.map(a=>a.hand.position.clone());
+      const matchingShirt=!!rig.shirt.map&&rig.source===ASSETS.mc_boy;
       const visible=rig.root.visible&&rig.root.position.distanceTo(cam.position)<1e-6&&rig.root.quaternion.angleTo(cam.quaternion)<1e-6;
       rig.root.visible=false;const swimBefore=render();rig.root.visible=true;const swimAfter=render();
       pairs.push(compare('surface-swim',swimBefore,swimAfter,1));
@@ -692,7 +693,7 @@ const { chromium } = require('playwright');
       const reused=FF.dreamVista===vista&&vista.entries.length===entries&&vista.entries.every(a=>a.mesh.position.y===a.y);
       const armsReused=FF.surfArms===rig&&!rig.root.visible;
       exitToMenu();D.visible=true;immortal=false;syncUrbanSky();
-      return {pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
+      return {pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,matchingShirt,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
     });
     for(const p of dreams.pairs){
       saveImage('s12-'+p.label+'-before.png',p.before);saveImage('s12-'+p.label+'-after.png',p.after);delete p.before;delete p.after;

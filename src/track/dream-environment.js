@@ -433,8 +433,8 @@ function surfaceSwimPose(cycle,side){
 function ensureSurfaceSwimArms(){
   if(FF.surfArms)return FF.surfArms;
   const root=new THREE.Group();root.name='surface-swim-arms';root.visible=false;FF.root.add(root);
-  const skin=new THREE.MeshStandardMaterial({color:0xd8c2a8,roughness:.78,fog:false});
-  const shirt=new THREE.MeshStandardMaterial({color:0x3b536e,roughness:.86,fog:false});
+  const skin=new THREE.MeshStandardMaterial({color:0xc7977f,roughness:.78,fog:false});
+  const shirt=new THREE.MeshStandardMaterial({color:0x702e39,roughness:.86,fog:false});
   const ball=new THREE.SphereGeometry(1,12,8);
   function mesh(parent,geometry,mat,x,y,z,sx=1,sy=1,sz=1){
     const m=new THREE.Mesh(geometry,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;
@@ -456,11 +456,26 @@ function ensureSurfaceSwimArms(){
     const thumb=mesh(hand,ball,skin,-side*.065,.052,0,.026,.051,.025);thumb.rotation.z=side*.30;
     return {side,upper,fore,hand};
   });
-  FF.surfArms={root,arms,up:new THREE.Vector3(0,1,0),direction:new THREE.Vector3()};
+  FF.surfArms={root,arms,skin,shirt,source:null,up:new THREE.Vector3(0,1,0),direction:new THREE.Vector3()};
   return FF.surfArms;
 }
+function syncSurfaceSwimAppearance(rig){
+  // The actual boy GLB carries the red/navy plaid shirt and skin material.
+  // Reuse its catalog texture (owned by the protected asset cache), with the
+  // procedural colors as fallback while the model is being streamed.
+  const source=typeof ASSETS!=='undefined'?ASSETS.mc_boy:null;
+  if(!source||rig.source===source)return;
+  source.traverse(o=>{
+    if(!o.isMesh)return;
+    for(const m of Array.isArray(o.material)?o.material:[o.material]){
+      if(m?.name==='shirt'&&m.map){rig.shirt.color.copy(m.color);rig.shirt.map=m.map;rig.shirt.needsUpdate=true;}
+      if(m?.name==='skin'&&m.color)rig.skin.color.copy(m.color).multiplyScalar(.78);
+    }
+  });
+  rig.source=source;
+}
 function updateSurfaceSwimArms(){
-  const rig=ensureSurfaceSwimArms();
+  const rig=ensureSurfaceSwimArms();syncSurfaceSwimAppearance(rig);
   rig.root.visible=true;rig.root.position.copy(cam.position);rig.root.quaternion.copy(cam.quaternion);
   // Same cadence already driving movement, bob and audio: slower at rest.
   const cycle=FF.swimKickT/(2*Math.PI);
