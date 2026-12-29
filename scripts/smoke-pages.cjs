@@ -387,6 +387,77 @@ const { chromium } = require('playwright');
       assert.ok(['run','sprint','walk'].includes(entry.recovered.state));
       assert.ok(entry.recovered.activeActions<=1);
     }
+    // The real Calling haven and its rig, through the real gameplay renderer.
+    // Isolate the large monster/forest assets in a new WebGL process.
+    await browser.close();browser=await launch();page=await openGame();
+    const calling=await page.evaluate(async()=>{
+      await assetQueue.request('old_one_vortex',0,true);
+      await assetQueue.request('mc_adult',0,true);
+      start(11,false,'act3_1_calling');
+      immortal=true; dread=.3; dist=GOAL-24; initTrack(GOAL-24);
+      const haven=curSeg.next;
+      if(!haven || haven.type!=='haven' || !haven.callingVortex)throw Error('Missing Calling finale');
+      const target=haven.callingVortex;
+      const model=target.model, hasPortal=!!target.portal;
+      curSeg=haven;segS=haven.len*.52;curYaw=camYaw=haven.startYaw;
+      py=vy=px=0;camB=1;FP=false;state='skid_turn';beatT=1.1;
+      update(.016);
+      applyGraphicsQuality('high');
+      const fx=callingVortexFrame(cam);
+      if(!fx)throw Error('No vortex in the actual skid camera');
+      const anchor=target.anchor.getWorldPosition(new THREE.Vector3()).project(cam);
+      renderMainFrame();
+      const screenshot=R.domElement.toDataURL('image/png');
+      // Isolate the Ancient One in the body-only target. Compare full-opacity
+      // pixels with the finished composite and world-only pixels with uScene.
+      const playerVisible=P.visible;P.visible=false;
+      const beforeMask=cam.layers.mask;
+      renderMainFrame();
+      const w=_monsterRT.width,h=_monsterRT.height;
+      const final=new Uint8Array(w*h*4),body=new Uint8Array(w*h*4),world=new Uint8Array(w*h*4);
+      const gl=R.getContext();
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,final);
+      R.readRenderTargetPixels(_monsterRT,0,0,w,h,body);
+      R.readRenderTargetPixels(_vortexRT,0,0,w,h,world);
+      let bodyPixels=0,protectedPixels=0,bodyInVortex=0,protectedInVortex=0,changedWorld=0,unchangedOutside=0,outside=0;
+      const delta=(a,b,i)=>Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
+      const radius=.06+(fx.outer+fx.dread*.03-.06)*fx.amt;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const i=(y*w+x)*4,r=Math.hypot(((x+.5)/w-fx.x)*cam.aspect,(y+.5)/h-fx.y);
+        if(body[i+3]===255){
+          bodyPixels++;if(delta(final,body,i)<=3)protectedPixels++;
+          if(r<radius*.9){bodyInVortex++;if(delta(final,body,i)<=3)protectedInVortex++;}
+        }else if(body[i+3]===0){
+          if(r<radius*.9&&delta(final,world,i)>8)changedWorld++;
+          if(r>radius+.005){outside++;if(delta(final,world,i)<=3)unchangedOutside++;}
+        }
+      }
+      const bodyCanvas=document.createElement('canvas');bodyCanvas.width=w;bodyCanvas.height=h;
+      const ctx=bodyCanvas.getContext('2d'),img=ctx.createImageData(w,h);
+      for(let y=0;y<h;y++)img.data.set(body.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);
+      ctx.putImageData(img,0,0);
+      const metrics={model,hasPortal,portalScale:target.portal?.scale.toArray(),amt:fx.amt,
+        x:fx.x,y:fx.y,anchorX:(anchor.x+1)/2,anchorY:(anchor.y+1)/2,core:fx.core,outer:fx.outer,
+        width:w,height:h,bodyPixels,protectedPixels,bodyInVortex,protectedInVortex,changedWorld,unchangedOutside,outside,
+        restored:cam.layers.mask===beforeMask&&target.body.visible&&!P.visible,
+        protectUniform:_vortexPostMat.uniforms.uProtectBody.value,
+        independent:vortexFx.amt===0};
+      P.visible=playerVisible;
+      state='cutscene';metrics.inactive=callingVortexFrame(cam)===null;
+      exitToMenu();metrics.cleared=callingVortexFrame(cam)===null;
+      return {metrics,screenshot,body:bodyCanvas.toDataURL('image/png')};
+    });
+    saveImage('calling-vortex.png',calling.screenshot);
+    saveImage('calling-body-pass.png',calling.body);
+    const c=calling.metrics;
+    console.log('Calling vortex render:', JSON.stringify(c));
+    assert.ok(c.model&&c.hasPortal&&c.portalScale.every(s=>s<.001),JSON.stringify(c));
+    assert.ok(c.x>.05&&c.x<.95&&c.y>.05&&c.y<.95,JSON.stringify(c));
+    assert.ok(Math.abs(c.x-c.anchorX)<1e-5&&Math.abs(c.y-c.anchorY)<1e-5);
+    assert.ok(c.amt>.9&&c.protectUniform===1&&c.independent&&c.restored&&c.inactive&&c.cleared,JSON.stringify(c));
+    assert.ok(c.bodyPixels>1000&&c.bodyInVortex>100&&c.changedWorld>100,JSON.stringify(c));
+    assert.ok(c.protectedPixels/c.bodyPixels>.98&&c.protectedInVortex/c.bodyInVortex>.98,JSON.stringify(c));
+    if(c.outside>100)assert.ok(c.unchangedOutside/c.outside>.98,JSON.stringify(c));
     await page.waitForTimeout(350);
     assert.deepEqual(errors, []);
   } finally {

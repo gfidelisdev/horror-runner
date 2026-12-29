@@ -27,6 +27,7 @@ test('title is a small pack; every built-in level requests valid catalog keys', 
     assert.ok(p.keys.every(k => known.has(k)));
     assert.ok(p.essential.every(k => p.keys.includes(k)));
   }
+  assert.ok(plans.find(p=>p.biome==='act3_calling').essential.includes('old_one_vortex'));
   const fall = plans.find(p => p.biome === 'dream_freefall');
   for (const k of ['mc_boy','old_one_vortex','school_lockers','school_bus','surgeon','delinquent_teen'])
     assert.ok(fall.keys.includes(k), k);
