@@ -1176,6 +1176,7 @@ function ensureVortexPost() {
 const _vortexProj = new THREE.Vector3();
 const _vortexClearCol = new THREE.Color();
 function renderMainFrame() {
+  syncUrbanSky();
   const calling=callingVortexFrame(cam);
   const fx=calling||vortexFx;
   if (fx.amt > 0.005) {

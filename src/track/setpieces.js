@@ -96,10 +96,12 @@ function buildPoliceCruiser() {
   return g;
 }
 
-function buildHavenArch(seg, biome, rawBiome) {
+function buildHavenArch(seg, biome, rawBiome, urban = false) {
   const sm = seg.sample(seg.len * .72);
   const arch = new THREE.Group(); arch.position.copy(sm.pos); arch.rotation.y = sm.yaw;
-  if (biome === 'alley') {
+  if (biome === 'alley' && urban && isAlleyFinale(seg)) {
+    buildUrbanDeadEnd(arch,seg);
+  } else if (biome === 'alley') {
     // Dead-end textured brick wall at the end of the 1-lane alley (Chapter 1 trap)
     const brickMat = typeof mBrickWall !== 'undefined' ? mBrickWall : mBrick;
     const width=isAlleyFinale(seg)?2*alleyWallHalfWidth(seg,.72)+.5:6.6;
@@ -251,7 +253,7 @@ function alleyFacadeLayout(trackStart,len,side) {
   });
 }
 
-function buildAlleyFunnelFacades(seg,g) {
+function buildAlleyFunnelFacades(seg,g,urban=false) {
   const box=new THREE.BoxGeometry(1,1,1),batches=new Map();
   const distance=Number.isFinite(seg.trackStart)?seg.trackStart:0;
   const material=(base,tint)=>{const m=base.clone();m.color.setHex(tint);m.bumpScale=Math.min(m.bumpScale,.024);return m;};
@@ -290,10 +292,14 @@ function buildAlleyFunnelFacades(seg,g) {
     group.userData.facadeLayout=layout;g.add(group);
     for(const [i,bay] of layout.entries()){
       const {from,to,height,type,tint}=bay,span=to-from,mid=(from+to)/2;
-      const mat=material(type==='brick'||type==='boarded'?mBrickWall:type==='stone'?mStone:mStucco,tint);
+      const mat=urban?urbanFunnelMaterial(type,tint):material(type==='brick'||type==='boarded'?mBrickWall:type==='stone'?mStone:mStucco,tint);
       const count=Math.max(2,Math.ceil(span/.6));
       const samples=Array.from({length:count+1},(_,j)=>({...seg.sample(from+j/count*span),s:j/count*span}));
       const wall=new THREE.Mesh(wallGeo(samples,(_,u)=>side*alleyWallHalfWidth(seg,(from+span*u)/seg.len),0,height,distance+from),mat);
+      if(urban){
+        const uv=wall.geometry.attributes.uv, scale=3.2/URBAN_SURFACES[type==='brick'||type==='boarded'?'brick':type==='stone'?'concrete':'plaster'].size;
+        for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*scale,uv.getY(j)*scale);
+      }
       wall.name='facade-'+type;group.add(wall);
       // Real depth behind the wall and stepped rooflines, safely outside lanes.
       detail(side,mid,height*.5,span*.94,height,2.6,-1.60,back);
