@@ -3,7 +3,7 @@ const ASSETS = {};
 const ASSET_ANIMS = {};
 const MIXERS = [];
 
-function cloneAsset(key, scaleMult = 1, animName = null) {
+function cloneAsset(key, scaleMult = 1, animName = null, actorOptions = null) {
   const a = ASSETS[key];
   if (!a) return null;
   const c = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone) ? THREE.SkeletonUtils.clone(a) : a.clone();
@@ -11,7 +11,12 @@ function cloneAsset(key, scaleMult = 1, animName = null) {
   c.userData.assetKey = key;
   if (scaleMult !== 1) c.scale.multiplyScalar(scaleMult);
   const anims = ASSET_ANIMS[key];
-  if (anims && anims.length) {
+  if (actorOptions && typeof ActorAnimationController === 'function') {
+    const controller = new ActorAnimationController(c, anims || [], actorOptions);
+    c.userData.actorAnimation = controller;
+    c.userData.mixer = controller.mixer;
+    MIXERS.push({ mixer: controller.mixer, root: c, controller });
+  } else if (anims && anims.length) {
     const mixer = new THREE.AnimationMixer(c);
     const clip = (animName && THREE.AnimationClip.findByName(anims, animName)) || anims[0];
     mixer.clipAction(clip).play();
@@ -27,8 +32,8 @@ function releaseDetachedMixers() {
     let p = m.root;
     while (p && p.parent) p = p.parent;
     if (p !== scene && !m.keep) {
-      m.mixer.stopAllAction();
-      m.mixer.uncacheRoot(m.root);
+      if (m.controller) m.controller.dispose();
+      else { m.mixer.stopAllAction(); m.mixer.uncacheRoot(m.root); }
       MIXERS.splice(i, 1);
     }
   }
@@ -36,7 +41,7 @@ function releaseDetachedMixers() {
 
 function updateMixers(dt) {
   releaseDetachedMixers();
-  for (const m of MIXERS) m.mixer.update(dt);
+  for (const m of MIXERS) if (!m.controller) m.mixer.update(dt);
 }
 
 // Asset packs are keyed by actual level roles and biome. The title owns only a

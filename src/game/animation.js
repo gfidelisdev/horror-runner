@@ -1,0 +1,262 @@
+// Shared animation contract for rigged actors. Physics owns world displacement;
+// the mixer owns a clean pose, then procedural layers may modify it exactly once.
+const ACTOR_CLIPS = Object.freeze({
+  idle: ['idle','breathing idle','standing idle'],
+  walk: ['walk','walking','walking forward'],
+  run: ['run','running','fast run','running forward'],
+  sprint: ['sprint','sprinting','fast running'],
+  jump: ['jump','jumping','running jump','jump start','jump air'],
+  land: ['land','landing','jump land'],
+  slide: ['slide','running slide','crouch','crouching','slide loop'],
+  stumble: ['stumble','trip','hit reaction','stagger'],
+  death: ['death','dying','falling back death'],
+  pursue: ['pursue','chase','attack','idle'],
+  capture: ['capture','grab','lunge']
+});
+const ACTOR_ONESHOTS = new Set(['jump','land','stumble','death','capture']);
+const HUMANOID_BONES = ['Hips','Spine','Spine1','Spine2','Neck','Head','LeftArm','RightArm','LeftForeArm','RightForeArm',
+  'LeftHand','RightHand','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftFoot','RightFoot','LeftShoulder','RightShoulder'];
+
+function actorNumber(value, fallback=0) { return Number.isFinite(value) ? value : fallback; }
+
+function animationName(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g,'');
+}
+function clipNames(name) {
+  return [...new Set([animationName(name), ...String(name || '').split(/[|:/]/).map(animationName)])];
+}
+function resolveActorClips(clips, overrides = {}) {
+  const result = {};
+  for (const [state, aliases] of Object.entries(ACTOR_CLIPS)) {
+    const wanted = [...(Array.isArray(overrides[state]) ? overrides[state] : []), ...aliases];
+    for (const alias of wanted) {
+      const found = clips.find(clip => clipNames(clip.name).includes(animationName(alias)));
+      if (found) { result[state] = found; break; }
+    }
+  }
+  return result;
+}
+
+function canonicalHumanoidBone(name) {
+  const key = animationName(String(name || '').split(/[|:/]/).pop()).replace(/^mixamorig\d*/, '');
+  return HUMANOID_BONES.find(b => animationName(b) === key) || null;
+}
+
+// Store rig rest transforms BEFORE any clip sampling. Also store the last pure
+// mixer sample: restore it before mixer.update, including unkeyed joints and
+// constant tracks (Three may skip rewriting a property that did not change).
+class ActorPoseLayer {
+  constructor(root) {
+    this.records = [];
+    this.bones = Object.create(null);
+    this.invalidSamples = 0;
+    root.traverse(bone => {
+      if (!bone.isBone) return;
+      const rest = this.snapshot(bone), clean = this.snapshot(bone);
+      this.records.push({bone,rest,clean});
+      const info = {bone,baseRx:bone.rotation.x,baseRy:bone.rotation.y,baseRz:bone.rotation.z,baseY:bone.position.y};
+      if (bone.name) this.bones[bone.name] = info;
+      const canonical = canonicalHumanoidBone(bone.name);
+      if (canonical && (!this.bones[canonical] || bone.name === canonical)) this.bones[canonical] = info;
+    });
+    root.userData.rigBones = this.bones;
+  }
+  snapshot(bone) {
+    return {position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()};
+  }
+  copy(target, source) {
+    target.position.copy(source.position);
+    target.quaternion.copy(source.quaternion);
+    target.scale.copy(source.scale);
+  }
+  restoreClean() { for (const r of this.records) this.copy(r.bone,r.clean); }
+  restoreRest() {
+    for (const r of this.records) { this.copy(r.bone,r.rest); this.copy(r.clean,r.rest); }
+  }
+  captureClean() {
+    for (const r of this.records) {
+      const {position:p,quaternion:q,scale:s} = r.bone;
+      if (Number.isFinite(p.x+p.y+p.z+q.x+q.y+q.z+q.w+s.x+s.y+s.z)) {
+        this.copy(r.clean,r.bone);
+      } else {
+        // Invalid samples must never poison the last good pose or disappear
+        // into the next frame. Expose this in diagnostics.
+        this.invalidSamples++;
+        this.copy(r.bone,r.clean);
+      }
+    }
+  }
+}
+
+// Root motion belongs to the simulation. Work with cloned clips; never mutate
+// the shared GLB cache or the cinematic instances using the original clip.
+function inPlacePlayerClip(clip, root) {
+  const targets = new Map();
+  root.traverse(node => {
+    if (canonicalHumanoidBone(node.name) !== 'Hips') return;
+    for (let n = node; n && n !== root; n = n.parent) {
+      for (const id of [n.name,n.uuid]) if (id) targets.set(id,n === node ? 'hips' : 'root');
+    }
+  });
+  // Some rigs export a named scene root as the animation target.
+  for (const id of [root.name,root.uuid,'Root','Armature','root','armature']) if (id) targets.set(id,'root');
+  const copy = clip.clone();
+  for (const track of copy.tracks) {
+    if (!track.name.endsWith('.position') || !track.times.length) continue;
+    const target = track.name.slice(0,-'.position'.length);
+    const role = targets.get(target) || (canonicalHumanoidBone(target) === 'Hips' ? 'hips' : null);
+    if (!role) continue;
+    const stride = track.values.length / track.times.length;
+    if (stride !== 3 && stride !== 9) continue;
+    const valueOffset = stride === 9 ? 3 : 0;
+    const axes = role === 'root' ? [0,1,2] : [0,2];
+    for (const axis of axes) {
+      const fixed = track.values[valueOffset + axis];
+      for (let i=0;i<track.times.length;i++) {
+        const off = i*stride;
+        track.values[off+valueOffset+axis] = fixed;
+        if (stride === 9) { track.values[off+axis] = 0; track.values[off+6+axis] = 0; }
+      }
+    }
+  }
+  return copy;
+}
+
+class ActorAnimationController {
+  constructor(root, clips = [], {role='player', clipMap={}} = {}) {
+    this.root = root;
+    this.role = role;
+    this.pose = new ActorPoseLayer(root);
+    this.mixer = new THREE.AnimationMixer(root);
+    this.clips = resolveActorClips(clips, clipMap);
+    if (role === 'pursuer' && !this.clips.idle && clips.length) this.clips.idle = clips[0];
+    this.actions = new Map();
+    this.weights = new Map();
+    this.transition = null;
+    this.state = null;
+    this.target = null;
+    this.native = false;
+    this.currentClip = null;
+  }
+  resolve(state) {
+    if (state === 'flight' || state === 'scripted') return {clip:null,native:false,hold:true};
+    let clip = this.clips[state];
+    if (!clip && ['walk','run','sprint'].includes(state)) {
+      clip = this.clips.run || this.clips.walk || this.clips.sprint;
+    }
+    if (clip) return {clip,native:true,hold:false};
+    if (this.role === 'pursuer') return {clip:this.clips.idle || null,native:false,hold:false};
+    // For unsupported actions hold a stable pose, never run in mid-air.
+    return {clip:this.clips.idle || this.clips.walk || this.clips.run || this.clips.sprint || null,native:false,hold:true};
+  }
+  getAction(clip) {
+    if (!clip) return null;
+    if (!this.actions.has(clip)) {
+      const prepared = this.role === 'player' ? inPlacePlayerClip(clip,this.root) : clip;
+      this.actions.set(clip,this.mixer.clipAction(prepared));
+    }
+    return this.actions.get(clip);
+  }
+  stopAll() {
+    this.mixer.stopAllAction();
+    this.weights.clear();
+    this.transition = null;
+    this.target = null;
+    this.pose.restoreRest();
+  }
+  reset() {
+    this.pose.restoreClean();
+    this.stopAll();
+    this.state = null;
+    this.currentClip = null;
+    this.native = false;
+  }
+  update(dt, state, speed=0, options={}) {
+    const safeDt = Math.max(0,Math.min(.1,actorNumber(dt)));
+    speed = actorNumber(speed);
+    this.pose.restoreClean();
+    const plan = this.resolve(state);
+    const action = this.getAction(plan.clip);
+    if (state !== this.state || action !== this.target) {
+      const previous = this.target;
+      this.state = state;
+      this.native = plan.native;
+      this.currentClip = plan.clip ? plan.clip.name : null;
+      if (!action) {
+        this.stopAll();
+      } else {
+        const fresh = !this.weights.has(action);
+        if (fresh || (previous !== action && ACTOR_ONESHOTS.has(state))) action.reset().play();
+        action.enabled = true;
+        action.paused = false;
+        const once = plan.native && ACTOR_ONESHOTS.has(state);
+        action.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+        action.clampWhenFinished = once;
+        if (fresh) { this.weights.set(action,0); action.setEffectiveWeight(0); }
+        // Keep the current locomotion phase when several states resolve to the same clip.
+        if (previous !== action) {
+          this.target = action;
+          this.transition = {from:new Map(this.weights),elapsed:0,duration:Math.max(.01,options.fade ?? .14)};
+        }
+        if (plan.hold) action.time = Math.min(.08,plan.clip.duration*.15);
+      }
+    }
+    if (action) {
+      const oneShot = plan.native && ACTOR_ONESHOTS.has(state);
+      const locomotion = ['walk','run','sprint'].includes(state);
+      action.setEffectiveTimeScale(plan.hold ? 0 : locomotion
+        ? Math.max(.45,Math.min(2.4,speed / (state === 'walk' ? 5 : 8.5)))
+        : oneShot && state === 'jump' ? Math.max(.25,Math.min(3,plan.clip.duration/.68)) : 1);
+      if (this.transition) {
+        const tr = this.transition;
+        tr.elapsed += safeDt;
+        const p = Math.min(1,tr.elapsed/tr.duration);
+        for (const [a,w] of tr.from) {
+          const weight = w+( (a===action?1:0)-w)*p;
+          this.weights.set(a,weight);
+          a.setEffectiveWeight(weight);
+          if (p === 1 && a !== action) { a.stop(); this.weights.delete(a); }
+        }
+        if (p === 1) this.transition = null;
+      }
+      this.mixer.update(safeDt);
+      this.pose.captureClean();
+    }
+    return plan.native;
+  }
+  dispose() {
+    this.reset();
+    this.mixer.uncacheRoot(this.root);
+    this.actions.clear();
+  }
+  stats() {
+    return {role:this.role,state:this.state,native:this.native,clip:this.currentClip,bones:this.pose.records.length,
+      supported:Object.keys(this.clips),activeActions:this.weights.size,invalidSamples:this.pose.invalidSamples};
+  }
+}
+
+function selectPlayerAnimation({gameState,flight=false,py=0,vy=0,slide=0,stumble=0,speed=0,landing=0,sprint=false}) {
+  if (flight) return 'flight';
+  if (gameState === 'dead') return 'death';
+  if (!['play','title','cutscene','ch2_static'].includes(gameState)) return 'scripted';
+  if (py > .045 || vy > .5) return 'jump';
+  if (slide > .06) return 'slide';
+  if (stumble > 3.1) return 'stumble';
+  if (landing > .02) return 'land';
+  if (speed < .45) return 'idle';
+  if (speed < 5.5) return 'walk';
+  return sprint || speed > 18 ? 'sprint' : 'run';
+}
+
+// For the procedural jump: distinct push-off, tuck near the apex, leg extension
+// on descent. Ground contact fades naturally without a physics or hitbox change.
+function playerJumpEnvelope(height, velocity) {
+  height = actorNumber(height); velocity = actorNumber(velocity);
+  const clamp = n => Math.max(0,Math.min(1,n));
+  const air = clamp(height/.28);
+  const phase = clamp((9.2-velocity)/18.4);
+  const tuck = air * Math.sin(Math.PI*phase);
+  const takeoff = air * clamp(1-phase*2.5);
+  const landing = air * clamp((phase-.58)/.42);
+  return {air,tuck,takeoff,landing};
+}

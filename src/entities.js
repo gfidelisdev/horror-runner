@@ -46,19 +46,61 @@ function updatePlayerAppearance(form = activePlayerForm) {
 // 5) Short stumble stagger & recovery
 let _prevPlayerPy = 0;
 let _landComp = 0;
-let _jumpAnticip = 0;
 
-function applyPlayerCrouchPose(amt, dt = 0.016) {
-  const c = Math.max(0, Math.min(1, amt));
-  // Detect landing impact for subtle knee compression
-  if (_prevPlayerPy > 0.08 && py <= 0.02) _landComp = 1.0;
-  _prevPlayerPy = py;
+function resetActorAnimations() {
+  _prevPlayerPy = 0;
+  _landComp = 0;
+  _wpnAimYaw = 0;
+  for (const model of new Set([...Object.values(playerModels), activePlayerModel, vortexModel])) {
+    if (model && model.userData.actorAnimation) model.userData.actorAnimation.reset();
+  }
+}
+
+function animatePlayerFrame(dt, amt, motion = {}) {
+  const height = actorNumber(motion.py ?? py), velocity = actorNumber(motion.vy ?? vy);
+  const frame = {speed:actorNumber(motion.speed ?? speed),stumble:actorNumber(motion.stumble ?? stumbleT),
+    phase:actorNumber(phase),t:actorNumber(t),pxVel:actorNumber(pxVel),state:motion.state || state};
+  amt = Math.max(0,Math.min(1,actorNumber(amt)));
+  dt = Math.max(0,actorNumber(dt));
+  if (_prevPlayerPy > .045 && height <= .02) _landComp = 1;
+  _prevPlayerPy = height;
   _landComp = Math.max(0, _landComp - dt * 5.5);
-  const airAmt = Math.max(0, Math.min(1, py / 1.4));
-  const runAmt = (state === 'play' || state === 'title') && speed > 0.6 && py < 0.06 && c < 0.25 ? Math.min(1, speed / 14) : 0;
-  const stumAmt = (typeof stumbleT !== 'undefined' && stumbleT > 3.1) ? Math.min(1, (stumbleT - 3.1) / 1.1) : 0;
-  const bankAmt = Math.max(-1, Math.min(1, -pxVel * 0.09));
-  const swing = Math.sin(phase);
+  const desired = selectPlayerAnimation({
+    gameState: frame.state, py:height, vy:velocity, slide:amt,
+    stumble:frame.stumble, speed:frame.speed, landing:_landComp,
+    sprint:typeof sprinting !== 'undefined' && sprinting
+  });
+  const controller = activePlayerModel && activePlayerModel.userData.actorAnimation;
+  if (FP) return false;
+  const native = controller && controller.update(dt,desired,frame.speed,
+    {fade: desired === 'jump' || desired === 'land' ? .085 : .14});
+  if (!native && !['death','scripted'].includes(desired)) {
+    applyPlayerCrouchPose(amt,dt,height,velocity,frame);
+  }
+  return !!native;
+}
+
+function playerHasNativeDeath() {
+  const ctrl = activePlayerModel && activePlayerModel.userData.actorAnimation;
+  return state === 'dead' && !!(ctrl && ctrl.clips.death);
+}
+
+function actorAnimationStats() {
+  const info = model => model && model.userData.actorAnimation ? model.userData.actorAnimation.stats() : null;
+  return {form:activePlayerForm,active:info(activePlayerModel),
+    forms:Object.fromEntries(Object.entries(playerModels).map(([k,m])=>[k,info(m)])),
+    pursuer:info(vortexModel)};
+}
+
+function applyPlayerCrouchPose(amt, dt, height, velocity, frame) {
+  const c = Math.max(0, Math.min(1, amt));
+  const jumpPose = playerJumpEnvelope(height,velocity);
+  const airAmt = jumpPose.air;
+  const tuck = jumpPose.tuck, launch = jumpPose.takeoff, extension = jumpPose.landing;
+  const runAmt = (['play','title','ch2_static'].includes(frame.state)) && frame.speed > 0.6 && height < 0.06 && c < 0.25 ? Math.min(1, frame.speed / 14) : 0;
+  const stumAmt = (frame.stumble > 3.1) ? Math.min(1, (frame.stumble - 3.1) / 1.1) : 0;
+  const bankAmt = Math.max(-1, Math.min(1, -frame.pxVel * 0.09));
+  const swing = Math.sin(frame.phase);
 
   // Animate primitive fallback arms & legs too (used while GLB loads or without rigged asset)
   if (typeof pArms !== 'undefined' && pArms.length === 2) {
@@ -69,15 +111,15 @@ function applyPlayerCrouchPose(amt, dt = 0.016) {
       pArms[0].rotation.x = -0.45 * c;
       pArms[1].rotation.x = 0.35 * c;
     } else if (airAmt > 0.05) {
-      legs[0].rotation.x = -0.75 * airAmt;
-      legs[1].rotation.x = -0.55 * airAmt;
-      pArms[0].rotation.x = -0.65 * airAmt;
-      pArms[1].rotation.x = -0.55 * airAmt;
+      legs[0].rotation.x = -.24 * airAmt - .65 * tuck - .20 * launch + .20 * extension;
+      legs[1].rotation.x = -.16 * airAmt - .48 * tuck + .17 * launch + .28 * extension;
+      pArms[0].rotation.x = -.42 * airAmt - .40 * launch - .20 * tuck;
+      pArms[1].rotation.x = -.32 * airAmt - .32 * launch - .22 * tuck;
     } else {
       legs[0].rotation.x = swing * 0.95 * runAmt;
       legs[1].rotation.x = -swing * 0.95 * runAmt;
-      pArms[0].rotation.x = -swing * 0.85 * runAmt + Math.sin(t * 22) * 0.35 * stumAmt;
-      pArms[1].rotation.x = swing * 0.85 * runAmt - Math.sin(t * 22) * 0.35 * stumAmt;
+      pArms[0].rotation.x = -swing * 0.85 * runAmt + Math.sin(frame.t * 22) * 0.35 * stumAmt;
+      pArms[1].rotation.x = swing * 0.85 * runAmt - Math.sin(frame.t * 22) * 0.35 * stumAmt;
     }
     pArms[0].rotation.z = -0.14;
     pArms[1].rotation.z = 0.14;
@@ -103,39 +145,39 @@ function applyPlayerCrouchPose(amt, dt = 0.016) {
 
   // Hips height: drop smoothly for slide, brief dip on landing compression, slight lift on air tuck
   if (b.Hips) {
-    b.Hips.bone.position.y = b.Hips.baseY - 0.36 * c - 0.12 * _landComp + 0.05 * airAmt;
+    b.Hips.bone.position.y = b.Hips.baseY - 0.36 * c - 0.12 * _landComp + 0.025 * tuck;
   }
 
   // Torso lean: subtle forward sprint lean while running; lean BACK on slide (never lying flat!); stagger on stumble
   const fwdLean = 0.14 * runAmt + 0.12 * _landComp;
   const slideLeanBack = -0.34 * c;
-  const stumPitch = Math.sin(t * 20) * 0.18 * stumAmt;
-  const stumRoll = Math.cos(t * 17) * 0.22 * stumAmt;
+  const stumPitch = Math.sin(frame.t * 20) * 0.18 * stumAmt;
+  const stumRoll = Math.cos(frame.t * 17) * 0.22 * stumAmt;
   if (b.Spine) {
-    b.Spine.bone.rotation.x = b.Spine.baseRx + fwdLean + slideLeanBack + stumPitch;
+    b.Spine.bone.rotation.x = b.Spine.baseRx + fwdLean + slideLeanBack + stumPitch + .18 * launch + .10 * tuck - .08 * extension;
     b.Spine.bone.rotation.z = b.Spine.baseRz + bankAmt * 0.14 + stumRoll;
   }
   if (b.Spine1) {
-    b.Spine1.bone.rotation.x = b.Spine1.baseRx + fwdLean * 0.65 - 0.14 * c;
+    b.Spine1.bone.rotation.x = b.Spine1.baseRx + fwdLean * 0.65 - 0.14 * c + .08 * tuck;
     b.Spine1.bone.rotation.z = b.Spine1.baseRz + bankAmt * 0.08;
   }
   if (b.Neck) b.Neck.bone.rotation.x = b.Neck.baseRx + 0.18 * c;
   if (b.Head) b.Head.bone.rotation.x = b.Head.baseRx + 0.14 * c;
 
   // Arms: natural tucked running pump (unless holding rifle in Ch. 2, which runs right after!)
-  if (!weaponGroup.visible) {
+  if (!weaponGroup.visible && activePlayerForm !== 'straitjacket') {
     const armPump = swing * 0.62 * runAmt;
-    const armFlail = Math.sin(t * 24) * 0.42 * stumAmt;
+    const armFlail = Math.sin(frame.t * 24) * 0.42 * stumAmt;
     if (b.LeftArm) {
       b.LeftArm.bone.rotation.set(
-        b.LeftArm.baseRx - armPump - 0.45 * airAmt + 0.25 * c + armFlail,
+        b.LeftArm.baseRx - armPump - .25 * airAmt - .40 * launch - .22 * tuck + 0.25 * c + armFlail,
         b.LeftArm.baseRy,
         b.LeftArm.baseRz - 0.18 + 0.22 * airAmt // tucked naturally close to body, not T-posed!
       );
     }
     if (b.RightArm) {
       b.RightArm.bone.rotation.set(
-        b.RightArm.baseRx + armPump - 0.45 * airAmt - 0.35 * c - armFlail,
+        b.RightArm.baseRx + armPump - .20 * airAmt - .30 * launch - .30 * tuck - 0.35 * c - armFlail,
         b.RightArm.baseRy,
         b.RightArm.baseRz + 0.18 - 0.22 * airAmt
       );
@@ -150,20 +192,25 @@ function applyPlayerCrouchPose(amt, dt = 0.016) {
 
   // Legs: slide (one leg extended forward, other tucked), jump tuck in air, landing bend
   if (c > 0.01) {
-    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x -= 1.05 * c; // extended forward
-    if (b.RightLeg) b.RightLeg.bone.rotation.x += 0.18 * c;
-    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x -= 0.52 * c;   // tucked underneath
-    if (b.LeftLeg) b.LeftLeg.bone.rotation.x += 1.48 * c;
+    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x = b.RightUpLeg.baseRx - (1.05 * c); // extended forward
+    if (b.RightLeg) b.RightLeg.bone.rotation.x = b.RightLeg.baseRx + (0.18 * c);
+    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x = b.LeftUpLeg.baseRx - (0.52 * c);   // tucked underneath
+    if (b.LeftLeg) b.LeftLeg.bone.rotation.x = b.LeftLeg.baseRx + (1.48 * c);
   } else if (airAmt > 0.02) {
-    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x -= 0.85 * airAmt;
-    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x -= 0.68 * airAmt;
-    if (b.LeftLeg) b.LeftLeg.bone.rotation.x += 1.15 * airAmt;
-    if (b.RightLeg) b.RightLeg.bone.rotation.x += 0.95 * airAmt;
+    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x = b.LeftUpLeg.baseRx - (.18 * airAmt + .78 * tuck + .22 * launch - .18 * extension);
+    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x = b.RightUpLeg.baseRx - (.12 * airAmt + .53 * tuck - .13 * launch - .12 * extension);
+    if (b.LeftLeg) b.LeftLeg.bone.rotation.x = b.LeftLeg.baseRx + (.14 * airAmt + 1.02 * tuck + .22 * launch);
+    if (b.RightLeg) b.RightLeg.bone.rotation.x = b.RightLeg.baseRx + (.11 * airAmt + .83 * tuck + .36 * launch);
   } else if (_landComp > 0.02) {
-    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x -= 0.38 * _landComp;
-    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x -= 0.38 * _landComp;
-    if (b.LeftLeg) b.LeftLeg.bone.rotation.x += 0.55 * _landComp;
-    if (b.RightLeg) b.RightLeg.bone.rotation.x += 0.55 * _landComp;
+    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x = b.LeftUpLeg.baseRx - (0.38 * _landComp);
+    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x = b.RightUpLeg.baseRx - (0.38 * _landComp);
+    if (b.LeftLeg) b.LeftLeg.bone.rotation.x = b.LeftLeg.baseRx + (0.55 * _landComp);
+    if (b.RightLeg) b.RightLeg.bone.rotation.x = b.RightLeg.baseRx + (0.55 * _landComp);
+  } else if (runAmt > 0) {
+    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x = b.LeftUpLeg.baseRx + (swing * .82 * runAmt);
+    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x = b.RightUpLeg.baseRx - (swing * .82 * runAmt);
+    if (b.LeftLeg) b.LeftLeg.bone.rotation.x = b.LeftLeg.baseRx + (Math.max(0,-swing)*.85*runAmt);
+    if (b.RightLeg) b.RightLeg.bone.rotation.x = b.RightLeg.baseRx + (Math.max(0,swing)*.85*runAmt);
   }
 }
 
@@ -304,7 +351,7 @@ function refreshEntityModels() {
   for (const form in mcMap) {
     const key = mcMap[form];
     if (!playerModels[form] && ASSETS[key]) {
-      const m = cloneAsset(key, 1.0, 'Walk');
+      const m = cloneAsset(key, 1.0, 'Walk', {role:'player',clipMap:form === 'straitjacket' ? {stumble:['Struggle']} : {}});
       if (m) {
         m.rotation.y = Math.PI;
         if (m.userData.mixer) MIXERS.find(x => x.root === m).keep = true;
@@ -341,7 +388,7 @@ function refreshEntityModels() {
     }
   }
   if (!vortexModel && ASSETS.old_one_vortex) {
-    vortexModel = cloneAsset('old_one_vortex', 1.0);
+    vortexModel = cloneAsset('old_one_vortex', 1.0, 'Idle', {role:'pursuer'});
     if (vortexModel) {
       vortexModel.position.set(0, 0, 0);
       const vb = {};
@@ -599,6 +646,8 @@ function updatePursuer(sm, dt) {
     }
 
     if (vortexModel) {
+      const controller = vortexModel.userData.actorAnimation;
+      if (controller) controller.update(dt, 'pursue', speed);
       for (const q of tents) {
         q.m.visible = false;
         q.e.visible = false;
@@ -615,7 +664,7 @@ function updatePursuer(sm, dt) {
 
       const vb = vortexModel.userData.bones;
       if (vb) {
-        // Additive offsets on top of Idle clip (updateMixers runs earlier each frame, so no drift)
+        // Additive offsets on the clean pose restored by the actor controller.
         const arch = .18 + dread * .28 + ahead * .42 + maxHead * .30 + k * .35;
         if (vb.Spine1) vb.Spine1.rotation.x += arch * .30;
         if (vb.Spine2) vb.Spine2.rotation.x += arch * .36;
@@ -1335,9 +1384,7 @@ function updateCh2Static(sm, bt, dt) {
   const pWorldPos = ch2StaticGroup.localToWorld(new THREE.Vector3(pt.x, pt.y + bobY, pt.z));
   P.position.copy(pWorldPos);
   P.rotation.set(0, curYaw + _ch2CurYawLoc, 0);
-  if (activePlayerModel && activePlayerModel.userData.mixer) {
-    activePlayerModel.userData.mixer.timeScale = pt.spd > 0.35 ? Math.max(0.55, pt.spd / 5.0) : 0.02;
-  }
+  animatePlayerFrame(dt, 0, {state:'ch2_static',speed:pt.spd,py:0,vy:0,stumble:0});
   if (typeof applyPlayerWeaponPose === 'function') applyPlayerWeaponPose();
 
   // Fire bursts during combat windows
@@ -1471,7 +1518,7 @@ function updateCapture(sm, ct) {
 
 // Explicit 3D Absorption Ending (losing the Final Chapter to The Old One)
 // 3-stage choreography: 4 rigged heads grab protagonist -> drag him into the procedural vortex -> consumed
-function updateAbsorbed(sm, at) {
+function updateAbsorbed(sm, at, dt = .016) {
   const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
   const fVec = fwdVec(curYaw);
   const smooth01 = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
@@ -1494,6 +1541,8 @@ function updateAbsorbed(sm, at) {
 
   let portalWorld = new THREE.Vector3(D.position.x, D.position.y + 6.4, D.position.z);
   if (vortexModel) {
+    const controller = vortexModel.userData.actorAnimation;
+    if (controller) controller.update(dt, 'capture', 0);
     for (const q of tents) {
       q.m.visible = false;
       q.e.visible = false;

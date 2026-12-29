@@ -3,7 +3,6 @@
 
 const MODEL_CACHE = new Map();
 const MODEL_MANIFEST = { loaded: false, data: null };
-const _warnedClips = new Set();
 
 function applyHorrorTreatment(root, opts = {}) {
   const desat = opts.desaturate != null ? opts.desaturate : 0.68;
@@ -95,73 +94,6 @@ function loadManifestGLB(roleName, entry) {
   });
 }
 
-// State-machine AnimationMixer with crossfade (idle, run, jump, slide, stumble, death)
-class PlayerAnimController {
-  constructor(modelRoot, animations = [], clipMap = {}) {
-    this.root = modelRoot;
-    this.mixer = new THREE.AnimationMixer(modelRoot);
-    this.actions = {};
-    this.state = null;
-    this.clipMap = clipMap;
-    this.availableStates = [];
-
-    const states = ['idle', 'run', 'jump', 'slide', 'stumble', 'death'];
-    for (const st of states) {
-      const aliases = (clipMap[st] || [st]).map(s => s.toLowerCase());
-      let match = null;
-      for (const al of aliases) {
-        match = animations.find(c => c.name && c.name.toLowerCase().includes(al));
-        if (match) break;
-      }
-      if (match) {
-        const act = this.mixer.clipAction(match);
-        if (st === 'jump' || st === 'death' || st === 'stumble') {
-          act.setLoop(THREE.LoopOnce, 1);
-          act.clampWhenFinished = true;
-        }
-        this.actions[st] = act;
-        this.availableStates.push(st);
-      } else {
-        const wKey = `player:${st}`;
-        if (!_warnedClips.has(wKey)) {
-          _warnedClips.add(wKey);
-          console.warn(`[ModelLoader] Missing Mixamo clip for state "${st}" (expected one of: ${(clipMap[st] || [st]).join(', ')}). Falling back to procedural pose.`);
-        }
-      }
-    }
-    this.setState('idle', 0);
-  }
-
-  hasState(st) {
-    return !!this.actions[st];
-  }
-
-  setState(nextState, fadeDur = 0.16) {
-    if (this.state === nextState) return;
-    const prevAct = this.state ? this.actions[this.state] : null;
-    const nextAct = this.actions[nextState] || this.actions.run || this.actions.idle || null;
-    this.state = nextState;
-    if (!nextAct) return;
-    nextAct.reset().play();
-    if (prevAct && prevAct !== nextAct && fadeDur > 0) {
-      nextAct.crossFadeFrom(prevAct, fadeDur, true);
-    } else if (prevAct && prevAct !== nextAct) {
-      prevAct.stop();
-    }
-  }
-
-  update(dt, desiredState, runSpeed = 12) {
-    this.setState(desiredState);
-    const active = this.actions[this.state];
-    if (active && this.state === 'run') {
-      active.timeScale = Math.max(0.45, Math.min(2.6, runSpeed / 8.5));
-    } else if (active) {
-      active.timeScale = 1.0;
-    }
-    this.mixer.update(dt);
-  }
-}
-
 // InstancedMesh pool helper for repeated static obstacle/prop GLBs
 function createInstancedPropPool(roleName, maxCount = 64) {
   const entry = MODEL_MANIFEST.data && MODEL_MANIFEST.data.roles && MODEL_MANIFEST.data.roles[roleName];
@@ -229,7 +161,10 @@ async function initRealisticModelManifest() {
           : rec.scene.clone();
         clone.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
         realisticPlayerMesh = clone;
-        realisticPlayerCtrl = new PlayerAnimController(clone, rec.animations, entry.clips || {});
+        realisticPlayerCtrl = new ActorAnimationController(clone, rec.animations, {role:'player',clipMap:entry.clips || {}});
+        clone.userData.actorAnimation = realisticPlayerCtrl;
+        clone.userData.mixer = realisticPlayerCtrl.mixer;
+        MIXERS.push({root:clone,mixer:realisticPlayerCtrl.mixer,controller:realisticPlayerCtrl,keep:true});
         P.add(clone);
         if (typeof playerModels !== 'undefined') {
           for (const k in playerModels) playerModels[k].visible = false;
@@ -244,22 +179,5 @@ async function initRealisticModelManifest() {
   } finally {
     clearTimeout(safetyTimer);
   }
-}
-
-function updateRealisticPlayerAnim(dt) {
-  if (!realisticPlayerCtrl || !realisticPlayerMesh) return false;
-  realisticPlayerMesh.visible = !FP && state !== 'ending_bed';
-  if (!realisticPlayerMesh.visible) return true;
-
-  let desired = 'idle';
-  if (state === 'dead' || state === 'beatdown' || state === 'finale_capture') desired = 'death';
-  else if (typeof stumbleT !== 'undefined' && stumbleT > 3.1) desired = 'stumble';
-  else if (typeof slide !== 'undefined' && slide > 0) desired = 'slide';
-  else if (typeof py !== 'undefined' && py > 0.08) desired = 'jump';
-  else if ((state === 'play' || state === 'title') && speed > 0.6) desired = 'run';
-
-  realisticPlayerCtrl.update(dt, desired, speed);
-  // If the current state lacks a native Mixamo clip, return false so procedural fallback smoothly handles it
-  return realisticPlayerCtrl.hasState(desired);
 }
 

@@ -637,7 +637,7 @@ function update(dt) {
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : 0;
       crouchBlend += ((crouching ? 1 : 0) - crouchBlend) * Math.min(1, dt * 14);
       P.scale.y += ((activePlayerModel ? 1.0 : crouching ? .72 : 1.0) - P.scale.y) * Math.min(1, dt * 14);
-      P.rotation.x += ((fallen ? -1.5 : (!activePlayerModel && crouching ? -.32 : 0)) - P.rotation.x) * Math.min(1, dt * 14);
+      P.rotation.x += ((fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel && crouching ? -.32 : 0)) - P.rotation.x) * Math.min(1, dt * 14);
     } else {
       P.rotation.order = 'XYZ';
       const slideRate = slide > 0 ? 13 : 9; // crisp slide entry, smooth stand-up recovery
@@ -649,22 +649,15 @@ function update(dt) {
       P.rotation.y = curYaw + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.18, Math.min(0.18, -pxVel * 0.026)) + stumRoll;
       // Subtle forward lean while sprinting, modest lean-back on slide (never lying flat!)
-      const targetRx = fallen ? -1.5 : (!activePlayerModel ? (-0.24 * crouchBlend + (speed > 2 && crouchBlend < .2 ? 0.08 : 0)) : 0);
+      const targetRx = fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel ? (-0.24 * crouchBlend + (speed > 2 && crouchBlend < .2 ? 0.08 : 0)) : 0);
       P.rotation.x += (targetRx - P.rotation.x) * Math.min(1, dt * (fallen ? 5 : 14));
     }
     if (!cfg.flight && typeof FLIGHT_FX !== 'undefined' && FLIGHT_FX.active && typeof resetFlightPresentation === 'function') {
       resetFlightPresentation();
     }
-    if (!cfg.flight && activePlayerModel && activePlayerModel.userData.mixer) {
-      const stepBoost = !cfg.freeRoam ? Math.min(0.85, Math.abs(pxVel) * 0.07) : 0;
-      activePlayerModel.userData.mixer.timeScale = speed > .4 ? Math.max(.4, speed / 8.5 + stepBoost) : .02;
-    }
-    const handledByRealAnim = !cfg.flight && typeof updateRealisticPlayerAnim === 'function' && updateRealisticPlayerAnim(dt);
-    if (!handledByRealAnim && typeof applyPlayerCrouchPose === 'function' && !fallen && state !== 'skid_turn' && !cfg.flight) {
-      applyPlayerCrouchPose(crouchBlend, dt);
-    }
-    if (typeof applyPlayerWeaponPose === 'function' && !fallen && state !== 'skid_turn' && !cfg.flight) {
-      applyPlayerWeaponPose();
+    if (!cfg.flight && state !== 'ch2_static') {
+      animatePlayerFrame(dt, crouchBlend);
+      if (!fallen && state !== 'skid_turn' && typeof applyPlayerWeaponPose === 'function') applyPlayerWeaponPose();
     }
     P.visible = state !== 'ending_bed' && (FP || !(inv > 0 && play && Math.sin(t * 40) > 0));
   }
@@ -680,7 +673,7 @@ function update(dt) {
     if (typeof updateEndingSequence === 'function') updateEndingSequence(beatT, dt);
     else updateEndingBed(sm, beatT);
   }
-  else if (state === 'absorbed') updateAbsorbed(sm, beatT);
+  else if (state === 'absorbed') updateAbsorbed(sm, beatT, dt);
   else updatePursuer(sm, dt);
   skyGroup.position.set(pWorld.x, pWorld.y, pWorld.z);
 

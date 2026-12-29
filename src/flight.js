@@ -1643,10 +1643,9 @@ function _applyFlightRigPose(dt, climb, dive, bankNorm, clingAmt, joltAmt) {
 
   if (!activePlayerModel) return;
 
-  // Pause running AnimationMixer during flight so no running/swimming cycle leaks into the pose
-  if (activePlayerModel.userData && activePlayerModel.userData.mixer) {
-    activePlayerModel.userData.mixer.timeScale = 0;
-  }
+  // Flight has exclusive ownership of the rig; clear the previous ground pose.
+  const controller = activePlayerModel.userData.actorAnimation;
+  if (controller) controller.update(dt, 'flight');
 
   let b = activePlayerModel.userData.rigBones;
   if (!b) {
