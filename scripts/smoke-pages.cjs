@@ -230,6 +230,10 @@ const { chromium } = require('playwright');
       const oldFP = FP;
       FP = false;
       state = 'play';
+      // This isolated fixture samples actor animation without running track
+      // update. Establish the same finite root transform used in gameplay.
+      P.position.set(0,0,0);P.rotation.set(0,0,0);P.scale.setScalar(1);
+      P.updateMatrixWorld(true);
       // Use the same visible actor controller used by the frame loop.
       for (const form of ['boy','adult','hat','straitjacket']) {
         updatePlayerAppearance(form);
