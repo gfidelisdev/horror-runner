@@ -24,10 +24,11 @@ const { chromium } = require('playwright');
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {
-    browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
-    const page = await browser.newPage();
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    const launch=()=>chromium.launch({args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+    const errors=[];
+    async function openGame(){
+      const page=await browser.newPage();
+      page.on('pageerror',error=>errors.push(error.message));
     // No CDN availability dependency in CI; serve byte-equivalent pinned Three scripts.
     await page.route(/^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\//, async route => {
       const p = new URL(route.request().url()).pathname;
@@ -35,7 +36,10 @@ const { chromium } = require('playwright');
       await route.fulfill({ path: path.join(threeRoot, file), contentType: 'application/javascript' });
     });
     await page.goto('http://127.0.0.1:' + server.address().port + '/', { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.documentElement.dataset.gameReady, null, { timeout: 90000 });
+      await page.waitForFunction(() => document.documentElement.dataset.gameReady, null, { timeout: 90000 });
+      return page;
+    }
+    browser=await launch();let page=await openGame();
     const readiness = await page.evaluate(() => ({
       ready: document.documentElement.dataset.gameReady,
       detail: document.getElementById('bootDetail').textContent
@@ -162,7 +166,7 @@ const { chromium } = require('playwright');
       cam.lookAt(front.pos.clone().add(new THREE.Vector3(0,1.5,0)));
       refreshEntityModels();updatePlayerAppearance('boy');
       P.position.copy(character.pos);P.rotation.y=character.yaw;P.visible=true;
-      animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
+      for(let i=0;i<20;i++)animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
       R.info.reset();R.render(scene,cam);
       const screenshot=R.domElement.toDataURL('image/png');
       const probe=document.createElement('canvas');probe.width=64;probe.height=36;
@@ -186,6 +190,11 @@ const { chromium } = require('playwright');
       assert.ok(segment.batches>=4&&segment.batches<=9);
     }
     assert.ok(alley.late.fog>alley.early.fog&&alley.late.hemi<alley.early.hemi*.75&&alley.late.bg!==alley.early.bg,JSON.stringify(alley));
+    // Fresh browser process isolates the high-memory software-rendering
+    // actor gallery from track streaming, freefall and graph stress tests.
+    // Retain all actual page errors from both sessions.
+    await browser.close();browser=await launch();page=await openGame();
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     const actors = await page.evaluate(async () => {
       const keys = ['mc_boy','mc_adult','mc_hat','mc_straitjacket','old_one_vortex'];
       const loads = await Promise.all(keys.map(k=>assetQueue.request(k,0,true)));
