@@ -25,8 +25,8 @@ const URBAN_LOT_TYPES = Object.freeze({
   mixed: ['rowhouse', 'shop', 'workshop', 'garden'],
   service: ['workshop', 'garage', 'office', 'workshop']
 });
-function planUrbanLots(seg, goal = 1800) {
-  const district = urbanDistrict(seg.trackStart || 0, goal);
+function planUrbanLots(seg, goal = 1800, districtOverride = null) {
+  const district = districtOverride || urbanDistrict(seg.trackStart || 0, goal);
   const junction = ['turn', 'fork', 'yfork', 'sideexit', 'plaza'].includes(seg.type);
   const from = seg.isBranchStart ? Math.min(seg.len, 12) : 0;
   const to = junction ? Math.min(seg.len, 5) : seg.len;
@@ -71,15 +71,23 @@ const URBAN_SURFACES = Object.freeze({
   marketSign: { size:1, roughness:.86, bump:0 },
   repairSign: { size:1, roughness:.86, bump:0 },
   laundrySign: { size:1, roughness:.86, bump:0 },
-  pharmacySign: { size:1, roughness:.86, bump:0 }
+  pharmacySign: { size:1, roughness:.86, bump:0 },
+  tile: { size:1.6, roughness:.54, bump:.025 },
+  terrazzo: { size:2.4, roughness:.69, bump:.025 },
+  soil: { size:4, roughness:.99, bump:.055 },
+  lightPanel: { size:1, roughness:1, bump:0, unlit:true },
+  wardSign: { size:1, roughness:.86, bump:0 },
+  observationSign: { size:1, roughness:.86, bump:0 },
+  treatmentSign: { size:1, roughness:.86, bump:0 },
+  serviceSign: { size:1, roughness:.86, bump:0 }
 });
 let urbanPalette = null;
 function makeUrbanTexture(kind) {
-  if (kind === 'glass' || kind === 'foliage') return null;
+  if (kind === 'glass' || kind === 'foliage' || kind === 'lightPanel') return null;
   if(kind.endsWith('Sign')){
     const c=document.createElement('canvas');c.width=256;c.height=64;
     const ctx=c.getContext('2d');
-    const signs={marketSign:['MARKET','#485a56'],repairSign:['REPAIRS','#69604f'],laundrySign:['LAUNDRY','#586976'],pharmacySign:['PHARMACY','#78605b']};
+    const signs={marketSign:['MARKET','#485a56'],repairSign:['REPAIRS','#69604f'],laundrySign:['LAUNDRY','#586976'],pharmacySign:['PHARMACY','#78605b'],wardSign:['WARD','#434f49'],observationSign:['OBSERVATION','#415961'],treatmentSign:['TREATMENT','#64534b'],serviceSign:['SERVICE','#555851']};
     const [label,tint]=signs[kind];
     ctx.fillStyle=tint;ctx.fillRect(0,0,256,64);
     ctx.strokeStyle='#aba998';ctx.lineWidth=2;ctx.strokeRect(5,5,246,54);
@@ -106,6 +114,17 @@ function makeUrbanTexture(kind) {
       if(xx<3||yy<3)v=112+noise*24;
       else v=202+cloud*44+noise*22+((Math.sin(Math.floor((x+(row%2)*32)/64)*11+row*7)+1)*12);
       if(yy===3||xx===3)v+=22;
+    }else if(kind==='tile'){
+      const xx=x%32,yy=y%32;v=222+cloud*35+noise*11;
+      if(xx<2||yy<2)v=114+noise*22;
+      else if(xx===2||yy===2)v+=15;
+    }else if(kind==='terrazzo'){
+      v=191+cloud*36+noise*26;
+      if(fine[y*n+x]>.91)v+=50;
+      else if(fine[y*n+x]<.05)v-=51;
+    }else if(kind==='soil'){
+      v=162+cloud*59+noise*49;
+      if(fine[y*n+x]>.94)v+=39;
     }else if(kind==='paving'){
       const xx=x%64,yy=y%64;v=197+cloud*48+noise*20;
       if(xx<2||yy<2)v=105+noise*18;
@@ -146,7 +165,7 @@ function getUrbanPalette() {
     const tx=makeUrbanTexture(key);
     const options={color:0xffffff,vertexColors:true,roughness:def.roughness,metalness:def.metalness||0};
     if(tx){options.map=tx;if(def.bump){options.bumpMap=tx;options.bumpScale=def.bump;}}
-    urbanPalette[key]=new THREE.MeshStandardMaterial(options);
+    urbanPalette[key]=def.unlit?new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true}):new THREE.MeshStandardMaterial(options);
   }
   protectTrackResources(Object.values(urbanPalette));
   return urbanPalette;
@@ -166,9 +185,10 @@ class EnvironmentBatch {
     this.box=new THREE.BoxGeometry(1,1,1);
     this.foliage=new THREE.IcosahedronGeometry(1,1);
     this.cylinder=new THREE.CylinderGeometry(.5,.5,1,12);
+    this.cone=new THREE.ConeGeometry(.5,1,9);
   }
-  shape(frame,key,x,y,z,w,h,d,tint,{rx=0,ry=0,rz=0,foliage=false,cylinder=false}={}){
-    const geom=foliage?this.foliage:cylinder?this.cylinder:this.box, p=geom.attributes.position, n=geom.attributes.normal,uv=geom.attributes.uv;
+  shape(frame,key,x,y,z,w,h,d,tint,{rx=0,ry=0,rz=0,foliage=false,cylinder=false,cone=false}={}){
+    const geom=foliage?this.foliage:cone?this.cone:cylinder?this.cylinder:this.box, p=geom.attributes.position, n=geom.attributes.normal,uv=geom.attributes.uv;
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry+frame.yaw,rz,'YXZ'));
     const pos=urbanLocalPoint(frame,x,y,z);
     const m=URBAN_SURFACES[key], scale=m.size;
@@ -201,7 +221,7 @@ class EnvironmentBatch {
       triangles+=out.indices.length/3;
     }
     root.userData.triangles=triangles;root.userData.batches=root.children.length;
-    group.add(root);this.box.dispose();this.foliage.dispose();this.cylinder.dispose();return root;
+    group.add(root);this.box.dispose();this.foliage.dispose();this.cylinder.dispose();this.cone.dispose();return root;
   }
 }
 function urbanWindow(add,x,y,w,h,accent,curtains=false){
@@ -350,10 +370,11 @@ function buildUrbanStreetFurniture(batch,seg,layout){
 }
 // Continuous world-scaled ground strips, following the real lane ribbon.
 function urbanStrip(seg,samples,offset,width,y,key,tint,name){
-  const positions=[],uv=[],colors=[],indices=[],col=new THREE.Color(tint),scale=URBAN_SURFACES[key].size;
+  const positions=[],uv=[],colors=[],indices=[],col=new THREE.Color(),scale=URBAN_SURFACES[key].size;
   for(let i=0;i<samples.length;i++){
     const sm=samples[i],u=(sm.s||0)/seg.len,lat=typeof offset==='function'?offset(u):offset;
     const w=typeof width==='function'?width(u):width;
+    col.set(typeof tint==='function'?tint(u):tint);
     for(const side of [-1,1]){
       const v=sm.pos.clone().addScaledVector(rightVec(sm.yaw),lat+side*w*.5);
       positions.push(v.x,v.y+y,v.z);uv.push((lat+side*w*.5)/scale,((seg.trackStart||0)+(sm.s||0))/scale);

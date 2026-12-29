@@ -1,5 +1,5 @@
 // Per-biome and editor segment mesh builders
-function buildSegMesh(seg, { legacyUrban = false } = {}) {
+function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false } = {}) {
   if (curCfg().customMapUrl) return;
   if (curCfg().editorLevel) {
     const rawBiome = seg.edgeBiome || curCfg().biome, sp = seg.samples;
@@ -58,8 +58,13 @@ function buildSegMesh(seg, { legacyUrban = false } = {}) {
 
   // Special setpiece: Bridge transitioning from city to forest (Chapter 3)
   if (seg.special === 'bridge') {
-    g.add(new THREE.Mesh(ribbonGeo(sp, 7.8, .04), mStone));
-    g.add(new THREE.Mesh(ribbonGeo(sp, 5.8, .08), mAsphalt));
+    if (!legacyTransition && isWoodlandFringe(curCfg(),seg)) {
+      g.add(urbanStrip(seg,sp,0,7.8,.043,'concrete',0x777b73,'woodland-bridge-walk'));
+      g.add(urbanStrip(seg,sp,0,5.8,.085,'asphalt',0x66665b,'woodland-bridge-road'));
+    } else {
+      g.add(new THREE.Mesh(ribbonGeo(sp, 7.8, .04), mStone));
+      g.add(new THREE.Mesh(ribbonGeo(sp, 5.8, .08), mAsphalt));
+    }
     // Bridge parapets & railings
     g.add(new THREE.Mesh(wallGeo(sp, -3.9, 0, 1.15), mStone));
     g.add(new THREE.Mesh(wallGeo(sp, 3.9, 0, 1.15), mStone));
@@ -181,15 +186,23 @@ function buildSegMesh(seg, { legacyUrban = false } = {}) {
 
   const funnel=biome==='alley'&&isAlleyFinale(seg);
   const urban = !legacyUrban && biome === 'alley' && supportsUrbanEnvironment(curCfg());
+  const hospital = !legacyMadhouse && supportsMadhouseEnvironment(curCfg()) && ['ward','twisted','courtyard'].includes(biome);
+  const fringe = !legacyTransition && isWoodlandFringe(curCfg(),seg) && ['street','woods'].includes(biome);
   const flW = funnel ? (_,u)=>2*(alleyWallHalfWidth(seg,u)-.35) : seg.type === 'plaza' ? 20 : (biome === 'alley' && lanes < 3 ? laneWalkW : 8);
   const trunkSp = seg.type === 'yfork' ? sp.slice(0, 4) : sp;
-  if (!urban && biome !== 'dream_clouds') {
+  if (!urban && !hospital && !fringe && biome !== 'dream_clouds') {
     const flMat = (biome === 'alley' || biome === 'street') ? mSidewalk : mGround;
     const fl = new THREE.Mesh(ribbonGeo(trunkSp, flW, 0), flMat);
     g.add(fl);
   }
 
-  if (biome === 'woods') {
+  if (fringe) {
+    buildWoodlandFringe(seg,g,sp,trunkSp,curCfg());
+  } else if (hospital && biome === 'courtyard') {
+    buildMadhouseCourtyard(seg,g,sp,trunkSp);
+  } else if (hospital) {
+    buildHospitalInterior(seg,g,biome,sp);
+  } else if (biome === 'woods') {
     const tr = new THREE.Mesh(ribbonGeo(trunkSp, 5.2, .025), mTrail); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.15), mSide); g.add(sd);
     const w = weird();
@@ -502,8 +515,17 @@ function buildSegMesh(seg, { legacyUrban = false } = {}) {
         armSp.push({ pos, yaw, s: accS });
       }
       // Tiny 0.002m elevation separation between left/right overlapping start prevents any Z-fighting
-      g.add(new THREE.Mesh(ribbonGeo(armSp, walkWY, idx * .002), walkMatY));
-      g.add(new THREE.Mesh(ribbonGeo(armSp, roadWY, (biome === 'woods' ? .025 : .02) + idx * .002), roadMatY));
+      if (hospital && biome === 'courtyard') {
+        g.add(urbanStrip(seg,armSp,0,10.3,.008+idx*.002,'terrazzo',0x777f77,'courtyard-arm-walk'));
+        g.add(urbanStrip(seg,armSp,0,5.4,.027+idx*.002,'paving',0x687273,'courtyard-arm-path'));
+      } else if (fringe) {
+        const p=u=>woodlandBlend(curCfg(),seg.trackStart+u*seg.len);
+        g.add(urbanStrip(seg,armSp,0,u=>10.1-1.9*p(u),.010+idx*.002,'soil',u=>new THREE.Color(0x999587).lerp(new THREE.Color(0x5a5b43),p(u)),'fringe-arm-walk'));
+        g.add(urbanStrip(seg,armSp,0,u=>6.4-1.2*p(u),.028+idx*.002,'asphalt',u=>new THREE.Color(0x686a66).lerp(new THREE.Color(0x635b4c),p(u)),'fringe-arm-path'));
+      } else if (!hospital) {
+        g.add(new THREE.Mesh(ribbonGeo(armSp, walkWY, idx * .002), walkMatY));
+        g.add(new THREE.Mesh(ribbonGeo(armSp, roadWY, (biome === 'woods' ? .025 : .02) + idx * .002), roadMatY));
+      }
     }
   }
 
@@ -513,7 +535,7 @@ function buildSegMesh(seg, { legacyUrban = false } = {}) {
     mk.position.copy(sm.pos).add(new THREE.Vector3(0, 2.8, 0)); mk.rotation.y = sm.yaw; g.add(mk);
   }
 
-  if (isJunc && (biome === 'woods' || biome === 'courtyard' || biome === 'alley' || biome === 'street')) {
+  if (!hospital && !fringe && isJunc && (biome === 'woods' || biome === 'courtyard' || biome === 'alley' || biome === 'street')) {
     const end = seg.sample(seg.len - .4);
     for (let i = 0; i < 6; i++) {
       const tProp = (biome === 'alley' || biome === 'street') ? alleyProp(1) : scenery(0);

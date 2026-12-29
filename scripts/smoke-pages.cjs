@@ -251,6 +251,125 @@ const { chromium } = require('playwright');
     // Release the visual fixture and start the original playtest fresh.
     await browser.close();browser=await launch();page=await openGame();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
+    // Sprint 10: real renderer evidence on the same route, camera and lighting.
+    const madhouse=await page.evaluate(async()=>{
+      for(const form of ['straitjacket','boy','adult'])await assetQueue.request('mc_'+form,0,true);
+      const cases=[
+        {n:1,chapter:'act4_1_ward',label:'ward',d:120,root:'madhouse-interior'},
+        {n:1,chapter:'act4_1_ward',label:'ward-observation',d:936,root:'madhouse-interior'},
+        {n:2,chapter:'act4_2_twisted',label:'twisted',d:2664,root:'madhouse-interior'},
+        {n:3,chapter:'act4_3_courtyard',label:'courtyard',d:1440,root:'madhouse-courtyard'},
+        {n:6,chapter:'ch3_police_escape',label:'city-woods',d:1944,root:'woodland-fringe'},
+        {n:11,chapter:'act3_1_calling',label:'calling-fringe',d:960,root:'woodland-fringe'}
+      ];
+      function install(type,pos,opts,legacy=false){
+        const seg=makeSeg(type,pos,0,{noMesh:true,...opts});
+        buildSegMesh(seg,{legacyMadhouse:legacy,legacyTransition:legacy});
+        scene.add(ownTrackRoot(seg.group));return seg;
+      }
+      function fixture(c,legacy){
+        clearTrack();state='title';
+        let prev=null,roots=0;
+        for(let i=0;i<3;i++){
+          const seg=install('straight',new THREE.Vector3(0,0,-i*TL),{trackStart:c.d+i*TL,parent:prev},legacy);
+          if(prev)prev.next=seg;prev=seg;
+          if(seg.group.getObjectByName(c.root))roots++;
+        }
+        const cfg=curCfg();
+        scene.background.setHex(cfg.bg);scene.fog.color.copy(scene.background);
+        scene.fog.density=cfg.fog;hemi.intensity=cfg.hemi[2];moonL.intensity=.75;
+        cam.position.set(0,2.65,1.5);cam.lookAt(0,1.85,-25);
+        P.position.set(0,0,-5.8);P.rotation.y=0;P.visible=true;D.visible=false;
+        syncUrbanSky(false);
+        R.info.reset();R.render(scene,cam);
+        const cv=document.createElement('canvas');cv.width=64;cv.height=36;
+        const ctx=cv.getContext('2d');ctx.drawImage(R.domElement,0,0,64,36);
+        const pixels=Array.from(ctx.getImageData(0,0,64,36).data);
+        return {picture:R.domElement.toDataURL('image/png'),pixels,roots,stats:{calls:R.info.render.calls,triangles:R.info.render.triangles}};
+      }
+      const pairs=[];
+      for(const c of cases){
+        start(c.n,false,c.chapter);immortal=true;
+        refreshEntityModels();updatePlayerAppearance(curCfg().charForm);
+        for(let i=0;i<20;i++)animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
+        const before=fixture(c,true),after=fixture(c,false),colors=new Set();
+        let changedPixels=0;
+        for(let i=0;i<after.pixels.length;i+=4){
+          const p=after.pixels,b=before.pixels;
+          if(Math.abs(p[i]-b[i])+Math.abs(p[i+1]-b[i+1])+Math.abs(p[i+2]-b[i+2])>24)changedPixels++;
+          colors.add((p[i]<<16)|(p[i+1]<<8)|p[i+2]);
+        }
+        pairs.push({label:c.label,before:before.picture,after:after.picture,changedPixels,colors:colors.size,roots:after.roots,beforeStats:before.stats,afterStats:after.stats});
+      }
+      function pointDistance(x,z,samples){
+        let best=Infinity;
+        for(let j=1;j<samples.length;j++){
+          const a=samples[j-1].pos,b=samples[j].pos,dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
+          const u=l?Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/l)):0;
+          best=Math.min(best,Math.hypot(x-a.x-u*dx,z-a.z-u*dz));
+        }
+        return best;
+      }
+      const checks=[
+        [1,'act4_1_ward','madhouse-interior',[[120,'straight'],[936,'curve',{len:30,dYaw:Math.PI/2}],[1560,'straight'],[2400,'sideexit',{sideDir:1}]]],
+        [2,'act4_2_twisted','madhouse-interior',[[96,'straight'],[2664,'curve',{len:30,dYaw:-Math.PI/2}],[3000,'stairs'],[3240,'turn',{turnDir:-1}]]],
+        [3,'act4_3_courtyard','madhouse-courtyard',[[240,'straight'],[1440,'curve',{len:30,dYaw:Math.PI/2}],[2600,'fork'],[3200,'yfork']]],
+        [6,'ch3_police_escape','woodland-fringe',[[1700,'straight'],[1944,'curve',{len:30,dYaw:-Math.PI/2}],[2100,'sideexit',{sideDir:1}],[2184,'straight',{isBranchStart:true}]]]
+      ];
+      let segments=0,minClearance=Infinity,invalidVertices=0,nearLaneVertices=0,maxBatches=0,maxTriangles=0;
+      const checksBySegment=[];
+      const resources=[];
+      for(const [n,chapter,name,fixtures] of checks){
+        start(n,false,chapter);clearTrack();state='title';
+        const baseline=trackResourceStats();
+        for(const [d,type,extra] of fixtures){
+          const seg=install(type,new THREE.Vector3(0,0,-d),{trackStart:d,...extra});
+          const root=seg.group.getObjectByName(name);
+          if(!root)throw Error('Sprint 10 missing '+name+' '+type+' '+d);
+          segments++;maxBatches=Math.max(maxBatches,root.userData.batches);maxTriangles=Math.max(maxTriangles,root.userData.triangles);
+          let clearance=Infinity,near=0;
+          root.traverse(o=>{
+            if(!o.isMesh)return;
+            const pos=o.geometry.attributes.position;
+            for(let i=0;i<pos.count;i++){
+              const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+              if(!Number.isFinite(x+y+z))invalidVertices++;
+              // Stair treads are walkable; the existing turn/fork end wall
+              // intentionally closes the unused forward stub.
+              if(['stairs','turn','fork','yfork'].includes(type)||y>3.2)continue;
+              const dist=pointDistance(x,z,seg.samples);clearance=Math.min(clearance,dist);
+              if(dist<3.25)near++;
+            }
+          });
+          minClearance=Math.min(minClearance,clearance);nearLaneVertices+=near;
+          checksBySegment.push({name,type,d,clearance:Number.isFinite(clearance)?clearance:null,near});
+          clearTrack();
+        }
+        resources.push({chapter,baseline,after:trackResourceStats()});
+      }
+      D.visible=true;immortal=false;exitToMenu();syncUrbanSky();
+      return {pairs,segments,minClearance,invalidVertices,nearLaneVertices,maxBatches,maxTriangles,checksBySegment,resources};
+    });
+    for(const p of madhouse.pairs){
+      saveImage('s10-'+p.label+'-before.png',p.before);saveImage('s10-'+p.label+'-after.png',p.after);
+      delete p.before;delete p.after;
+    }
+    console.log('Sprint 10 environment:',JSON.stringify(madhouse));
+    fs.writeFileSync(path.join(evidenceDir,'sprint10-environment.json'),JSON.stringify(madhouse,null,2)+'\n');
+    for(const p of madhouse.pairs){
+      assert.equal(p.roots,3,JSON.stringify(p));
+      assert.ok(p.changedPixels>300&&p.colors>30&&p.afterStats.calls<400,JSON.stringify(p));
+    }
+    assert.equal(madhouse.segments,16);
+    assert.equal(madhouse.invalidVertices,0);
+    assert.equal(madhouse.nearLaneVertices,0,JSON.stringify(madhouse.checksBySegment));
+    assert.ok(madhouse.maxBatches<=18&&madhouse.maxTriangles<30000,JSON.stringify(madhouse));
+    for(const r of madhouse.resources){
+      assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));
+      assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
+    }
+    await browser.close();browser=await launch();page=await openGame();
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     const alley=await page.evaluate(async()=>{
       await assetQueue.request('mc_boy',0,true);
       start(4,false,'ch1_alley');

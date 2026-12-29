@@ -857,6 +857,7 @@ function update(dt) {
     hemi.intensity*=1-.09*amount;
     scene.fog.density+=.0015*amount;
   }
+  if (state === 'play' && curSeg) applyWoodlandFringeAtmosphere(cfg,curSeg.trackStart+segS);
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
   camB += ((state === 'title' ? 0 : 1) - camB) * Math.min(1, dt * 1.8);
