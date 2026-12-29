@@ -143,6 +143,7 @@ function clearRunCheckpoint() {
 
 function reset(startDist = 0) {
   beginRunSession();
+  if(typeof runnerSprint!=='undefined')runnerSprint.reset();
   if (typeof resetWeaponRun === 'function') resetWeaponRun();
   if (typeof clearTouchGesture === 'function') clearTouchGesture();
   if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);
@@ -375,6 +376,7 @@ function startAct4Finale() {
 
 function hurt(source = 'obs_low') {
   if (immortal) return;
+  if(typeof runnerSprint!=='undefined')runnerSprint.cancel();
   if (curCfg().flight && typeof triggerFlightHitJolt === 'function') triggerFlightHitJolt();
   if (curCfg().freeRoam) {
     if (source === 'patrol_cop' || source === 'pursuer_caught') {
@@ -626,6 +628,7 @@ function syncHudVisibility() {
   const dbgOpen = $('debugOv') && $('debugOv').classList.contains('on');
   const show = state === 'play' && !paused && !menuOpen && !goOpen && !cutOpen && !dbgOpen;
   h.classList.toggle('on', show);
+  if(typeof syncRunnerSprintHud==='function')syncRunnerSprintHud(show);
   const immEl = $('immBadge');
   if (immEl) immEl.style.display = immortal ? '' : 'none';
   if (typeof syncRouteHud === 'function') syncRouteHud();
@@ -722,6 +725,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
 function pauseGame() {
   if (state !== 'play' || paused) return;
   paused = true;
+  if(typeof runnerSprint!=='undefined')runnerSprint.cancel();
   if (typeof clearTouchGesture === 'function') clearTouchGesture();
   for (const k in keysDown) keysDown[k] = false;
   if (document.pointerLockElement && document.exitPointerLock) {

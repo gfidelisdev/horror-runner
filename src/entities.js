@@ -94,19 +94,57 @@ function chooseJumpLead(b) {
   }
   return _jumpLead==='Left'?'Right':'Left';
 }
-// Leave the hips, knee hinges and ankle rotations entirely to the authored
-// locomotion. Retargeting the knee each frame against a moving foot caused
-// pole flips and rubber-like deformation even when the ankles stayed planted.
+// Correct the gait only around a fixed player-space hinge axis. Unlike
+// unrestricted world-direction retargeting this cannot twist a knee sideways.
+function bendDuckSegment(b,from,to,f,u) {
+  const bone=b[from]?.bone,tip=b[to]?.bone;
+  if(!bone||!tip||!bone.parent)return;
+  const old=tip.getWorldPosition(new THREE.Vector3()).sub(bone.getWorldPosition(new THREE.Vector3()));
+  const currentF=old.dot(_poseForward),currentU=old.dot(_poseUp);
+  // With forward = -Z and up = +Y, F->U is positive around +X.
+  const angle=Math.atan2(currentF*u-currentU*f,currentF*f+currentU*u);
+  if(!Number.isFinite(angle))return;
+  const axis=_poseRight.clone().applyQuaternion(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+  bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,angle)).normalize();
+  bone.updateWorldMatrix(false,true);
+}
+function lowerRunningHips(b,amount) {
+  const hips=b.Hips?.bone;
+  if(!hips?.parent)return;
+  const targets=['Left','Right'].flatMap(side=>{
+    const hip=b[side+'UpLeg']?.bone,knee=b[side+'Leg']?.bone,foot=b[side+'Foot']?.bone;
+    if(!hip||!knee||!foot)return [];
+    const a=hip.getWorldPosition(new THREE.Vector3()),k=knee.getWorldPosition(new THREE.Vector3()),f=foot.getWorldPosition(new THREE.Vector3());
+    const upper=k.clone().sub(a),lower=f.clone().sub(k);
+    return [{side,hip,foot,f,upper:Math.hypot(upper.dot(_poseForward),upper.dot(_poseUp)),
+      lower:Math.hypot(lower.dot(_poseForward),lower.dot(_poseUp)),q:foot.getWorldQuaternion(new THREE.Quaternion())}];
+  });
+  if(targets.length!==2)return;
+  const legLength=targets.reduce((sum,t)=>sum+t.upper+t.lower,0)/2;
+  if(!Number.isFinite(legLength)||legLength<.1)return;
+  const world=hips.getWorldPosition(new THREE.Vector3()).addScaledVector(_poseUp,-legLength*.085*amount);
+  hips.position.copy(hips.parent.worldToLocal(world));
+  hips.updateWorldMatrix(false,true);
+  for(const {side,hip,foot,f,upper,lower,q} of targets){
+    const target=f.clone().sub(hip.getWorldPosition(new THREE.Vector3()));
+    const pose=sagittalDuckKnee(target.dot(_poseForward),target.dot(_poseUp),upper,lower);
+    if(!pose)continue;
+    bendDuckSegment(b,side+'UpLeg',side+'Leg',pose.upperF,pose.upperU);
+    bendDuckSegment(b,side+'Leg',side+'Foot',pose.lowerF,pose.lowerU);
+    // Keep the planted foot's authored world orientation as well as its path.
+    foot.quaternion.copy(foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q)).normalize();
+  }
+}
 function applyRunningDuckPose(amount) {
   const b=activePlayerModel?.userData.rigBones;
   if(!b||amount<=0)return;
   playerPoseAxes();
-  // Fold at the waist, almost parallel to the running surface. Upper back
-  // rounds slightly, neck looks ahead rather than performing a limbo bend.
-  aimPlayerSegment(b,'Spine','Spine1',91,true,amount);
-  aimPlayerSegment(b,'Spine1','Spine2',99,true,amount);
-  aimPlayerSegment(b,'Spine2','Neck',104,true,amount);
-  aimPlayerSegment(b,'Neck','Head',66,true,amount);
+  lowerRunningHips(b,amount);
+  // Moderate, athletic lean rather than a near-horizontal trunk.
+  aimPlayerSegment(b,'Spine','Spine1',62,true,amount);
+  aimPlayerSegment(b,'Spine1','Spine2',69,true,amount);
+  aimPlayerSegment(b,'Spine2','Neck',73,true,amount);
+  aimPlayerSegment(b,'Neck','Head',48,true,amount);
   if(!weaponGroup.visible&&activePlayerForm!=='straitjacket'){
     // Arms keep pumping, but fold alongside the lowered trunk instead of
     // dangling with the shoulders. Use the native arm motion as the input.
@@ -182,7 +220,7 @@ function animatePlayerFrame(dt, amt, motion = {}) {
   _landComp=Math.max(0,_landComp-dt*5.5);
   const desired=selectPlayerAnimation({gameState:frame.state,py:height,vy:velocity,slide:amt,
     stumble:frame.stumble,speed:frame.speed,landing:_landComp,
-    sprint:typeof sprinting!=='undefined' && sprinting});
+    sprint:!!(motion.sprint ?? (typeof runnerSprint!=='undefined' && runnerSprint.active))});
   const controller=activePlayerModel?.userData.actorAnimation;
   if (FP) return false;
   if (desired==='jump' && (!_wasJumping || _jumpActor!==activePlayerModel)) {

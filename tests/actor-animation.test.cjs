@@ -156,3 +156,19 @@ test('forward leap keeps the trailing leg behind and transitions continuously in
   }
   assert.ok(Object.values(plain(run('runningJumpStride(NaN,NaN)'))).every(Number.isFinite));
 });
+
+test('moderate duck knee solve keeps both bone lengths and a stable forward knee plane',()=>{
+  const {run}=context();
+  for(const f of [-.35,-.1,0,.1,.35]){
+    const u=-.73,upper=.47,lower=.45;
+    const pose=plain(run(`sagittalDuckKnee(${f},${u},${upper},${lower})`));
+    assert.ok(Math.abs(Math.hypot(pose.upperF,pose.upperU)-upper)<1e-8);
+    assert.ok(Math.abs(Math.hypot(pose.lowerF,pose.lowerU)-lower)<1e-8);
+    assert.ok(Math.abs(pose.upperF+pose.lowerF-f)<1e-8);
+    assert.ok(Math.abs(pose.upperU+pose.lowerU-u)<1e-8);
+    assert.ok(pose.upperF*u-pose.upperU*f<0,'knee must bend toward forward');
+  }
+  assert.equal(run('sagittalDuckKnee(NaN,-1,.4,.4)'),null);
+  const nearlyStraight=plain(run('sagittalDuckKnee(0,-.84,.45,.45)'));
+  assert.ok(nearlyStraight.upperF>.1&&nearlyStraight.upperF<.2);
+});

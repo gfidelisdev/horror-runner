@@ -39,6 +39,12 @@ const I18N_UI = {
     editorLinksHtml: ' · <a href="/level-editor" style="color:var(--sigil)">Editor de Fases 3D</a> · <a href="/manage-levels" style="color:var(--sigil)">Gerenciar / Exportar Fases</a>',
     hudDefaultDist: 'Distância até o Refúgio',
     hudDread: 'Pavor',
+    sprintReady: 'Arrancada',
+    sprintActive: 'Acelerando',
+    sprintRecovery: 'Recuperando',
+    sprintPanic: 'Pavor alto',
+    sprintBlocked: 'Arrancada indisponível',
+    sprintHint: 'Arrancada curta: aumenta temporariamente o pavor. Shift, LT/L3 ou toque.',
     hudPoliceProx: 'Proximidade Policial',
     hudAir: 'Ar',
     hudStamina: 'Fôlego',
@@ -181,6 +187,12 @@ const I18N_UI = {
     editorLinksHtml: ' · <a href="/level-editor" style="color:var(--sigil)">3D Level Editor</a> · <a href="/manage-levels" style="color:var(--sigil)">Manage / Export Levels</a>',
     hudDefaultDist: 'Distance to Safety',
     hudDread: 'Dread',
+    sprintReady: 'Sprint',
+    sprintActive: 'Sprinting',
+    sprintRecovery: 'Recovering',
+    sprintPanic: 'High dread',
+    sprintBlocked: 'Sprint unavailable',
+    sprintHint: 'Short sprint: temporarily increases dread. Shift, LT/L3 or tap.',
     hudPoliceProx: 'Police Proximity',
     hudAir: 'Air',
     hudStamina: 'Stamina',
@@ -771,6 +783,7 @@ function applyI18nUI() {
   if ($('hudLabel') && typeof LVC !== 'undefined' && LVC[LV]) {
     $('hudLabel').textContent = tLevel(LVC[LV], 'hudLabel') || tUI('hudDefaultDist');
   }
+  if($('runnerSprintBtn'))$('runnerSprintBtn').title=tUI('sprintHint');
   if ($('dreadLabel') && typeof curCfg === 'function') {
     $('dreadLabel').textContent = curCfg().freeRoam ? tUI('hudPoliceProx') : tUI('hudDread');
   }
@@ -787,3 +800,4 @@ function setLang(lang) {
   try { localStorage.setItem('oldone-lang', lang); } catch (e) {}
   applyI18nUI();
 }
+

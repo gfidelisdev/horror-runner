@@ -355,6 +355,11 @@ addEventListener('keydown', e => {
     }
     return;
   }
+  if(k==='Shift'){
+    e.preventDefault();
+    if(!e.repeat)requestRunnerSprint();
+    return;
+  }
   const mods = getActiveMods();
   const lr = mods.invertLR ? -1 : 1;
   // Fire compact rifle in Chapter 2 (F key)
@@ -389,7 +394,9 @@ function pollGamepad() {
   const up = btn(12) || axY < -.45;
   const down = btn(13) || axY > .45;
   const lb = btn(4), rb = btn(5), aBtn = btn(0), bBtn = btn(1), startBtn = btn(9);
-  if ((left || right || up || down || lb || rb || aBtn || bBtn || startBtn) && typeof setInputMode === 'function') {
+  // LT / L3; RT remains available for weapons.
+  const sprintBtn=btn(6)||btn(10),sprintEdge=edge('runnerSprint',sprintBtn);
+  if ((left || right || up || down || lb || rb || aBtn || bBtn || startBtn || sprintBtn) && typeof setInputMode === 'function') {
     setInputMode('gp');
   }
 
@@ -423,6 +430,7 @@ function pollGamepad() {
   }
   const mods = getActiveMods();
   const lr = mods.invertLR ? -1 : 1;
+  if (sprintEdge)requestRunnerSprint();
   if (edge('lb', lb)) chooseBranch(-1);
   if (edge('rb', rb)) chooseBranch(1);
   if (edge('left', left)) dodge(-1 * lr);
@@ -432,8 +440,12 @@ function pollGamepad() {
   if (curCfg().hasWeapon && edge('shoot', btn(2) || btn(7)) && typeof fireWeapon === 'function') fireWeapon();
 }
 
+const runnerSprintButton=$('runnerSprintBtn');
+if(runnerSprintButton)runnerSprintButton.addEventListener('click',e=>{
+  e.stopPropagation();requestRunnerSprint();e.currentTarget.blur();
+});
 addEventListener('keyup', e => { keysDown[e.key.toLowerCase()] = false; });
-addEventListener('blur', () => { for (const k in keysDown) keysDown[k] = false; });
+addEventListener('blur', () => { for (const k in keysDown) keysDown[k] = false; if(typeof runnerSprint!=='undefined')runnerSprint.cancel(); });
 
 // GTA-style optional mouse camera orbit in Free-Roam mode (Pointer Lock on click or mouse drag)
 let frMouseDrag = false;

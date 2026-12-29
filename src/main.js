@@ -68,7 +68,7 @@ function update(dt) {
   const forkSpdMult = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile.speedMult : 1.0;
   const flightDiveNorm = cfg.flight ? Math.max(0, Math.min(1, -flyVy / 9.5)) : 0;
   const diffPreset = typeof getDifficultyPreset === 'function' ? getDifficultyPreset() : { speedMult: 1.0 };
-  const target = play
+  let target = play
     ? (cfg.flight && typeof getFlightTargetSpeed === 'function'
       ? Math.min(speedCap, getFlightTargetSpeed(dist, GOAL, flightDiveNorm) * forkSpdMult * diffPreset.speedMult)
       : Math.min(speedCap, (baseSpd * introScale + maxBoost * distRamp + finaleSurge) * forkSpdMult * diffPreset.speedMult))
@@ -76,6 +76,11 @@ function update(dt) {
   const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
   let mv = 0;
   slow -= dt; inv -= dt; stumbleT = Math.max(0, stumbleT - dt);
+  // Earn speed only in the existing lane-runner simulation; panic is the
+  // same dread that already drives the pursuer, heartbeats and collision risk.
+  const burst=runnerSprint.step(dt,{...runnerSprintContext(),base:target});
+  target+=burst.bonus;
+  if(burst.panic>0)dread+=burst.panic;
   shake = Math.max(0, shake - dt * 1.5);
   flash = Math.max(0, flash - dt * 2.2);
 
@@ -840,6 +845,14 @@ function update(dt) {
     scene.background.lerp(_tmpColB.setHex(0x55616b),amount*.72);
     // Small haze only; remains well within the existing sight distance.
     scene.fog.density+=.006*amount;
+  }
+  // The new chapters preserve their existing lighting/biome rules, adding
+  // only a subtle, smoothly ramped layer. No new flashes or camera effects.
+  if(state==='play' && ['act2_2_shutter','act3_1_calling'].includes(activeStoryChapterId)){
+    const amount=horror.atmosphere;
+    hemi.intensity*=1-.15*amount;
+    scene.background.lerp(_tmpColC.setHex(activeStoryChapterId==='act2_2_shutter'?0x455664:0x263a36),amount*.18);
+    scene.fog.density+=.0025*amount;
   }
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
