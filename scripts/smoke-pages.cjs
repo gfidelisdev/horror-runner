@@ -130,7 +130,11 @@ const { chromium } = require('playwright');
     assert.ok(impacts.remaining > 2);
     assert.ok(impacts.dread <= .95 && impacts.state === 'play');
     console.log('Consecutive freefall impacts:', impacts);
-    const alley=await page.evaluate(()=>{
+    const evidenceDir=path.resolve(__dirname,'../artifacts/playtest');
+    fs.mkdirSync(evidenceDir,{recursive:true});
+    const saveImage=(name,data)=>{if(data)fs.writeFileSync(path.join(evidenceDir,name),Buffer.from(data.split(',')[1],'base64'));};
+    const alley=await page.evaluate(async()=>{
+      await assetQueue.request('mc_boy',0,true);
       start(4,false,'ch1_alley');
       immortal=true;dread=.1;dist=1799;
       resetHorrorDirector();update(.016);
@@ -139,7 +143,9 @@ const { chromium } = require('playwright');
       const stages=[];let seg=curSeg;
       while(seg){
         stages.push({special:seg.special,lanes:seg.lanes,trackStart:seg.trackStart,
-          wallMeshes:seg.group.children.filter(o=>o.name==='alley-funnel-wall').length});
+          wallMeshes:seg.group.children.filter(o=>o.name==='alley-funnel-wall').length,
+          facades:seg.group.children.filter(o=>o.name==='alley-funnel-wall').map(o=>o.userData.facadeLayout),
+          batches:seg.group.children.filter(o=>o.name==='alley-facade-detail-batch').length});
         if(seg.type==='haven')break;seg=seg.next;
       }
       let target=curSeg;
@@ -149,20 +155,69 @@ const { chromium } = require('playwright');
       for(let i=0;i<100;i++)horrorDirector.update(.1,{chapter:'ch1_alley',dread:.1,distance:1799,pathDistance:target.trackStart,goal:GOAL,funnel:true});
       update(.016);
       const late={fog:scene.fog.density,hemi:hemi.intensity,bg:scene.background.getHex(),atmosphere:horrorDirectorStats().atmosphere};
+      // Deterministic chase-camera framing of the real built funnel. The
+      // teleported test player must not inherit yaw from the old checkpoint.
+      const view=target.sample(2),front=target.sample(20),character=target.sample(7);
+      cam.position.copy(view.pos).add(new THREE.Vector3(0,2.8,0));
+      cam.lookAt(front.pos.clone().add(new THREE.Vector3(0,1.5,0)));
+      refreshEntityModels();updatePlayerAppearance('boy');
+      P.position.copy(character.pos);P.rotation.y=character.yaw;P.visible=true;
+      animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
+      R.info.reset();R.render(scene,cam);
+      const screenshot=R.domElement.toDataURL('image/png');
+      const probe=document.createElement('canvas');probe.width=64;probe.height=36;
+      const ctx=probe.getContext('2d');ctx.drawImage(R.domElement,0,0,64,36);
+      const pixels=ctx.getImageData(0,0,64,36).data,colors=new Set();
+      for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
       immortal=false;exitToMenu();
-      return {stages,early,late};
+      return {stages,early,late,screenshot,colors:colors.size};
     });
+    saveImage('alley-finale.png',alley.screenshot);delete alley.screenshot;
     console.log('Alley finale and presentation:',JSON.stringify(alley));
+    assert.ok(alley.colors>30,'Alley evidence must contain visible scenery');
     const funnelStages=alley.stages.filter(s=>s.special);
     assert.ok(funnelStages.some(s=>s.special==='alley_funnel_2'&&s.lanes===2&&s.wallMeshes===2));
     assert.ok(funnelStages.some(s=>s.special==='alley_funnel_1'&&s.lanes===1&&s.wallMeshes===2));
     assert.equal(funnelStages.at(-1).special,'alley_deadend');
+    for(const segment of funnelStages.filter(s=>s.wallMeshes===2)){
+      assert.equal(segment.facades.length,2);
+      assert.ok(new Set(segment.facades.flat().map(b=>b.type)).size>=4);
+      assert.notDeepEqual(segment.facades[0],segment.facades[1]);
+      assert.ok(segment.batches>=4&&segment.batches<=9);
+    }
     assert.ok(alley.late.fog>alley.early.fog&&alley.late.hemi<alley.early.hemi*.75&&alley.late.bg!==alley.early.bg,JSON.stringify(alley));
     const actors = await page.evaluate(async () => {
       const keys = ['mc_boy','mc_adult','mc_hat','mc_straitjacket','old_one_vortex'];
       const loads = await Promise.all(keys.map(k=>assetQueue.request(k,0,true)));
       const before = actorAnimationStats();
       const results = [];
+      // Pose contact sheet from the real skinned protagonist, not a mock rig.
+      const sheet=document.createElement('canvas');sheet.width=960;sheet.height=660;
+      const paint=sheet.getContext('2d');paint.fillStyle='#222a2f';paint.fillRect(0,0,960,660);
+      const reviewScene=new THREE.Scene();reviewScene.background=new THREE.Color(0x394249);
+      reviewScene.add(new THREE.HemisphereLight(0xe6f0ff,0x766a58,1.4));
+      const key=new THREE.DirectionalLight(0xffe4bc,1.4);key.position.set(4,5,3);reviewScene.add(key);
+      const aspect=R.domElement.width/R.domElement.height;
+      const reviewCamera=new THREE.OrthographicCamera(-1.25*aspect,1.25*aspect,1.25,-1.25,.1,30);
+      reviewCamera.position.set(6,1.7,1.2);reviewCamera.lookAt(0,.95,0);
+      let panel=0;const poseSignatures=[];
+      function capture(label){
+        if(activePlayerForm!=='boy'||panel>=6)return;
+        const model=activePlayerModel,parent=model.parent;
+        try{
+          reviewScene.add(model);
+          // This game disables renderer auto-reset for multipass rendering.
+          // Advancing the frame counter also invalidates cached skin matrices.
+          R.info.reset();R.render(reviewScene,reviewCamera);
+          const x=panel%3*320,y=Math.floor(panel/3)*330;
+          const source=R.domElement, crop=Math.min(source.width,source.height*320/300);
+          paint.drawImage(source,(source.width-crop)/2,0,crop,source.height,x,y,320,300);
+          const pixels=paint.getImageData(x,y,320,300).data;
+          let hash=0;for(let i=0;i<pixels.length;i+=20)hash=Math.imul(hash^pixels[i],16777619);
+          poseSignatures.push(hash);
+          paint.font='16px sans-serif';paint.fillStyle='#eff2f4';paint.fillText(label,x+12,y+320);panel++;
+        }finally{parent.add(model);P.updateMatrixWorld(true);}
+      }
       const oldFP = FP;
       FP = false;
       state = 'play';
@@ -184,29 +239,36 @@ const { chromium } = require('playwright');
         const point=name=>P.worldToLocal(b[name].bone.getWorldPosition(new THREE.Vector3())).toArray();
         const compare=(a,b)=>Math.hypot(...a.map((n,i)=>n-b[i]));
         const gait=actor.target;
-        const duckKnees=[];
+        capture('Running');
+        const lower=['Hips','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftFoot','RightFoot'];
+        const lowerPose=()=>lower.map(name=>({p:point(name),q:b[name].bone.quaternion.toArray()}));
+        const duckKnees=[];let legChange=0,jointRotationChange=0;
         for(let i=0;i<32;i++){
           animatePlayerFrame(.016,1,{py:0,vy:0,speed:12,stumble:0});
           duckKnees.push(point('LeftLeg')[2]-point('RightLeg')[2]);
+          const ducked=lowerPose();
+          actor.pose.restoreClean();
+          const authored=lowerPose();
+          for(let j=0;j<lower.length;j++){
+            legChange=Math.max(legChange,compare(ducked[j].p,authored[j].p));
+            jointRotationChange=Math.max(jointRotationChange,Math.min(compare(ducked[j].q,authored[j].q),compare(ducked[j].q,authored[j].q.map(v=>-v))));
+          }
         }
         const duck=actor.stats();
         const continuity=actor.target===gait && gait.getEffectiveTimeScale()>0;
         actor.pose.restoreClean();
-        const uprightHead=point('Head');
-        const beforeLegs=['LeftFoot','RightFoot'].map(point);
-        const beforeHip=point('Hips');
+        const uprightHead=point('Head'),beforeHip=point('Hips');
         applyRunningDuckPose(1);
-        const lowHead=point('Head');
-        const afterLegs=['LeftFoot','RightFoot'].map(point);
-        const afterHip=point('Hips');
+        const lowHead=point('Head'),afterHip=point('Hips');
+        capture('Crouch run');
         const duckMotion=Math.max(...duckKnees)-Math.min(...duckKnees);
-        const legChange=Math.max(...beforeLegs.map((p,i)=>compare(p,afterLegs[i])));
-        const headDrop=uprightHead[1]-lowHead[1], hipDrop=beforeHip[1]-afterHip[1];
+        const headDrop=uprightHead[1]-lowHead[1],hipDrop=beforeHip[1]-afterHip[1];
         // Actual 3D joint geometry, not merely the animation-state label.
         const oldPhase=phase; phase=NaN;
         const air=[];
         for (const [height,velocity] of [[.70,6.3],[1.50,3.3],[1.5,0],[.68,-6.5]]) {
           for (let i=0;i<7;i++) animatePlayerFrame(.016,0,{py:height,vy:velocity,speed:12,stumble:0});
+          capture(['Takeoff','Forward flight','Apex','Descent'][air.length]);
           const lead=_jumpLead, trail=lead==='Left'?'Right':'Left';
           air.push({lead,kneeGap:point(trail+'Leg')[2]-point(lead+'Leg')[2],
             leadFoot:point(lead+'Foot'),trailFoot:point(trail+'Foot'),
@@ -219,13 +281,15 @@ const { chromium } = require('playwright');
         animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
         const land = actor.stats();
         for (let i=0;i<30;i++) animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
-        results.push({form,run,duck,continuity,duckMotion,legChange,headDrop,hipDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
+        results.push({form,run,duck,continuity,duckMotion,legChange,jointRotationChange,headDrop,hipDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
       }
       FP = oldFP;
       exitToMenu();
-      return {loads,before,results};
+      return {loads,before,results,poseSignatures,sheet:sheet.toDataURL('image/png')};
     });
+    saveImage('protagonist-poses.png',actors.sheet);delete actors.sheet;
     console.log('Actor animation smoke:', JSON.stringify(actors));
+    assert.equal(new Set(actors.poseSignatures).size,6,'All captured poses must be visually distinct');
     assert.deepEqual(actors.loads, ['ready','ready','ready','ready','ready']);
     assert.ok(actors.before.pursuer.bones > 0);
     for (const entry of actors.results) {
@@ -237,12 +301,17 @@ const { chromium } = require('playwright');
       assert.equal(entry.duck.state,'duck');
       assert.ok(entry.continuity,JSON.stringify(entry));
       assert.ok(entry.duckMotion>.035,JSON.stringify(entry));
-      assert.ok(entry.legChange<.06,JSON.stringify(entry));
-      assert.ok(entry.headDrop>.35,JSON.stringify(entry));
-      assert.ok(entry.hipDrop>.05,JSON.stringify(entry));
-      assert.ok(entry.air[1].kneeGap>.12,JSON.stringify(entry));
-      assert.ok(entry.air[1].leadFoot[2]<entry.air[1].leadKnee[2]-.12,JSON.stringify(entry));
-      assert.ok(Math.abs(entry.air[1].trailKnee[0]-entry.air[1].trailHip[0])>.12,JSON.stringify(entry));
+      assert.ok(entry.legChange<1e-5,JSON.stringify(entry));
+      assert.ok(entry.jointRotationChange<1e-5,JSON.stringify(entry));
+      assert.ok(entry.headDrop>.32,JSON.stringify(entry));
+      assert.ok(Math.abs(entry.hipDrop)<1e-5,JSON.stringify(entry));
+      assert.ok(entry.air[1].kneeGap>.18,JSON.stringify(entry));
+      assert.ok(entry.air[1].leadFoot[2]<entry.air[1].leadKnee[2]-.08,JSON.stringify(entry));
+      assert.ok(entry.air[1].trailFoot[2]>entry.air[1].trailKnee[2]+.13,JSON.stringify(entry));
+      for(const pose of entry.air){
+        assert.ok(Math.abs(pose.trailKnee[0]-pose.trailHip[0])<.035,JSON.stringify(entry));
+        assert.ok(Math.abs(pose.trailFoot[0]-pose.trailKnee[0])<.035,JSON.stringify(entry));
+      }
       assert.equal(entry.air[0].lead,entry.air[3].lead);
       const reach=Math.hypot(...entry.air[0].leadFoot.map((n,i)=>n-entry.air[3].leadFoot[i]));
       assert.ok(reach>.04,JSON.stringify(entry));

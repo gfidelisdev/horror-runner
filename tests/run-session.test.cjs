@@ -218,3 +218,28 @@ test('even after a late branch the alley finale cannot bypass either narrowing s
   assert.deepEqual(plain(run('[two.special,one.special,wall.special]')),['alley_funnel_2','alley_funnel_1','alley_deadend']);
   assert.deepEqual(plain(run('[two.lanes,one.lanes,wall.lanes]')),[2,1,1]);
 });
+
+test('funnel facades have continuous coverage, asymmetry, varied heights and independent visual rhythm',()=>{
+  const c=vm.createContext({});
+  vm.runInContext(read('src/track/setpieces.js'),c);
+  let previous;
+  for(const start of [1670,1694,1718,1742,1766,1790]){
+    const layouts=plain(vm.runInContext(`[-1,1].map(s=>alleyFacadeLayout(${start},24,s))`,c));
+    const repeat=plain(vm.runInContext(`[-1,1].map(s=>alleyFacadeLayout(${start},24,s))`,c));
+    assert.deepEqual(layouts,repeat);
+    assert.notDeepEqual(layouts[0],layouts[1]);
+    const types=layouts.map(side=>side.map(b=>b.type));
+    if(previous)assert.notDeepEqual(types,previous);
+    previous=types;
+    assert.ok(new Set(layouts.flat().map(b=>b.type)).size>=4);
+    for(const layout of layouts){
+      assert.equal(layout[0].from,0);
+      assert.equal(layout.at(-1).to,24);
+      assert.ok(Math.max(...layout.map(b=>b.height))-Math.min(...layout.map(b=>b.height))>.65);
+      for(const [i,bay] of layout.entries()){
+        assert.ok(bay.to>bay.from && bay.height>=4.2 && bay.height<=7.9);
+        if(i){assert.equal(bay.from,layout[i-1].to);assert.notEqual(bay.type,layout[i-1].type);}
+      }
+    }
+  }
+});

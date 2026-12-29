@@ -94,51 +94,18 @@ function chooseJumpLead(b) {
   }
   return _jumpLead==='Left'?'Right':'Left';
 }
-// Use the live gait as the inverse-kinematic foot target. A lowered pelvis
-// bends the knees without freezing the stride or dragging the feet.
-function duckLegTargets(b) {
-  return ['Left','Right'].flatMap(side=>{
-    const hip=b[side+'UpLeg']?.bone,knee=b[side+'Leg']?.bone,foot=b[side+'Foot']?.bone;
-    if(!hip||!knee||!foot)return [];
-    const a=hip.getWorldPosition(new THREE.Vector3()),k=knee.getWorldPosition(new THREE.Vector3()),f=foot.getWorldPosition(new THREE.Vector3());
-    return [{side,hip,knee,foot,k,f,upper:a.distanceTo(k),lower:k.distanceTo(f),orientation:foot.getWorldQuaternion(new THREE.Quaternion())}];
-  });
-}
-function plantDuckFoot(b,target) {
-  const {side,hip,knee,foot,k,f,upper,lower,orientation}=target;
-  const a=hip.getWorldPosition(new THREE.Vector3()),direction=f.clone().sub(a);
-  if(direction.lengthSq()<1e-8||upper<.01||lower<.01)return;
-  const d=Math.max(Math.abs(upper-lower)+.0001,Math.min(upper+lower-.0001,direction.length()));
-  direction.normalize();
-  // Prefer a forward knee even when the source clip briefly straightens the leg.
-  const pole=k.clone().sub(a);pole.addScaledVector(direction,-pole.dot(direction));
-  if(pole.lengthSq()<1e-7 || pole.dot(_poseForward)<0) pole.copy(_poseForward).addScaledVector(direction,-_poseForward.dot(direction));
-  pole.normalize();
-  const along=(upper*upper-lower*lower+d*d)/(2*d);
-  const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
-  const desiredKnee=direction.clone().multiplyScalar(along).addScaledVector(pole,bend);
-  aimPlayerDirection(b,side+'UpLeg',side+'Leg',desiredKnee);
-  const next=knee.getWorldPosition(new THREE.Vector3());
-  aimPlayerDirection(b,side+'Leg',side+'Foot',f.clone().sub(next));
-  // Preserve the original gait's ankle orientation as well as its path.
-  foot.quaternion.copy(foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(orientation)).normalize();
-}
+// Leave the hips, knee hinges and ankle rotations entirely to the authored
+// locomotion. Retargeting the knee each frame against a moving foot caused
+// pole flips and rubber-like deformation even when the ankles stayed planted.
 function applyRunningDuckPose(amount) {
   const b=activePlayerModel?.userData.rigBones;
   if(!b||amount<=0)return;
   playerPoseAxes();
-  const targets=duckLegTargets(b), hips=b.Hips?.bone;
-  if(hips&&targets.length===2&&hips.parent){
-    const legLength=(targets[0].upper+targets[0].lower+targets[1].upper+targets[1].lower)*.5;
-    const world=hips.getWorldPosition(new THREE.Vector3()).addScaledVector(_poseUp,-legLength*.17*amount);
-    hips.position.copy(hips.parent.worldToLocal(world));
-    for(const leg of targets)plantDuckFoot(b,leg);
-  }
   // Fold at the waist, almost parallel to the running surface. Upper back
   // rounds slightly, neck looks ahead rather than performing a limbo bend.
-  aimPlayerSegment(b,'Spine','Spine1',86,true,amount);
-  aimPlayerSegment(b,'Spine1','Spine2',96,true,amount);
-  aimPlayerSegment(b,'Spine2','Neck',101,true,amount);
+  aimPlayerSegment(b,'Spine','Spine1',91,true,amount);
+  aimPlayerSegment(b,'Spine1','Spine2',99,true,amount);
+  aimPlayerSegment(b,'Spine2','Neck',104,true,amount);
   aimPlayerSegment(b,'Neck','Head',66,true,amount);
   if(!weaponGroup.visible&&activePlayerForm!=='straitjacket'){
     // Arms keep pumping, but fold alongside the lowered trunk instead of
@@ -161,26 +128,26 @@ function applyRunningJumpPose(height,velocity,landing=0) {
     const i=lead==='Left'?0:1;
     legs[i].rotation.x=stride.leadThigh*Math.PI/180;
     legs[1-i].rotation.x=stride.trailThigh*Math.PI/180;
-    legs[1-i].rotation.z=(i===0?1:-1)*stride.trailOut*Math.PI/180;
+    legs[0].rotation.z=legs[1].rotation.z=0;
     pArms[i].rotation.x=stride.sameArm*Math.PI/180;
     pArms[1-i].rotation.x=stride.oppositeArm*Math.PI/180;
     return;
   }
   playerPoseAxes();
   const lateral=trail==='Left'?-1:1;
-  aimPlayerSegment(b,lead+'UpLeg',lead+'Leg',stride.leadThigh,false,weight,-lateral*3);
-  aimPlayerSegment(b,trail+'UpLeg',trail+'Leg',stride.trailThigh,false,weight,lateral*stride.trailOut);
-  aimPlayerSegment(b,lead+'Leg',lead+'Foot',stride.leadShin,false,weight,-lateral*2);
-  aimPlayerSegment(b,trail+'Leg',trail+'Foot',stride.trailShin,false,weight,lateral*stride.trailShinOut);
+  aimPlayerSegment(b,lead+'UpLeg',lead+'Leg',stride.leadThigh,false,weight);
+  aimPlayerSegment(b,trail+'UpLeg',trail+'Leg',stride.trailThigh,false,weight);
+  aimPlayerSegment(b,lead+'Leg',lead+'Foot',stride.leadShin,false,weight);
+  aimPlayerSegment(b,trail+'Leg',trail+'Foot',stride.trailShin,false,weight);
   aimPlayerSegment(b,'Spine','Spine1',stride.torso,true,weight);
   aimPlayerSegment(b,'Spine1','Spine2',stride.torso+7,true,weight);
   aimPlayerSegment(b,'Spine2','Neck',stride.torso+4,true,weight);
   aimPlayerSegment(b,'Neck','Head',stride.torso*.5,true,weight*.8);
   if(!weaponGroup.visible&&activePlayerForm!=='straitjacket'){
-    aimPlayerSegment(b,lead+'Arm',lead+'ForeArm',stride.sameArm,false,weight*.9,lateral*-13);
-    aimPlayerSegment(b,trail+'Arm',trail+'ForeArm',stride.oppositeArm,false,weight*.9,lateral*15);
-    aimPlayerSegment(b,lead+'ForeArm',lead+'Hand',38,false,weight*.85,lateral*-8);
-    aimPlayerSegment(b,trail+'ForeArm',trail+'Hand',stride.oppositeArm+22,false,weight*.85,lateral*8);
+    aimPlayerSegment(b,lead+'Arm',lead+'ForeArm',stride.sameArm,false,weight*.9,lateral*-10);
+    aimPlayerSegment(b,trail+'Arm',trail+'ForeArm',stride.oppositeArm,false,weight*.9,lateral*10);
+    aimPlayerSegment(b,lead+'ForeArm',lead+'Hand',Math.min(105,stride.sameArm+45),false,weight*.85,lateral*-8);
+    aimPlayerSegment(b,trail+'ForeArm',trail+'Hand',Math.min(105,stride.oppositeArm+25),false,weight*.85,lateral*8);
   }
 }
 function applyFallbackLocomotion(frame) {

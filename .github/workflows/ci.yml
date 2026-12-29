@@ -25,3 +25,10 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Smoke test the built game
         run: node scripts/smoke-pages.cjs
+      - name: Upload visual playtest evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sprint5-visual-playtest
+          path: artifacts/playtest/
+          if-no-files-found: ignore

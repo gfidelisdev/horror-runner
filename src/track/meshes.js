@@ -231,38 +231,7 @@ function buildSegMesh(seg) {
     const tr = new THREE.Mesh(ribbonGeo(trunkSp, roadW, .02), mAsphalt); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.14), mSide); g.add(sd);
     if (funnel) {
-      // A continuous, physically tapering alley rather than a lone wall.
-      const brickMat=typeof mBrickWall!=='undefined'?mBrickWall:mBrick;
-      const wallHeight=seg.lanes===1?6.5:5.6;
-      for(const side of [-1,1]){
-        const wall=new THREE.Mesh(wallGeo(sp,(_,u)=>side*alleyWallHalfWidth(seg,u),0,wallHeight,seg.trackStart),brickMat);
-        wall.name='alley-funnel-wall';g.add(wall);
-      }
-      for(const bs of [5,17]){
-        if(bs>=seg.len)continue;
-        const sm=seg.sample(bs),wallLat=alleyWallHalfWidth(seg,bs/seg.len);
-        for(const side of [-1,1]){
-          const bld=alleyProp(2);
-          bld.position.copy(sm.pos).addScaledVector(sm.right,side*(wallLat+4.8));
-          bld.rotation.y=sm.yaw+(side>0?-Math.PI/2:Math.PI/2);g.add(bld);
-          // Recessed-looking capped pilasters and drainpipes add a continuous
-          // urban silhouette. Their geometry stays entirely outside play lanes.
-          const pillar=new THREE.Mesh(new THREE.BoxGeometry(.24,wallHeight,.40),brickMat);
-          pillar.position.copy(sm.pos).addScaledVector(sm.right,side*(wallLat+.13));
-          pillar.position.y+=wallHeight*.5;pillar.rotation.y=sm.yaw;g.add(pillar);
-          const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,wallHeight-.3,6),mMetal);
-          pipe.position.copy(sm.pos).addScaledVector(sm.right,side*(wallLat-.07));
-          pipe.position.y+=wallHeight*.5;g.add(pipe);
-        }
-        // Overhead utility lines emphasize narrowing; safely above jump height.
-        const cable=new THREE.Mesh(new THREE.BoxGeometry(wallLat*2,.045,.045),mBlack);
-        cable.position.copy(sm.pos);cable.position.y+=5.1;cable.rotation.y=sm.yaw;g.add(cable);
-      }
-      const smL=seg.sample(seg.len*.5),wallLat=alleyWallHalfWidth(seg,.5);
-      // High wall-mounted warm lamp; no street furniture in the narrow lane.
-      const light=new THREE.Mesh(new THREE.BoxGeometry(.28,.20,.33),mAmber);
-      light.position.copy(smL.pos).addScaledVector(smL.right,wallLat-.21);
-      light.position.y+=4.55;light.rotation.y=smL.yaw;g.add(light);
+      buildAlleyFunnelFacades(seg,g);
     } else {
       const isGraph = seg.type === 'graph' || (curCfg().graphMap && seg.type === 'haven');
       const openStart = isGraph && seg.isCorridorStart;

@@ -135,17 +135,24 @@ test('duck preserves the running clip, phase and playback rate; landing resumes 
   assert.ok(run('gait.timeScale>0'));
 });
 
-test('hurdle stride extends the lead foot, opens the trail knee and drives down before landing',()=>{
+test('forward leap keeps the trailing leg behind and transitions continuously into landing',()=>{
   const {run}=context();
   const launch=plain(run('runningJumpStride(7.2,.45)'));
-  const hurdle=plain(run('runningJumpStride(3.3,1.5)'));
+  const flight=plain(run('runningJumpStride(3.3,1.5)'));
   const apex=plain(run('runningJumpStride(0,1.55)'));
   const down=plain(run('runningJumpStride(-7.2,.45)'));
-  assert.ok(hurdle.leadThigh>90 && hurdle.leadShin>75);
-  assert.ok(hurdle.trailOut>40 && hurdle.trailShin<0);
-  assert.ok(apex.torso>35 && apex.trailOut>40);
+  assert.ok(flight.leadThigh>55 && flight.leadShin>20);
+  assert.ok(flight.trailThigh< -15 && flight.trailShin< -70);
+  assert.ok(apex.torso<20 && apex.trailThigh<0 && apex.sameArm>25);
   assert.ok(down.leadThigh<25 && down.leadShin<20 && down.trailThigh>down.leadThigh);
-  assert.ok(down.trailOut<15 && down.torso<launch.torso);
-  assert.ok(hurdle.oppositeArm>hurdle.sameArm);
+  assert.ok(flight.oppositeArm>flight.sameArm && launch.sameArm<0);
+  const poses=plain(run('Array.from({length:101},(_,i)=>runningJumpStride(9.2-18.4*i/100,1))'));
+  for(const [i,pose] of poses.entries()){
+    assert.ok(Object.values(pose).every(Number.isFinite));
+    assert.ok(pose.leadShin<=pose.leadThigh && pose.trailShin<=pose.trailThigh);
+    assert.ok(!('trailOut' in pose) && !('trailShinOut' in pose));
+    if(i)for(const key of ['leadThigh','trailThigh','leadShin','trailShin','torso','sameArm','oppositeArm'])
+      assert.ok(Math.abs(poses[i-1][key]-pose[key])<8,key);
+  }
   assert.ok(Object.values(plain(run('runningJumpStride(NaN,NaN)'))).every(Number.isFinite));
 });

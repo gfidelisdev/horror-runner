@@ -207,3 +207,127 @@ function buildHavenArch(seg, biome, rawBiome) {
   seg.group.add(arch);
 }
 
+
+// Independent deterministic facade rhythm; visual variety never consumes the
+// gameplay RNG or changes collisions, lanes, safe paths or the finale trigger.
+function alleyFacadeLayout(trackStart,len,side) {
+  const profiles=[
+    {type:'brick',height:6.8,tint:0xc39886},
+    {type:'plaster',height:5.2,tint:0xb4b8a3},
+    {type:'garage',height:4.6,tint:0x92999b},
+    {type:'stone',height:7.4,tint:0x9aa1ad},
+    {type:'boarded',height:6.1,tint:0x9e8078},
+    {type:'service',height:5.7,tint:0x9aa98d}
+  ];
+  const seed=Math.abs(Math.round(trackStart*13)+Math.floor(trackStart/12)*5+(side>0?17:4));
+  const n=Math.max(1,Math.round(len/(side>0?6.6:8.7)));
+  const widths=Array.from({length:n},(_,i)=>.75+((seed+i*37)%11)/20);
+  const total=widths.reduce((a,b)=>a+b,0);
+  let from=0;
+  return widths.map((w,i)=>{
+    const profile=profiles[(seed+i*(side>0?5:1))%profiles.length];
+    const to=i===n-1?len:from+len*w/total;
+    const result={...profile,from,to,height:profile.height+((seed+i*5)%7-3)*.13};
+    from=to;return result;
+  });
+}
+
+function buildAlleyFunnelFacades(seg,g) {
+  const box=new THREE.BoxGeometry(1,1,1),batches=new Map();
+  const material=(base,tint)=>{const m=base.clone();m.color.setHex(tint);m.bumpScale=Math.min(m.bumpScale,.024);return m;};
+  const metal=material(mMetal,0x788583),trim=material(mStone,0x666c68);
+  const wood=material(mWoodPainted,0x79644f),glass=material(mBlack,0x181d20);
+  const patch=material(mStucco,0x777a71),back=material(mStucco,0x575b57);
+  function wallPoint(side,s) {
+    const sm=seg.sample(Math.max(0,Math.min(seg.len,s)));
+    return sm.pos.clone().addScaledVector(sm.right,side*alleyWallHalfWidth(seg,s/seg.len));
+  }
+  // Align each piece to the actual tapered facade, not just to track yaw.
+  // Positive depth points into the alley; details protrude at most .24 m.
+  function detail(side,s,y,w,h,d,inset,mat) {
+    const tangent=wallPoint(side,s+.04).sub(wallPoint(side,s-.04)).normalize();
+    const normal=new THREE.Vector3(side*tangent.z,0,-side*tangent.x).normalize();
+    const pos=wallPoint(side,s).addScaledVector(normal,inset);pos.y+=y;
+    const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.atan2(normal.x,normal.z));
+    const matrix=new THREE.Matrix4().compose(pos,q,new THREE.Vector3(w,h,d));
+    if(!batches.has(mat))batches.set(mat,[]);
+    batches.get(mat).push(matrix);
+  }
+  function window(side,s,y,w,h,boarded=false,lit=false) {
+    detail(side,s,y,w+.14,h+.14,.13,.055,trim);
+    detail(side,s,y,w,h,.075,.13,lit?mAmber:glass);
+    detail(side,s,y-h/2-.085,w+.24,.12,.36,.055,trim);
+    if(boarded){
+      for(const offset of [-.29,.24])detail(side,s,y+offset,w+.11,.19,.09,.18,wood);
+    }else{
+      detail(side,s,y,.075,h,.085,.17,metal);
+      detail(side,s,y,w,.075,.085,.17,metal);
+    }
+  }
+  for(const side of [-1,1]){
+    const group=new THREE.Group();group.name='alley-funnel-wall';
+    const layout=alleyFacadeLayout(seg.trackStart,seg.len,side);
+    group.userData.facadeLayout=layout;g.add(group);
+    for(const [i,bay] of layout.entries()){
+      const {from,to,height,type,tint}=bay,span=to-from,mid=(from+to)/2;
+      const mat=material(type==='brick'||type==='boarded'?mBrickWall:type==='stone'?mStone:mStucco,tint);
+      const count=Math.max(2,Math.ceil(span/.6));
+      const samples=Array.from({length:count+1},(_,j)=>({...seg.sample(from+j/count*span),s:j/count*span}));
+      const wall=new THREE.Mesh(wallGeo(samples,(_,u)=>side*alleyWallHalfWidth(seg,(from+span*u)/seg.len),0,height,seg.trackStart+from),mat);
+      wall.name='facade-'+type;group.add(wall);
+      // Real depth behind the wall and stepped rooflines, safely outside lanes.
+      detail(side,mid,height*.5,span*.94,height,2.6,-1.60,back);
+      detail(side,mid,height-.12,span*.96,.25,.42,-.08,trim);
+      if(type==='brick'||type==='stone'){
+        for(const frac of [.25,.75]){
+          const x=from+span*frac;
+          window(side,x,2.3,Math.min(1.25,span*.26),1.55,false,false);
+          window(side,x,height-1.7,Math.min(1.18,span*.24),1.45,false,(i===1&&side<0&&type==='brick'));
+        }
+        if(type==='stone')for(const y of [.62,3.4])detail(side,mid,y,span*.94,.16,.19,.045,trim);
+      }else if(type==='garage'){
+        const w=Math.min(3.8,span*.74);
+        detail(side,mid,1.35,w+.26,2.7,.16,.04,trim);
+        detail(side,mid,1.33,w,2.62,.13,.11,metal);
+        for(let j=1;j<=12;j++)detail(side,mid,j*.20,w,.038,.08,.19,trim);
+        detail(side,mid,3.15,w+.35,.22,.44,0,trim);
+      }else if(type==='boarded'){
+        window(side,from+span*.28,2.0,Math.min(1.4,span*.27),1.6,true);
+        window(side,from+span*.73,height-1.65,Math.min(1.3,span*.25),1.5,true);
+        detail(side,from+span*.72,1.03,Math.min(1.2,span*.21),2.06,.18,.09,wood);
+      }else{
+        const x=from+span*.27;
+        detail(side,x,1.12,1.15,2.24,.16,.09,wood);
+        detail(side,x+span*.05,1.12,.09,.10,.11,.17,metal);
+        window(side,from+span*.73,2.65,Math.min(1.25,span*.25),.95);
+        if(type==='plaster'){
+          detail(side,from+span*.66,.58,span*.43,1.16,.07,.03,patch);
+          window(side,mid,height-1.15,Math.min(1.35,span*.3),.95);
+        }else{
+          detail(side,from+span*.75,1.0,.85,.9,.24,.10,metal);
+          for(let j=0;j<5;j++)detail(side,from+span*.75,.72+j*.12,.70,.025,.08,.23,trim);
+        }
+      }
+      // Asymmetric conduit, occasional amber lamp, no mirrored pilasters.
+      if((i+(side>0?1:0))%2===0){
+        detail(side,to-.22,height*.5,.095,height-.15,.105,.105,metal);
+        const lamp=from+span*.60;
+        detail(side,lamp,3.65,.29,.34,.21,.05,trim);
+        detail(side,lamp,3.63,.19,.20,.085,.17,mAmber);
+        detail(side,lamp,3.83,.34,.075,.32,.08,metal);
+      }
+    }
+  }
+  // Instance repeated details by material to keep draw calls bounded.
+  for(const [mat,matrices] of batches){
+    const mesh=new THREE.InstancedMesh(box,mat,matrices.length);
+    matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
+    mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;
+    mesh.name='alley-facade-detail-batch';g.add(mesh);
+  }
+  for(const s of [seg.len*.29,seg.len*.81]){
+    const sm=seg.sample(s),w=alleyWallHalfWidth(seg,s/seg.len);
+    const cable=new THREE.Mesh(new THREE.BoxGeometry(w*2,.035,.035),mBlack);
+    cable.position.copy(sm.pos);cable.position.y+=4.8;cable.rotation.y=sm.yaw;g.add(cable);
+  }
+}
