@@ -39,31 +39,242 @@ function updateMixers(dt) {
   for (const m of MIXERS) m.mixer.update(dt);
 }
 
-function loadExtraAsset(k, def, onDone) {
-  if (!THREE.GLTFLoader || ASSETS[k]) { if (onDone) onDone(); return; }
-  const loader = new THREE.GLTFLoader();
+// Asset packs are keyed by actual level roles and biome. The title owns only a
+// small preview pack; editor and exporter explicitly opt into the full catalog.
+const ASSET_PRIORITY = { current: 0, next: 1, explicit: 2 };
+
+function levelAssetPlan(cfg = {}, catalog = ASSET_DEFS) {
+  const known = Object.keys(catalog);
+  const groups = {
+    lamps: known.filter(k => k.startsWith('lamp_')),
+    forest: ['tree_dead','tree_bare','tree_pine','tree_lpine','tree_plane','tree_shade','tree_oak_a','tree_oak_b','bush_weeds','bush_reeds','rock_boulder','rock_concrete','bench_log','monster_stalker'],
+    urban: known.filter(k => /^(bld_|urban_|fence_)/.test(k)),
+    hospital: known.filter(k => /^(mad_doctor|monster_nurse|surgeon|wheelchair)/.test(k)),
+    yard: known.filter(k => /^(yard_|tree_cypress|tree_rcypress|tree_birch|tree_eucalyptus)/.test(k)),
+    school: known.filter(k => k.startsWith('school_'))
+  };
+  const essential = new Set();
+  const scenery = new Set();
+  const add = (set, arr) => { for (const k of arr) if (catalog[k]) set.add(k); };
+  const player = {boy:'mc_boy',adult:'mc_adult',hat:'mc_hat',straitjacket:'mc_straitjacket'};
+  add(essential, [player[cfg.charForm] || 'mc_adult']);
+  if (cfg.pursuer === 'eldritch' || cfg.freefall || cfg.endingOnWin) add(essential, ['old_one_vortex','tentacle_head']);
+  if (cfg.pursuer === 'gang' || cfg.hasWeapon || cfg.freefall || ['street','alley','dream_shutter','dream_cracks'].includes(cfg.biome)) add(essential, ['delinquent_teen','bully_malachai']);
+  if (cfg.hasWeapon) add(essential, ['compact_rifle','monster_stalker']);
+  if (cfg.freefall || cfg.endingOnWin || cfg.biome === 'act4_finale' || /^(ward|twisted|courtyard|dream_)/.test(cfg.biome || '')) {
+    add(essential, groups.hospital);
+  }
+  if (cfg.endingOnWin) add(essential, ['mc_straitjacket','mc_boy']);
+  const woods = () => { add(scenery, groups.forest); add(scenery, groups.lamps); };
+  const urban = () => { add(scenery, groups.urban); add(scenery, groups.lamps); add(scenery, groups.forest.filter(k => /^(tree_|bench_)/.test(k))); };
+  const yard = () => { woods(); add(scenery, groups.yard); add(scenery, groups.urban.filter(k => k.startsWith('fence_') || k.startsWith('bld_'))); };
+  switch (cfg.biome) {
+    case 'alley': case 'street': urban(); break;
+    case 'city_to_woods': case 'act3_calling': urban(); woods(); add(scenery,['tree_rcypress']); break;
+    case 'woods': woods(); break;
+    case 'swamp': case 'rural': case 'act3_swamp_rural': woods(); add(scenery,['tree_rcypress']); break;
+    case 'act4_finale': woods(); yard(); add(scenery,['tree_rcypress']); break;
+    case 'courtyard': yard(); break;
+    case 'dream_shutter': case 'dream_jacob': case 'dream_cracks': add(scenery, ['wheelchair','tree_dead','tree_bare','rock_boulder','rock_concrete']); break;
+  }
+  if (cfg.freefall || cfg.hasWeapon || cfg.biome === 'street' || cfg.biome === 'city_to_woods') add(scenery, groups.school);
+  if (cfg.freefall) add(scenery, ['lamp_real','bld_brick','bld_concrete','tree_dead','tree_bare','mc_adult']);
+  if (cfg.editorLevel) add(scenery, (cfg.editorLevel.props || []).map(p => p.key));
+  return { essential: [...essential], keys: [...new Set([...essential, ...scenery])] };
+}
+
+function titleAssetKeys(catalog = ASSET_DEFS) {
+  return ['mc_hat','old_one_vortex','tree_dead','tree_bare','tree_pine','tree_oak_a','bush_weeds','rock_boulder','bench_log','lamp_01','monster_stalker'].filter(k => catalog[k]);
+}
+
+class PrioritizedAssetQueue {
+  constructor(load, limit = 3) {
+    this.load = load;
+    this.limit = limit;
+    this.entries = new Map();
+    this.active = 0;
+    this.peakActive = 0;
+    this.scheduled = false;
+  }
+  request(key, priority = ASSET_PRIORITY.current, pinned = false) {
+    let entry = this.entries.get(key);
+    if (entry) {
+      if (entry.status === 'queued') entry.priority = Math.min(entry.priority, priority);
+      if (pinned) entry.pinned = true;
+      return entry.promise;
+    }
+    entry = { key, priority, pinned, status: 'queued' };
+    entry.promise = new Promise(resolve => { entry.resolve = resolve; });
+    this.entries.set(key, entry);
+    this.schedule();
+    return entry.promise;
+  }
+  schedule() {
+    if (this.scheduled) return;
+    this.scheduled = true;
+    Promise.resolve().then(() => { this.scheduled = false; this.pump(); });
+  }
+  pump() {
+    while (this.active < this.limit) {
+      const next = [...this.entries.values()].filter(e => e.status === 'queued')
+        .sort((a,b) => a.priority - b.priority)[0];
+      if (!next) break;
+      next.status = 'loading';
+      this.active++;
+      this.peakActive = Math.max(this.peakActive, this.active);
+      Promise.resolve().then(() => this.load(next.key)).then(ok => this.finish(next, !!ok), () => this.finish(next, false));
+    }
+  }
+  finish(entry, ok) {
+    entry.status = ok ? 'ready' : 'failed';
+    this.active--;
+    entry.resolve(entry.status);
+    this.schedule();
+  }
+  focus(currentKeys, nextKeys = []) {
+    const wanted = new Set([...currentKeys, ...nextKeys]);
+    for (const entry of this.entries.values()) {
+      if (entry.status !== 'queued' || entry.pinned) continue;
+      if (!wanted.has(entry.key)) {
+        this.entries.delete(entry.key);
+        entry.status = 'cancelled';
+        entry.resolve(entry.status);
+      } else entry.priority = currentKeys.includes(entry.key) ? ASSET_PRIORITY.current : ASSET_PRIORITY.next;
+    }
+    const current = currentKeys.map(k => this.request(k, ASSET_PRIORITY.current));
+    for (const k of nextKeys) this.request(k, ASSET_PRIORITY.next);
+    return Promise.all(current);
+  }
+  stats() {
+    const counts = { queued:0, loading:0, ready:0, failed:0 };
+    for (const entry of this.entries.values()) counts[entry.status]++;
+    return { ...counts, active: this.active, peakActive: this.peakActive, limit: this.limit };
+  }
+}
+
+let assetLoader = null;
+let assetLoadingStarted = false;
+let assetFocusToken = 0;
+let assetFocusPromise = Promise.resolve([]);
+let assetFullPreload = false;
+
+function getAssetLoader() {
+  if (assetLoader) return assetLoader;
+  if (!THREE.GLTFLoader) return null;
+  assetLoader = new THREE.GLTFLoader();
   if (THREE.DRACOLoader) {
     const draco = new THREE.DRACOLoader();
     draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.1/');
-    loader.setDRACOLoader(draco);
+    assetLoader.setDRACOLoader(draco);
   }
+  return assetLoader;
+}
+
+function readCatalogAsset(key) {
+  if (ASSETS[key]) return Promise.resolve(true);
+  const loader = getAssetLoader(), def = ASSET_DEFS[key];
+  if (!loader || !def) return Promise.resolve(false);
   const [url, targetH, maxW] = def;
-  loader.load(url, gltf => {
-    const root = gltf.scene;
-    root.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
-    const box = new THREE.Box3().setFromObject(root);
-    const sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-    const sc = Math.min(targetH / Math.max(.01, sz.y), maxW / Math.max(.01, sz.x, sz.z));
-    root.scale.setScalar(sc);
-    root.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
-    const wrap = new THREE.Group();
-    wrap.add(root);
-    if (typeof protectTrackResources === "function") protectTrackResources(wrap);
-    ASSETS[k] = wrap;
-    ASSET_ANIMS[k] = gltf.animations || [];
-    if (typeof rebuildEditorProps === 'function') rebuildEditorProps();
+  return new Promise(resolve => {
+    let settled = false;
+    let timeout = null;
+    const finish = ok => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      resolve(ok);
+    };
+    const fail = error => {
+      if (settled) return;
+      console.warn('[OldOneHunts][asset]', key, error);
+      finish(false);
+    };
+    const ready = gltf => {
+      if (settled) {
+        if (gltf && gltf.scene && typeof discardUnattachedTrackRoot === 'function') discardUnattachedTrackRoot(gltf.scene);
+        return;
+      }
+      try {
+        const root = gltf.scene;
+        root.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+        const box = new THREE.Box3().setFromObject(root);
+        const sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+        const sc = Math.min(targetH / Math.max(.01, sz.y), maxW / Math.max(.01, sz.x, sz.z));
+        root.scale.setScalar(sc);
+        root.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
+        const wrap = new THREE.Group();
+        wrap.add(root);
+        if (typeof protectTrackResources === 'function') protectTrackResources(wrap);
+        ASSETS[key] = wrap;
+        ASSET_ANIMS[key] = gltf.animations || [];
+        if (/^(mc_|compact_rifle|old_one_vortex|tentacle_head|delinquent_teen|mad_doctor|surgeon|monster_nurse)/.test(key)) {
+          if (typeof refreshEntityModels === 'function') refreshEntityModels();
+          if (typeof FF !== 'undefined' && FF.active && typeof attachFFModels === 'function') attachFFModels();
+        }
+        finish(true);
+      } catch (error) { fail(error); }
+    };
+    // A stalled request must not permanently block the entire bounded queue.
+    timeout = setTimeout(() => fail(new Error('Asset load timeout')), 30000);
+    try {
+      if (typeof window !== 'undefined' && window.GLB_B64 && window.GLB_B64[key]) {
+        const bin = atob(window.GLB_B64[key]);
+        const buf = Uint8Array.from(bin, c => c.charCodeAt(0));
+        loader.parse(buf.buffer, '', ready, fail);
+      } else loader.load(url, ready, undefined, fail);
+    } catch (error) { fail(error); }
+  });
+}
+
+const assetQueue = new PrioritizedAssetQueue(readCatalogAsset, 3);
+
+function preloadAllAssets() {
+  assetFullPreload = true;
+  return Promise.all(Object.keys(ASSET_DEFS).map(k => assetQueue.request(k, ASSET_PRIORITY.explicit, true)));
+}
+
+function refreshLoadedPreview(cfg, token, results) {
+  if (token !== assetFocusToken || !results.includes('ready')) return;
+  if (typeof curCfg === 'function' && curCfg() !== cfg) return;
+  if (typeof rebuildEditorProps === 'function' && cfg && cfg.editorLevel) rebuildEditorProps();
+  // Never rebuild a running level, a resumed checkpoint, or a free-fall world.
+  if (typeof initTrack === 'function' && cfg && !cfg.freefall && !cfg.freeRoam &&
+      ((state === 'title' && LV === 0) || (state === 'cutscene' && dist === 0))) initTrack();
+}
+
+function focusLevelAssets(cfg, nextCfg = null, preview = false) {
+  if (!assetLoadingStarted || !cfg || assetFullPreload) return assetFocusPromise;
+  const token = ++assetFocusToken;
+  const keys = preview ? titleAssetKeys() : levelAssetPlan(cfg).keys;
+  const next = nextCfg ? levelAssetPlan(nextCfg).essential : [];
+  assetFocusPromise = assetQueue.focus(keys, next).then(results => {
+    refreshLoadedPreview(cfg, token, results);
+    return results;
+  });
+  return assetFocusPromise;
+}
+
+function startAssetLoading({all = false} = {}) {
+  if (assetLoadingStarted) return assetFocusPromise;
+  assetLoadingStarted = true;
+  if (all) {
+    assetFocusPromise = preloadAllAssets().then(results => {
+      if (typeof initTrack === 'function' && state === 'title') initTrack();
+      if (typeof rebuildEditorProps === 'function') rebuildEditorProps();
+      return results;
+    });
+    return assetFocusPromise;
+  }
+  return focusLevelAssets(curCfg(), null, true);
+}
+
+function loadExtraAsset(key, def, onDone) {
+  ASSET_DEFS[key] = def;
+  return assetQueue.request(key, ASSET_PRIORITY.current, true).then(result => {
+    if (typeof rebuildEditorProps === 'function' && result === 'ready') rebuildEditorProps();
     if (onDone) onDone();
-  }, undefined, () => { if (onDone) onDone(); });
+    return result;
+  });
 }
 
 function pickAsset(keys, scaleMult = 1) {
@@ -72,62 +283,6 @@ function pickAsset(keys, scaleMult = 1) {
   return cloneAsset(avail[Math.floor(rnd() * avail.length)], scaleMult);
 }
 
-let assetLoadingStarted = false;
-function startAssetLoading() {
-  if (assetLoadingStarted || !THREE.GLTFLoader) return;
-  assetLoadingStarted = true;
-  const loader = new THREE.GLTFLoader();
-  const keys = Object.keys(ASSET_DEFS);
-  if (THREE.DRACOLoader) {
-    const draco = new THREE.DRACOLoader();
-    draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.1/');
-    loader.setDRACOLoader(draco);
-  }
-  let pending = keys.length;
-  if (!pending) return;
-  const done = () => {
-    if (--pending === 0) {
-      if (state === 'title' && typeof initTrack === 'function') initTrack();
-      if (typeof rebuildEditorProps === 'function') rebuildEditorProps();
-    }
-  };
-  const b64ToBuf = s => {
-    const bin = atob(s);
-    const buf = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-    return buf.buffer;
-  };
-  for (const k of keys) {
-    const [url, targetH, maxW] = ASSET_DEFS[k];
-    let settled = false;
-    const finish = () => { if (!settled) { settled = true; done(); } };
-    const fail = error => { console.warn("[OldOneHunts][asset]", k, error); finish(); };
-    const onReady = gltf => {
-      if (settled) return;
-      try {
-        const root = gltf.scene;
-        root.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
-        const box = new THREE.Box3().setFromObject(root);
-        const sz = box.getSize(new THREE.Vector3());
-        const ctr = box.getCenter(new THREE.Vector3());
-        const sc = Math.min(targetH / Math.max(.01, sz.y), maxW / Math.max(.01, sz.x, sz.z));
-        root.scale.setScalar(sc);
-        root.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
-        const wrap = new THREE.Group();
-        wrap.add(root);
-        if (typeof protectTrackResources === "function") protectTrackResources(wrap);
-        ASSETS[k] = wrap;
-        ASSET_ANIMS[k] = gltf.animations || [];
-        if (typeof refreshEntityModels === 'function') refreshEntityModels();
-      } catch (error) { fail(error); } finally { finish(); }
-    };
-    try {
-      if (window.GLB_B64 && window.GLB_B64[k]) {
-        loader.parse(b64ToBuf(window.GLB_B64[k]), '', onReady, fail);
-      } else {
-        loader.load(url, onReady, undefined, fail);
-      }
-    } catch (error) { fail(error); }
-  }
+function assetLoadingStats() {
+  return { catalog: Object.keys(ASSET_DEFS).length, ...assetQueue.stats() };
 }
-

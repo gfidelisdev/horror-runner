@@ -151,14 +151,14 @@ for (const failure of ['network','runtime','init']) test('bootstrap exposes fail
   if (failure !== 'init') assert.deepEqual(b.loaded, ['one.js','two.js']);
 });
 
-test('asset loader waits for explicit startup and is idempotent', () => {
+test('asset loader waits for explicit startup and is idempotent', async () => {
   let calls = 0, tracks = 0;
   const c = vm.createContext({ THREE: { GLTFLoader: class { load(url, ok, progress, fail) { calls++; fail('missing'); fail('duplicate'); } } },
     ASSET_DEFS: { test: ['missing', 1, 1] }, window: {}, state: 'title',
-    initTrack: () => tracks++, console: { warn() {} } });
+    initTrack: () => tracks++, console: { warn() {} }, setTimeout, clearTimeout });
   vm.runInContext(read('src/assets.js'), c);
   assert.equal(calls, 0);
-  vm.runInContext('startAssetLoading(); startAssetLoading()', c);
+  await vm.runInContext('Promise.all([startAssetLoading({all:true}), startAssetLoading({all:true})])', c);
   assert.equal(calls, 1); assert.equal(tracks, 1);
 });
 
@@ -168,6 +168,12 @@ test('Pages build has no development scripts/links and all local manifest script
     for (const name of ['index.html','styles','src']) fs.cpSync(path.join(root, name), path.join(fixture, name), {recursive:true});
     fs.writeFileSync(path.join(fixture,'assets-data.js'),'// fixture');
     fs.mkdirSync(path.join(fixture,'assets/maps'), {recursive:true});
+    const modelPaths = vm.runInNewContext(read('src/config.js') + '\nObject.values(ASSET_DEFS).map(d => d[0])');
+    for (const name of modelPaths) {
+      const file = path.join(fixture, name);
+      fs.mkdirSync(path.dirname(file), {recursive:true});
+      fs.writeFileSync(file,'fixture');
+    }
     const out = path.join(fixture,'dist');
     buildPages(fixture, out);
     const html = fs.readFileSync(path.join(out,'index.html'),'utf8');
@@ -179,7 +185,12 @@ test('Pages build has no development scripts/links and all local manifest script
     assert.ok(!fs.existsSync(path.join(out,'src/game/custom-loader.js')));
     assert.ok(!fs.existsSync(path.join(out,'src/exporter.js')));
     assert.ok(!fs.existsSync(path.join(out,'src/editor.js')));
+    assert.ok(!fs.existsSync(path.join(out,'assets-data.js')));
+    assert.doesNotMatch(html, /assets-data\.js/);
+    for (const name of modelPaths) assert.ok(fs.existsSync(path.join(out,name)));
     for (const {src} of entries) if (!src.startsWith('https://')) assert.ok(fs.existsSync(path.join(out,src.split('?')[0])));
+    fs.rmSync(path.join(fixture, modelPaths[0]));
+    assert.throws(() => buildPages(fixture, out), /Missing model in Pages artifact/);
   } finally { fs.rmSync(fixture, {recursive:true, force:true}); }
 });
 

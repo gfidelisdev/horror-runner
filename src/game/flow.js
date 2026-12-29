@@ -38,6 +38,13 @@ function applyLevel(n) {
   weaponGroup.visible = !!c.hasWeapon;
   $('hudLabel').textContent = (typeof tLevel === 'function' && tLevel(c, 'hudLabel')) || c.hudLabel || (typeof tUI === 'function' ? tUI('hudDefaultDist') : 'Distance to Safety');
   try { best = +localStorage.getItem('oldone-best' + n) || 0; } catch (e) {}
+  if (typeof focusLevelAssets === 'function') {
+    const aliases = {act4_1_ward:'ward',act4_2_twisted:'twisted',act4_3_courtyard:'courtyard'};
+    const index = STORY_ORDER.findIndex(ch => ch.id === activeStoryChapterId);
+    const nextId = index >= 0 ? STORY_ORDER[index + 1]?.id : null;
+    const nextCfg = nextId ? LVC.find(level => level.id === (aliases[nextId] || nextId)) : null;
+    focusLevelAssets(c, nextCfg, false);
+  }
 }
 
 let beatT = 0, nextHit = 0, nextCrack = 10, crackLeft = 0, spiralRoll = 0;
@@ -585,9 +592,7 @@ function applySettings() {
   if (dm === 'story' || dm === 'normal' || dm === 'nightmare') difficultyMode = dm;
   checkpointsEnabled = safeStorageGet('oldone-checkpoints') !== '0';
 
-  if (typeof R !== 'undefined' && R.setPixelRatio) {
-    R.setPixelRatio(gfxQuality === 'low' ? 1 : Math.min(devicePixelRatio || 1, 2));
-  }
+  if (typeof applyGraphicsQuality === 'function') applyGraphicsQuality(gfxQuality);
   document.body.classList.toggle('high-contrast', !!highContrast);
   document.body.classList.toggle('large-text', !!largeText);
   document.body.classList.toggle('reduce-motion', !!reduceMotion);
@@ -781,6 +786,7 @@ function exitToMenu() {
   state = 'title';
   applyLevel(0);
   reset();
+  if (typeof focusLevelAssets === 'function') focusLevelAssets(curCfg(), null, true);
   $('ttl').textContent = typeof tUI === 'function' ? tUI('title') : 'The Old One Hunts';
   $('sub').textContent = typeof tUI === 'function' ? tUI('subtitle') : 'Begin the story in Act I, or jump into any of the classic nightmare scenarios below.';
   if ($('goNext')) $('goNext').style.display = 'none';

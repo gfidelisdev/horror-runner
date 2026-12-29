@@ -40,6 +40,30 @@ const { chromium } = require('playwright');
     }));
     assert.equal(readiness.ready, 'true', readiness.detail + '\n' + errors.join('\n'));
     assert.equal(await page.locator('#customWrap').count(), 0);
+    const startup = await page.evaluate(() => assetLoadingStats());
+    assert.equal(startup.catalog, 80);
+    assert.ok(startup.queued + startup.loading + startup.ready + startup.failed <= 11, JSON.stringify(startup));
+    assert.ok(startup.peakActive <= 3);
+    assert.equal(await page.evaluate(() =>
+      JSON.parse(document.getElementById('game-script-manifest').textContent)
+        .some(e => e.src.includes('assets-data.js'))), false);
+    console.log('Title asset plan:', startup);
+    const quality = await page.evaluate(() => {
+      applyGraphicsQuality('low');
+      ensureVortexPost();
+      const low = { ...performanceStats(), rtW: _vortexRT.width, rtH: _vortexRT.height,
+        otherW: _monsterRT.width, otherH: _monsterRT.height };
+      applyGraphicsQuality('high');
+      ensureVortexPost();
+      return { low, high: { ...performanceStats(), rtW: _vortexRT.width, rtH: _vortexRT.height } };
+    });
+    assert.equal(quality.low.rtW, Math.max(1, Math.round(quality.low.width * .65)));
+    assert.equal(quality.low.rtH, Math.max(1, Math.round(quality.low.height * .65)));
+    assert.equal(quality.low.otherW, quality.low.rtW);
+    assert.equal(quality.low.otherH, quality.low.rtH);
+    assert.equal(quality.high.rtW, quality.high.width);
+    assert.equal(quality.high.rtH, quality.high.height);
+    console.log('Vortex quality targets:', {low: [quality.low.rtW,quality.low.rtH], high: [quality.high.rtW,quality.high.rtH]});
     await page.locator('#go').evaluate(button => button.click());
     assert.equal(await page.evaluate(() => state), 'play');
     await page.waitForTimeout(500);
@@ -74,6 +98,36 @@ const { chromium } = require('playwright');
       assert.ok(sample.roots < 100, JSON.stringify(sample));
     }
     console.log('Checkpoint retry resource samples:', resets);
+    const impacts = await page.evaluate(() => {
+      // Actual fall and collision loop: two obstacles crossing the contact band
+      // in different frames, before the first inversion can expire.
+      start(14);
+      immortal = false;
+      dread = .8;
+      FF.spawnTimer = 100;
+      const make = y => {
+        const mesh = new THREE.Group();
+        mesh.position.set(FF.px, y, FF.pz);
+        FF.fallGroup.add(ownTrackRoot(mesh));
+        const obstacle = {mesh, radius: 2, vx:0, vz:0, rx:0, ry:0, rz:0, hit:false,nearMissed:false};
+        FF.obs.push(obstacle);
+        return obstacle;
+      };
+      const a = make(-1);
+      updateFreefall(.016);
+      const first = FF.hitCount;
+      const b = make(-1);
+      updateFreefall(.016);
+      const result = {first, hits:FF.hitCount, a:a.hit, b:b.hit, remaining:FF.invertT, dread, state};
+      exitToMenu();
+      return result;
+    });
+    assert.equal(impacts.first, 1);
+    assert.equal(impacts.hits, 2);
+    assert.ok(impacts.a && impacts.b);
+    assert.ok(impacts.remaining > 2);
+    assert.ok(impacts.dread <= .95 && impacts.state === 'play');
+    console.log('Consecutive freefall impacts:', impacts);
     await page.waitForTimeout(350);
     assert.deepEqual(errors, []);
   } finally {
