@@ -1551,6 +1551,7 @@ function initFreefall() {
   if(curCfg().id==='act2_0_freefall'&&!curCfg().editorLevel){
     ensureFreefallDreamVista();resetFreefallDreamVista();
   }else if(FF.dreamVista)FF.dreamVista.root.visible=false;
+  ensureSurfaceSwimArms();hideSurfaceSwimArms();
   attachFFModels();
   clearFFObstacles();
   clearFFMemories();
@@ -1662,6 +1663,7 @@ function initFreefall() {
 }
 
 function cleanupFreefall() {
+  hideSurfaceSwimArms();
   FF.active = false;
   if (typeof vortexFx !== 'undefined') {
     vortexFx.amt = 0;
@@ -1718,6 +1720,7 @@ function updateFreefall(dt) {
   P.visible = false;
   D.visible = false;
 
+  if (FF.subPhase !== 'surface_swim') hideSurfaceSwimArms();
   if (FF.subPhase === 'fall') {
     updateFFFall(dt, play);
   } else {
@@ -2464,6 +2467,7 @@ function updateFFUnderwater(dt, play) {
     cam.position.set(FF.uwX, eyeY, FF.uwZ);
     cam.lookAt(FF.uwX + fx * 30, eyeY - 0.35, FF.uwZ + fz * 30);
     cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * 0.03);
+    updateSurfaceSwimArms();
 
     setFFWind(0.07, 340);
     $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudIsland') : 'Island';
@@ -2474,6 +2478,7 @@ function updateFFUnderwater(dt, play) {
     // After ~2 minutes of swimming (or once the player gets tantalizingly close to the shore), the maelstrom restarts!
     if (FF.subT >= SWIM_DUR || distToIsland <= 42) {
       FF.subPhase = 'surface_vortex';
+      hideSurfaceSwimArms();
       FF.subT = 0;
       // Spawn the restarting maelstrom horizontally right between the player and the island
       const toIX = (FF.islandX - FF.uwX) / Math.max(1, distToIsland);

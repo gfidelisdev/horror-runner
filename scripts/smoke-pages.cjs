@@ -29,6 +29,8 @@ const { chromium } = require('playwright');
     async function openGame(seed=null){
       const page=await browser.newPage();
       page.on('pageerror',error=>errors.push(error.message));
+      page.on('crash',()=>console.error('Chromium page crashed'));
+      page.on('framenavigated',f=>{if(f===page.mainFrame())console.log('Browser navigation:',f.url());});
       if(seed!==null)await page.addInitScript(seed=>{
         let x=seed>>>0;
         window.__pacingSetSeed=value=>{x=value>>>0;};
@@ -149,6 +151,8 @@ const { chromium } = require('playwright');
     // Compare the previous presentation and the new street composer on
     // identical authored fixtures, camera, light, character and path geometry.
     // No visual comparison flag is exposed through the game UI.
+    // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const environment=await page.evaluate(async()=>{
       await assetQueue.request('mc_boy',0,true);
       start(4,false,'ch1_alley');immortal=true;
@@ -252,6 +256,8 @@ const { chromium } = require('playwright');
     await browser.close();browser=await launch();page=await openGame();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Sprint 10: real renderer evidence on the same route, camera and lighting.
+    // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const madhouse=await page.evaluate(async()=>{
       for(const form of ['straitjacket','boy','adult'])await assetQueue.request('mc_'+form,0,true);
       const cases=[
@@ -372,6 +378,8 @@ const { chromium } = require('playwright');
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Sprint 11: before/after renders of the real natural track generators,
     // including the continuous biome boundary and unchanged story setpieces.
+    // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const wilderness=await page.evaluate(async()=>{
       for(const f of ['hat','boy','adult'])await assetQueue.request('mc_'+f,0,true);
       const cases=[
@@ -498,6 +506,8 @@ const { chromium } = require('playwright');
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Sprint 12: actual rendering of all five Act II chapters, visual-only
     // clearances and a full freefall lifecycle (including existing hit regression).
+    // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const dreams=await page.evaluate(async()=>{
       await assetQueue.request('mc_boy',0,true);
       const cases=[
@@ -629,12 +639,30 @@ const { chromium } = require('playwright');
       vista.root.visible=false;const fallBefore=render();vista.root.visible=true;const fallAfter=render();
       pairs.push(compare('freefall-memory',fallBefore,fallAfter,1));
       const noNewHazards=FF.obs.length===obsBefore&&!FF.obs.some(o=>vista.entries.some(a=>o.mesh===a.mesh));
-      enterUnderwater();const hiddenUnderwater=!FF.fallGroup.visible;
-      exitToMenu();const hiddenAfterExit=!FF.root.visible&&!FF.active;
+      enterUnderwater();const rig=FF.surfArms,hiddenUnderwater=!FF.fallGroup.visible&&!rig.root.visible;
+      // Exercise the actual surfacing transition, then WASD stroke cadence.
+      FF.subPhase='swim';FF.uwY=-.2;FF.uwVy=3.8;keysDown.w=true;
+      updateFreefall(.016);
+      const surfaced=FF.subPhase==='surface_swim';
+      FF.subT=1;FF.swimKickT=0;updateFreefall(0);
+      const firstWrist=rig.arms.map(a=>a.hand.position.clone());
+      const visible=rig.root.visible&&rig.root.position.distanceTo(cam.position)<1e-6&&rig.root.quaternion.angleTo(cam.quaternion)<1e-6;
+      rig.root.visible=false;const swimBefore=render();rig.root.visible=true;const swimAfter=render();
+      pairs.push(compare('surface-swim',swimBefore,swimAfter,1));
+      const swimZ=FF.uwZ;updateFreefall(.1);
+      const advancing=FF.uwZ<swimZ&&FF.swimKickT>0;
+      FF.swimKickT=Math.PI;updateFreefall(0);
+      const alternate=rig.arms[0].hand.position.z>firstWrist[0].z+.20&&rig.arms[1].hand.position.z<firstWrist[1].z-.20;
+      const lengths=rig.arms.every(a=>Math.abs(a.upper.position.distanceTo(a.fore.position)-.43)<1e-6&&Math.abs(a.fore.position.distanceTo(a.hand.position)-.42)<1e-6);
+      const opposite=render();pairs.push(compare('surface-swim-opposite',swimBefore,opposite,1));
+      delete keysDown.w;FF.subT=121;updateFreefall(.016);
+      const hiddenVortex=FF.subPhase==='surface_vortex'&&!rig.root.visible;
+      exitToMenu();const hiddenAfterExit=!FF.root.visible&&!FF.active&&!rig.root.visible;
       start(14,false,'act2_0_freefall');
       const reused=FF.dreamVista===vista&&vista.entries.length===entries&&vista.entries.every(a=>a.mesh.position.y===a.y);
+      const armsReused=FF.surfArms===rig&&!rig.root.visible;
       exitToMenu();D.visible=true;immortal=false;syncUrbanSky();
-      return {pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
+      return {pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
     });
     for(const p of dreams.pairs){
       saveImage('s12-'+p.label+'-before.png',p.before);saveImage('s12-'+p.label+'-after.png',p.after);delete p.before;delete p.after;
@@ -642,13 +670,14 @@ const { chromium } = require('playwright');
     console.log('Sprint 12 dreamscapes:',JSON.stringify(dreams));
     fs.writeFileSync(path.join(evidenceDir,'sprint12-dreamscapes.json'),JSON.stringify(dreams,null,2)+'\n');
     for(const p of dreams.pairs){
-      const ff=p.label==='freefall-memory';assert.equal(p.roots,ff?1:3,JSON.stringify(p));
-      assert.ok(p.changedPixels>(ff?40:p.flight?80:250)&&p.colors>30&&p.afterStats.calls<650,JSON.stringify(p));
+      const ff=p.label==='freefall-memory',swim=p.label.startsWith('surface-swim');assert.equal(p.roots,ff||swim?1:3,JSON.stringify(p));
+      assert.ok(p.changedPixels>(ff||swim?40:p.flight?80:250)&&p.colors>30&&p.afterStats.calls<650,JSON.stringify(p));
     }
     assert.equal(dreams.segments,20);assert.equal(dreams.ends,3);
     assert.equal(dreams.invalid,0);assert.equal(dreams.near,0,JSON.stringify(dreams.details));
     assert.ok(dreams.maxBatches<=15&&dreams.maxTriangles<40000,JSON.stringify(dreams));
     assert.ok(dreams.freefall.entries===25&&dreams.freefall.visibleMemories>0&&dreams.freefall.minRadius>=22&&dreams.freefall.noNewHazards&&dreams.freefall.hiddenUnderwater&&dreams.freefall.hiddenAfterExit&&dreams.freefall.reused,JSON.stringify(dreams.freefall));
+    assert.ok(Object.values(dreams.swimArms).every(Boolean),JSON.stringify(dreams.swimArms));
     for(const r of dreams.resources){
       assert.equal(r.after.roots,r.before.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.before.disposableResources,JSON.stringify(r));
     }

@@ -400,3 +400,79 @@ function updateFreefallDreamVista(dt,p,play){
     if(a.memory){a.mesh.rotation.y+=dt*.075*motion;a.mesh.rotation.z+=dt*.035*motion;}
   }
 }
+
+// Camera-space front crawl. Fixed-length upper arms and forearms use a
+// two-bone solve: the elbows flex instead of stretching or folding the mesh.
+const SURFACE_STROKE_KEYS = [
+  [0, .40,-.12,-1.05], // reach forward, hand enters the water
+  [.16,.42,-.35,-1.03], // catch
+  [.43,.61,-.57,-.65], // underwater pull
+  [.61,.71,-.39,-.40], // exit beside the shoulder
+  [.82,.66, .04,-.63], // bent-elbow recovery above the water
+  [1, .40,-.12,-1.05]
+];
+function surfaceSwimPose(cycle,side){
+  const p=((cycle+(side===1?.5:0))%1+1)%1;
+  let i=0;while(i<SURFACE_STROKE_KEYS.length-2&&p>SURFACE_STROKE_KEYS[i+1][0])i++;
+  const a=SURFACE_STROKE_KEYS[i],b=SURFACE_STROKE_KEYS[i+1],h=dreamSmooth(a[0],b[0],p);
+  const shoulder=[side*.39,-.39,-.27];
+  const target=[side*(a[1]+(b[1]-a[1])*h),a[2]+(b[2]-a[2])*h,a[3]+(b[3]-a[3])*h];
+  const upper=.43,fore=.42;
+  const delta=target.map((v,j)=>v-shoulder[j]),radius=Math.hypot(...delta);
+  const d=Math.min(upper+fore-.018,Math.max(.16,radius)),axis=delta.map(v=>v/radius);
+  const wrist=shoulder.map((v,j)=>v+axis[j]*d);
+  // The elbow rises outward during recovery; during the pull it bends down.
+  const recovery=dreamSmooth(.54,.72,p)*(1-dreamSmooth(.89,1,p));
+  const pole=[side, -.55+1.50*recovery,.13];
+  const dot=pole.reduce((v,x,j)=>v+x*axis[j],0);
+  const ortho=pole.map((v,j)=>v-dot*axis[j]),norm=Math.hypot(...ortho);
+  const along=(upper*upper-fore*fore+d*d)/(2*d),bend=Math.sqrt(Math.max(0,upper*upper-along*along));
+  const elbow=shoulder.map((v,j)=>v+axis[j]*along+ortho[j]/norm*bend);
+  return {shoulder,elbow,wrist,phase:p,recovery};
+}
+function ensureSurfaceSwimArms(){
+  if(FF.surfArms)return FF.surfArms;
+  const root=new THREE.Group();root.name='surface-swim-arms';root.visible=false;FF.root.add(root);
+  const skin=new THREE.MeshStandardMaterial({color:0xd8c2a8,roughness:.78,fog:false});
+  const shirt=new THREE.MeshStandardMaterial({color:0x3b536e,roughness:.86,fog:false});
+  const ball=new THREE.SphereGeometry(1,12,8);
+  function mesh(parent,geometry,mat,x,y,z,sx=1,sy=1,sz=1){
+    const m=new THREE.Mesh(geometry,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;
+  }
+  const upperGeo=new THREE.CylinderGeometry(.077,.094,.43,12);
+  const sleeveGeo=new THREE.CylinderGeometry(.098,.111,.205,12);
+  const lowerGeo=new THREE.CylinderGeometry(.047,.077,.42,12);
+  const arms=[-1,1].map(side=>{
+    const upper=new THREE.Group(),fore=new THREE.Group(),hand=new THREE.Group();
+    root.add(upper,fore,hand);
+    mesh(upper,upperGeo,skin,0,.215,0);
+    mesh(upper,sleeveGeo,shirt,0,.107,0);
+    mesh(upper,ball,skin,0,.43,0,.076,.076,.076);
+    mesh(fore,lowerGeo,skin,0,.21,0);
+    mesh(fore,ball,skin,0,.42,0,.047,.047,.047);
+    // Flattened palm and grouped fingers, with the thumb on the inside.
+    mesh(hand,ball,skin,0,.058,0,.062,.080,.035);
+    for(let i=0;i<4;i++)mesh(hand,ball,skin,(i-1.5)*.026,.130-(i===0||i===3?.008:0),0,.015,.051,.020);
+    const thumb=mesh(hand,ball,skin,-side*.065,.052,0,.026,.051,.025);thumb.rotation.z=side*.30;
+    return {side,upper,fore,hand};
+  });
+  FF.surfArms={root,arms,up:new THREE.Vector3(0,1,0),direction:new THREE.Vector3()};
+  return FF.surfArms;
+}
+function updateSurfaceSwimArms(){
+  const rig=ensureSurfaceSwimArms();
+  rig.root.visible=true;rig.root.position.copy(cam.position);rig.root.quaternion.copy(cam.quaternion);
+  // Same cadence already driving movement, bob and audio: slower at rest.
+  const cycle=FF.swimKickT/(2*Math.PI);
+  for(const a of rig.arms){
+    const pose=surfaceSwimPose(cycle,a.side);
+    a.upper.position.fromArray(pose.shoulder);a.fore.position.fromArray(pose.elbow);a.hand.position.fromArray(pose.wrist);
+    rig.direction.subVectors(a.fore.position,a.upper.position).normalize();
+    a.upper.quaternion.setFromUnitVectors(rig.up,rig.direction);
+    rig.direction.subVectors(a.hand.position,a.fore.position).normalize();
+    a.fore.quaternion.setFromUnitVectors(rig.up,rig.direction);
+    a.hand.quaternion.copy(a.fore.quaternion);
+    a.hand.rotateX(-.08-.18*pose.recovery);
+  }
+}
+function hideSurfaceSwimArms(){if(FF.surfArms)FF.surfArms.root.visible=false;}

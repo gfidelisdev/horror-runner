@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const c=vm.createContext({});
 for(const name of ['environment.js','madhouse-environment.js','dream-environment.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/track',name),'utf8'),c);
-const a=vm.runInContext('({supportsDreamEnvironment,supportsDreamFlight,dreamProfile,dreamSites,dreamRoadWidth,shIslandEdge,dreamSmooth})',c);
+const a=vm.runInContext('({supportsDreamEnvironment,supportsDreamFlight,dreamProfile,dreamSites,dreamRoadWidth,shIslandEdge,dreamSmooth,surfaceSwimPose})',c);
 const plain=x=>JSON.parse(JSON.stringify(x));
 const seg=(d,extra={})=>({trackStart:d,len:24,type:'straight',startPos:{x:0,z:-d},...extra});
 test('Act II visual composers exclude custom maps, editor and free roam',()=>{
@@ -50,4 +50,24 @@ test('Shutter island coast narrows smoothly to a safe seawall setback',()=>{
   assert.ok(a.dreamRoadWidth('dream_shutter')<right);prev=right;
  }
  assert.ok(a.shIslandEdge(a.dreamProfile('dream_shutter',1320,2200),1)<a.shIslandEdge(a.dreamProfile('dream_shutter',150,2200),1));
+});
+
+test('surface crawl alternates sides with fixed-length arms and continuous cyclic joints',()=>{
+ const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ for(let i=0;i<=1000;i++){
+   const phase=i/1000;
+   const l=a.surfaceSwimPose(phase,-1),r=a.surfaceSwimPose(phase-.5,1);
+   for(const p of [l,r]){
+     assert.ok([...p.shoulder,...p.elbow,...p.wrist].every(Number.isFinite));
+     assert.ok(Math.abs(distance(p.shoulder,p.elbow)-.43)<1e-9);
+     assert.ok(Math.abs(distance(p.elbow,p.wrist)-.42)<1e-9);
+   }
+   for(const joint of ['shoulder','elbow','wrist']){
+     assert.ok(distance(l[joint],[-r[joint][0],r[joint][1],r[joint][2]])<1e-9);
+     assert.ok(distance(l[joint],a.surfaceSwimPose(phase+.001,-1)[joint])<.012);
+   }
+ }
+ const reaching=a.surfaceSwimPose(0,-1),pulling=a.surfaceSwimPose(0,1);
+ assert.ok(reaching.wrist[2]<pulling.wrist[2]-.20);
+ assert.ok(a.surfaceSwimPose(.82,-1).wrist[1]>a.surfaceSwimPose(.43,-1).wrist[1]+.35);
 });
