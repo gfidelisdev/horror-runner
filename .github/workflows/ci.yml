@@ -15,6 +15,8 @@ jobs:
           node-version: "20"
       - name: Regression tests
         run: node --test tests/*.test.cjs
+      - name: Verify refined meshes against original rigs
+        run: node scripts/validate-refined-meshes.cjs assets/pessoas --require-originals
       - name: Build Pages (no deploy)
         run: node scripts/build-pages.cjs
       - name: Install browser test dependencies

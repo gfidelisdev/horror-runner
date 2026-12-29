@@ -102,10 +102,12 @@ function buildHavenArch(seg, biome, rawBiome) {
   if (biome === 'alley') {
     // Dead-end textured brick wall at the end of the 1-lane alley (Chapter 1 trap)
     const brickMat = typeof mBrickWall !== 'undefined' ? mBrickWall : mBrick;
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(6.6, 5.8, .9), brickMat); wall.position.set(0, 2.9, 0);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(6.9, .32, 1.05), mStone); cap.position.set(0, 5.95, 0);
-    const lamp = alleyProp(0); lamp.position.set(1.65, 0, 2.2);
-    const trash = alleyProp(3); trash.position.set(-1.3, 0, 1.2);
+    const width=isAlleyFinale(seg)?2*alleyWallHalfWidth(seg,.72)+.5:6.6;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(width, 6.5, .9), brickMat); wall.position.set(0, 3.25, 0);
+    wall.name='alley-dead-end-wall';
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(width+.3, .32, 1.05), mStone); cap.position.set(0, 6.55, 0);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(.36,.22,.23),mAmber);lamp.position.set(1.8, 4.3,.55);
+    const trash = alleyProp(3); trash.position.set(-2.0, 0, 1.1);
     arch.add(wall, cap, lamp, trash);
   } else if (rawBiome === 'act3_calling') {
     // Towering Vortex Old One rising out of the nocturnal swamp
@@ -204,3 +206,4 @@ function buildHavenArch(seg, biome, rawBiome) {
   }
   seg.group.add(arch);
 }
+

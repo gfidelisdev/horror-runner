@@ -135,14 +135,17 @@ test('duck preserves the running clip, phase and playback rate; landing resumes 
   assert.ok(run('gait.timeScale>0'));
 });
 
-test('running jump has a forward lead knee, backward trailing knee and changing reach',()=>{
+test('hurdle stride extends the lead foot, opens the trail knee and drives down before landing',()=>{
   const {run}=context();
   const launch=plain(run('runningJumpStride(7.2,.45)'));
+  const hurdle=plain(run('runningJumpStride(3.3,1.5)'));
   const apex=plain(run('runningJumpStride(0,1.55)'));
   const down=plain(run('runningJumpStride(-7.2,.45)'));
-  assert.ok(apex.leadThigh>45 && apex.trailThigh<0);
-  assert.ok(apex.leadThigh-apex.trailThigh>60);
-  assert.ok(down.leadShin>launch.leadShin && down.trailShin>apex.trailShin);
-  assert.ok(down.leadThigh<apex.leadThigh);
-  assert.equal(plain(run('runningJumpStride(NaN,NaN)')).weight,.35);
+  assert.ok(hurdle.leadThigh>90 && hurdle.leadShin>75);
+  assert.ok(hurdle.trailOut>40 && hurdle.trailShin<0);
+  assert.ok(apex.torso>35 && apex.trailOut>40);
+  assert.ok(down.leadThigh<25 && down.leadShin<20 && down.trailThigh>down.leadThigh);
+  assert.ok(down.trailOut<15 && down.torso<launch.torso);
+  assert.ok(hurdle.oppositeArm>hurdle.sameArm);
+  assert.ok(Object.values(plain(run('runningJumpStride(NaN,NaN)'))).every(Number.isFinite));
 });

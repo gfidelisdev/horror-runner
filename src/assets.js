@@ -222,7 +222,7 @@ function readCatalogAsset(key) {
     // A stalled request must not permanently block the entire bounded queue.
     timeout = setTimeout(() => fail(new Error('Asset load timeout')), 30000);
     try {
-      if (typeof window !== 'undefined' && window.GLB_B64 && window.GLB_B64[key]) {
+      if (typeof window !== 'undefined' && window.GLB_B64 && window.GLB_B64[key] && !url.endsWith('_refined.glb')) {
         const bin = atob(window.GLB_B64[key]);
         const buf = Uint8Array.from(bin, c => c.charCodeAt(0));
         loader.parse(buf.buffer, '', ready, fail);

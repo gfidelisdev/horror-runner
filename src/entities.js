@@ -43,7 +43,7 @@ function updatePlayerAppearance(form = activePlayerForm) {
 let _prevPlayerPy = 0;
 let _landComp = 0;
 let _jumpLead = 'Left', _wasJumping = false, _jumpActor = null;
-const _poseForward = new THREE.Vector3(), _poseUp = new THREE.Vector3();
+const _poseForward = new THREE.Vector3(), _poseUp = new THREE.Vector3(), _poseRight = new THREE.Vector3();
 const _poseDir = new THREE.Vector3(), _poseFrom = new THREE.Vector3(), _poseTo = new THREE.Vector3();
 const _poseInverse = new THREE.Matrix4(), _poseTurn = new THREE.Quaternion(), _poseBlend = new THREE.Quaternion();
 
@@ -61,23 +61,29 @@ function playerPoseAxes() {
   P.updateWorldMatrix(true,false);
   _poseForward.set(0,0,-1).transformDirection(P.matrixWorld);
   _poseUp.set(0,1,0).transformDirection(P.matrixWorld);
+  _poseRight.set(1,0,0).transformDirection(P.matrixWorld);
 }
-function aimPlayerSegment(b, from, to, degrees, upwards, weight=1) {
-  const bone=b[from]?.bone, tip=b[to]?.bone;
-  if (!bone || !tip || !bone.parent || weight <= 0) return;
+function aimPlayerDirection(b, from, to, worldDirection, weight=1) {
+  const bone=b[from]?.bone,tip=b[to]?.bone;
+  if(!bone||!tip||!bone.parent||weight<=0)return;
   bone.updateWorldMatrix(true,false);
-  const radians=degrees*Math.PI/180;
-  _poseDir.copy(_poseUp).multiplyScalar((upwards ? 1 : -1)*Math.cos(radians))
-    .addScaledVector(_poseForward,Math.sin(radians));
-  tip.getWorldPosition(_poseTo); bone.getWorldPosition(_poseFrom);
+  tip.getWorldPosition(_poseTo);bone.getWorldPosition(_poseFrom);
   _poseTo.sub(_poseFrom);
-  if (_poseTo.lengthSq()<1e-12) return;
+  if(_poseTo.lengthSq()<1e-12 || worldDirection.lengthSq()<1e-12)return;
   _poseInverse.copy(bone.parent.matrixWorld).invert();
-  _poseTo.transformDirection(_poseInverse); _poseDir.transformDirection(_poseInverse);
+  _poseTo.transformDirection(_poseInverse);_poseDir.copy(worldDirection).transformDirection(_poseInverse);
   _poseTurn.setFromUnitVectors(_poseTo,_poseDir);
   _poseBlend.identity().slerp(_poseTurn,Math.min(1,weight));
   bone.quaternion.premultiply(_poseBlend).normalize();
   bone.updateWorldMatrix(false,false);
+}
+function aimPlayerSegment(b,from,to,degrees,upwards,weight=1,out=0) {
+  const pitch=degrees*Math.PI/180, abduction=out*Math.PI/180;
+  // Pitch is sagittal; abduction is lateral, independent of the local rig axes.
+  const direction=_poseUp.clone().multiplyScalar((upwards?1:-1)*Math.cos(pitch)*Math.cos(abduction))
+    .addScaledVector(_poseForward,Math.sin(pitch)*Math.cos(abduction))
+    .addScaledVector(_poseRight,Math.sin(abduction));
+  aimPlayerDirection(b,from,to,direction,weight);
 }
 function chooseJumpLead(b) {
   if (b?.LeftLeg && b?.RightLeg) {
@@ -88,40 +94,93 @@ function chooseJumpLead(b) {
   }
   return _jumpLead==='Left'?'Right':'Left';
 }
+// Use the live gait as the inverse-kinematic foot target. A lowered pelvis
+// bends the knees without freezing the stride or dragging the feet.
+function duckLegTargets(b) {
+  return ['Left','Right'].flatMap(side=>{
+    const hip=b[side+'UpLeg']?.bone,knee=b[side+'Leg']?.bone,foot=b[side+'Foot']?.bone;
+    if(!hip||!knee||!foot)return [];
+    const a=hip.getWorldPosition(new THREE.Vector3()),k=knee.getWorldPosition(new THREE.Vector3()),f=foot.getWorldPosition(new THREE.Vector3());
+    return [{side,hip,knee,foot,k,f,upper:a.distanceTo(k),lower:k.distanceTo(f),orientation:foot.getWorldQuaternion(new THREE.Quaternion())}];
+  });
+}
+function plantDuckFoot(b,target) {
+  const {side,hip,knee,foot,k,f,upper,lower,orientation}=target;
+  const a=hip.getWorldPosition(new THREE.Vector3()),direction=f.clone().sub(a);
+  if(direction.lengthSq()<1e-8||upper<.01||lower<.01)return;
+  const d=Math.max(Math.abs(upper-lower)+.0001,Math.min(upper+lower-.0001,direction.length()));
+  direction.normalize();
+  // Prefer a forward knee even when the source clip briefly straightens the leg.
+  const pole=k.clone().sub(a);pole.addScaledVector(direction,-pole.dot(direction));
+  if(pole.lengthSq()<1e-7 || pole.dot(_poseForward)<0) pole.copy(_poseForward).addScaledVector(direction,-_poseForward.dot(direction));
+  pole.normalize();
+  const along=(upper*upper-lower*lower+d*d)/(2*d);
+  const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
+  const desiredKnee=direction.clone().multiplyScalar(along).addScaledVector(pole,bend);
+  aimPlayerDirection(b,side+'UpLeg',side+'Leg',desiredKnee);
+  const next=knee.getWorldPosition(new THREE.Vector3());
+  aimPlayerDirection(b,side+'Leg',side+'Foot',f.clone().sub(next));
+  // Preserve the original gait's ankle orientation as well as its path.
+  foot.quaternion.copy(foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(orientation)).normalize();
+}
 function applyRunningDuckPose(amount) {
   const b=activePlayerModel?.userData.rigBones;
-  if (!b || amount<=0) return;
+  if(!b||amount<=0)return;
   playerPoseAxes();
-  // Bend from the waist; the hips and all leg bones keep the native run cycle.
-  aimPlayerSegment(b,'Spine','Spine1',52,true,amount);
-  aimPlayerSegment(b,'Spine1','Spine2',62,true,amount);
-  aimPlayerSegment(b,'Spine2','Neck',59,true,amount);
-  aimPlayerSegment(b,'Neck','Head',36,true,amount);
+  const targets=duckLegTargets(b), hips=b.Hips?.bone;
+  if(hips&&targets.length===2&&hips.parent){
+    const legLength=(targets[0].upper+targets[0].lower+targets[1].upper+targets[1].lower)*.5;
+    const world=hips.getWorldPosition(new THREE.Vector3()).addScaledVector(_poseUp,-legLength*.17*amount);
+    hips.position.copy(hips.parent.worldToLocal(world));
+    for(const leg of targets)plantDuckFoot(b,leg);
+  }
+  // Fold at the waist, almost parallel to the running surface. Upper back
+  // rounds slightly, neck looks ahead rather than performing a limbo bend.
+  aimPlayerSegment(b,'Spine','Spine1',86,true,amount);
+  aimPlayerSegment(b,'Spine1','Spine2',96,true,amount);
+  aimPlayerSegment(b,'Spine2','Neck',101,true,amount);
+  aimPlayerSegment(b,'Neck','Head',66,true,amount);
+  if(!weaponGroup.visible&&activePlayerForm!=='straitjacket'){
+    // Arms keep pumping, but fold alongside the lowered trunk instead of
+    // dangling with the shoulders. Use the native arm motion as the input.
+    for(const side of ['Left','Right']){
+      const arm=b[side+'Arm']?.bone, elbow=b[side+'ForeArm']?.bone;
+      if(!arm||!elbow)continue;
+      const dir=elbow.getWorldPosition(new THREE.Vector3()).sub(arm.getWorldPosition(new THREE.Vector3()));
+      dir.addScaledVector(_poseUp,-dir.length()*.5*amount).normalize();
+      aimPlayerDirection(b,side+'Arm',side+'ForeArm',dir,amount*.65);
+    }
+  }
 }
-function applyRunningJumpPose(height, velocity, landing=0) {
+function applyRunningJumpPose(height,velocity,landing=0) {
   const stride=runningJumpStride(velocity,height);
-  const weight=landing || stride.weight;
-  const lead=_jumpLead, trail=lead==='Left'?'Right':'Left';
+  const weight=landing||stride.weight;
+  const lead=_jumpLead,trail=lead==='Left'?'Right':'Left';
   const b=activePlayerModel?.userData.rigBones;
-  if (!b) {
+  if(!b){
     const i=lead==='Left'?0:1;
     legs[i].rotation.x=stride.leadThigh*Math.PI/180;
     legs[1-i].rotation.x=stride.trailThigh*Math.PI/180;
-    pArms[i].rotation.x=-.42;
-    pArms[1-i].rotation.x=.70;
+    legs[1-i].rotation.z=(i===0?1:-1)*stride.trailOut*Math.PI/180;
+    pArms[i].rotation.x=stride.sameArm*Math.PI/180;
+    pArms[1-i].rotation.x=stride.oppositeArm*Math.PI/180;
     return;
   }
   playerPoseAxes();
-  aimPlayerSegment(b,lead+'UpLeg',lead+'Leg',stride.leadThigh,false,weight);
-  aimPlayerSegment(b,trail+'UpLeg',trail+'Leg',stride.trailThigh,false,weight);
-  aimPlayerSegment(b,lead+'Leg',lead+'Foot',stride.leadShin,false,weight);
-  aimPlayerSegment(b,trail+'Leg',trail+'Foot',stride.trailShin,false,weight);
-  aimPlayerSegment(b,'Spine','Spine1',landing?25:16,true,weight*.8);
-  if (!weaponGroup.visible && activePlayerForm!=='straitjacket') {
-    aimPlayerSegment(b,lead+'Arm',lead+'ForeArm',-28,false,weight*.9);
-    aimPlayerSegment(b,trail+'Arm',trail+'ForeArm',42,false,weight*.9);
-    aimPlayerSegment(b,lead+'ForeArm',lead+'Hand',28,false,weight*.85);
-    aimPlayerSegment(b,trail+'ForeArm',trail+'Hand',92,false,weight*.85);
+  const lateral=trail==='Left'?-1:1;
+  aimPlayerSegment(b,lead+'UpLeg',lead+'Leg',stride.leadThigh,false,weight,-lateral*3);
+  aimPlayerSegment(b,trail+'UpLeg',trail+'Leg',stride.trailThigh,false,weight,lateral*stride.trailOut);
+  aimPlayerSegment(b,lead+'Leg',lead+'Foot',stride.leadShin,false,weight,-lateral*2);
+  aimPlayerSegment(b,trail+'Leg',trail+'Foot',stride.trailShin,false,weight,lateral*stride.trailShinOut);
+  aimPlayerSegment(b,'Spine','Spine1',stride.torso,true,weight);
+  aimPlayerSegment(b,'Spine1','Spine2',stride.torso+7,true,weight);
+  aimPlayerSegment(b,'Spine2','Neck',stride.torso+4,true,weight);
+  aimPlayerSegment(b,'Neck','Head',stride.torso*.5,true,weight*.8);
+  if(!weaponGroup.visible&&activePlayerForm!=='straitjacket'){
+    aimPlayerSegment(b,lead+'Arm',lead+'ForeArm',stride.sameArm,false,weight*.9,lateral*-13);
+    aimPlayerSegment(b,trail+'Arm',trail+'ForeArm',stride.oppositeArm,false,weight*.9,lateral*15);
+    aimPlayerSegment(b,lead+'ForeArm',lead+'Hand',38,false,weight*.85,lateral*-8);
+    aimPlayerSegment(b,trail+'ForeArm',trail+'Hand',stride.oppositeArm+22,false,weight*.85,lateral*8);
   }
 }
 function applyFallbackLocomotion(frame) {
@@ -129,6 +188,7 @@ function applyFallbackLocomotion(frame) {
   const swing=Math.sin(frame.phase)*runAmt;
   const stagger=Math.max(0,Math.min(1,(frame.stumble-3.1)/1.1));
   legs[0].rotation.x=swing*.95; legs[1].rotation.x=-swing*.95;
+  legs[0].rotation.z=legs[1].rotation.z=0;
   pArms[0].rotation.x=-swing*.85+Math.sin(frame.t*22)*.35*stagger;
   pArms[1].rotation.x=swing*.85-Math.sin(frame.t*22)*.35*stagger;
   const b=activePlayerModel?.userData.rigBones;

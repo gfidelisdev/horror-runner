@@ -52,3 +52,18 @@ test('act-scoped fragments respect existing saves and pending rewards, including
   assert.ok(run('activeForkStretch!==null'));
   assert.equal(run('pendingFragmentRewards.length'),0);
 });
+
+
+test('low dread and a bonus-inflated score do not suppress or prematurely start alley atmosphere',()=>{
+  const {step}=setup();
+  const early=step(6,{dread:.08,distance:1799,pathDistance:200});
+  assert.ok(early.atmosphere<.05);
+  const middle=step(8,{distance:1799,pathDistance:1100});
+  assert.ok(middle.atmosphere>.35);
+  const funnel=step(8,{distance:1799,pathDistance:1700,funnel:true});
+  assert.ok(funnel.atmosphere>.90);
+  assert.equal(funnel.phase,'climax');
+  const accessible=step(1,{comfort:true});
+  assert.ok(accessible.atmosphere<funnel.atmosphere);
+  assert.equal(accessible.vignette,0);
+});

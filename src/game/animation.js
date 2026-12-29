@@ -267,22 +267,28 @@ function playerJumpEnvelope(height, velocity) {
   return {air,tuck,takeoff,landing};
 }
 
-// Angles are measured from down toward the player's forward axis, not from
-// arbitrary bone-local Euler axes. Rear shin folds backward, then reaches down.
+// Hurdler technique in player space. The lead knee drives up, the lead
+// foot extends over the barrier, then snaps down; the trailing knee opens
+// laterally and circles forward under the hips. Torso dives toward the lead
+// thigh, then rises on touchdown. Values are angles in degrees.
 const RUNNING_JUMP_KEYS = [
-  [0,   32,-26, 18,-55],
-  [.20, 64,-31,  4,-95],
-  [.50, 55,-17, 12,-87],
-  [.78, 39, -8, 31,-59],
-  [1,   24,  3, 18,-22]
+  // t, lead thigh, trail thigh, lead shin, trail shin, trail abduction, trail shin abduction, torso, opposite arm, same arm
+  [0,    42,-24, -9,-46,  8,  8, 19, 28,-26],
+  [.13,  86,-13, 22,-77, 18, 14, 34, 64,-29],
+  [.32,  99, 12, 84,-72, 48, 28, 48, 84,-34],
+  [.49,  88, 29, 70,-51, 48, 43, 46, 72,-30],
+  [.67,  52, 55, 38,-21, 30, 21, 35, 48,-18],
+  [.83,  18, 63, 11,-12, 13,  7, 21, 24,  1],
+  [1,     5, 49,  0,-23,  3,  0, 12, -5, 24]
 ];
-function runningJumpStride(velocity, height) {
-  const progress = Math.max(0,Math.min(1,(9.2-actorNumber(velocity))/18.4));
-  let i = 1;
-  while (i < RUNNING_JUMP_KEYS.length-1 && progress > RUNNING_JUMP_KEYS[i][0]) i++;
-  const a=RUNNING_JUMP_KEYS[i-1], b=RUNNING_JUMP_KEYS[i];
-  let u=(progress-a[0])/(b[0]-a[0]); u=u*u*(3-2*u);
+function runningJumpStride(velocity,height) {
+  const progress=Math.max(0,Math.min(1,(9.2-actorNumber(velocity))/18.4));
+  let i=1;
+  while(i<RUNNING_JUMP_KEYS.length-1 && progress>RUNNING_JUMP_KEYS[i][0])i++;
+  const a=RUNNING_JUMP_KEYS[i-1],b=RUNNING_JUMP_KEYS[i];
+  let u=(progress-a[0])/(b[0]-a[0]);u=u*u*(3-2*u);
   const angles=a.slice(1).map((v,k)=>v+(b[k+1]-v)*u);
-  return {progress,leadThigh:angles[0],trailThigh:angles[1],leadShin:angles[2],trailShin:angles[3],
-    weight: Math.max(.35,Math.min(1,actorNumber(height)/.32))};
+  const [leadThigh,trailThigh,leadShin,trailShin,trailOut,trailShinOut,torso,oppositeArm,sameArm]=angles;
+  return {progress,leadThigh,trailThigh,leadShin,trailShin,trailOut,trailShinOut,torso,oppositeArm,sameArm,
+    weight:Math.max(.25,Math.min(1,actorNumber(height)/.22+progress*.8))};
 }

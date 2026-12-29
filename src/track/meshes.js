@@ -179,7 +179,8 @@ function buildSegMesh(seg) {
     return;
   }
 
-  const flW = seg.type === 'plaza' ? 20 : (biome === 'alley' && lanes < 3 ? laneWalkW : 8);
+  const funnel=biome==='alley'&&isAlleyFinale(seg);
+  const flW = funnel ? (_,u)=>2*(alleyWallHalfWidth(seg,u)-.35) : seg.type === 'plaza' ? 20 : (biome === 'alley' && lanes < 3 ? laneWalkW : 8);
   const trunkSp = seg.type === 'yfork' ? sp.slice(0, 4) : sp;
   if (biome !== 'dream_clouds') {
     const flMat = (biome === 'alley' || biome === 'street') ? mSidewalk : mGround;
@@ -226,28 +227,42 @@ function buildSegMesh(seg) {
     }
   } else if (biome === 'alley' || biome === 'street') {
     // Chapter 1 & 2: Back-alleys / urban streets with textured asphalt & sidewalks
-    const roadW = biome === 'alley' && lanes < 3 ? laneRoadW : (biome === 'street' ? 6.4 : 5.6);
+    const roadW = funnel ? (_,u)=>Math.max(2.6,2*alleyWallHalfWidth(seg,u)-2.3) : biome === 'alley' && lanes < 3 ? laneRoadW : (biome === 'street' ? 6.4 : 5.6);
     const tr = new THREE.Mesh(ribbonGeo(trunkSp, roadW, .02), mAsphalt); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.14), mSide); g.add(sd);
-    const isFunnel = seg.special === 'alley_funnel_2' || seg.special === 'alley_funnel_1' || seg.special === 'alley_deadend';
-    if (isFunnel) {
-      // Tight brick alley walls + looming urban buildings on both sides (Chapter 1 finale funnel)
-      const brickMat = typeof mBrickWall !== 'undefined' ? mBrickWall : mBrick;
-      const wallLat = laneWalkW * .5 + .35;
-      g.add(new THREE.Mesh(wallGeo(sp, -wallLat, 0, 5.4), brickMat));
-      g.add(new THREE.Mesh(wallGeo(sp, wallLat, 0, 5.4), brickMat));
-      for (const bs of [6, 18]) {
-        if (bs >= seg.len) continue;
-        const sm = seg.sample(bs);
-        for (const sdDir of [-1, 1]) {
-          const bld = alleyProp(2);
-          bld.position.copy(sm.pos).addScaledVector(sm.right, sdDir * (wallLat + 4.8));
-          bld.rotation.y = sm.yaw + (sdDir > 0 ? -Math.PI / 2 : Math.PI / 2);
-          g.add(bld);
-        }
+    if (funnel) {
+      // A continuous, physically tapering alley rather than a lone wall.
+      const brickMat=typeof mBrickWall!=='undefined'?mBrickWall:mBrick;
+      const wallHeight=seg.lanes===1?6.5:5.6;
+      for(const side of [-1,1]){
+        const wall=new THREE.Mesh(wallGeo(sp,(_,u)=>side*alleyWallHalfWidth(seg,u),0,wallHeight,seg.trackStart),brickMat);
+        wall.name='alley-funnel-wall';g.add(wall);
       }
-      const smL = seg.sample(seg.len * .5);
-      const lp = alleyProp(0); lp.position.copy(smL.pos).addScaledVector(smL.right, wallLat - .35); g.add(lp);
+      for(const bs of [5,17]){
+        if(bs>=seg.len)continue;
+        const sm=seg.sample(bs),wallLat=alleyWallHalfWidth(seg,bs/seg.len);
+        for(const side of [-1,1]){
+          const bld=alleyProp(2);
+          bld.position.copy(sm.pos).addScaledVector(sm.right,side*(wallLat+4.8));
+          bld.rotation.y=sm.yaw+(side>0?-Math.PI/2:Math.PI/2);g.add(bld);
+          // Recessed-looking capped pilasters and drainpipes add a continuous
+          // urban silhouette. Their geometry stays entirely outside play lanes.
+          const pillar=new THREE.Mesh(new THREE.BoxGeometry(.24,wallHeight,.40),brickMat);
+          pillar.position.copy(sm.pos).addScaledVector(sm.right,side*(wallLat+.13));
+          pillar.position.y+=wallHeight*.5;pillar.rotation.y=sm.yaw;g.add(pillar);
+          const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,wallHeight-.3,6),mMetal);
+          pipe.position.copy(sm.pos).addScaledVector(sm.right,side*(wallLat-.07));
+          pipe.position.y+=wallHeight*.5;g.add(pipe);
+        }
+        // Overhead utility lines emphasize narrowing; safely above jump height.
+        const cable=new THREE.Mesh(new THREE.BoxGeometry(wallLat*2,.045,.045),mBlack);
+        cable.position.copy(sm.pos);cable.position.y+=5.1;cable.rotation.y=sm.yaw;g.add(cable);
+      }
+      const smL=seg.sample(seg.len*.5),wallLat=alleyWallHalfWidth(seg,.5);
+      // High wall-mounted warm lamp; no street furniture in the narrow lane.
+      const light=new THREE.Mesh(new THREE.BoxGeometry(.28,.20,.33),mAmber);
+      light.position.copy(smL.pos).addScaledVector(smL.right,wallLat-.21);
+      light.position.y+=4.55;light.rotation.y=smL.yaw;g.add(light);
     } else {
       const isGraph = seg.type === 'graph' || (curCfg().graphMap && seg.type === 'haven');
       const openStart = isGraph && seg.isCorridorStart;

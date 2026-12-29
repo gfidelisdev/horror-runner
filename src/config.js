@@ -49,10 +49,10 @@ const ASSET_DEFS = {
   mad_doctor_heavy: ['assets/hospital-medic/heavy_psychotic_psychiatrist_lowpoly.glb', 2.80, 1.89],
   monster_nurse: ['assets/hospital-medic/monster_nurse_rigged.glb', 2.60, 1.63],
   surgeon: ['assets/hospital-medic/surgeon_rigged.glb', 2.67, 1.69],
-  mc_boy: ['assets/pessoas/main_char_boy_rigged.glb', 2.28, 1.30],
-  mc_adult: ['assets/pessoas/main_char_rigged.glb', 2.41, 1.37],
-  mc_hat: ['assets/pessoas/main_char_hat_rigged.glb', 2.50, 1.37],
-  mc_straitjacket: ['assets/pessoas/main_char_straitjacket_rigged.glb', 2.41, 1.37],
+  mc_boy: ['assets/pessoas/main_char_boy_refined.glb', 2.28, 1.30],
+  mc_adult: ['assets/pessoas/main_char_refined.glb', 2.41, 1.37],
+  mc_hat: ['assets/pessoas/main_char_hat_refined.glb', 2.50, 1.37],
+  mc_straitjacket: ['assets/pessoas/main_char_straitjacket_refined.glb', 2.41, 1.37],
   delinquent_teen: ['assets/pessoas/delinquent_teen_chain_rigged.glb', 2.41, 1.43],
   bully_malachai: ['assets/pessoas/bully_malachai.glb', 2.58, 1.93],
   monster_stalker: ['assets/monsters/monstro_lowpoly.glb', 2.70, 1.98],
@@ -717,3 +717,4 @@ BIOME_PRESETS.rural = {
   noStorm: false,
   hasSky: true
 };
+

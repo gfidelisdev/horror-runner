@@ -826,6 +826,21 @@ function update(dt) {
       scene.fog.density = cfg.fog;
     }
   }
+  // Reuse the same physical track progress as the alley generator. Stage
+  // colour and diffuse lighting are visibly different, not just a HUD cue.
+  const horror=horrorDirector.update(dt,{
+    chapter:activeStoryChapterId,active:state==='play'&&!cfg.flight&&!cfg.freefall,
+    dread,distance:dist,pathDistance:curSeg.trackStart+segS,goal:GOAL,
+    profile:activeForkStretch?.profile.id,comfort:reduceMotion||reduceFlashes,
+    funnel:isAlleyFinale(curSeg)
+  });
+  if(activeStoryChapterId==='ch1_alley' && ['play','beatdown'].includes(state)){
+    const amount=state==='beatdown'?Math.max(.88,horrorDirector.atmosphere):horror.atmosphere;
+    hemi.intensity*=1-.44*amount;
+    scene.background.lerp(_tmpColB.setHex(0x55616b),amount*.72);
+    // Small haze only; remains well within the existing sight distance.
+    scene.fog.density+=.006*amount;
+  }
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
   camB += ((state === 'title' ? 0 : 1) - camB) * Math.min(1, dt * 1.8);
@@ -962,8 +977,6 @@ function update(dt) {
     $('forkTouchZones').classList.remove('on');
   }
 
-  const horror=horrorDirector.update(dt,{chapter:activeStoryChapterId,active:state==='play'&&!cfg.flight&&!cfg.freefall,
-    dread,distance:dist,goal:GOAL,profile:activeForkStretch?.profile.id,comfort:reduceMotion||reduceFlashes});
   syncHorrorCue(horror.cue);
   if (typeof updatePursuerAudio === 'function') {
     updatePursuerAudio(dread, play && !cfg.flight && !cfg.freefall,horror.audio);
