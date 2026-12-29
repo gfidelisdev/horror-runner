@@ -138,8 +138,14 @@ class ActorAnimationController {
     this.native = false;
     this.currentClip = null;
   }
-  resolve(state) {
+  resolve(state, speed=0) {
     if (state === 'flight' || state === 'scripted') return {clip:null,native:false,hold:true};
+    // Duck is a torso overlay over the unchanged gait, never a sliding clip.
+    const gait = speed < .45 ? this.clips.idle : speed < 5.5
+      ? this.clips.walk || this.clips.run : this.clips.run || this.clips.walk || this.clips.sprint;
+    if (state === 'duck' || (state === 'land' && !this.clips.land)) {
+      return {clip:gait || null,native:!!gait,hold:false};
+    }
     let clip = this.clips[state];
     if (!clip && ['walk','run','sprint'].includes(state)) {
       clip = this.clips.run || this.clips.walk || this.clips.sprint;
@@ -175,7 +181,7 @@ class ActorAnimationController {
     const safeDt = Math.max(0,Math.min(.1,actorNumber(dt)));
     speed = actorNumber(speed);
     this.pose.restoreClean();
-    const plan = this.resolve(state);
+    const plan = this.resolve(state,speed);
     const action = this.getAction(plan.clip);
     if (state !== this.state || action !== this.target) {
       const previous = this.target;
@@ -189,7 +195,7 @@ class ActorAnimationController {
         if (fresh || (previous !== action && ACTOR_ONESHOTS.has(state))) action.reset().play();
         action.enabled = true;
         action.paused = false;
-        const once = plan.native && ACTOR_ONESHOTS.has(state);
+        const once = plan.native && this.clips[state] === plan.clip && ACTOR_ONESHOTS.has(state);
         action.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
         action.clampWhenFinished = once;
         if (fresh) { this.weights.set(action,0); action.setEffectiveWeight(0); }
@@ -202,10 +208,10 @@ class ActorAnimationController {
       }
     }
     if (action) {
-      const oneShot = plan.native && ACTOR_ONESHOTS.has(state);
-      const locomotion = ['walk','run','sprint'].includes(state);
+      const oneShot = plan.native && this.clips[state] === plan.clip && ACTOR_ONESHOTS.has(state);
+      const locomotion = (['walk','run','sprint'].includes(state) || (['duck','land'].includes(state) && plan.clip !== this.clips[state] && speed >= .45));
       action.setEffectiveTimeScale(plan.hold ? 0 : locomotion
-        ? Math.max(.45,Math.min(2.4,speed / (state === 'walk' ? 5 : 8.5)))
+        ? Math.max(.45,Math.min(2.4,speed / (state === 'walk' || (['duck','land'].includes(state) && speed < 5.5) ? 5 : 8.5)))
         : oneShot && state === 'jump' ? Math.max(.25,Math.min(3,plan.clip.duration/.68)) : 1);
       if (this.transition) {
         const tr = this.transition;
@@ -240,7 +246,7 @@ function selectPlayerAnimation({gameState,flight=false,py=0,vy=0,slide=0,stumble
   if (gameState === 'dead') return 'death';
   if (!['play','title','cutscene','ch2_static'].includes(gameState)) return 'scripted';
   if (py > .045 || vy > .5) return 'jump';
-  if (slide > .06) return 'slide';
+  if (slide > .06) return 'duck';
   if (stumble > 3.1) return 'stumble';
   if (landing > .02) return 'land';
   if (speed < .45) return 'idle';
@@ -259,4 +265,24 @@ function playerJumpEnvelope(height, velocity) {
   const takeoff = air * clamp(1-phase*2.5);
   const landing = air * clamp((phase-.58)/.42);
   return {air,tuck,takeoff,landing};
+}
+
+// Angles are measured from down toward the player's forward axis, not from
+// arbitrary bone-local Euler axes. Rear shin folds backward, then reaches down.
+const RUNNING_JUMP_KEYS = [
+  [0,   32,-26, 18,-55],
+  [.20, 64,-31,  4,-95],
+  [.50, 55,-17, 12,-87],
+  [.78, 39, -8, 31,-59],
+  [1,   24,  3, 18,-22]
+];
+function runningJumpStride(velocity, height) {
+  const progress = Math.max(0,Math.min(1,(9.2-actorNumber(velocity))/18.4));
+  let i = 1;
+  while (i < RUNNING_JUMP_KEYS.length-1 && progress > RUNNING_JUMP_KEYS[i][0]) i++;
+  const a=RUNNING_JUMP_KEYS[i-1], b=RUNNING_JUMP_KEYS[i];
+  let u=(progress-a[0])/(b[0]-a[0]); u=u*u*(3-2*u);
+  const angles=a.slice(1).map((v,k)=>v+(b[k+1]-v)*u);
+  return {progress,leadThigh:angles[0],trailThigh:angles[1],leadShin:angles[2],trailShin:angles[3],
+    weight: Math.max(.35,Math.min(1,actorNumber(height)/.32))};
 }

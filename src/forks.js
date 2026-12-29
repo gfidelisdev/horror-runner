@@ -74,7 +74,7 @@ const FORK_PAIRS = [
 
 const NARRATIVE_FRAGMENTS = [
   {
-    id: 'frag_1',
+    id: 'frag_1', acts: [1],
     icon: '✉',
     ptTitle: 'Bilhete no Armário',
     enTitle: 'Locker Note',
@@ -84,7 +84,7 @@ const NARRATIVE_FRAGMENTS = [
     enBody: '"Do not stare into the static down the hall. They only take shape when you stop running."'
   },
   {
-    id: 'frag_2',
+    id: 'frag_2', acts: [2],
     icon: '📋',
     ptTitle: 'Prontuário — Ala 4B',
     enTitle: 'Chart — Ward 4B',
@@ -94,7 +94,7 @@ const NARRATIVE_FRAGMENTS = [
     enBody: '"Patient insists the road behind the school never ends. Increase night sedation."'
   },
   {
-    id: 'frag_3',
+    id: 'frag_3', acts: [1],
     icon: '🎞',
     ptTitle: 'Memória de Infância',
     enTitle: 'Childhood Memory',
@@ -104,7 +104,7 @@ const NARRATIVE_FRAGMENTS = [
     enBody: '"The footsteps in the alley were far too heavy to belong only to the boys."'
   },
   {
-    id: 'frag_4',
+    id: 'frag_4', acts: [4],
     icon: '🔑',
     ptTitle: 'Chave Enferrujada',
     enTitle: 'Rusted Key',
@@ -114,7 +114,7 @@ const NARRATIVE_FRAGMENTS = [
     enBody: '"Every courtyard door opens to the same corridor, yet the hooks never hang in the same spot."'
   },
   {
-    id: 'frag_5',
+    id: 'frag_5', acts: [2, 3],
     icon: '🎙',
     ptTitle: 'Fita da Sessão 12',
     enTitle: 'Session 12 Tape',
@@ -124,7 +124,7 @@ const NARRATIVE_FRAGMENTS = [
     enBody: '"Doctor, if you see the vortex above the trees too, why is nobody else running?"'
   },
   {
-    id: 'frag_6',
+    id: 'frag_6', acts: [2],
     icon: '🌊',
     ptTitle: 'Eco da Ilha',
     enTitle: 'Echo of the Island',
@@ -134,7 +134,7 @@ const NARRATIVE_FRAGMENTS = [
     enBody: '"The lighthouse looked so close. I only noticed too late that the sea was spinning backward."'
   },
   {
-    id: 'frag_7',
+    id: 'frag_7', acts: [3],
     icon: '🕯',
     ptTitle: 'Sussurro no Pântano',
     enTitle: 'Swamp Whisper',
@@ -144,7 +144,7 @@ const NARRATIVE_FRAGMENTS = [
     enBody: '"Choosing the clear path brings silence—and in the silence it hears every heartbeat."'
   },
   {
-    id: 'frag_8',
+    id: 'frag_8', acts: [4],
     icon: '👁',
     ptTitle: 'Última Anotação',
     enTitle: 'Final Note',
@@ -156,6 +156,7 @@ const NARRATIVE_FRAGMENTS = [
 ];
 
 let _forkPairIdx = 0;
+let pendingFragmentRewards = []; // earned after completing each chosen stretch
 let activeForkStretch = null; // { profile, startDist, endDist, fragmentId }
 let routeMemory = { risk: 0, flight: 0 };
 let _hesitateWhisperT = 0;
@@ -220,11 +221,18 @@ function collectFragment(fragId) {
   return isNew;
 }
 
-function pickNextFragmentId(preferOffset = 0) {
-  const owned = new Set(getCollectedFragments());
-  const unowned = NARRATIVE_FRAGMENTS.filter(f => !owned.has(f.id));
-  if (unowned.length) return unowned[preferOffset % unowned.length].id;
-  return NARRATIVE_FRAGMENTS[preferOffset % NARRATIVE_FRAGMENTS.length].id;
+function campaignFragmentAct(chapter) {
+  if (/^ch[123]_/.test(chapter || '')) return 1;
+  const match=/^act([234])_/.exec(chapter || '');
+  return match?Number(match[1]):null;
+}
+function pickNextFragmentId(preferOffset = 0, chapter=activeStoryChapterId) {
+  const act=campaignFragmentAct(chapter);
+  if (!act) return null;
+  const owned=new Set(getCollectedFragments());
+  const reserved=new Set(pendingFragmentRewards.map(r=>r.id));
+  const eligible=NARRATIVE_FRAGMENTS.filter(f=>f.acts.includes(act)&&!owned.has(f.id)&&!reserved.has(f.id));
+  return eligible.length?eligible[preferOffset%eligible.length].id:null;
 }
 
 function assignForkChoices(seg) {
@@ -283,7 +291,11 @@ function activateForkChoice(seg, dir, timedOut = false) {
   const ch = seg && seg.forkChoices ? seg.forkChoices : assignForkChoices(seg);
   if (!ch) return;
   const picked = dir === 1 ? ch.left : ch.right;
-  const fragId = dir === 1 ? ch.leftFrag : ch.rightFrag;
+  let fragId = dir === 1 ? ch.leftFrag : ch.rightFrag;
+  // Nearby forks may have been generated before the previous choice was made.
+  if (!fragId || getCollectedFragments().includes(fragId) || pendingFragmentRewards.some(r=>r.id===fragId)) {
+    fragId=pickNextFragmentId(dir===1?0:1);
+  }
   if (!picked) return;
   activeForkStretch = {
     profile: picked,
@@ -291,6 +303,7 @@ function activateForkChoice(seg, dir, timedOut = false) {
     endDist: dist + (picked.len || 240),
     fragmentId: fragId
   };
+  if (fragId) pendingFragmentRewards.push({id:fragId,atDist:activeForkStretch.endDist});
   if (picked.category === 'risk') routeMemory.risk++;
   else routeMemory.flight++;
   syncRouteHud();
@@ -338,25 +351,23 @@ function setHesitationUI(active) {
 }
 
 function updateForkStretch(dt) {
-  if (!activeForkStretch) return;
-  const p = activeForkStretch.profile;
-  if (state === 'play' && !paused) {
-    if (p.dreadRate) {
-      dread = Math.max(0.08, Math.min(0.98, dread + p.dreadRate * dt));
-    }
-    if (dist >= activeForkStretch.endDist) {
-      const fid = activeForkStretch.fragmentId;
-      activeForkStretch = null;
-      if (fid) collectFragment(fid);
-    }
+  if (state !== 'play' || paused) return;
+  if (activeForkStretch) {
+    const p = activeForkStretch.profile;
+    if (p.dreadRate) dread = Math.max(0.08, Math.min(0.98, dread + p.dreadRate * dt));
+    if (dist >= activeForkStretch.endDist) activeForkStretch = null;
   }
+  const ready=pendingFragmentRewards.filter(r=>dist>=r.atDist);
+  pendingFragmentRewards=pendingFragmentRewards.filter(r=>dist<r.atDist);
+  for (const reward of ready) collectFragment(reward.id);
 }
 
 function captureForkCheckpoint() {
   return {
     memory: { ...routeMemory },
     pairIndex: _forkPairIdx,
-    stretch: activeForkStretch ? { ...activeForkStretch } : null
+    stretch: activeForkStretch ? { ...activeForkStretch } : null,
+    rewards: pendingFragmentRewards.map(r=>({...r}))
   };
 }
 
@@ -365,6 +376,7 @@ function restoreForkCheckpoint(snapshot) {
   routeMemory = { ...snapshot.memory };
   _forkPairIdx = snapshot.pairIndex ?? _forkPairIdx;
   activeForkStretch = snapshot.stretch ? { ...snapshot.stretch } : null;
+  pendingFragmentRewards=(snapshot.rewards||[]).map(r=>({...r}));
   syncRouteHud();
 }
 
@@ -372,6 +384,7 @@ function resetForkState(preserveRoute = false) {
   if (_fragToastTimer) { clearTimeout(_fragToastTimer); _fragToastTimer = null; }
   if ($('tutBanner') && (!TUT || !TUT.activeKey)) $('tutBanner').classList.remove('on');
   activeForkStretch = null;
+  pendingFragmentRewards = [];
   if (!preserveRoute) routeMemory = { risk: 0, flight: 0 };
   _hesitateWhisperT = 0;
   setHesitationUI(false);

@@ -152,18 +152,43 @@ const { chromium } = require('playwright');
         for (let i=0;i<15;i++) animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
         const run = actor.stats();
         const atRun=invalid();
-        // Reproduce a non-finite frame input explicitly; animation math must remain finite.
-        const oldPhase = phase;
-        phase = NaN;
-        for (let i=0;i<21;i++) animatePlayerFrame(.016,0,{py:1.5,vy:0,speed:12,stumble:0});
-        const jump = actor.stats();
+        const b=actor.pose.bones;
+        const point=name=>P.worldToLocal(b[name].bone.getWorldPosition(new THREE.Vector3())).toArray();
+        const compare=(a,b)=>Math.hypot(...a.map((n,i)=>n-b[i]));
+        const gait=actor.target;
+        const duckKnees=[];
+        for(let i=0;i<32;i++){
+          animatePlayerFrame(.016,1,{py:0,vy:0,speed:12,stumble:0});
+          duckKnees.push(point('LeftLeg')[2]-point('RightLeg')[2]);
+        }
+        const duck=actor.stats();
+        const continuity=actor.target===gait && gait.getEffectiveTimeScale()>0;
+        actor.pose.restoreClean();
+        const uprightHead=point('Head');
+        const beforeLegs=['LeftLeg','RightLeg','LeftFoot','RightFoot'].map(point);
+        applyRunningDuckPose(1);
+        const lowHead=point('Head');
+        const afterLegs=['LeftLeg','RightLeg','LeftFoot','RightFoot'].map(point);
+        const duckMotion=Math.max(...duckKnees)-Math.min(...duckKnees);
+        const legChange=Math.max(...beforeLegs.map((p,i)=>compare(p,afterLegs[i])));
+        const headDrop=uprightHead[1]-lowHead[1];
+        // Actual 3D joint geometry, not merely the animation-state label.
+        const oldPhase=phase; phase=NaN;
+        const air=[];
+        for (const [height,velocity] of [[.70,6.3],[1.5,0],[.68,-6.5]]) {
+          for (let i=0;i<7;i++) animatePlayerFrame(.016,0,{py:height,vy:velocity,speed:12,stumble:0});
+          const lead=_jumpLead, trail=lead==='Left'?'Right':'Left';
+          air.push({lead,kneeGap:point(trail+'Leg')[2]-point(lead+'Leg')[2],
+            leadFoot:point(lead+'Foot'),trailFoot:point(trail+'Foot')});
+        }
+        const jump=actor.stats();
         const invalidJump=invalid();
-        phase = oldPhase;
+        phase=oldPhase;
         const finite = !invalidJump.length;
         animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
         const land = actor.stats();
         for (let i=0;i<30;i++) animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
-        results.push({form,run,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
+        results.push({form,run,duck,continuity,duckMotion,legChange,headDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
       }
       FP = oldFP;
       exitToMenu();
@@ -178,6 +203,15 @@ const { chromium } = require('playwright');
       assert.equal(entry.atRest.length,0,JSON.stringify(entry));
       assert.equal(entry.atRun.length,0,JSON.stringify(entry));
       assert.equal(entry.recovered.invalidSamples,0,JSON.stringify(entry));
+      assert.equal(entry.duck.state,'duck');
+      assert.ok(entry.continuity,JSON.stringify(entry));
+      assert.ok(entry.duckMotion>.035,JSON.stringify(entry));
+      assert.ok(entry.legChange<.001,JSON.stringify(entry));
+      assert.ok(entry.headDrop>.065,JSON.stringify(entry));
+      assert.ok(entry.air[1].kneeGap>.12,JSON.stringify(entry));
+      assert.equal(entry.air[0].lead,entry.air[2].lead);
+      const reach=Math.hypot(...entry.air[0].leadFoot.map((n,i)=>n-entry.air[2].leadFoot[i]));
+      assert.ok(reach>.04,JSON.stringify(entry));
       assert.equal(entry.jump.state,'jump');
       assert.equal(entry.land.state,'land');
       assert.ok(['run','sprint','walk'].includes(entry.recovered.state));

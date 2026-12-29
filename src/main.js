@@ -40,11 +40,13 @@ function update(dt) {
   if (typeof updateTutorial === 'function') updateTutorial(dt);
   if (typeof updateForkStretch === 'function') updateForkStretch(dt);
   if (paused || state === 'video_cutscene') {
+    syncHorrorCue(null);
     if (typeof stopFlightAudio === 'function') stopFlightAudio();
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     return;
   }
   if (curCfg().freefall && typeof updateFreefall === 'function') {
+    syncHorrorCue(null);
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     updateFreefall(dt);
     return;
@@ -637,19 +639,19 @@ function update(dt) {
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : 0;
       crouchBlend += ((crouching ? 1 : 0) - crouchBlend) * Math.min(1, dt * 14);
       P.scale.y += ((activePlayerModel ? 1.0 : crouching ? .72 : 1.0) - P.scale.y) * Math.min(1, dt * 14);
-      P.rotation.x += ((fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel && crouching ? -.32 : 0)) - P.rotation.x) * Math.min(1, dt * 14);
+      P.rotation.x += ((fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel && crouching ? .32 : 0)) - P.rotation.x) * Math.min(1, dt * 14);
     } else {
       P.rotation.order = 'XYZ';
       const slideRate = slide > 0 ? 13 : 9; // crisp slide entry, smooth stand-up recovery
       crouchBlend += ((slide > 0 ? 1 : 0) - crouchBlend) * Math.min(1, dt * slideRate);
       P.scale.y += ((activePlayerModel ? 1.0 : 1.0 - crouchBlend * .26) - P.scale.y) * Math.min(1, dt * slideRate);
-      const stepLift = py < .01 && !fallen && crouchBlend < .3 ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
-      const runBob = py < .01 && !fallen && crouchBlend < .3 ? Math.abs(Math.sin(phase)) * .065 : 0;
+      const stepLift = py < .01 && !fallen ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
+      const runBob = py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .065 : 0;
       P.position.set(pWorld.x, pWorld.y + py + stepLift + runBob, pWorld.z);
       P.rotation.y = curYaw + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.18, Math.min(0.18, -pxVel * 0.026)) + stumRoll;
-      // Subtle forward lean while sprinting, modest lean-back on slide (never lying flat!)
-      const targetRx = fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel ? (-0.24 * crouchBlend + (speed > 2 && crouchBlend < .2 ? 0.08 : 0)) : 0);
+      // Subtle forward lean while sprinting, forward duck for primitive fallback (never lying flat!)
+      const targetRx = fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel ? (0.35 * crouchBlend + (speed > 2 && crouchBlend < .2 ? 0.08 : 0)) : 0);
       P.rotation.x += (targetRx - P.rotation.x) * Math.min(1, dt * (fallen ? 5 : 14));
     }
     if (!cfg.flight && typeof FLIGHT_FX !== 'undefined' && FLIGHT_FX.active && typeof resetFlightPresentation === 'function') {
@@ -960,10 +962,13 @@ function update(dt) {
     $('forkTouchZones').classList.remove('on');
   }
 
+  const horror=horrorDirector.update(dt,{chapter:activeStoryChapterId,active:state==='play'&&!cfg.flight&&!cfg.freefall,
+    dread,distance:dist,goal:GOAL,profile:activeForkStretch?.profile.id,comfort:reduceMotion||reduceFlashes});
+  syncHorrorCue(horror.cue);
   if (typeof updatePursuerAudio === 'function') {
-    updatePursuerAudio(dread, play && !cfg.flight && !cfg.freefall);
+    updatePursuerAudio(dread, play && !cfg.flight && !cfg.freefall,horror.audio);
   }
-  $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : .15 + dread * .85).toFixed(2);
+  $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : Math.min(1,.15 + dread * .85 + horror.vignette)).toFixed(2);
   $('hit').style.opacity = flash.toFixed(2);
 }
 

@@ -71,12 +71,12 @@ function audio() {
   } catch (e) {}
 }
 
-function updatePursuerAudio(dreadLevel, active) {
+function updatePursuerAudio(dreadLevel, active, presentationGain=1) {
   if (!AC || !_pursuerAudio) return;
   const now = AC.currentTime;
   const prox = active && !muted ? Math.max(0, Math.min(1, (dreadLevel - 0.30) / 0.70)) : 0;
   const pulse = 0.78 + Math.sin(now * (2.6 + prox * 4.2)) * 0.22;
-  const targetGain = prox > 0.01 ? _sfxGain((0.012 + prox * prox * 0.095) * pulse) : 0;
+  const targetGain = prox > 0.01 ? _sfxGain((0.012 + prox * prox * 0.095) * pulse * Math.max(.85,Math.min(1.12,presentationGain))) : 0;
   const targetFreq = 190 + prox * 420;
   try {
     _pursuerAudio.g.gain.setTargetAtTime(targetGain, now, 0.12);
@@ -267,3 +267,4 @@ function playPoliceSiren(dur = 2.4, vol = 0.09, muffled = true) {
     o.stop(n + dur + 0.05);
   } catch (e) {}
 }
+

@@ -1699,3 +1699,16 @@ button.primary:focus-visible {
 }
 .boot-overlay[hidden], .boot-overlay button[hidden] { display: none; }
 #bootDetail { overflow-wrap: anywhere; font-size: .9rem; }
+
+/* Narrative observations: short, static and outside the control/obstacle area. */
+#horrorCue {
+  position: fixed; z-index: 16; pointer-events: none;
+  top: max(88px, 14vh); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: min(74vw, 420px); padding: 5px 12px;
+  border-radius: 3px; color: #e0dcd0; background: rgba(10,12,13,.78);
+  text-align: center; font: italic 15px/1.35 "IM Fell English", Georgia, serif;
+}
+#horrorCue[hidden] { display: none; }
+@media (max-height: 480px) { #horrorCue { top: 64px; font-size: 13px; } }
+body.high-contrast #horrorCue { color: #fff; background: #000; outline: 1px solid #fff; }
+body.large-text #horrorCue { font-size: 18px; }
