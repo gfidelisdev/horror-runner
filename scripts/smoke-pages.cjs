@@ -137,10 +137,37 @@ const { chromium } = require('playwright');
     const evidenceDir=path.resolve(__dirname,'../artifacts/playtest');
     fs.mkdirSync(evidenceDir,{recursive:true});
     const saveImage=(name,data)=>{if(data)fs.writeFileSync(path.join(evidenceDir,name),Buffer.from(data.split(',')[1],'base64'));};
+    // Freefall and checkpoint stress tests have streamed many assets already.
+    // Isolate the lane-runner fixture in a fresh software-renderer process.
+    await browser.close();browser=await launch();page=await openGame();
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     const alley=await page.evaluate(async()=>{
       await assetQueue.request('mc_boy',0,true);
       start(4,false,'ch1_alley');
-      immortal=true;dread=.1;dist=1799;
+      immortal=true;dread=.32;dist=100;
+      speed=curCfg().base*(.88+.12*100/300);
+      // Keep randomly placed collectibles from masking the measured panic cost.
+      for(const sig of sigs)releaseTrackRoot(sig.m);
+      sigs.length=0;
+      // Live keyboard and button dispatch must enter the same optional burst.
+      syncHudVisibility();
+      const initial={speed,dread,visible:!$('runnerSprintBtn').hidden};
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift'}));
+      const activated=runnerSprint.active;
+      for(let i=0;i<32;i++)update(.05);
+      const active={speed,dread,remaining:runnerSprint.remaining,status:$('runnerSprintBtn').dataset.status};
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift',repeat:true}));
+      const repeat=runnerSprint.remaining;
+      pauseGame();
+      const pausedSample={active:runnerSprint.active,cooldown:runnerSprint.cooldown,hidden:$('runnerSprintBtn').hidden};
+      resumeGame();runnerSprint.reset();slow=stumbleT=slide=py=vy=0;dread=.32;
+      syncRunnerSprintHud();$('runnerSprintBtn').click();
+      const buttonActivated=runnerSprint.active;
+      runnerSprint.reset();dread=.9;
+      const highPanicRejected=!requestRunnerSprint();
+      runnerSprint.reset();
+      const sprint={initial,active,activated,repeat,pausedSample,buttonActivated,highPanicRejected};
+      dread=.1;dist=1799;
       resetHorrorDirector();update(.016);
       const early={fog:scene.fog.density,hemi:hemi.intensity,bg:scene.background.getHex()};
       initTrack(1670);
@@ -174,10 +201,17 @@ const { chromium } = require('playwright');
       const pixels=ctx.getImageData(0,0,64,36).data,colors=new Set();
       for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
       immortal=false;exitToMenu();
-      return {stages,early,late,screenshot,colors:colors.size};
+      return {stages,early,late,sprint,screenshot,colors:colors.size};
     });
     saveImage('alley-finale.png',alley.screenshot);delete alley.screenshot;
     console.log('Alley finale and presentation:',JSON.stringify(alley));
+    console.log('Runner sprint playtest:',JSON.stringify(alley.sprint));
+    assert.ok(alley.sprint.initial.visible&&alley.sprint.activated&&alley.sprint.buttonActivated&&alley.sprint.highPanicRejected,JSON.stringify(alley.sprint));
+    assert.ok(alley.sprint.active.speed>alley.sprint.initial.speed+1,JSON.stringify(alley.sprint));
+    assert.ok(alley.sprint.active.dread>alley.sprint.initial.dread+.045,JSON.stringify(alley.sprint));
+    assert.equal(alley.sprint.active.status,'active');
+    assert.equal(alley.sprint.repeat,alley.sprint.active.remaining);
+    assert.ok(!alley.sprint.pausedSample.active&&alley.sprint.pausedSample.cooldown>0&&alley.sprint.pausedSample.hidden);
     assert.ok(alley.colors>30,'Alley evidence must contain visible scenery');
     const funnelStages=alley.stages.filter(s=>s.special);
     assert.ok(funnelStages.some(s=>s.special==='alley_funnel_2'&&s.lanes===2&&s.wallMeshes===2));
@@ -255,17 +289,32 @@ const { chromium } = require('playwright');
         capture('Running');
         const lower=['Hips','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftFoot','RightFoot'];
         const lowerPose=()=>lower.map(name=>({p:point(name),q:b[name].bone.quaternion.toArray()}));
-        const duckKnees=[];let legChange=0,jointRotationChange=0;
+        const duckKnees=[];let footDrift=0,lateralDrift=0,kneeCorrection=0,minFlex=180,maxFlex=0,flexIncrease=0,lastKneeAngles=null,kneeStep=0;
+        function flex(pose,side){
+          const [h,k,f]=side===0?[1,3,5]:[2,4,6];
+          const a=new THREE.Vector3(...pose[k].p).sub(new THREE.Vector3(...pose[h].p));
+          const z=new THREE.Vector3(...pose[f].p).sub(new THREE.Vector3(...pose[k].p));
+          return a.angleTo(z)*180/Math.PI;
+        }
         for(let i=0;i<32;i++){
-          animatePlayerFrame(.016,1,{py:0,vy:0,speed:12,stumble:0});
+          animatePlayerFrame(.016,Math.min(1,(i+1)/8),{py:0,vy:0,speed:12,stumble:0});
           duckKnees.push(point('LeftLeg')[2]-point('RightLeg')[2]);
           const ducked=lowerPose();
           actor.pose.restoreClean();
           const authored=lowerPose();
-          for(let j=0;j<lower.length;j++){
-            legChange=Math.max(legChange,compare(ducked[j].p,authored[j].p));
-            jointRotationChange=Math.max(jointRotationChange,Math.min(compare(ducked[j].q,authored[j].q),compare(ducked[j].q,authored[j].q.map(v=>-v))));
+          for(let j=1;j<lower.length;j++){
+            lateralDrift=Math.max(lateralDrift,Math.abs(ducked[j].p[0]-authored[j].p[0]));
+            if(j>=5)footDrift=Math.max(footDrift,compare(ducked[j].p,authored[j].p));
+            if(j===3||j===4){
+              const delta=new THREE.Quaternion(...ducked[j].q).angleTo(new THREE.Quaternion(...authored[j].q));
+              kneeCorrection=Math.max(kneeCorrection,delta*180/Math.PI);
+            }
           }
+          const angles=[flex(ducked,0),flex(ducked,1)];
+          if(lastKneeAngles)kneeStep=Math.max(kneeStep,...angles.map((v,i)=>Math.abs(v-lastKneeAngles[i])));
+          lastKneeAngles=angles;
+          minFlex=Math.min(minFlex,...angles);maxFlex=Math.max(maxFlex,...angles);
+          flexIncrease+=angles[0]+angles[1]-flex(authored,0)-flex(authored,1);
         }
         const duck=actor.stats();
         const continuity=actor.target===gait && gait.getEffectiveTimeScale()>0;
@@ -273,6 +322,8 @@ const { chromium } = require('playwright');
         const uprightHead=point('Head'),beforeHip=point('Hips');
         applyRunningDuckPose(1);
         const lowHead=point('Head'),afterHip=point('Hips');
+        const spine=point('Spine'),neck=point('Neck');
+        const torsoPitch=Math.atan2(Math.abs(neck[2]-spine[2]),neck[1]-spine[1])*180/Math.PI;
         capture('Crouch run');
         const duckMotion=Math.max(...duckKnees)-Math.min(...duckKnees);
         const headDrop=uprightHead[1]-lowHead[1],hipDrop=beforeHip[1]-afterHip[1];
@@ -294,7 +345,7 @@ const { chromium } = require('playwright');
         animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
         const land = actor.stats();
         for (let i=0;i<30;i++) animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
-        results.push({form,run,duck,continuity,duckMotion,legChange,jointRotationChange,headDrop,hipDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
+        results.push({form,run,duck,continuity,duckMotion,footDrift,lateralDrift,kneeCorrection,minFlex,maxFlex,meanFlexIncrease:flexIncrease/64,kneeStep,torsoPitch,headDrop,hipDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
       }
       FP = oldFP;
       exitToMenu();
@@ -314,10 +365,13 @@ const { chromium } = require('playwright');
       assert.equal(entry.duck.state,'duck');
       assert.ok(entry.continuity,JSON.stringify(entry));
       assert.ok(entry.duckMotion>.035,JSON.stringify(entry));
-      assert.ok(entry.legChange<1e-5,JSON.stringify(entry));
-      assert.ok(entry.jointRotationChange<1e-5,JSON.stringify(entry));
-      assert.ok(entry.headDrop>.32,JSON.stringify(entry));
-      assert.ok(Math.abs(entry.hipDrop)<1e-5,JSON.stringify(entry));
+      assert.ok(entry.footDrift<.035,JSON.stringify(entry));
+      assert.ok(entry.lateralDrift<.02,JSON.stringify(entry));
+      assert.ok(entry.kneeCorrection<65&&entry.kneeStep<22,JSON.stringify(entry));
+      assert.ok(entry.meanFlexIncrease>8&&entry.maxFlex<125,JSON.stringify(entry));
+      assert.ok(entry.torsoPitch>45&&entry.torsoPitch<82,JSON.stringify(entry));
+      assert.ok(entry.headDrop>.25&&entry.headDrop<.68,JSON.stringify(entry));
+      assert.ok(entry.hipDrop>.045&&entry.hipDrop<.16,JSON.stringify(entry));
       assert.ok(entry.air[1].kneeGap>.18,JSON.stringify(entry));
       assert.ok(entry.air[1].leadFoot[2]<entry.air[1].leadKnee[2]-.08,JSON.stringify(entry));
       assert.ok(entry.air[1].trailFoot[2]>entry.air[1].trailKnee[2]+.13,JSON.stringify(entry));

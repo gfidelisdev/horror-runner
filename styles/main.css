@@ -1712,3 +1712,28 @@ button.primary:focus-visible {
 @media (max-height: 480px) { #horrorCue { top: 64px; font-size: 13px; } }
 body.high-contrast #horrorCue { color: #fff; background: #000; outline: 1px solid #fff; }
 body.large-text #horrorCue { font-size: 18px; }
+
+/* Runner burst: one reachable control, never an overlay over the track. */
+#runnerSprintBtn {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 9;
+  min-height: 48px;
+  max-width: min(210px, 44vw);
+  padding: 10px 14px;
+  border: 1px solid #aa916a;
+  border-radius: 6px;
+  color: #f0dfc6;
+  background: rgba(19, 28, 29, .90);
+  font: 600 .94rem system-ui, sans-serif;
+  letter-spacing: .01em;
+  box-shadow: 0 3px 14px #0008;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+#runnerSprintBtn[hidden] { display: none; }
+#runnerSprintBtn:disabled { color: #c2bdb4; border-color: #7e7970; cursor: default; }
+#runnerSprintBtn[data-status="active"] { color: #ffd69e; border-color: #e8a850; background: #2f2118ed; }
+#runnerSprintBtn[data-status="panic"] { color: #f2aca7; border-color: #9d5050; }
+#runnerSprintBtn:focus-visible { outline: 2px solid var(--sigil); outline-offset: 3px; }

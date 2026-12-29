@@ -67,3 +67,21 @@ test('low dread and a bonus-inflated score do not suppress or prematurely start 
   assert.ok(accessible.atmosphere<funnel.atmosphere);
   assert.equal(accessible.vignette,0);
 });
+
+test('Shutter Island and Calling acquire gradual environmental responses, with the first 350m protected',()=>{
+  const shutter=setup('act2_2_shutter');
+  const early=shutter.step(5,{distance:80,pathDistance:80,dread:.1,goal:2200});
+  assert.equal(early.phase,'calm');assert.ok(early.atmosphere<.04);
+  const middle=shutter.step(6,{distance:1000,pathDistance:1000,dread:.2});
+  assert.equal(middle.phase,'omen');assert.ok(middle.atmosphere>.25);
+  assert.match(middle.cue?.pt||'',/^$|névoa/);
+  const calling=setup('act3_1_calling');
+  const intro=calling.step(6,{distance:850,pathDistance:250,dread:.9,goal:3000});
+  assert.equal(intro.phase,'calm');assert.equal(intro.atmosphere,0);
+  const woods=calling.step(7,{distance:1100,pathDistance:1100,dread:.2});
+  assert.equal(woods.phase,'omen');assert.ok(woods.atmosphere>.25);
+  const swamp=calling.step(7,{distance:2200,pathDistance:2200,dread:.65});
+  assert.equal(swamp.phase,'climax');assert.ok(swamp.atmosphere>.9);
+  const comfort=calling.step(1,{comfort:true});
+  assert.equal(comfort.vignette,0);assert.ok(comfort.atmosphere<swamp.atmosphere);
+});

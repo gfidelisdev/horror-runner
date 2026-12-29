@@ -301,3 +301,18 @@ function runningJumpStride(velocity,height) {
   return {progress,leadThigh,trailThigh,leadShin,trailShin,torso,oppositeArm,sameArm,
     weight:Math.max(.25,Math.min(1,actorNumber(height)/.22+progress*.8))};
 }
+
+// Solve a slightly lowered running stance in the sagittal plane only.
+// Coordinates f/u are forward/up; the knee points consistently forward.
+// The caller retains the authored lateral component of each bone.
+function sagittalDuckKnee(forward,up,upper,lower) {
+  if(![forward,up,upper,lower].every(Number.isFinite)||upper<.01||lower<.01)return null;
+  const raw=Math.hypot(forward,up);
+  if(raw<1e-6)return null;
+  const d=Math.max(Math.abs(upper-lower)+1e-6,Math.min(upper+lower-1e-6,raw));
+  const f=forward/raw,u=up/raw;
+  const along=(upper*upper-lower*lower+d*d)/(2*d);
+  const bend=Math.sqrt(Math.max(0,upper*upper-along*along));
+  const kf=f*along-u*bend,ku=u*along+f*bend;
+  return {upperF:kf,upperU:ku,lowerF:f*d-kf,lowerU:u*d-ku};
+}
