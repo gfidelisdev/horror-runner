@@ -219,7 +219,7 @@ function alleyFacadeLayout(trackStart,len,side) {
     {type:'boarded',height:6.1,tint:0x9e8078},
     {type:'service',height:5.7,tint:0x9aa98d}
   ];
-  const seed=Math.abs(Math.round(trackStart*13)+(side>0?17:4));
+  const seed=Math.abs(Math.round(trackStart*13)+Math.floor(trackStart/12)*5+(side>0?17:4));
   const n=Math.max(1,Math.round(len/(side>0?6.6:8.7)));
   const widths=Array.from({length:n},(_,i)=>.75+((seed+i*37)%11)/20);
   const total=widths.reduce((a,b)=>a+b,0);
@@ -234,7 +234,7 @@ function alleyFacadeLayout(trackStart,len,side) {
 
 function buildAlleyFunnelFacades(seg,g) {
   const box=new THREE.BoxGeometry(1,1,1),batches=new Map();
-  const material=(base,tint)=>{const m=base.clone();m.color.setHex(tint);return m;};
+  const material=(base,tint)=>{const m=base.clone();m.color.setHex(tint);m.bumpScale=Math.min(m.bumpScale,.024);return m;};
   const metal=material(mMetal,0x788583),trim=material(mStone,0x666c68);
   const wood=material(mWoodPainted,0x79644f),glass=material(mBlack,0x181d20);
   const patch=material(mStucco,0x777a71),back=material(mStucco,0x575b57);
@@ -311,7 +311,10 @@ function buildAlleyFunnelFacades(seg,g) {
       // Asymmetric conduit, occasional amber lamp, no mirrored pilasters.
       if((i+(side>0?1:0))%2===0){
         detail(side,to-.22,height*.5,.095,height-.15,.105,.105,metal);
-        detail(side,from+span*.60,3.65,.22,.27,.32,.08,mAmber);
+        const lamp=from+span*.60;
+        detail(side,lamp,3.65,.29,.34,.21,.05,trim);
+        detail(side,lamp,3.63,.19,.20,.085,.17,mAmber);
+        detail(side,lamp,3.83,.34,.075,.32,.08,metal);
       }
     }
   }

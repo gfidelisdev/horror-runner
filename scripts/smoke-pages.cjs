@@ -133,7 +133,8 @@ const { chromium } = require('playwright');
     const evidenceDir=path.resolve(__dirname,'../artifacts/playtest');
     fs.mkdirSync(evidenceDir,{recursive:true});
     const saveImage=(name,data)=>{if(data)fs.writeFileSync(path.join(evidenceDir,name),Buffer.from(data.split(',')[1],'base64'));};
-    const alley=await page.evaluate(()=>{
+    const alley=await page.evaluate(async()=>{
+      await assetQueue.request('mc_boy',0,true);
       start(4,false,'ch1_alley');
       immortal=true;dread=.1;dist=1799;
       resetHorrorDirector();update(.016);
@@ -184,18 +185,18 @@ const { chromium } = require('playwright');
       const reviewScene=new THREE.Scene();reviewScene.background=new THREE.Color(0x394249);
       reviewScene.add(new THREE.HemisphereLight(0xe6f0ff,0x766a58,1.4));
       const key=new THREE.DirectionalLight(0xffe4bc,1.4);key.position.set(4,5,3);reviewScene.add(key);
-      const reviewCamera=new THREE.OrthographicCamera(-1.25,1.25,1.25,-1.25,.1,30);
+      const aspect=R.domElement.width/R.domElement.height;
+      const reviewCamera=new THREE.OrthographicCamera(-1.25*aspect,1.25*aspect,1.25,-1.25,.1,30);
       reviewCamera.position.set(6,1.7,1.2);reviewCamera.lookAt(0,.95,0);
-      const preview=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
-      preview.setSize(320,300,false);
       let panel=0;
       function capture(label){
         if(activePlayerForm!=='boy'||panel>=6)return;
         const model=activePlayerModel,parent=model.parent;
         try{
-          reviewScene.add(model);preview.render(reviewScene,reviewCamera);
+          reviewScene.add(model);R.render(reviewScene,reviewCamera);
           const x=panel%3*320,y=Math.floor(panel/3)*330;
-          paint.drawImage(preview.domElement,x,y,320,300);
+          const source=R.domElement, crop=Math.min(source.width,source.height*320/300);
+          paint.drawImage(source,(source.width-crop)/2,0,crop,source.height,x,y,320,300);
           paint.font='16px sans-serif';paint.fillStyle='#eff2f4';paint.fillText(label,x+12,y+320);panel++;
         }finally{parent.add(model);P.updateMatrixWorld(true);}
       }
@@ -266,7 +267,6 @@ const { chromium } = require('playwright');
       }
       FP = oldFP;
       exitToMenu();
-      preview.dispose();
       return {loads,before,results,sheet:sheet.toDataURL('image/png')};
     });
     saveImage('protagonist-poses.png',actors.sheet);delete actors.sheet;
