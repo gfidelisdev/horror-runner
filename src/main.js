@@ -382,6 +382,9 @@ function update(dt) {
       bot = py; top = py + (crouching ? .82 : 1.9);
     } else {
       const targetX = getCurrentLaneX();
+      // Restore a finite controller state before integrating the spring.
+      // Otherwise a non-finite lateral coordinate disables every collision.
+      if(!Number.isFinite(px)||!Number.isFinite(pxVel)){px=targetX;pxVel=0;}
       const kLane = 220, cLane = 29.6; // crisp athletic sidestep (~0.15s, no skating glide)
       pxVel += ((targetX - px) * kLane - pxVel * cLane) * dt;
       px += pxVel * dt;

@@ -4,6 +4,9 @@ const RUNNER_RECOVERY_SECONDS = .82;
 const RUNNER_PLAYER_MARGIN = .55;
 const RUNNER_JUMP_CLEARANCE = 1.20; // conservative for the 9.2m/s jump at dt<=.05
 const RUNNER_DUCK_CLEARANCE = .85; // crouched player top .75 + clearance
+function normalizeRunnerLaneIndex(value,count){
+  return Number.isFinite(value)?Math.max(0,Math.min(count-1,Math.round(value))):Math.floor(count/2);
+}
 function supportsRunnerPacing(cfg){
   return !!cfg&&!cfg.flight&&!cfg.freefall&&!cfg.freeRoam&&!cfg.graphMap&&!cfg.editorLevel;
 }

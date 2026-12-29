@@ -3,7 +3,7 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const c=vm.createContext({});
 for(const f of ['src/config.js','src/game/sprint.js','src/game/pacing.js'])vm.runInContext(read(f),c);
 const run=s=>vm.runInContext(s,c);
-const api=run('({runnerPacingSpec,runnerCanSpawn,runnerEncounterPosition,runnerRowOptions,runnerHazardBounds,planRunnerEncounter,runnerJumpWindow,recordRunnerEncounter,physicalRunnerTargetSpeed,supportsRunnerPacing,LVC,DIFFICULTY_PRESETS})');
+const api=run('({normalizeRunnerLaneIndex,runnerPacingSpec,runnerCanSpawn,runnerEncounterPosition,runnerRowOptions,runnerHazardBounds,planRunnerEncounter,runnerJumpWindow,recordRunnerEncounter,physicalRunnerTargetSpeed,supportsRunnerPacing,LVC,DIFFICULTY_PRESETS})');
 const lanes=[-2.4,0,2.4],cfg=api.LVC[4];
 const hazard=(x,s=12,extra={})=>({s,x,hw:.9,hd:.55,yb:0,yt:2.5,...extra});
 const spec={recoveryGap:20,minSpeed:12};
@@ -33,6 +33,14 @@ test('preset spacing is differentiated and safety floor includes the burst and f
   }
   const finale=api.runnerPacingSpec(api.LVC[13],{distance:4900,preset:p.nightmare,currentSpeed:46.5,profile:{speedMult:1.16,spawnGapMult:.78}});
   assert.ok(finale.recoveryGap>=46.5*.82);
+});
+test('lane index is finite, discrete and bounded on every layout',()=>{
+  for(const count of [1,2,3])for(const invalid of [NaN,Infinity,-Infinity,undefined,1.4,-20,20]){
+    const i=api.normalizeRunnerLaneIndex(invalid,count);
+    assert.ok(Number.isInteger(i)&&i>=0&&i<count);
+  }
+  assert.equal(api.normalizeRunnerLaneIndex(NaN,3),1);
+  assert.equal(api.normalizeRunnerLaneIndex(NaN,1),0);
 });
 test('within-segment placement avoids quantizing difficulty into 24m increments',()=>{
   const previous={center:12,end:13};

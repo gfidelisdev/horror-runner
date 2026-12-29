@@ -542,15 +542,16 @@ const { chromium } = require('playwright');
         speed=physicalRunnerTargetSpeed(curCfg(),dist,GOAL);
         segS=12-speed*.31;
         if(doJump)jump();
-        let maxY=py,contactFrames=0,groundContact=0;
+        let maxY=py,contactFrames=0,groundContact=0,invalidFrames=0;
         for(let i=0;i<45&&segS<crate.s+crate.hd+.5;i++){
           update(1/60);maxY=Math.max(maxY,py);
+          if(![px,pxVel,py,vy,lane,segS].every(Number.isFinite))invalidFrames++;
           if(Math.abs(segDistFromPlayer(crate.seg,crate.s))<crate.hd+.35&&Math.abs(crate.x-px)<crate.hw+.3){
             contactFrames++;if(py<crate.yt)groundContact++;
           }
         }
         return {hit:!!crate.hit,crossed:curSeg===segment&&segS>crate.s+crate.hd+.35,
-          maxY,contactFrames,groundContact,height:crate.yt,visualScale:crate.m.scale.y,
+          maxY,contactFrames,groundContact,invalidFrames,height:crate.yt,visualScale:crate.m.scale.y,
           state,segS,px,py,stillPresent:obs.includes(crate)};
       }
       const jumping=crossCrate(true),standing=crossCrate(false);
@@ -571,7 +572,7 @@ const { chromium } = require('playwright');
     }
     assert.equal(pacing.baseline.roots,pacing.after.roots);
     assert.equal(pacing.baseline.disposableResources,pacing.after.disposableResources);
-    assert.ok(pacing.collision.jumped&&pacing.collision.standingHit&&pacing.collision.height<1.2&&pacing.collision.visualScale===.72&&pacing.collision.jumping.contactFrames>0&&pacing.collision.standing.groundContact>0,JSON.stringify(pacing.collision));
+    assert.ok(pacing.collision.jumped&&pacing.collision.standingHit&&pacing.collision.height<1.2&&pacing.collision.visualScale===.72&&pacing.collision.jumping.contactFrames>0&&pacing.collision.jumping.groundContact===0&&pacing.collision.standing.groundContact>0&&pacing.collision.jumping.invalidFrames===0&&pacing.collision.standing.invalidFrames===0,JSON.stringify(pacing.collision));
     await page.waitForTimeout(350);
     assert.deepEqual(errors, []);
   } finally {
