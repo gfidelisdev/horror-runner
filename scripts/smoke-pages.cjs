@@ -137,6 +137,10 @@ const { chromium } = require('playwright');
     const evidenceDir=path.resolve(__dirname,'../artifacts/playtest');
     fs.mkdirSync(evidenceDir,{recursive:true});
     const saveImage=(name,data)=>{if(data)fs.writeFileSync(path.join(evidenceDir,name),Buffer.from(data.split(',')[1],'base64'));};
+    // Freefall and checkpoint stress tests have streamed many assets already.
+    // Isolate the lane-runner fixture in a fresh software-renderer process.
+    await browser.close();browser=await launch();page=await openGame();
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     const alley=await page.evaluate(async()=>{
       await assetQueue.request('mc_boy',0,true);
       start(4,false,'ch1_alley');
