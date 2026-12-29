@@ -110,20 +110,38 @@ function buildHavenArch(seg, biome, rawBiome) {
     const trash = alleyProp(3); trash.position.set(-2.0, 0, 1.1);
     arch.add(wall, cap, lamp, trash);
   } else if (rawBiome === 'act3_calling') {
-    // Towering Vortex Old One rising out of the nocturnal swamp
-    const vortex = cloneAsset('old_one_vortex', 1.0);
+    // Keep the monster nested in the track for lifecycle/resource ownership,
+    // but register its body and the rig's portal for the separate render pass.
+    const vortex = cloneAsset('old_one_vortex', 1.0, 'Idle');
     if (vortex) {
       vortex.position.set(0, 0, -2);
       arch.add(vortex);
+      let portal=null;
+      vortex.traverse(o=>{if(o.isBone&&o.name==='Portal')portal=o;});
+      arch.updateMatrixWorld(true);
+      const bounds=new THREE.Box3().setFromObject(vortex), size=bounds.getSize(new THREE.Vector3());
+      let anchor=portal;
+      if(!anchor){
+        anchor=new THREE.Object3D();
+        const top=bounds.getCenter(new THREE.Vector3());
+        top.y=bounds.max.y-size.y*.13;
+        anchor.position.copy(vortex.worldToLocal(top));vortex.add(anchor);
+      }
+      // Aperture size tracks the loaded creature's actual normalized height.
+      const radius=Math.max(.85,Math.min(2.2,size.y*.145));
+      registerCallingVortex(seg,vortex,anchor,portal,radius,true);
     } else {
+      const fallback=new THREE.Group();arch.add(fallback);
       const bd = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mBlack); bd.scale.set(4.5, 7.5, 4); bd.position.set(0, 6.5, -2);
-      arch.add(bd);
+      fallback.add(bd);
       for (const sx of [-3.2, 3.2]) {
-        const h = new THREE.Mesh(new THREE.ConeGeometry(.6, 7.5, 6), mBlack); h.position.set(sx, 12.5, -2); h.rotation.z = -sx * .16; arch.add(h);
+        const h = new THREE.Mesh(new THREE.ConeGeometry(.6, 7.5, 6), mBlack); h.position.set(sx, 12.5, -2); h.rotation.z = -sx * .16; fallback.add(h);
       }
       for (let i = 0; i < 7; i++) {
-        const e = new THREE.Mesh(gEye, mEye); e.scale.setScalar(2.4); e.position.set((i - 3) * 1.1, 8.2 + Math.sin(i * 2) * 1.8, 1.8); arch.add(e);
+        const e = new THREE.Mesh(gEye, mEye); e.scale.setScalar(2.4); e.position.set((i - 3) * 1.1, 8.2 + Math.sin(i * 2) * 1.8, 1.8); fallback.add(e);
       }
+      const anchor=new THREE.Object3D();anchor.position.set(0,13.9,-2);fallback.add(anchor);
+      registerCallingVortex(seg,fallback,anchor,null,1.8,false);
     }
     const lgt = new THREE.PointLight(0xd6f06a, 3.5, 34); lgt.position.set(0, 6, 3); arch.add(lgt);
   } else if (rawBiome === 'act3_swamp_rural' || rawBiome === 'act4_finale') {

@@ -854,6 +854,11 @@ function update(dt) {
     scene.background.lerp(_tmpColC.setHex(activeStoryChapterId==='act2_2_shutter'?0x455664:0x263a36),amount*.18);
     scene.fog.density+=.0025*amount;
   }
+  if(state==='play'&&horrorDirectorSupportsChapter(activeStoryChapterId)&&!['ch1_alley','act2_2_shutter','act3_1_calling'].includes(activeStoryChapterId)){
+    const amount=horror.atmosphere;
+    hemi.intensity*=1-.09*amount;
+    scene.fog.density+=.0015*amount;
+  }
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
   camB += ((state === 'title' ? 0 : 1) - camB) * Math.min(1, dt * 1.8);
@@ -907,6 +912,17 @@ function update(dt) {
     }
     const camTitlePos = sm.pos.clone().addScaledVector(cr, 2.5).addScaledVector(cf, 6.5).add(new THREE.Vector3(0, 2.3, 0));
     const lookPlay = sm.pos.clone().addScaledVector(cr, lxOff).addScaledVector(cf, FP ? 13 : 9).add(new THREE.Vector3(0, lyOff, 0));
+    // Reveal the portal during the non-interactive final skid. The normal
+    // running camera remains unchanged, including during the approach.
+    if(cfg.biome==='act3_calling'&&state==='skid_turn'){
+      const target=findCallingVortex(curSeg);
+      if(target){
+        const focus=target.anchor.getWorldPosition(new THREE.Vector3());
+        focus.y=sm.pos.y+(focus.y-sm.pos.y)*.74;
+        lookPlay.lerp(focus,Math.min(1,beatT/.45));
+        if(!FP)camPlayPos.addScaledVector(cf,-2.8*Math.min(1,beatT/.45));
+      }
+    }
     const lookTitle = sm.pos.clone().addScaledVector(cf, -10).add(new THREE.Vector3(0, 4.2, 0));
     const effShake = ((typeof screenShakeEnabled === 'undefined' || screenShakeEnabled) && !(typeof reduceMotion !== 'undefined' && reduceMotion)) ? shake : 0;
     cam.position.lerpVectors(camTitlePos, camPlayPos, e);
@@ -1028,7 +1044,8 @@ function ensureVortexPost() {
         uCoreRad: { value: VORTEX_CFG.coreRadius },
         uDistRad: { value: VORTEX_CFG.distortRadius },
         uTwist: { value: VORTEX_CFG.twistStrength },
-        uPull: { value: VORTEX_CFG.pullStrength }
+        uPull: { value: VORTEX_CFG.pullStrength },
+        uProtectBody: { value: 0 }
       },
       vertexShader: `
         varying vec2 vUv;
@@ -1049,6 +1066,7 @@ function ensureVortexPost() {
         uniform float uDistRad;
         uniform float uTwist;
         uniform float uPull;
+        uniform float uProtectBody;
         varying vec2 vUv;
 
         float hash21(vec2 p) {
@@ -1114,7 +1132,10 @@ function ensureVortexPost() {
           envWarped.b = texture2D(uScene, clamp(uvWarped - caOff, 0.001, 0.999)).b;
 
           // Composite unwarped Ancient One cleanly over the warped environment
-          vec3 baseCol = mix(envWarped * (1.0 - env * uAmt * 0.42), monCol.rgb, monCol.a);
+          vec3 shadedEnv = envWarped * (1.0 - env * uAmt * 0.42);
+          // Calling's rig must be protected even where the portal overlaps an
+          // arm or neck. The older pursuit choreography keeps its exact look.
+          vec3 baseCol = uProtectBody > 0.5 ? shadedEnv : mix(shadedEnv, monCol.rgb, monCol.a);
 
           // Procedural eldritch spiral filaments & abyssal singularity core (100% seamless 360°, no atan branch cut)
           float logR = log(r + 0.03);
@@ -1134,9 +1155,10 @@ function ensureVortexPost() {
           vec3 rimCol = mix(purpleCol, eldritchCol, filament * 0.72);
 
           // Blend vortex filaments & singularity core (keeping monster silhouette unwarped outside the core)
-          vec3 col = baseCol + rimCol * rimMask * (0.42 + filament * 1.1) * (1.0 - monCol.a * 0.45);
+          vec3 col = baseCol + rimCol * rimMask * (0.42 + filament * 1.1) * (uProtectBody > 0.5 ? 1.0 : 1.0 - monCol.a * 0.45);
           col = mix(col, voidCol, clamp(coreMask * (0.88 + 0.12 * swirlTex), 0.0, 0.98));
 
+          if (uProtectBody > 0.5) col = mix(col, monCol.rgb, monCol.a);
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -1155,12 +1177,14 @@ function ensureVortexPost() {
 const _vortexProj = new THREE.Vector3();
 const _vortexClearCol = new THREE.Color();
 function renderMainFrame() {
-  if (typeof vortexFx !== 'undefined' && vortexFx.amt > 0.005) {
-    let cx = vortexFx.x, cy = vortexFx.y, effAmt = vortexFx.amt;
-    if (vortexFx.useWorld) {
+  const calling=callingVortexFrame(cam);
+  const fx=calling||vortexFx;
+  if (fx.amt > 0.005) {
+    let cx = fx.x, cy = fx.y, effAmt = fx.amt;
+    if (fx.useWorld) {
       cam.updateMatrixWorld();
-      _vortexProj.copy(vortexFx.worldPos).project(cam);
-      if (_vortexProj.z > 1.0) {
+      _vortexProj.copy(fx.worldPos).project(cam);
+      if (_vortexProj.z > 1.0 || _vortexProj.z < -1.0 || !Number.isFinite(_vortexProj.z)) {
         effAmt = 0;
       } else {
         cx = (_vortexProj.x + 1) * 0.5;
@@ -1169,51 +1193,52 @@ function renderMainFrame() {
     }
     if (effAmt > 0.005) {
       ensureVortexPost();
-
-      // Pass 1: Render pure 3D environment (excluding Ancient One & Player) into _vortexRT
-      const wasD = D.visible, wasP = P.visible;
-      D.visible = false;
-      P.visible = false;
-      R.setRenderTarget(_vortexRT);
-      R.render(scene, cam);
-
-      // Pass 2: Render ONLY Ancient One + Player (depth-sorted together) into transparent _monsterRT (unwarped!)
-      const savedBg = scene.background;
-      const savedVis = [];
-      for (let i = 0; i < scene.children.length; i++) {
-        const ch = scene.children[i];
-        savedVis.push(ch.visible);
-        if (ch !== D && ch !== P && !ch.isLight) ch.visible = false;
-      }
-      D.visible = wasD;
-      P.visible = wasP;
-      scene.background = null;
+      const actors=calling?[P,calling.root]:[D,P];
+      const rootVis=actors.map(o=>o.visible);
+      const savedBg=scene.background, savedAlpha=R.getClearAlpha();
       R.getClearColor(_vortexClearCol);
-      const savedAlpha = R.getClearAlpha();
-      R.setRenderTarget(_monsterRT);
-      R.setClearColor(0x000000, 0);
-      R.clear();
-      R.render(scene, cam);
+      const savedVis=[];
+      try {
+        // 1: pure world, exclude the body even though it is nested in track.
+        actors.forEach(o=>o.visible=false);
+        R.setRenderTarget(_vortexRT);
+        R.render(scene,cam);
+        actors.forEach((o,i)=>o.visible=rootVis[i]);
 
-      // Restore scene state & clear color
-      for (let i = 0; i < scene.children.length; i++) scene.children[i].visible = savedVis[i];
-      D.visible = wasD;
-      P.visible = wasP;
-      scene.background = savedBg;
-      R.setClearColor(_vortexClearCol, savedAlpha);
+        // 2: unwarped actors. Use layers only for Calling; retain the exact
+        // historic pursuit pass (and its lighting) in all other chapters.
+        scene.background=null;
+        R.setRenderTarget(_monsterRT);R.setClearColor(0x000000,0);R.clear();
+        if(calling){
+          withCallingActorLayers(scene,cam,actors,()=>R.render(scene,cam));
+        }else{
+          for(const ch of scene.children){
+            savedVis.push([ch,ch.visible]);
+            if(ch!==D&&ch!==P&&!ch.isLight)ch.visible=false;
+          }
+          R.render(scene,cam);
+        }
+      } finally {
+        for(const [ch,visible] of savedVis)ch.visible=visible;
+        actors.forEach((o,i)=>o.visible=rootVis[i]);
+        scene.background=savedBg;
+        R.setClearColor(_vortexClearCol,savedAlpha);
+        R.setRenderTarget(null);
+      }
 
       // Pass 3: Composite warped environment + unwarped Ancient One + procedural vortex core to screen
       R.setRenderTarget(null);
       const isPortrait = cam.aspect < 1;
       const portraitSc = isPortrait ? Math.max(0.42, cam.aspect * 0.92) : 1.0;
-      const sc = (vortexFx.scale || 1.0) * portraitSc;
-      const effCy = isPortrait && !vortexFx.useWorld ? Math.max(cy, 0.82) : cy;
-      _vortexPostMat.uniforms.uTime.value = vortexFx.time;
+      const sc = (fx.scale || 1.0) * portraitSc;
+      const effCy = isPortrait && !fx.useWorld && !calling ? Math.max(cy, 0.82) : cy;
+      _vortexPostMat.uniforms.uTime.value = fx.time;
       _vortexPostMat.uniforms.uAmt.value = effAmt;
       _vortexPostMat.uniforms.uCenter.value.set(cx, effCy);
-      _vortexPostMat.uniforms.uDread.value = vortexFx.dread;
-      _vortexPostMat.uniforms.uCoreRad.value = VORTEX_CFG.coreRadius * sc;
-      _vortexPostMat.uniforms.uDistRad.value = VORTEX_CFG.distortRadius * sc;
+      _vortexPostMat.uniforms.uDread.value = fx.dread;
+      _vortexPostMat.uniforms.uProtectBody.value = calling ? 1 : 0;
+      _vortexPostMat.uniforms.uCoreRad.value = calling ? calling.core : VORTEX_CFG.coreRadius * sc;
+      _vortexPostMat.uniforms.uDistRad.value = calling ? calling.outer : VORTEX_CFG.distortRadius * sc;
       _vortexPostMat.uniforms.uTwist.value = VORTEX_CFG.twistStrength;
       _vortexPostMat.uniforms.uPull.value = VORTEX_CFG.pullStrength;
       R.render(_vortexPostScene, _vortexPostCam);

@@ -85,3 +85,27 @@ test('Shutter Island and Calling acquire gradual environmental responses, with t
   const comfort=calling.step(1,{comfort:true});
   assert.equal(comfort.vignette,0);assert.ok(comfort.atmosphere<swamp.atmosphere);
 });
+
+test('rollout covers all twelve narrative lane chapters, with special flight and freefall kept neutral',()=>{
+  const source=read('src/game/flow.js');
+  const order=source.slice(source.indexOf('const STORY_ORDER = ['),source.indexOf('function getStoryProgress()'));
+  const ids=[...order.matchAll(/id: '([^']+)'/g)].map(m=>m[1]);
+  assert.equal(ids.length,14);
+  for(const chapter of ids){
+    const {step,run}=setup(chapter);
+    const special=['act2_0_freefall','act2_3_clouds'].includes(chapter);
+    assert.equal(run(`horrorDirectorSupportsChapter('${chapter}')`),!special);
+    const onset=step(2.2,{distance:700,pathDistance:700,dread:.5,goal:3000});
+    if(special){assert.equal(onset.phase,'calm');assert.equal(onset.audio,1);continue;}
+    assert.equal(onset.phase,'omen',chapter);
+    assert.ok(onset.cue?.pt&&onset.cue?.en,chapter);
+    const pressure=step(2.2,{dread:.77});
+    assert.equal(pressure.phase,'pressure');assert.ok(pressure.vignette<=.1&&pressure.audio<=1.12);
+    const off=run('horrorDirector.update(.1,{...input,active:false})');
+    assert.equal(off.cue,null);assert.equal(off.vignette,0);assert.equal(off.audio,1);
+    const end=step(2.2,{distance:2800,pathDistance:2800,dread:.8});
+    assert.equal(end.phase,'climax',chapter);
+    assert.ok(end.cue?.pt&&end.cue?.en,chapter);
+    assert.equal(step(.1,{comfort:true}).vignette,0);
+  }
+});

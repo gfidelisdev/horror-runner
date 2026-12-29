@@ -64,6 +64,7 @@ function levelAssetPlan(cfg = {}, catalog = ASSET_DEFS) {
   const player = {boy:'mc_boy',adult:'mc_adult',hat:'mc_hat',straitjacket:'mc_straitjacket'};
   add(essential, [player[cfg.charForm] || 'mc_adult']);
   if (cfg.pursuer === 'eldritch' || cfg.freefall || cfg.endingOnWin) add(essential, ['old_one_vortex','tentacle_head']);
+  if(cfg.biome==='act3_calling')add(essential,['old_one_vortex']);
   if (cfg.pursuer === 'gang' || cfg.hasWeapon || cfg.freefall || ['street','alley','dream_shutter','dream_cracks'].includes(cfg.biome)) add(essential, ['delinquent_teen','bully_malachai']);
   if (cfg.hasWeapon) add(essential, ['compact_rifle','monster_stalker']);
   if (cfg.freefall || cfg.endingOnWin || cfg.biome === 'act4_finale' || /^(ward|twisted|courtyard|dream_)/.test(cfg.biome || '')) {
