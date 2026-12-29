@@ -219,7 +219,8 @@ function alleyFacadeLayout(trackStart,len,side) {
     {type:'boarded',height:6.1,tint:0x9e8078},
     {type:'service',height:5.7,tint:0x9aa98d}
   ];
-  const seed=Math.abs(Math.round(trackStart*13)+Math.floor(trackStart/12)*5+(side>0?17:4));
+  const distance=Number.isFinite(trackStart)?trackStart:0;
+  const seed=Math.abs(Math.round(distance*13)+Math.floor(distance/12)*5+(side>0?17:4));
   const n=Math.max(1,Math.round(len/(side>0?6.6:8.7)));
   const widths=Array.from({length:n},(_,i)=>.75+((seed+i*37)%11)/20);
   const total=widths.reduce((a,b)=>a+b,0);
@@ -234,6 +235,7 @@ function alleyFacadeLayout(trackStart,len,side) {
 
 function buildAlleyFunnelFacades(seg,g) {
   const box=new THREE.BoxGeometry(1,1,1),batches=new Map();
+  const distance=Number.isFinite(seg.trackStart)?seg.trackStart:0;
   const material=(base,tint)=>{const m=base.clone();m.color.setHex(tint);m.bumpScale=Math.min(m.bumpScale,.024);return m;};
   const metal=material(mMetal,0x788583),trim=material(mStone,0x666c68);
   const wood=material(mWoodPainted,0x79644f),glass=material(mBlack,0x181d20);
@@ -266,14 +268,14 @@ function buildAlleyFunnelFacades(seg,g) {
   }
   for(const side of [-1,1]){
     const group=new THREE.Group();group.name='alley-funnel-wall';
-    const layout=alleyFacadeLayout(seg.trackStart,seg.len,side);
+    const layout=alleyFacadeLayout(distance,seg.len,side);
     group.userData.facadeLayout=layout;g.add(group);
     for(const [i,bay] of layout.entries()){
       const {from,to,height,type,tint}=bay,span=to-from,mid=(from+to)/2;
       const mat=material(type==='brick'||type==='boarded'?mBrickWall:type==='stone'?mStone:mStucco,tint);
       const count=Math.max(2,Math.ceil(span/.6));
       const samples=Array.from({length:count+1},(_,j)=>({...seg.sample(from+j/count*span),s:j/count*span}));
-      const wall=new THREE.Mesh(wallGeo(samples,(_,u)=>side*alleyWallHalfWidth(seg,(from+span*u)/seg.len),0,height,seg.trackStart+from),mat);
+      const wall=new THREE.Mesh(wallGeo(samples,(_,u)=>side*alleyWallHalfWidth(seg,(from+span*u)/seg.len),0,height,distance+from),mat);
       wall.name='facade-'+type;group.add(wall);
       // Real depth behind the wall and stepped rooflines, safely outside lanes.
       detail(side,mid,height*.5,span*.94,height,2.6,-1.60,back);

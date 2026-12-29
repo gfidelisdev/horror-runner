@@ -222,6 +222,9 @@ test('even after a late branch the alley finale cannot bypass either narrowing s
 test('funnel facades have continuous coverage, asymmetry, varied heights and independent visual rhythm',()=>{
   const c=vm.createContext({});
   vm.runInContext(read('src/track/setpieces.js'),c);
+  for(const invalid of ['NaN','undefined','Infinity']){
+    assert.deepEqual(plain(vm.runInContext(`alleyFacadeLayout(${invalid},24,1)`,c)),plain(vm.runInContext('alleyFacadeLayout(0,24,1)',c)));
+  }
   let previous;
   for(const start of [1670,1694,1718,1742,1766,1790]){
     const layouts=plain(vm.runInContext(`[-1,1].map(s=>alleyFacadeLayout(${start},24,s))`,c));
