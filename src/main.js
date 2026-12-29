@@ -1224,17 +1224,22 @@ function renderMainFrame() {
   R.render(scene, cam);
 }
 
-// Initialize default scene & start loop
-applyLevel(0);
-initTrack();
-if (typeof applyI18nUI === 'function') applyI18nUI();
-if (typeof initRealisticModelManifest === 'function') initRealisticModelManifest();
+// Only bootstrap calls this, after every dependency has initialized.
+function initializeGame() {
+  if (typeof applyI18nUI === 'function') applyI18nUI();
+  applyLevel(0);
+  initTrack();
+  startAssetLoading();
+  if (typeof initRealisticModelManifest === 'function') initRealisticModelManifest();
 
-let last = performance.now();
-(function loop(now) {
-  requestAnimationFrame(loop);
-  const dt = Math.min(.05, (now - last) / 1000);
-  last = now;
-  update(dt);
-  renderMainFrame();
-})(last);
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    renderMainFrame();
+    requestAnimationFrame(loop);
+  }
+  // Render once synchronously so bootstrap can catch initial frame failures.
+  loop(last);
+}

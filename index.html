@@ -8,10 +8,18 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ctext y='8.5' font-size='9'%3E%F0%9F%91%81%3C/text%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles/main.css?v=19">
+  <link rel="stylesheet" href="styles/main.css?v=20">
 </head>
 
 <body>
+  <div id="bootOv" class="boot-overlay" role="status" aria-live="polite">
+    <div class="loading-box">
+      <p id="bootTitle">Inicializando o jogo / Starting game…</p>
+      <p id="bootDetail"></p>
+      <button id="bootRetry" type="button" hidden>Recarregar / Reload</button>
+      <noscript>Ative o JavaScript para jogar / Enable JavaScript to play.</noscript>
+    </div>
+  </div>
   <div id="loadingOv" aria-live="polite">
     <div class="loading-box">
       <span id="loadingTxt">Carregando...</span>
@@ -147,13 +155,15 @@
         <button id="btnDebugCutscenes" style="display:none;border-color:var(--sigil);color:var(--sigil)">Debug ·
           Cutscenes (F9)</button>
       </div>
+      <!-- DEV_ONLY_BEGIN -->
       <div id="customWrap" style="display:none">
         <div class="menu-label">Custom Blender Levels</div>
         <div id="customBtns" class="menu-btn-group"></div>
       </div>
-      <div id="keys">← → trocar faixa · ↑/Espaço pular · ↓ deslizar · M som · Esc pausar · <a href="/level-editor"
+      <!-- DEV_ONLY_END -->
+      <div id="keys">← → trocar faixa · ↑/Espaço pular · ↓ deslizar · M som · Esc pausar<!-- DEV_ONLY_BEGIN --> · <a href="/level-editor"
           style="color:var(--sigil)">3D Level Editor</a> · <a href="/manage-levels" style="color:var(--sigil)">Manage /
-          Export Levels</a></div>
+          Export Levels</a><!-- DEV_ONLY_END --></div>
       <div id="buildStamp">build 2026-12-22</div>
     </div>
   </div>
@@ -310,37 +320,106 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-  <script src="assets-data.js"></script>
-  <script src="src/i18n.js?v=5"></script>
-  <script src="src/config.js?v=31"></script>
-  <script src="src/state.js?v=24"></script>
-  <script src="src/textures.js?v=2"></script>
-  <script src="src/assets.js?v=28"></script>
-  <script src="src/model-loader.js?v=3"></script>
-  <script src="src/audio.js?v=7"></script>
-  <script src="src/scenery.js?v=17"></script>
-  <script src="src/track/geometry.js?v=2"></script>
-  <script src="src/track/setpieces.js?v=1"></script>
-  <script src="src/track/meshes.js?v=2"></script>
-  <script src="src/track/graph.js?v=1"></script>
-  <script src="src/track.js?v=34"></script>
-  <script src="src/entities.js?v=37"></script>
-  <script src="src/flight.js?v=18"></script>
-  <script src="src/cutscenes.js?v=24"></script>
-  <script src="src/freefall.js?v=6"></script>
-  <script src="src/ending.js?v=1"></script>
-  <script src="src/debug.js?v=4"></script>
-  <script src="src/tutorial.js?v=2"></script>
-  <script src="src/forks.js?v=3"></script>
-  <script src="src/game/flow.js?v=11"></script>
-  <script src="src/game/input.js?v=8"></script>
-  <script src="src/main.js?v=46"></script>
-  <script src="src/game/custom-loader.js?v=1"></script>
-  <script src="src/exporter.js?v=1"></script>
+  <script type="application/json" id="game-script-manifest">
+[
+  {
+    "src": "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+  },
+  {
+    "src": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"
+  },
+  {
+    "src": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"
+  },
+  {
+    "src": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"
+  },
+  {
+    "src": "assets-data.js"
+  },
+  {
+    "src": "src/i18n.js?v=sprint1"
+  },
+  {
+    "src": "src/config.js?v=sprint1"
+  },
+  {
+    "src": "src/state.js?v=sprint1"
+  },
+  {
+    "src": "src/textures.js?v=sprint1"
+  },
+  {
+    "src": "src/assets.js?v=sprint1"
+  },
+  {
+    "src": "src/model-loader.js?v=sprint1"
+  },
+  {
+    "src": "src/audio.js?v=sprint1"
+  },
+  {
+    "src": "src/scenery.js?v=sprint1"
+  },
+  {
+    "src": "src/track/geometry.js?v=sprint1"
+  },
+  {
+    "src": "src/track/setpieces.js?v=sprint1"
+  },
+  {
+    "src": "src/track/meshes.js?v=sprint1"
+  },
+  {
+    "src": "src/track/graph.js?v=sprint1"
+  },
+  {
+    "src": "src/track.js?v=sprint1"
+  },
+  {
+    "src": "src/entities.js?v=sprint1"
+  },
+  {
+    "src": "src/flight.js?v=sprint1"
+  },
+  {
+    "src": "src/cutscenes.js?v=sprint1"
+  },
+  {
+    "src": "src/freefall.js?v=sprint1"
+  },
+  {
+    "src": "src/ending.js?v=sprint1"
+  },
+  {
+    "src": "src/debug.js?v=sprint1"
+  },
+  {
+    "src": "src/tutorial.js?v=sprint1"
+  },
+  {
+    "src": "src/forks.js?v=sprint1"
+  },
+  {
+    "src": "src/game/flow.js?v=sprint1"
+  },
+  {
+    "src": "src/game/input.js?v=sprint1"
+  },
+  {
+    "src": "src/main.js?v=sprint1"
+  },
+  {
+    "src": "src/game/custom-loader.js?v=sprint1",
+    "devOnly": true
+  },
+  {
+    "src": "src/exporter.js?v=sprint1",
+    "devOnly": true
+  }
+]
+  </script>
+  <script src="src/bootstrap.js?v=1"></script>
 </body>
 
 </html>

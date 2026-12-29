@@ -144,7 +144,7 @@
   <script src="assets-data.js"></script>
   <script src="src/config.js?v=22"></script>
   <script src="src/state.js?v=21"></script>
-  <script src="src/assets.js?v=28"></script>
+  <script src="src/assets.js?v=sprint1"></script>
   <script src="src/textures.js?v=2"></script>
   <script src="src/scenery.js?v=17"></script>
   <script src="src/track/geometry.js?v=1"></script>
@@ -154,6 +154,7 @@
   <script src="src/track.js?v=32"></script>
   <script src="src/entities.js?v=24"></script>
   <script>
+    startAssetLoading();
     let manifest = { overrides: {}, custom: [] };
     const setStatus = (msg, err = false) => {
       const el = $('status');
@@ -420,3 +421,4 @@
   </script>
 </body>
 </html>
+

@@ -215,7 +215,7 @@ if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
 if (typeof applySettings === 'function') applySettings();
 if ($('debugClose')) $('debugClose').onclick = () => { if (typeof toggleDebugMenu === 'function') toggleDebugMenu(false); };
 if ($('btnResume')) $('btnResume').onclick = () => resumeGame();
-if ($('btnRestartPause')) $('btnRestartPause').onclick = () => { resumeGame(); start(LV, false); };
+if ($('btnRestartPause')) $('btnRestartPause').onclick = () => { resumeGame(); retryRun(LV, false); };
 if ($('btnExitGame')) $('btnExitGame').onclick = () => exitToMenu();
 const _goDlg = $('gameOverOv');
 if (_goDlg) {
@@ -270,6 +270,7 @@ if ($('forkTouchR')) {
 try { if (localStorage.getItem('oldone-fp') === '1') setView(true); } catch (e) {}
 
 addEventListener('keydown', e => {
+  if (document.documentElement.dataset.gameReady !== 'true') return;
   if (typeof setInputMode === 'function') setInputMode('kb');
   const k = e.key;
   if (curCfg().flight && typeof setHeavenHellDebug === 'function') {
@@ -463,18 +464,35 @@ addEventListener('mousemove', e => {
   }
 });
 
-let tx = 0, ty = 0;
+// Keep origin for discrete swipes and last position for continuous movement.
+let touchGesture = null;
+function findTouch(touches, id) {
+  return Array.from(touches).find(touch => touch.identifier === id);
+}
+function clearTouchGesture() {
+  if (touchGesture && touchGesture.swimming) keysDown[' '] = false;
+  touchGesture = null;
+}
+function touchCanPlay() {
+  return state === 'play' && !paused;
+}
 addEventListener('touchstart', e => {
   if (typeof setInputMode === 'function') setInputMode('touch');
-  tx = e.touches[0].clientX; ty = e.touches[0].clientY;
-  if (state === 'play' && curCfg().freefall && typeof FF !== 'undefined' && FF.subPhase === 'swim') {
-    keysDown[' '] = true;
-  }
+  if (!touchCanPlay() || touchGesture || !e.changedTouches.length) return;
+  if (e.target.closest && e.target.closest('button, a, input, select, textarea, dialog, #pauseOv')) return;
+  const c = e.changedTouches[0];
+  const swimming = !!(curCfg().freefall && typeof FF !== 'undefined' && FF.subPhase === 'swim');
+  touchGesture = { id: c.identifier, startX: c.clientX, startY: c.clientY,
+    lastX: c.clientX, lastY: c.clientY, lv: LV, swimming };
+  if (swimming) keysDown[' '] = true;
 }, { passive: true });
 addEventListener('touchmove', e => {
-  if (state !== 'play') return;
-  const c = e.touches[0], dx = c.clientX - tx, dy = c.clientY - ty;
-  tx = c.clientX; ty = c.clientY;
+  if (!touchGesture) return;
+  if (!touchCanPlay() || touchGesture.lv !== LV) { clearTouchGesture(); return; }
+  const c = findTouch(e.touches, touchGesture.id);
+  if (!c) return;
+  const dx = c.clientX - touchGesture.lastX, dy = c.clientY - touchGesture.lastY;
+  touchGesture.lastX = c.clientX; touchGesture.lastY = c.clientY;
   if (curCfg().flight) {
     px = Math.max(-5.4, Math.min(5.4, px + dx * .028));
     py = Math.max(.9, Math.min(7.4, py - dy * .028));
@@ -488,13 +506,17 @@ addEventListener('touchmove', e => {
   }
 }, { passive: true });
 addEventListener('touchend', e => {
-  if (curCfg().freefall) keysDown[' '] = false;
-  if (state !== 'play' || e.target.id === 'vw' || curCfg().flight || curCfg().freefall) return;
+  if (!touchGesture) return;
+  const c = findTouch(e.changedTouches, touchGesture.id);
+  if (!c) return;
+  const gesture = touchGesture;
+  clearTouchGesture();
+  if (!touchCanPlay() || gesture.lv !== LV || curCfg().flight || curCfg().freefall) return;
   const mods = getActiveMods();
   const lr = mods.invertLR ? -1 : 1;
   const actUp = () => (mods.invertUD ? duck() : jump());
   const actDown = () => (mods.invertUD ? jump() : duck());
-  const c = e.changedTouches[0], dx = c.clientX - tx, dy = c.clientY - ty;
+  const dx = c.clientX - gesture.startX, dy = c.clientY - gesture.startY;
   const sens = typeof touchSens !== 'undefined' ? touchSens : 1.0;
   const swipeMin = 24 / sens;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < swipeMin) actUp();
@@ -502,6 +524,10 @@ addEventListener('touchend', e => {
   else if (dy < 0) actUp();
   else actDown();
 }, { passive: true });
+addEventListener('touchcancel', e => {
+  if (touchGesture && findTouch(e.changedTouches, touchGesture.id)) clearTouchGesture();
+}, { passive: true });
+addEventListener('blur', clearTouchGesture);
 
 function resize() {
   R.setSize(innerWidth, innerHeight);
@@ -511,3 +537,4 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
+
