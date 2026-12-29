@@ -96,7 +96,7 @@ function buildPoliceCruiser() {
   return g;
 }
 
-function buildHavenArch(seg, biome, rawBiome, urban = false) {
+function buildHavenArch(seg, biome, rawBiome, urban = false, wilderness = false) {
   const sm = seg.sample(seg.len * .72);
   const arch = new THREE.Group(); arch.position.copy(sm.pos); arch.rotation.y = sm.yaw;
   if (biome === 'alley' && urban && isAlleyFinale(seg)) {
@@ -156,26 +156,30 @@ function buildHavenArch(seg, biome, rawBiome, urban = false) {
       const gb = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 5.2, 5), mMetal); gb.position.set(bx, 2.6, 0); arch.add(gb);
     }
     const top = new THREE.Mesh(new THREE.BoxGeometry(10.0, 1.0, 1.2), mStone); top.position.set(0, 6.2, 0); arch.add(top);
-    const bld = new THREE.Mesh(new THREE.BoxGeometry(18, 10, 4), mWall); bld.position.set(0, 5, -7); arch.add(bld);
+    if(wilderness)buildWildernessGateBackdrop(arch,seg);
+    else { const bld = new THREE.Mesh(new THREE.BoxGeometry(18, 10, 4), mWall); bld.position.set(0, 5, -7); arch.add(bld); }
     const gateL = new THREE.PointLight(0xe8b460, 3.6, 30); gateL.position.set(0, 4.5, 2); arch.add(gateL);
   } else if (rawBiome === 'city_to_woods') {
     // Forest clearing ringed by dense trees & police cruisers (Chapter 3 arrest)
-    const clearFloor = new THREE.Mesh(new THREE.CircleGeometry(19, 24), mGround);
-    clearFloor.rotation.x = -Math.PI / 2;
-    clearFloor.position.set(0, .05, -2);
-    arch.add(clearFloor);
-    // Dense ring of forest trees surrounding the clearing (leaving entry open behind at +Z)
-    for (let i = 0; i < 24; i++) {
-      const ang = (i / 24) * Math.PI * 2;
-      const sx = Math.sin(ang) * (15.5 + (i % 3) * 1.6);
-      const sz = -2 + Math.cos(ang) * (15.5 + (i % 2) * 1.8);
-      if (sz > 9 && Math.abs(sx) < 5.5) continue;
-      const tr = scenery(0);
-      tr.position.set(sx, 0, sz);
-      tr.rotation.y = i * 1.3;
-      const sc = 1.0 + (i % 4) * .18;
-      tr.scale.setScalar(sc);
-      arch.add(tr);
+    if(wilderness)buildWildernessClearing(arch,seg);
+    else {
+      const clearFloor = new THREE.Mesh(new THREE.CircleGeometry(19, 24), mGround);
+      clearFloor.rotation.x = -Math.PI / 2;
+      clearFloor.position.set(0, .05, -2);
+      arch.add(clearFloor);
+      // Dense ring of forest trees surrounding the clearing (leaving entry open behind at +Z)
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2;
+        const sx = Math.sin(ang) * (15.5 + (i % 3) * 1.6);
+        const sz = -2 + Math.cos(ang) * (15.5 + (i % 2) * 1.8);
+        if (sz > 9 && Math.abs(sx) < 5.5) continue;
+        const tr = scenery(0);
+        tr.position.set(sx, 0, sz);
+        tr.rotation.y = i * 1.3;
+        const sc = 1.0 + (i % 4) * .18;
+        tr.scale.setScalar(sc);
+        arch.add(tr);
+      }
     }
     // Two police cruisers blocking the far side of the clearing with red/blue lights
     const carL = buildPoliceCruiser(); carL.position.set(-4.6, 0, -5.2); carL.rotation.y = .48;

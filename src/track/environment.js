@@ -75,6 +75,15 @@ const URBAN_SURFACES = Object.freeze({
   tile: { size:1.6, roughness:.54, bump:.025 },
   terrazzo: { size:2.4, roughness:.69, bump:.025 },
   soil: { size:4, roughness:.99, bump:.055 },
+  forestBark: { size:2.8, roughness:.95, bump:.075 },
+  forestLeaf: { size:2.2, roughness:.96, bump:.018 },
+  stoneRough: { size:3.2, roughness:.91, bump:.075 },
+  trailDirt: { size:4, roughness:.96, bump:.06 },
+  wetMud: { size:3.2, roughness:.62, bump:.055 },
+  water: { size:7.5, roughness:.40, metalness:.10, bump:.025 },
+  field: { size:3.4, roughness:.95, bump:.045 },
+  plank: { size:2.4, roughness:.85, bump:.055 },
+  reed: { size:1.5, roughness:.93, bump:0 },
   lightPanel: { size:1, roughness:1, bump:0, unlit:true },
   wardSign: { size:1, roughness:.86, bump:0 },
   observationSign: { size:1, roughness:.86, bump:0 },
@@ -125,6 +134,37 @@ function makeUrbanTexture(kind) {
     }else if(kind==='soil'){
       v=162+cloud*59+noise*49;
       if(fine[y*n+x]>.94)v+=39;
+    }else if(kind==='forestBark'){
+      const groove=Math.sin(x*.19+1.55*Math.sin(y*.018))+.56*Math.sin(x*.44-y*.035);
+      v=157+groove*25+noise*30+cloud*43;
+      if(groove<-.96)v-=36;
+    }else if(kind==='forestLeaf'){
+      const mottled=Math.sin(x*.36+y*.29)*Math.sin(y*.40-x*.14);
+      v=178+cloud*49+noise*38+mottled*19;
+      if(fine[y*n+x]<.09)v-=35;
+    }else if(kind==='stoneRough'){
+      v=183+cloud*86+noise*36+Math.sin(x*.11+Math.sin(y*.08)*3)*12;
+    }else if(kind==='trailDirt'){
+      v=170+cloud*65+noise*46;
+      if(fine[y*n+x]>.94)v+=36;
+      if(fine[y*n+x]<.055)v-=42;
+    }else if(kind==='wetMud'){
+      v=155+cloud*70+noise*28+Math.sin(x*.12+Math.sin(y*.045)*4)*10;
+    }else if(kind==='water'){
+      const ripple=Math.sin(y*.17+Math.sin(x*.041)*1.4)+.38*Math.sin(y*.32-x*.025);
+      v=179+cloud*23+ripple*20+noise*10;
+      if(ripple>1.17)v+=29;
+    }else if(kind==='field'){
+      const furrow=Math.cos(x*Math.PI/16+Math.sin(y*.023)*.45);
+      v=165+cloud*38+furrow*31+noise*23;
+    }else if(kind==='plank'){
+      const yy=y%32;
+      v=176+cloud*40+noise*19+Math.sin(x*.12+Math.sin(y*.15)*.7)*13;
+      if(yy<3)v-=72;
+      if(yy===3)v+=28;
+      if((Math.floor(y/32)%2)*64===x%128)v-=45;
+    }else if(kind==='reed'){
+      v=190+noise*17+Math.sin(x*.30)*21+cloud*30;
     }else if(kind==='paving'){
       const xx=x%64,yy=y%64;v=197+cloud*48+noise*20;
       if(xx<2||yy<2)v=105+noise*18;
@@ -187,8 +227,18 @@ class EnvironmentBatch {
     this.cylinder=new THREE.CylinderGeometry(.5,.5,1,12);
     this.cone=new THREE.ConeGeometry(.5,1,9);
   }
-  shape(frame,key,x,y,z,w,h,d,tint,{rx=0,ry=0,rz=0,foliage=false,cylinder=false,cone=false}={}){
-    const geom=foliage?this.foliage:cone?this.cone:cylinder?this.cylinder:this.box, p=geom.attributes.position, n=geom.attributes.normal,uv=geom.attributes.uv;
+  wildCrownGeometry(){
+    if(this.wildCrown)return this.wildCrown;
+    const g=new THREE.IcosahedronGeometry(1,1),pos=g.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+      const f=1+.13*Math.sin(6*x+4*z)+.10*Math.cos(8*y-5*z)+.065*Math.sin(8*z+3*x);
+      pos.setXYZ(i,x*f,y*f,z*f);
+    }
+    g.computeVertexNormals();this.wildCrown=g;return g;
+  }
+  shape(frame,key,x,y,z,w,h,d,tint,{rx=0,ry=0,rz=0,foliage=false,cylinder=false,cone=false,crown=false}={}){
+    const geom=crown?this.wildCrownGeometry():foliage?this.foliage:cone?this.cone:cylinder?this.cylinder:this.box, p=geom.attributes.position, n=geom.attributes.normal,uv=geom.attributes.uv;
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry+frame.yaw,rz,'YXZ'));
     const pos=urbanLocalPoint(frame,x,y,z);
     const m=URBAN_SURFACES[key], scale=m.size;
@@ -221,7 +271,7 @@ class EnvironmentBatch {
       triangles+=out.indices.length/3;
     }
     root.userData.triangles=triangles;root.userData.batches=root.children.length;
-    group.add(root);this.box.dispose();this.foliage.dispose();this.cylinder.dispose();this.cone.dispose();return root;
+    group.add(root);this.box.dispose();this.foliage.dispose();this.cylinder.dispose();this.cone.dispose();if(this.wildCrown)this.wildCrown.dispose();return root;
   }
 }
 function urbanWindow(add,x,y,w,h,accent,curtains=false){

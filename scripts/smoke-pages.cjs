@@ -264,7 +264,7 @@ const { chromium } = require('playwright');
       ];
       function install(type,pos,opts,legacy=false){
         const seg=makeSeg(type,pos,0,{noMesh:true,...opts});
-        buildSegMesh(seg,{legacyMadhouse:legacy,legacyTransition:legacy});
+        buildSegMesh(seg,{legacyMadhouse:legacy,legacyTransition:legacy,legacyWilderness:legacy});
         scene.add(ownTrackRoot(seg.group));return seg;
       }
       function fixture(c,legacy){
@@ -367,6 +367,132 @@ const { chromium } = require('playwright');
     for(const r of madhouse.resources){
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));
       assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
+    }
+    await browser.close();browser=await launch();page=await openGame();
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
+    // Sprint 11: before/after renders of the real natural track generators,
+    // including the continuous biome boundary and unchanged story setpieces.
+    const wilderness=await page.evaluate(async()=>{
+      for(const f of ['hat','boy','adult'])await assetQueue.request('mc_'+f,0,true);
+      const cases=[
+        {n:6,chapter:'ch3_police_escape',label:'rainwood',d:2520},
+        {n:11,chapter:'act3_1_calling',label:'drowned-forest',d:1968},
+        {n:12,chapter:'act3_2_swamp_escape',label:'swamp',d:864},
+        {n:12,chapter:'act3_2_swamp_escape',label:'swamp-to-rural',d:1752},
+        {n:12,chapter:'act3_2_swamp_escape',label:'rural',d:2448},
+        {n:13,chapter:'act4_finale',label:'nightmare-grove',d:3120},
+        {n:6,chapter:'ch3_police_escape',label:'police-clearing',d:3000,ending:'wilderness-clearing'},
+        {n:13,chapter:'act4_finale',label:'madhouse-gates',d:5000,ending:'wilderness-gate-wings'}
+      ];
+      function install(type,pos,opts,legacy=false){
+        const seg=makeSeg(type,pos,0,{noMesh:true,...opts});
+        buildSegMesh(seg,{legacyWilderness:legacy});
+        scene.add(ownTrackRoot(seg.group));return seg;
+      }
+      function fixture(c,legacy){
+        clearTrack();state='title';
+        let prev=null,roots=0,ending=false,trees=0,water=0;
+        for(let i=0;i<(c.ending?1:3);i++){
+          const special=c.ending==='wilderness-clearing'?'clearing':null;
+          const seg=install(c.ending?'haven':'straight',new THREE.Vector3(0,0,-i*TL),{trackStart:c.d+i*TL,parent:prev,special},legacy);
+          if(prev)prev.next=seg;prev=seg;
+          const root=seg.group.getObjectByName('wilderness-environment');
+          if(root){roots++;trees+=root.userData.trees;}
+          if(seg.group.getObjectByName('wilderness-water'))water++;
+          if(c.ending)ending=!!seg.group.getObjectByName(c.ending);
+        }
+        const cfg=curCfg(),dusk=cfg.biome==='act3_calling'&&c.d>=1800;
+        scene.background.setHex(dusk?0x172624:cfg.bg);
+        scene.fog.density=dusk?.037:cfg.fog;hemi.intensity=dusk?.62:cfg.hemi[2];moonL.intensity=.75;
+        if(!legacy)applyWildernessAtmosphere(cfg,c.d);
+        scene.fog.color.copy(scene.background);
+        cam.position.set(0,2.85,2);cam.lookAt(0,1.8,-25);
+        P.position.set(0,0,-5.8);P.rotation.y=0;P.visible=true;D.visible=false;
+        syncUrbanSky(false);
+        R.info.reset();R.render(scene,cam);
+        const cv=document.createElement('canvas');cv.width=64;cv.height=36;
+        const ctx=cv.getContext('2d');ctx.drawImage(R.domElement,0,0,64,36);
+        return {picture:R.domElement.toDataURL('image/png'),pixels:Array.from(ctx.getImageData(0,0,64,36).data),roots,ending,trees,water,stats:{calls:R.info.render.calls,triangles:R.info.render.triangles}};
+      }
+      const pairs=[];
+      for(const c of cases){
+        start(c.n,false,c.chapter);immortal=true;
+        refreshEntityModels();updatePlayerAppearance(curCfg().charForm);
+        for(let i=0;i<20;i++)animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
+        const before=fixture(c,true),after=fixture(c,false),colors=new Set();
+        let changedPixels=0;
+        for(let i=0;i<after.pixels.length;i+=4){
+          const p=after.pixels,b=before.pixels;
+          if(Math.abs(p[i]-b[i])+Math.abs(p[i+1]-b[i+1])+Math.abs(p[i+2]-b[i+2])>24)changedPixels++;
+          colors.add((p[i]<<16)|(p[i+1]<<8)|p[i+2]);
+        }
+        pairs.push({label:c.label,before:before.picture,after:after.picture,changedPixels,colors:colors.size,roots:after.roots,ending:c.ending?after.ending:null,trees:after.trees,water:after.water,beforeStats:before.stats,afterStats:after.stats});
+      }
+      function nearest(x,z,samples){
+        let best=Infinity,y=0;
+        for(let j=1;j<samples.length;j++){
+          const a=samples[j-1].pos,b=samples[j].pos,dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
+          const u=l?Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/l)):0,v=Math.hypot(x-a.x-u*dx,z-a.z-u*dz);
+          if(v<best){best=v;y=a.y+u*(b.y-a.y);}
+        }
+        return {d:best,y};
+      }
+      const fixtures=[
+        [6,'ch3_police_escape',[[2304,'straight'],[2500,'curve',{len:30,dYaw:Math.PI/2}],[2740,'hill',{hillH:3.7}],[2904,'straight',{denseWoods:true}],[2800,'yfork']]],
+        [11,'act3_1_calling',[[1536,'straight'],[1950,'curve',{len:30,dYaw:-Math.PI/2}],[2300,'straight'],[2700,'hill',{hillH:3.0}]]],
+        [12,'act3_2_swamp_escape',[[312,'straight'],[1000,'curve',{len:30,dYaw:Math.PI/2}],[1770,'straight'],[2304,'straight'],[2770,'straight',{isBranchStart:true}],[2976,'yfork']]],
+        [13,'act4_finale',[[120,'straight'],[1600,'curve',{len:30,dYaw:-Math.PI/2}],[3200,'hill',{hillH:4.1}],[3900,'straight'],[4100,'straight'],[4752,'straight']]]
+      ];
+      let segments=0,maxBatches=0,maxTriangles=0,maxTrees=0,minClearance=Infinity,invalid=0,nearLaneVertices=0,wetSegments=0;
+      const details=[],resources=[];
+      for(const [n,chapter,types] of fixtures){
+        start(n,false,chapter);clearTrack();state='title';const baseline=trackResourceStats();
+        for(const [d,type,extra] of types){
+          const seg=install(type,new THREE.Vector3(0,0,-d),{trackStart:d,...extra});
+          const root=seg.group.getObjectByName('wilderness-environment');
+          if(!root)throw Error('Wilderness composer missing '+chapter+' '+d);
+          segments++;maxBatches=Math.max(maxBatches,root.userData.batches);maxTriangles=Math.max(maxTriangles,root.userData.triangles);
+          maxTrees=Math.max(maxTrees,root.userData.trees);
+          let clearance=Infinity,near=0;
+          seg.group.traverse(o=>{
+            if(!o.isMesh)return;
+            const p=o.geometry.attributes.position;
+            if(!p)return;
+            const isDetail=o.parent===root;
+            for(let i=0;i<p.count;i++){
+              const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+              if(!Number.isFinite(x+y+z))invalid++;
+              if(!isDetail)continue;
+              const pos=nearest(x,z,seg.samples);
+              if(y-pos.y>3.2)continue;
+              clearance=Math.min(clearance,pos.d);if(pos.d<3.25)near++;
+            }
+          });
+          const water=!!seg.group.getObjectByName('wilderness-water');if(water)wetSegments++;
+          details.push({chapter,d,type,sector:root.userData.sector,trees:root.userData.trees,triangles:root.userData.triangles,near,clearance:Number.isFinite(clearance)?clearance:null,water});
+          minClearance=Math.min(minClearance,clearance);nearLaneVertices+=near;clearTrack();
+        }
+        resources.push({chapter,baseline,after:trackResourceStats()});
+      }
+      D.visible=true;immortal=false;exitToMenu();syncUrbanSky();
+      return {pairs,segments,maxBatches,maxTriangles,maxTrees,minClearance,invalid,nearLaneVertices,wetSegments,details,resources};
+    });
+    for(const p of wilderness.pairs){
+      saveImage('s11-'+p.label+'-before.png',p.before);saveImage('s11-'+p.label+'-after.png',p.after);delete p.before;delete p.after;
+    }
+    console.log('Sprint 11 wilderness:',JSON.stringify(wilderness));
+    fs.writeFileSync(path.join(evidenceDir,'sprint11-wilderness.json'),JSON.stringify(wilderness,null,2)+'\n');
+    for(const p of wilderness.pairs){
+      assert.equal(p.roots,p.ending===null?3:1,JSON.stringify(p));
+      if(p.ending!==null)assert.equal(p.ending,true,JSON.stringify(p));
+      assert.ok(p.changedPixels>250&&p.colors>30&&p.afterStats.calls<350,JSON.stringify(p));
+    }
+    assert.equal(wilderness.segments,21);
+    assert.equal(wilderness.invalid,0);
+    assert.equal(wilderness.nearLaneVertices,0,JSON.stringify(wilderness.details));
+    assert.ok(wilderness.maxBatches<=16&&wilderness.maxTriangles<55000&&wilderness.wetSegments>=5,JSON.stringify(wilderness));
+    for(const r of wilderness.resources){
+      assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
     await browser.close();browser=await launch();page=await openGame();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');

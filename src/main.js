@@ -800,27 +800,29 @@ function update(dt) {
   }
 
   // Dynamic daylight -> rainy woods -> dark nocturnal swamp in Act III.1
-  const isAct3Swamp = cfg.biome === 'act3_calling' && dist >= 2000;
+  const physicalDistance=curSeg?curSeg.trackStart+segS:dist;
+  const callingDusk=cfg.biome==='act3_calling'?wildSmooth(1000,2160,physicalDistance):0;
+  const isAct3Swamp = cfg.biome === 'act3_calling' && physicalDistance >= 2000;
   if (cfg.flight && typeof FLIGHT_FX !== 'undefined' && FLIGHT_FX.active) {
     // Heaven/Hell dichotomy in src/flight.js owns sky, fog, and lighting during act2_3_clouds
   } else if (effNoStorm && !isAct3Swamp) {
     bolt = 0;
-    const dusk = cfg.biome === 'act3_calling' && dist >= 1000 ? Math.min(1, (dist - 1000) / 1000) : 0;
+    const dusk = callingDusk;
     hemi.intensity = baseHemi * (raining ? .72 : 1) * (1 - dusk * .35) * (1 - crack * .55);
     scene.background.copy(bgBase);
-    if (dusk > 0) scene.background.lerp(_tmpColB.setHex(0x1b2420), dusk * .85);
+    if (dusk > 0) scene.background.lerp(_tmpColB.setHex(0x0c1412), dusk * .94);
     else if (raining) scene.background.lerp(_tmpColB.setHex(0x4b5866), .45);
     if (crack > 0) scene.background.lerp(_tmpColC.setHex(0x280408), crack * .95);
-    scene.fog.density = effFog + dusk * .02 + crack * .035;
+    scene.fog.density = effFog + dusk * .024 + crack * .035;
   } else if (state !== 'ending_bed') {
     nextBolt -= dt;
     if (nextBolt <= 0) { bolt = .4; nextBolt = 5 + rnd() * 9; }
     if (!cfg.editorLevel && (cfg.biome === 'woods' || cfg.biome === 'act4_finale')) bgBase.setHex(cfg.bg).lerp(weirdC, weird() * .7);
-    if (isAct3Swamp) { bgBase.setHex(0x0c1412); scene.fog.density = .04; }
+    if (isAct3Swamp) { bgBase.setHex(cfg.bg).lerp(_tmpColA.setHex(0x0c1412),callingDusk*.94); scene.fog.density=cfg.fog+.024*callingDusk; }
     bolt = Math.max(0, bolt - dt);
     const rawLv = bolt > 0 ? (Math.sin(bolt * 45) > 0 ? 1 : .25) * Math.min(1, bolt * 4) : 0;
     const lv = (typeof reduceFlashes !== 'undefined' && reduceFlashes) ? rawLv * 0.25 : rawLv;
-    hemi.intensity = (isAct3Swamp ? .58 : baseHemi) + lv * 2.2;
+    hemi.intensity = (isAct3Swamp ? baseHemi*(raining?.72:1)*(1-callingDusk*.35) : baseHemi) + lv * 2.2;
     scene.background.copy(bgBase).lerp(bgFlash, lv * .55);
     if (crack > 0) scene.background.lerp(_tmpColC.setHex(0x280408), crack * .95);
     if (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile && activeForkStretch.profile.fogMult !== 1.0) {
@@ -857,7 +859,11 @@ function update(dt) {
     hemi.intensity*=1-.09*amount;
     scene.fog.density+=.0015*amount;
   }
-  if (state === 'play' && curSeg) applyWoodlandFringeAtmosphere(cfg,curSeg.trackStart+segS);
+  if (state === 'play' && curSeg) {
+    const pathDistance=curSeg.trackStart+segS;
+    applyWoodlandFringeAtmosphere(cfg,pathDistance);
+    applyWildernessAtmosphere(cfg,pathDistance);
+  }
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
   camB += ((state === 'title' ? 0 : 1) - camB) * Math.min(1, dt * 1.8);
