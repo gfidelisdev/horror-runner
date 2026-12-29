@@ -57,20 +57,31 @@ function getSegLanes(seg) {
 
 function getCurrentLaneX() {
   const ls = getSegLanes(curSeg);
-  return ls[Math.max(0, Math.min(ls.length - 1, lane))];
+  // A lane index must remain an integer even after unusual input/reset
+  // sequences. Never let an undefined target propagate NaN into collision.
+  lane=normalizeRunnerLaneIndex(lane,ls.length);
+  return ls[lane];
 }
 
+// Only used for lane-runner controllers. Recover invalid motion before it
+// reaches a collision query or a world/camera transform; valid state is untouched.
+function recoverRunnerMotion(){
+  const targetX=getCurrentLaneX();
+  if(!Number.isFinite(px)||!Number.isFinite(pxVel)){px=targetX;pxVel=0;}
+  if(!Number.isFinite(py)||!Number.isFinite(vy)){py=0;vy=0;slide=0;}
+  if(!Number.isFinite(segS))segS=0;
+}
 function clampLaneToSeg(seg, prevSeg) {
   const ls = getSegLanes(seg);
   if (prevSeg) {
     const prevLs = getSegLanes(prevSeg);
     if (prevLs.length === ls.length) {
       // Same lane layout: preserve the player's chosen lane (never snap back to laggy px!)
-      lane = Math.max(0, Math.min(ls.length - 1, lane));
+      lane = normalizeRunnerLaneIndex(lane,ls.length);
       return;
     }
     // Lane count changed (e.g. 3 -> 2): map from the player's INTENDED lane X, not laggy px
-    const targetX = prevLs[Math.max(0, Math.min(prevLs.length - 1, lane))];
+    const targetX = prevLs[normalizeRunnerLaneIndex(lane,prevLs.length)];
     let best = 0, bestD = 1e9;
     for (let i = 0; i < ls.length; i++) {
       const d = Math.abs(ls[i] - targetX);
@@ -79,7 +90,7 @@ function clampLaneToSeg(seg, prevSeg) {
     lane = best;
     return;
   }
-  lane = Math.max(0, Math.min(ls.length - 1, lane));
+  lane = normalizeRunnerLaneIndex(lane,ls.length);
 }
 
 function getActiveMods() {

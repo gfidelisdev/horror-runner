@@ -26,9 +26,14 @@ const { chromium } = require('playwright');
   try {
     const launch=()=>chromium.launch({args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
     const errors=[];
-    async function openGame(){
+    async function openGame(seed=null){
       const page=await browser.newPage();
       page.on('pageerror',error=>errors.push(error.message));
+      if(seed!==null)await page.addInitScript(seed=>{
+        let x=seed>>>0;
+        window.__pacingSetSeed=value=>{x=value>>>0;};
+        Math.random=()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296);
+      },seed);
     // No CDN availability dependency in CI; serve byte-equivalent pinned Three scripts.
     await page.route(/^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\//, async route => {
       const p = new URL(route.request().url()).pathname;
@@ -458,6 +463,122 @@ const { chromium } = require('playwright');
     assert.ok(c.bodyPixels>1000&&c.bodyInVortex>100&&c.changedWorld>100,JSON.stringify(c));
     assert.ok(c.protectedPixels/c.bodyPixels>.98&&c.protectedInVortex/c.bodyInVortex>.98,JSON.stringify(c));
     if(c.outside>100)assert.ok(c.unchangedOutside/c.outside>.98,JSON.stringify(c));
+    // Real runtime obstacle factories across every on-foot story chapter,
+    // all three presets and three distance bands. No mocked collision boxes.
+    // Seed browser RNG before state.js captures Math.random; not a new game API.
+    await browser.close();browser=await launch();page=await openGame(8675309);
+    const pacing=await page.evaluate(()=>{
+      const modes=['story','normal','nightmare'];
+      const indices=[4,5,6,7,8,10,11,12,1,2,3,13];
+      const samples=[],started=performance.now();
+      clearTrack();state='title';
+      const baseline=trackResourceStats();
+      for(const index of indices)for(const mode of modes){
+        LV=index;difficultyMode=mode;GOAL=curCfg().goal;
+        const cfg=curCfg();
+        const windows=[0,Math.floor(GOAL*.4/TL)*TL,Math.max(0,GOAL-8*TL)];
+        const result={chapter:cfg.id,mode,segments:0,encounters:0,obstacles:0,staticRows:0,reactiveRows:0,
+          minClearGapSeconds:null,invalid:0,protectedIntro:0,oneLaneJumps:0,oneLaneDucks:0};
+        for(let w=0;w<windows.length;w++){
+          clearTrack();
+          window.__pacingSetSeed(8675309+index*211+w*97);
+          const profile=w===0?null:w===1?FORK_PROFILES.dense_rings:FORK_PROFILES.fast_rush;
+          activeForkStretch=profile?{profile}:null;
+          let parent=null;
+          for(let i=0;i<8;i++){
+            const start=windows[w]+i*TL;
+            const count=index===4&&start>=GOAL-120?(start>=GOAL-72?1:2):3;
+            dist=start;
+            speed=physicalRunnerTargetSpeed(cfg,dist,GOAL,getDifficultyPreset().speedMult,profile?.speedMult||1);
+            const seg=makeSeg('straight',new THREE.Vector3(0,0,-start),0,{noMesh:true,len:TL,trackStart:start,parent,lanes:count});
+            if(parent)parent.next=seg;
+            parent=seg;curSeg=seg;segS=0;
+            const before=seg.pacingAnchor,lanes=getSegLanes(seg);
+            spawnOnSeg(seg);result.segments++;
+            const center=seg.pacingSpawnCenter??(start+seg.len*.5);
+            const spec=runnerPacingSpec(cfg,{distance:center,score:dist,currentSpeed:speed,preset:getDifficultyPreset(),profile});
+            const allowed=runnerCanSpawn({pacingAnchor:before},center,spec);
+            const generated=obs.filter(o=>o.seg===seg);
+            if(cfg.biome==='act3_calling'&&center<350){
+              if(generated.length)result.invalid++;
+              result.protectedIntro++;
+            }
+            if(!generated.length)continue;
+            if(!allowed)result.invalid++;
+            const plan=planRunnerEncounter(generated,lanes,spec);
+            if(plan.removed.length||!plan.rows.length||!seg.pacingAnchor||seg.pacingAnchor===before)result.invalid++;
+            result.encounters++;result.obstacles+=generated.length;
+            if(before){
+              const gap=(center-before.end-2)/spec.recoverySpeed;
+              result.minClearGapSeconds=result.minClearGapSeconds===null?gap:Math.min(result.minClearGapSeconds,gap);
+              if(gap+1e-6<spec.recoverySeconds)result.invalid++;
+            }
+            for(const row of plan.rows){
+              if(row.reactive)result.reactiveRows++;
+              else{
+                result.staticRows++;
+                if(!row.options.length)result.invalid++;
+                if(count===1){
+                  if(row.options.some(v=>v.action==='jump'))result.oneLaneJumps++;
+                  if(row.options.some(v=>v.action==='duck'))result.oneLaneDucks++;
+                }
+              }
+            }
+          }
+          clearTrack();
+        }
+        samples.push(result);
+      }
+      activeForkStretch=null;
+      clearTrack();
+      const after=trackResourceStats();
+      // Drive the real jump and collision loop through the low funnel crate.
+      function crossCrate(doJump){
+        difficultyMode='normal';start(4,false,'ch1_alley');immortal=true;
+        clearTrack();dist=1700;dread=.1;lane=0;px=pxVel=py=vy=0;slide=inv=0;
+        curSeg=makeSeg('straight',new THREE.Vector3(),0,{noMesh:true,len:TL,trackStart:1700,lanes:1});
+        const segment=curSeg;
+        mkCrate(curSeg,12,0,true);const crate=obs.find(o=>o.seg===segment);
+        speed=physicalRunnerTargetSpeed(curCfg(),dist,GOAL);
+        segS=12-speed*.31;
+        if(doJump)jump();
+        let maxY=py,contactFrames=0,longitudinalFrames=0,groundContact=0,invalidFrames=0,invalidContactFrames=0;const invalidSamples=[];
+        for(let i=0;i<45&&segS<crate.s+crate.hd+.5;i++){
+          update(1/60);maxY=Math.max(maxY,py);
+          const valid=[px,pxVel,py,vy,lane,segS].every(Number.isFinite);
+          if(!valid){invalidFrames++;invalidSamples.push({step:i,px,pxVel,py,vy,lane,segS});}
+          if(Math.abs(segDistFromPlayer(crate.seg,crate.s))<crate.hd+.35){
+            longitudinalFrames++;
+            if(!valid)invalidContactFrames++;
+            if(Math.abs(crate.x-px)<crate.hw+.3){contactFrames++;if(py<crate.yt)groundContact++;}
+          }
+        }
+        return {hit:!!crate.hit,crossed:curSeg===segment&&segS>crate.s+crate.hd+.35,
+          maxY,contactFrames,longitudinalFrames,groundContact,invalidFrames,invalidContactFrames,invalidSamples,height:crate.yt,visualScale:crate.m.scale.y,
+          state,segS,px,py,stillPresent:obs.includes(crate)};
+      }
+      const jumping=crossCrate(true),standing=crossCrate(false);
+      lane=NaN;px=NaN;pxVel=Infinity;py=NaN;vy=Infinity;
+      recoverRunnerMotion();
+      const motionRecovered=[lane,px,pxVel,py,vy,segS].every(Number.isFinite)&&px===0;
+      const collision={motionRecovered,jumped:jumping.crossed&&!jumping.hit,standingHit:standing.crossed&&standing.hit,
+        height:jumping.height,visualScale:jumping.visualScale,maxY:jumping.maxY,jumping,standing};
+      exitToMenu();
+      return {samples,baseline,after,collision,generationMs:Math.round(performance.now()-started)};
+    });
+    fs.writeFileSync(path.join(evidenceDir,'runner-pacing-matrix.json'),JSON.stringify(pacing,null,2)+'\n');
+    const matrix=pacing.samples;
+    console.log('Runtime pacing matrix:', JSON.stringify(matrix.map(s=>({chapter:s.chapter,mode:s.mode,encounters:s.encounters,obstacles:s.obstacles,invalid:s.invalid,minClearGapSeconds:s.minClearGapSeconds}))));
+    console.log('Runtime funnel collision:',JSON.stringify(pacing.collision),'resources:',JSON.stringify({before:pacing.baseline,after:pacing.after,generationMs:pacing.generationMs}));
+    assert.equal(matrix.length,36);
+    assert.equal(matrix.reduce((sum,s)=>sum+s.segments,0),864);
+    for(const sample of matrix){
+      assert.equal(sample.invalid,0,JSON.stringify(sample));
+      assert.ok(sample.encounters>0&&sample.obstacles>=sample.encounters,JSON.stringify(sample));
+    }
+    assert.equal(pacing.baseline.roots,pacing.after.roots);
+    assert.equal(pacing.baseline.disposableResources,pacing.after.disposableResources);
+    assert.ok(pacing.collision.motionRecovered&&pacing.collision.jumped&&pacing.collision.standingHit&&pacing.collision.height<1.2&&pacing.collision.visualScale===.72&&pacing.collision.jumping.longitudinalFrames>0&&pacing.collision.jumping.contactFrames===pacing.collision.jumping.longitudinalFrames&&pacing.collision.jumping.groundContact===0&&pacing.collision.standing.groundContact>0&&pacing.collision.jumping.invalidFrames===0&&pacing.collision.standing.invalidFrames===0&&pacing.collision.jumping.invalidContactFrames===0&&pacing.collision.standing.invalidContactFrames===0,JSON.stringify(pacing.collision));
     await page.waitForTimeout(350);
     assert.deepEqual(errors, []);
   } finally {

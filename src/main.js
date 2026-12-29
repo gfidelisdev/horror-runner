@@ -54,16 +54,9 @@ function update(dt) {
   if (typeof updateMixers === 'function') updateMixers(dt);
   const play = state === 'play';
   const cfg = curCfg();
+  const guardMotion=play&&sprintModeSupported(cfg);
+  if(guardMotion)recoverRunnerMotion();
   const isFinale = cfg.biome === 'act4_finale';
-  const baseSpd = cfg.biome === 'act3_calling' && dist < 350 ? 6.5 : cfg.base;
-  const maxBoost = cfg.maxBoost != null ? cfg.maxBoost : (isFinale ? 22.5 : 11);
-  // Distance-driven escalation: gentle 0..300m onboarding on standard stages; Finale ramps hard up to 40+ m/s
-  const introScale = (!isFinale && dist < 300) ? lerp(.88, 1.0, dist / 300) : 1.0;
-  const distRamp = isFinale
-    ? Math.min(1, Math.max(0, (dist - 100) / Math.max(1200, GOAL * .82)))
-    : Math.min(1, Math.max(0, (dist - 250) / Math.max(1200, GOAL * .75)));
-  // Extra late-stage surge on the final 1.5 km of the Finale
-  const finaleSurge = isFinale ? Math.pow(Math.max(0, (dist - 2500) / 2500), 1.4) * 3.5 : 0;
   const speedCap = isFinale ? 43.0 : (cfg.flight ? 36.0 : 26.5);
   const forkSpdMult = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile.speedMult : 1.0;
   const flightDiveNorm = cfg.flight ? Math.max(0, Math.min(1, -flyVy / 9.5)) : 0;
@@ -71,7 +64,7 @@ function update(dt) {
   let target = play
     ? (cfg.flight && typeof getFlightTargetSpeed === 'function'
       ? Math.min(speedCap, getFlightTargetSpeed(dist, GOAL, flightDiveNorm) * forkSpdMult * diffPreset.speedMult)
-      : Math.min(speedCap, (baseSpd * introScale + maxBoost * distRamp + finaleSurge) * forkSpdMult * diffPreset.speedMult))
+      : physicalRunnerTargetSpeed(cfg,dist,GOAL,diffPreset.speedMult,forkSpdMult))
     : state === 'title' ? 5 : 0;
   const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
   let mv = 0;
@@ -390,6 +383,7 @@ function update(dt) {
       if (py < 0) { py = 0; vy = 0; }
       bot = py; top = py + (crouching ? .82 : 1.9);
     } else {
+      recoverRunnerMotion();
       const targetX = getCurrentLaneX();
       const kLane = 220, cLane = 29.6; // crisp athletic sidestep (~0.15s, no skating glide)
       pxVel += ((targetX - px) * kLane - pxVel * cLane) * dt;
@@ -399,6 +393,10 @@ function update(dt) {
       if (py < 0) { py = 0; vy = 0; }
       slide = Math.max(0, slide - dt);
       bot = py; top = py + (slide > 0 ? .75 : 1.9);
+    }
+    if(guardMotion){
+      recoverRunnerMotion();
+      bot=py;top=py+(slide>0?.75:1.9);
     }
     for (let i = obs.length - 1; i >= 0; i--) {
       const o = obs[i], ds = segDistFromPlayer(o.seg, o.s);
@@ -1012,6 +1010,7 @@ function update(dt) {
   }
   $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : Math.min(1,.15 + dread * .85 + horror.vignette)).toFixed(2);
   $('hit').style.opacity = flash.toFixed(2);
+  if(guardMotion)recoverRunnerMotion();
 }
 
 // Procedural screen-space gravitational vortex & space-distortion post-processing pass
