@@ -352,6 +352,22 @@ function updateForkStretch(dt) {
   }
 }
 
+function captureForkCheckpoint() {
+  return {
+    memory: { ...routeMemory },
+    pairIndex: _forkPairIdx,
+    stretch: activeForkStretch ? { ...activeForkStretch } : null
+  };
+}
+
+function restoreForkCheckpoint(snapshot) {
+  if (!snapshot) return;
+  routeMemory = { ...snapshot.memory };
+  _forkPairIdx = snapshot.pairIndex ?? _forkPairIdx;
+  activeForkStretch = snapshot.stretch ? { ...snapshot.stretch } : null;
+  syncRouteHud();
+}
+
 function resetForkState(preserveRoute = false) {
   if (_fragToastTimer) { clearTimeout(_fragToastTimer); _fragToastTimer = null; }
   if ($('tutBanner') && (!TUT || !TUT.activeKey)) $('tutBanner').classList.remove('on');
@@ -434,3 +450,4 @@ function syncFragmentsUI() {
     list.appendChild(card);
   }
 }
+

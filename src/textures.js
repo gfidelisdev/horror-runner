@@ -104,6 +104,7 @@ function getRoadTextureMaterial(key) {
   }
   const mat = new THREE.MeshStandardMaterial({ map: tx, roughness: .92 });
   _roadMatCache[key] = mat;
+  if (typeof protectTrackResources === "function") protectTrackResources(mat);
   return mat;
 }
 
@@ -147,6 +148,7 @@ function getBiomeSurfaceMaterials(biomeKey) {
     brick: mk(brickCol, 0x0c0606, wDet)
   };
   _biomeMatCache[biomeKey] = bundle;
+  if (typeof protectTrackResources === "function") protectTrackResources(Object.values(bundle));
   return bundle;
 }
 
@@ -297,3 +299,4 @@ function buildRibbonGeometry(samples, w, yOff) {
   g.computeVertexNormals();
   return g;
 }
+

@@ -87,14 +87,57 @@ function getActiveMods() {
   };
 }
 
+let runEpoch = 0;
+const runTimers = new Set();
+function scheduleRunTask(callback, delay) {
+  const epoch = runEpoch;
+  const timer = setTimeout(() => {
+    runTimers.delete(timer);
+    if (epoch === runEpoch) callback();
+  }, delay);
+  runTimers.add(timer);
+  return timer;
+}
+function cancelRunTask(timer) {
+  clearTimeout(timer);
+  runTimers.delete(timer);
+}
+function beginRunSession() {
+  ++runEpoch;
+  for (const timer of runTimers) clearTimeout(timer);
+  runTimers.clear();
+  _dieTimer = null;
+}
+
 let _dieTimer = null;
 let activeStoryChapterId = null;
 let _checkpointLv = -1;
 let _checkpointDist = 0;
+let checkpointSnapshot = null;
+
+function supportsCheckpoint(cfg) {
+  return !cfg.endingOnWin && !cfg.freefall && !cfg.freeRoam && !cfg.editorLevel && !cfg.graphMap && !cfg.customMapUrl;
+}
+
+function captureRunCheckpoint() {
+  _checkpointLv = LV;
+  _checkpointDist = Math.floor(GOAL * .5);
+  checkpointSnapshot = {
+    distance: _checkpointDist,
+    timeLeft,
+    route: typeof captureForkCheckpoint === 'function' ? captureForkCheckpoint() : null
+  };
+}
+function clearRunCheckpoint() {
+  _checkpointLv = -1;
+  _checkpointDist = 0;
+  checkpointSnapshot = null;
+}
 
 function reset(startDist = 0) {
+  beginRunSession();
+  if (typeof resetWeaponRun === 'function') resetWeaponRun();
   if (typeof clearTouchGesture === 'function') clearTouchGesture();
-  if (_dieTimer) { clearTimeout(_dieTimer); _dieTimer = null; }
   if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);
   if ($('cutscene')) {
     $('cutscene').classList.remove('on', 'daylight');
@@ -102,7 +145,8 @@ function reset(startDist = 0) {
   }
   if ($('gameOverBanner')) $('gameOverBanner').classList.remove('on');
   if (typeof resetTutorialRunState === 'function') resetTutorialRunState();
-  if (typeof resetForkState === 'function') resetForkState(startDist > 0);
+  if (typeof resetForkState === 'function') resetForkState(false);
+  if (startDist > 0 && checkpointSnapshot && typeof restoreForkCheckpoint === 'function') restoreForkCheckpoint(checkpointSnapshot.route);
   if (typeof resetFlightPresentation === 'function') resetFlightPresentation();
   paused = false;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
@@ -118,8 +162,8 @@ function reset(startDist = 0) {
   if (startDist > 0 && startDist < GOAL) {
     dist = startDist;
   } else if (LV !== _checkpointLv) {
+    clearRunCheckpoint();
     _checkpointLv = LV;
-    _checkpointDist = 0;
   }
   lastDeathCause = '';
   stamina = 1;
@@ -143,7 +187,8 @@ function reset(startDist = 0) {
   twistedComboDone = false;
   twistedLastKind = 'crack';
   nextTwistedEvent = 7 + rnd() * 4;
-  timeLeft = curCfg().timeLimit || 0;
+  timeLeft = startDist > 0 && checkpointSnapshot && curCfg().timeLimit
+    ? checkpointSnapshot.timeLeft : (curCfg().timeLimit || 0);
   for (const k in keysDown) keysDown[k] = false;
   if (curCfg().flight) py = 3.6;
   nextCrack = 9 + rnd() * 6;
@@ -180,16 +225,8 @@ function reset(startDist = 0) {
     initFreefall();
     return;
   }
-  initTrack();
-  // Prune orphaned AnimationMixers from previous runs/retries to guarantee zero memory/CPU leak
-  if (typeof MIXERS !== 'undefined' && Array.isArray(MIXERS)) {
-    for (let i = MIXERS.length - 1; i >= 0; i--) {
-      let p = MIXERS[i].root;
-      let attached = false;
-      while (p) { if (p === scene) { attached = true; break; } p = p.parent; }
-      if (!attached) MIXERS.splice(i, 1);
-    }
-  }
+  initTrack(startDist);
+  if (typeof releaseDetachedMixers === 'function') releaseDetachedMixers();
   clampLaneToSeg(curSeg);
   if (curCfg().freeRoam && curSeg) {
     const sm0 = curSeg.sample(segS);
@@ -218,9 +255,9 @@ function start(n = LV, fromCheckpoint = false, chapterId = null) {
   hideGameOverScreen();
   audio();
   const targetCfg = LVC[n] || curCfg();
-  const useCp = sameRun && fromCheckpoint && checkpointsEnabled && !targetCfg.endingOnWin && n === _checkpointLv && _checkpointDist > 0;
+  const useCp = sameRun && fromCheckpoint && checkpointsEnabled && supportsCheckpoint(targetCfg) && n === _checkpointLv && _checkpointDist > 0;
   applyLevel(n);
-  if (!useCp) { _checkpointLv = n; _checkpointDist = 0; }
+  if (!useCp) { clearRunCheckpoint(); _checkpointLv = n; }
   reset(useCp ? _checkpointDist : 0);
   state = 'play';
   $('goNext').style.display = 'none';
@@ -234,8 +271,7 @@ function retryRun(n = LV, fromCheckpoint = false) {
 
 function prepareStoryRun(chapterId) {
   activeStoryChapterId = chapterId;
-  _checkpointLv = -1;
-  _checkpointDist = 0;
+  clearRunCheckpoint();
 }
 
 function startCampaign() {
@@ -633,7 +669,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
     }
   }
   const retryBtn = $('goRetryBtn');
-  const hasCp = state === 'dead' && checkpointsEnabled && retryLv === _checkpointLv && _checkpointDist > 0;
+  const hasCp = state === 'dead' && supportsCheckpoint(LVC[retryLv] || curCfg()) && checkpointsEnabled && retryLv === _checkpointLv && _checkpointDist > 0;
   if (retryBtn) {
     const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
     retryBtn.textContent = hasCp
@@ -761,9 +797,16 @@ function showRetryButton(lvIdx = LV) {
 }
 
 let _vidCutsceneCb = null;
+let _vidSequence = 0;
+let _vidLoadGuard = null;
+function clearVideoGuard() {
+  if (_vidLoadGuard !== null) { clearTimeout(_vidLoadGuard); _vidLoadGuard = null; }
+}
 let _vidSkipKeyHandler = null;
 
 function stopVideoCutscene(runCallback = false) {
+  ++_vidSequence;
+  clearVideoGuard();
   const ov = $('videoCutsceneOv');
   const vid = $('cutsceneVid');
   const cb = _vidCutsceneCb;
@@ -775,6 +818,7 @@ function stopVideoCutscene(runCallback = false) {
   if (vid) {
     vid.onended = null;
     vid.onerror = null;
+    vid.onplaying = null;
     try { vid.pause(); } catch (e) {}
     vid.removeAttribute('src');
     try { vid.load(); } catch (e) {}
@@ -799,13 +843,18 @@ function playVideoCutscene(srcOrList, onDone) {
   state = 'video_cutscene';
   if (typeof vortexFx !== 'undefined') vortexFx.amt = 0;
   syncHudVisibility();
-  _vidCutsceneCb = onDone;
+  _vidCutsceneCb = typeof onDone === 'function' ? onDone : () => {};
+  const sequence = _vidSequence;
+  let clipToken = 0;
 
   const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
   let idx = 0;
   let skipLockUntil = 0;
   const playNext = () => {
-    if (!_vidCutsceneCb) return; // already stopped
+    if (sequence !== _vidSequence || !_vidCutsceneCb) return;
+    clearVideoGuard();
+    const clip = ++clipToken;
+    const isCurrent = () => sequence === _vidSequence && clip === clipToken && !!_vidCutsceneCb;
     if (idx >= list.length) {
       stopVideoCutscene(true);
       return;
@@ -813,20 +862,22 @@ function playVideoCutscene(srcOrList, onDone) {
     const src = list[idx++];
     vid.onended = null;
     vid.onerror = null;
+    vid.onplaying = null;
     try { vid.pause(); } catch (e) {}
     vid.muted = (typeof muted !== 'undefined' && !!muted);
     vid.src = src;
     vid.currentTime = 0;
-    let loadGuard = setTimeout(() => {
-      if (vid.readyState < 2 && _vidCutsceneCb) {
+    _vidLoadGuard = setTimeout(() => {
+      if (isCurrent() && vid.readyState < 2) {
         console.warn('[OldOneHunts][video] load timeout, falling back:', src);
         playNext();
       }
     }, 6000);
-    const clearGuard = () => { if (loadGuard) { clearTimeout(loadGuard); loadGuard = null; } };
+    const clearGuard = () => { if (isCurrent()) clearVideoGuard(); };
     vid.onplaying = clearGuard;
-    vid.onended = () => { clearGuard(); playNext(); };
+    vid.onended = () => { if (isCurrent()) playNext(); };
     vid.onerror = () => {
+      if (!isCurrent()) return;
       clearGuard();
       console.warn('[OldOneHunts][video] failed to load, falling back:', src);
       playNext();
@@ -834,10 +885,11 @@ function playVideoCutscene(srcOrList, onDone) {
     const p = vid.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
+        if (!isCurrent()) return;
         vid.muted = true;
         const p2 = vid.play();
         if (p2 && typeof p2.catch === 'function') {
-          p2.catch(playNext);
+          p2.catch(() => { if (isCurrent()) playNext(); });
         }
       });
     }
@@ -845,6 +897,7 @@ function playVideoCutscene(srcOrList, onDone) {
 
   // Skip advances cleanly one video at a time so every video in a sequence can be skipped individually
   const skipCurrentVideo = () => {
+    if (sequence !== _vidSequence) return;
     const now = performance.now();
     if (now < skipLockUntil) return;
     skipLockUntil = now + 220;
@@ -954,8 +1007,8 @@ function die(reason, cause = 'dread_max') {
     const finalBest = best;
     const banner = $('gameOverBanner');
     if (banner) banner.classList.add('on');
-    if (_dieTimer) clearTimeout(_dieTimer);
-    _dieTimer = setTimeout(() => {
+    if (_dieTimer) cancelRunTask(_dieTimer);
+    _dieTimer = scheduleRunTask(() => {
       _dieTimer = null;
       if (banner) banner.classList.remove('on');
       if (state !== 'dead') return;
@@ -975,8 +1028,8 @@ function die(reason, cause = 'dread_max') {
   const retryLv = LV;
   const finalBest = best;
   const deathCause = lastDeathCause;
-  if (_dieTimer) clearTimeout(_dieTimer);
-  _dieTimer = setTimeout(() => {
+  if (_dieTimer) cancelRunTask(_dieTimer);
+  _dieTimer = scheduleRunTask(() => {
     _dieTimer = null;
     if (state !== 'dead') return;
     const cfg = LVC[retryLv];
@@ -1069,7 +1122,8 @@ function win() {
   }
   state = 'win';
   if (activeStoryChapterId && c.outroCutscene) {
-    setTimeout(() => {
+    scheduleRunTask(() => {
+      if (state !== 'win') return;
       playCutscene(c.outroCutscene, () => {
         if (c.outroCutscene === 'ch2_end') { startChapter3(); return; }
         if (c.outroCutscene === 'act2_1_end') { startAct2(2); return; }
@@ -1094,7 +1148,8 @@ function win() {
   }
   const winLv = LV;
   const nextLv = activeStoryChapterId || (LV < 3 && c.next != null && c.next < 4) ? c.next : null;
-  setTimeout(() => {
+  scheduleRunTask(() => {
+    if (state !== 'win') return;
     showGameOverScreen({
       title: typeof tLevel === 'function' ? tLevel(c, 'winTtl') : c.winTtl,
       sub: typeof tLevel === 'function' ? tLevel(c, 'winSub') : c.winSub,

@@ -469,3 +469,9 @@ function ruralProp(k) {
   }
   return scenery(7);
 }
+
+
+// Shared geometry/material palette: never dispose when a generated mesh is retired.
+if (typeof protectTrackResources === "function") protectTrackResources([
+  _gChainLink, _gHookCurve, _gHookTip, _gHookBarb
+]);

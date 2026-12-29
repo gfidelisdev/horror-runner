@@ -1831,7 +1831,7 @@ function addObs(g, seg, s, lat, o) {
   o.seg = seg; o.s = s; o.x = lat; o.m = g;
   placeOnSeg(g, seg, s, lat);
   if (yOff) g.position.y += yOff;
-  scene.add(g); obs.push(o);
+  scene.add(ownTrackRoot(g)); obs.push(o);
 }
 
 function eyes(g, n, hx, y0, y1) {
@@ -2201,6 +2201,18 @@ function fireWeapon() {
   return true;
 }
 
+function resetWeaponRun() {
+  for (const { line } of bulletTracers) {
+    scene.remove(line);
+    line.geometry.dispose();
+    line.material.dispose();
+  }
+  bulletTracers.length = 0;
+  weaponCooldown = weaponRecoil = muzzleT = 0;
+  muzzleFlash.visible = false;
+  muzzleL.intensity = 0;
+}
+
 function updateWeapon(dt) {
   weaponCooldown = Math.max(0, weaponCooldown - dt);
   weaponRecoil = Math.max(0, weaponRecoil - dt * 6.5);
@@ -2221,6 +2233,7 @@ function updateWeapon(dt) {
     if (bt.life <= 0) {
       scene.remove(bt.line);
       bt.line.geometry.dispose();
+      bt.line.material.dispose();
       bulletTracers.splice(i, 1);
     } else {
       bt.line.material.opacity = bt.life / .09;
@@ -3050,7 +3063,7 @@ function validateSegObstacles(seg, segLanes) {
       const o = obs[i];
       if (o.seg === seg && Math.abs(o.x - escapeX) < (o.hw + 0.55)) {
         o._removed = true;
-        scene.remove(o.m);
+        releaseTrackRoot(o.m);
         obs.splice(i, 1);
         fixed++;
       }
@@ -3070,10 +3083,10 @@ function spawnOnSeg(seg) {
   if (seg.special === 'school_gate' || seg.special === 'school_courtyard' || seg.special === 'school_start' || seg.special === 'clearing' || seg.special === 'clearing_entry') return;
   const rawBiome = curCfg().biome;
   // Act III.1 starts as a peaceful walk on a city street with zero hazards for first 350 m
-  if (rawBiome === 'act3_calling' && nextSegDist < 350) return;
+  const d = seg.type === 'graph' ? Math.max(dist + seg.len, nextSegDist) : (seg.trackStart ?? nextSegDist) + seg.len;
+  if (rawBiome === 'act3_calling' && d < 350) return;
 
   // Distance-based pacing curve + active fork stretch profile modifiers
-  const d = nextSegDist;
   const isFinale = rawBiome === 'act4_finale';
   const earlyPhase = isFinale ? (d < 120) : (d < 300);
   const diffFrac = isFinale
@@ -3104,7 +3117,7 @@ function spawnOnSeg(seg) {
   const multiProb = Math.max(0, Math.min(0.86, baseMulti + (fProf ? fProf.multiBonus : 0)));
   const maxMulti = earlyPhase ? 1 : (segLanes.length >= 3 && rnd() < multiProb ? 2 : 1);
   const r = rnd();
-  const biome = resolveBiome(rawBiome, nextSegDist);
+  const biome = resolveBiome(rawBiome, seg.trackStart ?? nextSegDist);
   if (biome === 'alley') {
     if (segLanes.length === 1) {
       // 1-lane alley funnel: only jumpable/duckable hazards so it is always fair
@@ -3223,7 +3236,7 @@ function spawnOnSeg(seg) {
     const ax = safeSide * (2.2 + rnd() * 2.0);
     const ay = Math.max(1.8, Math.min(5.8, ry > 4.2 ? 2.4 + rnd() * 1.4 : 4.2 + rnd() * 1.4));
     const hhNow = typeof heavenHell !== 'undefined' ? heavenHell : 0;
-    const allowMimic = nextSegDist > 450 && hhNow >= 0.42 && rnd() < 0.14;
+    const allowMimic = d > 450 && hhNow >= 0.42 && rnd() < 0.14;
     for (let i = 0; i < 3; i++) {
       const ch = mkCherub();
       const ss = Math.max(2, Math.min(seg.len - 2, s - 6 + i * 6));
@@ -3232,7 +3245,7 @@ function spawnOnSeg(seg) {
       const sm = seg.sample(ss);
       ch.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, sy, 0));
       ch.rotation.y = sm.yaw + Math.PI;
-      scene.add(ch);
+      scene.add(ownTrackRoot(ch));
       sigs.push({
         m: ch, seg, s: ss, x: lat, y: sy,
         isCherub: true,
@@ -3303,6 +3316,12 @@ function spawnOnSeg(seg) {
     const m = biome === 'dream_clouds' ? mkCherub() : new THREE.Mesh(gRing, mSig);
     const lat = segLanes[Math.floor(rnd() * segLanes.length)], ss = Math.min(seg.len - 2, s + 6);
     const sm = seg.sample(ss); m.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, 1.15, 0));
-    scene.add(m); sigs.push({ m, seg, s: ss, x: lat });
+    scene.add(ownTrackRoot(m)); sigs.push({ m, seg, s: ss, x: lat });
   }
 }
+
+
+// Shared geometry/material palette: never dispose when a generated mesh is retired.
+if (typeof protectTrackResources === "function") protectTrackResources([
+  _mCherubRobe, _mCherubWing, _mCherubHalo, _mCherubMembrane, _mCherubEye, mRimLow, mRimHigh, mRimBlock, _mAsylumGlass, _mAsylumIron, _mMedSyringe, _mMedPillA, _mMedPillB, _mBrassBell, _mOrderlySkin, _mOrderlySleeve, _mStrapCloth, _mCopUni, _mCopBadge
+]);

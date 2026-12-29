@@ -53,7 +53,7 @@ function markSubtreeDead(root, removeImmediately = false) {
     if (typeof obs !== 'undefined') {
       for (let i = obs.length - 1; i >= 0; i--) {
         if (obs[i].seg === s) {
-          scene.remove(obs[i].m);
+          releaseTrackRoot(obs[i].m);
           obs.splice(i, 1);
         }
       }
@@ -61,13 +61,13 @@ function markSubtreeDead(root, removeImmediately = false) {
     if (typeof sigs !== 'undefined') {
       for (let i = sigs.length - 1; i >= 0; i--) {
         if (sigs[i].seg === s) {
-          scene.remove(sigs[i].m);
+          releaseTrackRoot(sigs[i].m);
           sigs.splice(i, 1);
         }
       }
     }
     if (removeImmediately && s !== root) {
-      scene.remove(s.group);
+      releaseTrackRoot(s.group);
       const idx = segs.indexOf(s);
       if (idx >= 0) segs.splice(idx, 1);
     }
@@ -75,6 +75,9 @@ function markSubtreeDead(root, removeImmediately = false) {
     if (s.branches) {
       for (const k in s.branches) stack.push(s.branches[k]);
     }
+    s.next = null;
+    s.branches = null;
+    if (s !== root) s.parent = null;
   }
 }
 
@@ -145,7 +148,7 @@ function makeSeg(type, startPos, startYaw, opts = {}) {
   const endSp = samples[samples.length - 1];
   const ec = opts.edgeCfg || null;
   const seg = {
-    id: ++segId, type, startPos: startPos.clone(), startYaw,
+    id: ++segId, type, trackStart: opts.trackStart ?? nextSegDist, startPos: startPos.clone(), startYaw,
     endPos: endSp.pos.clone(), endYaw: endSp.yaw, len, samples,
     turnDir: opts.turnDir || 0, sideDir: opts.sideDir || 0,
     edgeBiome: ec && ec.biome ? ec.biome : null,
@@ -172,7 +175,7 @@ function makeSeg(type, startPos, startYaw, opts = {}) {
   };
   if (!opts.noMesh) {
     buildSegMesh(seg);
-    scene.add(seg.group);
+    scene.add(ownTrackRoot(seg.group));
   }
   segs.push(seg);
   return seg;
@@ -194,12 +197,48 @@ function isBranchBlocked(seg, s, sdDir) {
   return false;
 }
 
-function segDistFromPlayer(seg, s) {
-  if (seg === curSeg) return s - segS;
-  if (curSeg.next === seg) return (curSeg.len - segS) + s;
-  if (curSeg.next && curSeg.next.next === seg) return (curSeg.len - segS) + curSeg.next.len + s;
-  if (curSeg.exits && (curSeg.exits.straight === seg || curSeg.exits.left === seg || curSeg.exits.right === seg)) {
-    return (curSeg.len - segS) + s;
+// A bounded history records the path actually taken, not just the graph's
+// parent links (which do not represent re-entry or early junction turns).
+const traversedTrack = [];
+function recordTrackTransition(prev, next, departureS = prev.len, arrivalS = 0) {
+  if (!prev || !next || prev === next) return;
+  const offset = departureS - arrivalS;
+  for (const entry of traversedTrack) entry.offset += offset;
+  for (let i = traversedTrack.length - 1; i >= 0; i--) {
+    if (traversedTrack[i].seg === prev || traversedTrack[i].seg === next) traversedTrack.splice(i, 1);
   }
-  return 999;
+  traversedTrack.push({ seg: prev, offset });
+  if (traversedTrack.length > 8) traversedTrack.shift();
+}
+
+function trackSuccessors(seg) {
+  return [...new Set([seg.next, ...Object.values(seg.branches || {}), ...Object.values(seg.exits || {})])]
+    .filter(s => s && !s.deadStub);
+}
+
+function segDistFromPlayer(seg, s) {
+  if (!curSeg || !seg) return Infinity;
+  if (seg === curSeg) return s - segS;
+  if (seg.deadStub) return Infinity;
+  // Bounded lookahead keeps collision checks deterministic and cycle-safe.
+  const queue = [{ seg: curSeg, offset: -segS, depth: 0 }];
+  const seen = new Set([curSeg]);
+  for (let i = 0; i < queue.length; i++) {
+    const entry = queue[i];
+    if (entry.depth >= 3) continue;
+    for (const next of trackSuccessors(entry.seg)) {
+      if (seen.has(next)) continue;
+      let exitS = entry.seg.len;
+      if (entry.seg.branches && Object.values(entry.seg.branches).includes(next)) {
+        const tp = entry.seg.type;
+        exitS = tp === 'turn' ? 12 : tp === 'yfork' ? 13.5 : tp === 'fork' ? 15.5 : entry.seg.len * .58;
+      }
+      const offset = entry.offset + exitS;
+      if (next === seg) return offset + s;
+      seen.add(next);
+      queue.push({ seg: next, offset, depth: entry.depth + 1 });
+    }
+  }
+  const previous = traversedTrack.find(entry => entry.seg === seg);
+  return previous ? s - previous.offset - segS : Infinity;
 }

@@ -49,7 +49,7 @@ function buildSegMesh(seg) {
     return;
   }
   const rawBiome = curCfg().biome;
-  const biome = resolveBiome(rawBiome, nextSegDist);
+  const biome = resolveBiome(rawBiome, seg.trackStart ?? nextSegDist);
   const g = seg.group, sp = seg.samples;
   const isJunc = seg.type === 'turn' || seg.type === 'fork' || seg.type === 'yfork';
   const lanes = seg.lanes || 3;
@@ -540,3 +540,4 @@ function buildSegMesh(seg) {
     buildHavenArch(seg, biome, rawBiome);
   }
 }
+

@@ -46,6 +46,7 @@ function nextSegType() {
 
 function spawnNextFrom(prev) {
   if (prev.type === 'haven') return null;
+  nextSegDist = prev.trackStart + prev.len;
   const rawBiome = curCfg().biome;
   const biome = resolveBiome(rawBiome, nextSegDist);
   const isUrban = biome === 'alley' || biome === 'street';
@@ -63,7 +64,7 @@ function spawnNextFrom(prev) {
     const mkBranch = dir => {
       const bPos = center.pos.clone().addScaledVector(rVec, -dir * off);
       const bYaw = normYaw(prev.startYaw + dir * ang);
-      return makeSeg('straight', bPos, bYaw, { len: TL, isBranchStart: true, parent: prev, sinceJunc: 1 });
+      return makeSeg('straight', bPos, bYaw, { len: TL, isBranchStart: true, parent: prev, sinceJunc: 1, trackStart: prev.trackStart + ms });
     };
     if (prev.type === 'turn') {
       const b = mkBranch(prev.turnDir); nextSegDist += b.len;
@@ -182,11 +183,11 @@ function spawnNextFrom(prev) {
     const dirs = tp === 'plaza' ? [1, -1] : [s.sideDir];
     for (const d of dirs) {
       const bPos = center.pos.clone().addScaledVector(rVec, -d * off);
-      s.branches[String(d)] = makeSeg('straight', bPos, normYaw(s.startYaw + d * Math.PI / 2), { len: TL, isBranchStart: true, parent: s, sinceJunc: 1 });
+      s.branches[String(d)] = makeSeg('straight', bPos, normYaw(s.startYaw + d * Math.PI / 2), { len: TL, isBranchStart: true, parent: s, sinceJunc: 1, trackStart: s.trackStart + s.len * .58 });
     }
   }
   if (tp === 'haven') havenSpawned = true;
-  if (nextSegDist > 40) spawnOnSeg(s);
+  if (nextSegDist - trackStartOffset > 40) spawnOnSeg(s);
   return s;
 }
 
@@ -212,18 +213,66 @@ function ensureTrackAhead() {
 }
 
 let customMapGroup = null;
+let trackEpoch = 0;
+let trackStartOffset = 0;
+
+function removeTrackEntitiesFor(seg) {
+  for (const entries of [obs, sigs]) {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      if (entries[i].seg === seg) {
+        releaseTrackRoot(entries[i].m);
+        entries.splice(i, 1);
+      }
+    }
+  }
+  seg.hasObs = false;
+}
+
+function resetGraphSpawnIfEmpty(seg) {
+  if (!obs.some(o => o.seg === seg) && !sigs.some(s => s.seg === seg)) seg.hasObs = false;
+}
+
+function retireTrackSegment(seg) {
+  removeTrackEntitiesFor(seg);
+  releaseTrackRoot(seg.group);
+  const idx = segs.indexOf(seg);
+  if (idx >= 0) segs.splice(idx, 1);
+  // Break references to retired geometry, including successor.parent chains.
+  for (const other of segs) {
+    if (other.parent === seg) other.parent = null;
+    if (other.next === seg) other.next = null;
+    if (other.branches) for (const key of Object.keys(other.branches)) {
+      if (other.branches[key] === seg) delete other.branches[key];
+    }
+  }
+  seg.parent = null;
+  seg.next = null;
+  seg.branches = null;
+  seg.deadStub = true;
+  for (let i = traversedTrack.length - 1; i >= 0; i--) {
+    if (traversedTrack[i].seg === seg) traversedTrack.splice(i, 1);
+  }
+}
+
+function pruneTrackSegments(maxKeep) {
+  // Authored graphs can loop and are kept intact; only their dynamic actors expire.
+  if (curCfg().graphMap || curCfg().editorLevel) return;
+  while (segs.length > maxKeep && !segs.slice(0, 3).includes(curSeg)) retireTrackSegment(segs[0]);
+}
 
 function clearTrack() {
-  if (customMapGroup) { scene.remove(customMapGroup); customMapGroup = null; }
-  for (const s of segs) scene.remove(s.group); segs.length = 0;
-  for (const o of obs) scene.remove(o.m); obs.length = 0;
-  for (const s of sigs) scene.remove(s.m); sigs.length = 0;
-  curSeg = null; segS = 0; nextSegDist = 0; havenSpawned = false;
+  ++trackEpoch;
+  if (customMapGroup) { releaseTrackRoot(customMapGroup); customMapGroup = null; }
+  for (const s of segs) releaseTrackRoot(s.group); segs.length = 0;
+  for (const o of obs) releaseTrackRoot(o.m); obs.length = 0;
+  for (const s of sigs) releaseTrackRoot(s.m); sigs.length = 0;
+  traversedTrack.length = 0;
+  curSeg = null; segS = 0; nextSegDist = 0; trackStartOffset = 0; havenSpawned = false;
   if (typeof _lastObsSpawnDist !== 'undefined') _lastObsSpawnDist = -999;
   if (typeof _centerSafeStreak !== 'undefined') _centerSafeStreak = 0;
 }
 
-function initTrack() {
+function initTrack(startDist = 0) {
   clearTrack();
   if (curCfg().editorLevel) {
     curSeg = buildJsonGraph(curCfg().editorLevel);
@@ -237,10 +286,12 @@ function initTrack() {
       draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.1/');
       loader.setDRACOLoader(draco);
     }
+    const epoch = trackEpoch;
     const mapUrl = curCfg().customMapUrl + '?t=' + Date.now();
     loader.load(mapUrl, gltf => {
-      if (customMapGroup) scene.remove(customMapGroup);
-      customMapGroup = gltf.scene;
+      if (epoch !== trackEpoch) { discardUnattachedTrackRoot(gltf.scene); return; }
+      if (customMapGroup) releaseTrackRoot(customMapGroup);
+      customMapGroup = ownTrackRoot(gltf.scene);
       scene.add(customMapGroup);
     });
   }
@@ -252,9 +303,12 @@ function initTrack() {
     ensureGraphObs(curSeg.exits.right);
     return;
   }
-  const startOpts = { len: TL, sinceJunc: 2 };
-  if (curCfg().biome === 'city_to_woods') startOpts.special = 'school_start';
+  trackStartOffset = Math.max(0, Math.min(GOAL - TL, Number(startDist) || 0));
+  nextSegDist = trackStartOffset;
+  const startOpts = { len: TL, sinceJunc: 2, trackStart: trackStartOffset };
+  if (!trackStartOffset && curCfg().biome === 'city_to_woods') startOpts.special = 'school_start';
   curSeg = makeSeg('straight', new THREE.Vector3(0, 0, 12), 0, startOpts);
-  nextSegDist = TL; segS = 12; curYaw = 0; camYaw = 0;
+  nextSegDist = trackStartOffset + TL; segS = 12; curYaw = 0; camYaw = 0;
   ensureTrackAhead();
 }
+
