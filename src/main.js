@@ -54,6 +54,8 @@ function update(dt) {
   if (typeof updateMixers === 'function') updateMixers(dt);
   const play = state === 'play';
   const cfg = curCfg();
+  const guardMotion=play&&sprintModeSupported(cfg);
+  if(guardMotion)recoverRunnerMotion();
   const isFinale = cfg.biome === 'act4_finale';
   const speedCap = isFinale ? 43.0 : (cfg.flight ? 36.0 : 26.5);
   const forkSpdMult = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile.speedMult : 1.0;
@@ -381,10 +383,8 @@ function update(dt) {
       if (py < 0) { py = 0; vy = 0; }
       bot = py; top = py + (crouching ? .82 : 1.9);
     } else {
+      recoverRunnerMotion();
       const targetX = getCurrentLaneX();
-      // Restore a finite controller state before integrating the spring.
-      // Otherwise a non-finite lateral coordinate disables every collision.
-      if(!Number.isFinite(px)||!Number.isFinite(pxVel)){px=targetX;pxVel=0;}
       const kLane = 220, cLane = 29.6; // crisp athletic sidestep (~0.15s, no skating glide)
       pxVel += ((targetX - px) * kLane - pxVel * cLane) * dt;
       px += pxVel * dt;
@@ -393,6 +393,10 @@ function update(dt) {
       if (py < 0) { py = 0; vy = 0; }
       slide = Math.max(0, slide - dt);
       bot = py; top = py + (slide > 0 ? .75 : 1.9);
+    }
+    if(guardMotion){
+      recoverRunnerMotion();
+      bot=py;top=py+(slide>0?.75:1.9);
     }
     for (let i = obs.length - 1; i >= 0; i--) {
       const o = obs[i], ds = segDistFromPlayer(o.seg, o.s);
@@ -1006,6 +1010,7 @@ function update(dt) {
   }
   $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : Math.min(1,.15 + dread * .85 + horror.vignette)).toFixed(2);
   $('hit').style.opacity = flash.toFixed(2);
+  if(guardMotion)recoverRunnerMotion();
 }
 
 // Procedural screen-space gravitational vortex & space-distortion post-processing pass

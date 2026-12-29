@@ -542,20 +542,26 @@ const { chromium } = require('playwright');
         speed=physicalRunnerTargetSpeed(curCfg(),dist,GOAL);
         segS=12-speed*.31;
         if(doJump)jump();
-        let maxY=py,contactFrames=0,groundContact=0,invalidFrames=0;
+        let maxY=py,contactFrames=0,longitudinalFrames=0,groundContact=0,invalidFrames=0,invalidContactFrames=0;const invalidSamples=[];
         for(let i=0;i<45&&segS<crate.s+crate.hd+.5;i++){
           update(1/60);maxY=Math.max(maxY,py);
-          if(![px,pxVel,py,vy,lane,segS].every(Number.isFinite))invalidFrames++;
-          if(Math.abs(segDistFromPlayer(crate.seg,crate.s))<crate.hd+.35&&Math.abs(crate.x-px)<crate.hw+.3){
-            contactFrames++;if(py<crate.yt)groundContact++;
+          const valid=[px,pxVel,py,vy,lane,segS].every(Number.isFinite);
+          if(!valid){invalidFrames++;invalidSamples.push({step:i,px,pxVel,py,vy,lane,segS});}
+          if(Math.abs(segDistFromPlayer(crate.seg,crate.s))<crate.hd+.35){
+            longitudinalFrames++;
+            if(!valid)invalidContactFrames++;
+            if(Math.abs(crate.x-px)<crate.hw+.3){contactFrames++;if(py<crate.yt)groundContact++;}
           }
         }
         return {hit:!!crate.hit,crossed:curSeg===segment&&segS>crate.s+crate.hd+.35,
-          maxY,contactFrames,groundContact,invalidFrames,height:crate.yt,visualScale:crate.m.scale.y,
+          maxY,contactFrames,longitudinalFrames,groundContact,invalidFrames,invalidContactFrames,invalidSamples,height:crate.yt,visualScale:crate.m.scale.y,
           state,segS,px,py,stillPresent:obs.includes(crate)};
       }
       const jumping=crossCrate(true),standing=crossCrate(false);
-      const collision={jumped:jumping.crossed&&!jumping.hit,standingHit:standing.crossed&&standing.hit,
+      lane=NaN;px=NaN;pxVel=Infinity;py=NaN;vy=Infinity;
+      recoverRunnerMotion();
+      const motionRecovered=[lane,px,pxVel,py,vy,segS].every(Number.isFinite)&&px===0;
+      const collision={motionRecovered,jumped:jumping.crossed&&!jumping.hit,standingHit:standing.crossed&&standing.hit,
         height:jumping.height,visualScale:jumping.visualScale,maxY:jumping.maxY,jumping,standing};
       exitToMenu();
       return {samples,baseline,after,collision,generationMs:Math.round(performance.now()-started)};
@@ -572,7 +578,7 @@ const { chromium } = require('playwright');
     }
     assert.equal(pacing.baseline.roots,pacing.after.roots);
     assert.equal(pacing.baseline.disposableResources,pacing.after.disposableResources);
-    assert.ok(pacing.collision.jumped&&pacing.collision.standingHit&&pacing.collision.height<1.2&&pacing.collision.visualScale===.72&&pacing.collision.jumping.contactFrames>0&&pacing.collision.jumping.groundContact===0&&pacing.collision.standing.groundContact>0&&pacing.collision.jumping.invalidFrames===0&&pacing.collision.standing.invalidFrames===0,JSON.stringify(pacing.collision));
+    assert.ok(pacing.collision.motionRecovered&&pacing.collision.jumped&&pacing.collision.standingHit&&pacing.collision.height<1.2&&pacing.collision.visualScale===.72&&pacing.collision.jumping.longitudinalFrames>0&&pacing.collision.jumping.contactFrames===pacing.collision.jumping.longitudinalFrames&&pacing.collision.jumping.groundContact===0&&pacing.collision.standing.groundContact>0&&pacing.collision.jumping.invalidFrames===0&&pacing.collision.standing.invalidFrames===0&&pacing.collision.jumping.invalidContactFrames===0&&pacing.collision.standing.invalidContactFrames===0,JSON.stringify(pacing.collision));
     await page.waitForTimeout(350);
     assert.deepEqual(errors, []);
   } finally {

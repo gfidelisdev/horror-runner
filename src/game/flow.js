@@ -63,6 +63,14 @@ function getCurrentLaneX() {
   return ls[lane];
 }
 
+// Only used for lane-runner controllers. Recover invalid motion before it
+// reaches a collision query or a world/camera transform; valid state is untouched.
+function recoverRunnerMotion(){
+  const targetX=getCurrentLaneX();
+  if(!Number.isFinite(px)||!Number.isFinite(pxVel)){px=targetX;pxVel=0;}
+  if(!Number.isFinite(py)||!Number.isFinite(vy)){py=0;vy=0;slide=0;}
+  if(!Number.isFinite(segS))segS=0;
+}
 function clampLaneToSeg(seg, prevSeg) {
   const ls = getSegLanes(seg);
   if (prevSeg) {
