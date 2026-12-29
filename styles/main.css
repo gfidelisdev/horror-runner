@@ -1683,3 +1683,19 @@ button.primary:focus-visible {
   color: var(--sigil);
   background: rgba(12, 24, 28, .96);
 }
+
+/* Startup guard stays above the menu and asset-loading overlay. */
+.boot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg, #101718);
+  color: var(--mist, #a8b8b6);
+  text-align: center;
+  padding: 1rem;
+}
+.boot-overlay[hidden], .boot-overlay button[hidden] { display: none; }
+#bootDetail { overflow-wrap: anywhere; font-size: .9rem; }

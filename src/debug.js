@@ -38,6 +38,7 @@ function debugPrepLevel(lvIdOrIdx) {
   if (document.activeElement) document.activeElement.blur();
   audio();
   const idx = typeof lvIdOrIdx === 'string' ? debugLevelIndex(lvIdOrIdx, 0) : lvIdOrIdx;
+  prepareStoryRun(null);
   applyLevel(idx);
   reset();
   $('ov').classList.add('off');
@@ -199,3 +200,4 @@ function populateDebugMenu() {
     }
   }
 }
+

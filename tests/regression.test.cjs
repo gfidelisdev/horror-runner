@@ -1,0 +1,191 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { buildPages } = require('../scripts/build-pages.cjs');
+const root = path.resolve(__dirname, '..');
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const plain = x => JSON.parse(JSON.stringify(x));
+
+function storyContext(saved = []) {
+  const storage = new Map([['oldone-progress', JSON.stringify(saved)]]);
+  const context = vm.createContext({
+    THREE: { Color: class {} },
+    localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
+    document: { activeElement: null },
+    LV: 0, state: 'title', checkpointsEnabled: true, GOAL: 100,
+    $: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, textContent: '' }),
+    audio() {}, syncHudVisibility() {}, setTimeout() {}
+  });
+  vm.runInContext(read('src/game/flow.js'), context);
+  vm.runInContext(`
+    LVC = Array.from({ length: 16 }, (_, i) => ({ id: 'test' + i, next: null }));
+    applyLevel = n => { LV = n; };
+    reset = d => { resetDistance = d || 0; };
+    hideGameOverScreen = () => {};
+    playCutscene = (id, callback) => { callback(); };
+    syncStoryProgressUI = () => {};
+    syncHudVisibility = () => {};
+    resetDistance = 0;
+    `, context);
+  return { run: code => vm.runInContext(code, context), storage };
+}
+
+test('Act IV stores canonical IDs and advances through all four phases', () => {
+  const c = storyContext();
+  c.run("STORY_ORDER.slice(0, 10).forEach(ch => markChapterCompleted(ch.id))");
+  for (const [phase, id] of [[1,'act4_1_ward'],[2,'act4_2_twisted'],[3,'act4_3_courtyard'],[4,'act4_finale']]) {
+    assert.equal(c.run('getNextStoryChapter().id'), id);
+    c.run('startAct4(' + phase + '); completeActiveStoryChapter();');
+    assert.ok(plain(c.run('getStoryProgress()')).includes(id));
+  }
+  assert.equal(plain(c.run('getStoryProgress()')).length, 14);
+});
+
+test('retry keeps narrative ID and checkpoint; classic run never inherits them', () => {
+  const c = storyContext(['ward']);
+  c.run('startAct4(1); _checkpointLv = 1; _checkpointDist = 70; retryRun(1, true)');
+  assert.equal(c.run('activeStoryChapterId'), 'act4_1_ward');
+  assert.equal(c.run('resetDistance'), 70);
+  c.run('start(1, true); completeActiveStoryChapter()');
+  assert.equal(c.run('activeStoryChapterId'), null);
+  assert.equal(c.run('resetDistance'), 0);
+  assert.deepEqual(plain(c.run('getStoryProgress()')), ['ward']);
+  c.run('startAct4(1); completeActiveStoryChapter()');
+  assert.deepEqual(plain(c.run('getStoryProgress()')), ['ward', 'act4_1_ward']);
+});
+
+test('freefall completion is recorded and invalid/duplicate IDs cannot corrupt progress', () => {
+  const c = storyContext();
+  c.run("LVC[14].id = 'act2_0_freefall'; startAct2(0); completeActiveStoryChapter(); markChapterCompleted('act2_0_freefall'); markChapterCompleted('ward')");
+  assert.deepEqual(plain(c.run('getStoryProgress()')), ['act2_0_freefall']);
+  assert.match(read('src/freefall.js'), /completeActiveStoryChapter\(\);\s*cleanupFreefall\(\);\s*startAct2\(1\)/);
+});
+
+function touchContext() {
+  const handlers = {};
+  const actions = [];
+  const c = vm.createContext({
+    addEventListener: (name, handler) => { handlers[name] = handler; },
+    state: 'play', paused: false, LV: 0, cfg: {}, curCfg: () => c.cfg,
+    getActiveMods: () => c.mods || {}, keysDown: {}, touchSens: 1,
+    jump: () => actions.push('jump'), duck: () => actions.push('duck'), dodge: d => actions.push(d),
+    px: 0, py: 3, FF: { subPhase: 'swim', uwX: 0, vx: 0, vz: 0 }
+  });
+  const source = read('src/game/input.js');
+  vm.runInContext(source.slice(source.indexOf('let touchGesture = null;'), source.indexOf('function resize()')), c);
+  const event = (type, id, x, y, control = false) => {
+    const touches = [{ identifier: id, clientX: x, clientY: y }];
+    handlers[type]({ target: { closest: () => control }, touches, changedTouches: touches });
+  };
+  return { c, actions, event };
+}
+test('swipes use original position even after touchmove; taps and vertical swipes work', () => {
+  const { event: e, actions, c } = touchContext();
+  e('touchstart', 1, 10, 10); e('touchmove', 1, 165, 10); e('touchend', 1, 165, 10);
+  e('touchstart', 2, 10, 10); e('touchend', 2, 10, 10);
+  e('touchstart', 3, 10, 10); e('touchmove', 3, 10, 90); e('touchend', 3, 10, 90);
+  c.mods = { invertLR: true, invertUD: true };
+  e('touchstart', 4, 10, 10); e('touchend', 4, 90, 10);
+  e('touchstart', 5, 10, 90); e('touchend', 5, 10, 10);
+  assert.deepEqual(actions, [1, 'jump', 'duck', -1, 'duck']);
+});
+
+test('touch cancel, unrelated fingers, UI and pause cannot trigger actions', () => {
+  const { event: e, actions, c } = touchContext();
+  e('touchstart', 1, 0, 0); e('touchend', 2, 80, 0); e('touchcancel', 1, 0, 0); e('touchend', 1, 80, 0);
+  e('touchstart', 3, 0, 0, true); e('touchend', 3, 80, 0);
+  e('touchstart', 4, 0, 0); c.paused = true; e('touchend', 4, 80, 0);
+  assert.deepEqual(actions, []);
+});
+
+test('continuous flight uses incremental deltas and canceled swimming releases input', () => {
+  const { event: e, c, actions } = touchContext();
+  c.cfg = { flight: true };
+  e('touchstart', 1, 0, 0); e('touchmove', 1, 20, 10); e('touchmove', 1, 40, 20); e('touchend', 1, 40, 20);
+  assert.ok(Math.abs(c.px - 1.12) < 1e-8);
+  assert.ok(Math.abs(c.py - 2.44) < 1e-8);
+  c.cfg = { freefall: true };
+  e('touchstart', 2, 0, 0); assert.equal(c.keysDown[' '], true);
+  e('touchcancel', 2, 0, 0); assert.equal(c.keysDown[' '], false);
+  assert.deepEqual(actions, []);
+});
+
+async function boot(failure) {
+  const nodes = Object.fromEntries(['bootOv','bootTitle','bootDetail','bootRetry','ov'].map(id => [id, {}]));
+  nodes['game-script-manifest'] = { textContent: JSON.stringify([{src:'one.js'},{src:'two.js'},{src:'three.js'}]) };
+  const loaded = [], handlers = new Set(), html = { dataset: {} };
+  const logs = [];
+  let initialized = 0;
+  const context = {
+    document: { getElementById: id => nodes[id], documentElement: html, createElement: () => ({}),
+      head: { appendChild: script => { loaded.push(script.src); queueMicrotask(() => {
+        if (failure === 'network' && script.src === 'two.js') script.onerror();
+        else if (failure === 'runtime' && script.src === 'two.js') {
+          for (const f of handlers) f({ message: 'ReferenceError' });
+          if (script.onload) script.onload();
+        } else script.onload();
+      }); } } },
+    window: { addEventListener: (_, f) => handlers.add(f), removeEventListener: (_, f) => handlers.delete(f) },
+    localStorage: { getItem: () => 'pt-BR' },
+    setTimeout, clearTimeout, console: { error: (...args) => logs.push(args) },
+    initializeGame: () => { initialized++; if (failure === 'init') throw Error('WebGL'); }
+  };
+  vm.runInNewContext(read('src/bootstrap.js'), context);
+  await new Promise(resolve => setImmediate(resolve));
+  return { nodes, loaded, html, logs, initialized };
+}
+test('bootstrap loads sequentially and enables menu only after initialization', async () => {
+  const b = await boot();
+  assert.deepEqual(b.loaded, ['one.js','two.js','three.js']);
+  assert.equal(b.initialized, 1); assert.equal(b.html.dataset.gameReady, 'true');
+  assert.equal(b.nodes.ov.inert, false); assert.equal(b.nodes.bootOv.hidden, true);
+});
+for (const failure of ['network','runtime','init']) test('bootstrap exposes failure: ' + failure, async () => {
+  const b = await boot(failure);
+  assert.equal(b.html.dataset.gameReady, 'false'); assert.equal(b.nodes.ov.inert, true);
+  assert.equal(b.nodes.bootRetry.hidden, false); assert.equal(b.logs.length, 1);
+  assert.equal(b.initialized, failure === 'init' ? 1 : 0);
+  if (failure !== 'init') assert.deepEqual(b.loaded, ['one.js','two.js']);
+});
+
+test('asset loader waits for explicit startup and is idempotent', () => {
+  let calls = 0, tracks = 0;
+  const c = vm.createContext({ THREE: { GLTFLoader: class { load(url, ok, progress, fail) { calls++; fail('missing'); fail('duplicate'); } } },
+    ASSET_DEFS: { test: ['missing', 1, 1] }, window: {}, state: 'title',
+    initTrack: () => tracks++, console: { warn() {} } });
+  vm.runInContext(read('src/assets.js'), c);
+  assert.equal(calls, 0);
+  vm.runInContext('startAssetLoading(); startAssetLoading()', c);
+  assert.equal(calls, 1); assert.equal(tracks, 1);
+});
+
+test('Pages build has no development scripts/links and all local manifest scripts exist', () => {
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'oldone-pages-'));
+  try {
+    for (const name of ['index.html','styles','src']) fs.cpSync(path.join(root, name), path.join(fixture, name), {recursive:true});
+    fs.writeFileSync(path.join(fixture,'assets-data.js'),'// fixture');
+    fs.mkdirSync(path.join(fixture,'assets/maps'), {recursive:true});
+    const out = path.join(fixture,'dist');
+    buildPages(fixture, out);
+    const html = fs.readFileSync(path.join(out,'index.html'),'utf8');
+    const entries = JSON.parse(html.match(/id="game-script-manifest">([\s\S]*?)<\/script>/)[1]);
+    assert.ok(entries.every(e => !e.devOnly));
+    assert.doesNotMatch(html, /customWrap|\/level-editor|\/manage-levels|custom-loader\.js|exporter\.js/);
+    assert.ok(fs.existsSync(path.join(out,'.nojekyll')));
+    assert.ok(!fs.existsSync(path.join(out,'assets/maps')));
+    assert.ok(!fs.existsSync(path.join(out,'src/game/custom-loader.js')));
+    assert.ok(!fs.existsSync(path.join(out,'src/exporter.js')));
+    assert.ok(!fs.existsSync(path.join(out,'src/editor.js')));
+    for (const {src} of entries) if (!src.startsWith('https://')) assert.ok(fs.existsSync(path.join(out,src.split('?')[0])));
+  } finally { fs.rmSync(fixture, {recursive:true, force:true}); }
+});
+
+test('all game scripts parse and share a compatible global scope', () => {
+  const manifest = JSON.parse(read('index.html').match(/id="game-script-manifest">([\s\S]*?)<\/script>/)[1]);
+  const scripts = manifest.filter(e => e.src.startsWith('src/')).map(e => e.src.split('?')[0]);
+  for (const script of [...scripts,'src/bootstrap.js']) assert.doesNotThrow(() => new vm.Script(read(script), {filename:script}));
+  assert.doesNotThrow(() => new vm.Script(scripts.map(read).join('\n;\n')));
+});

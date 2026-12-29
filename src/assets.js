@@ -67,8 +67,10 @@ function pickAsset(keys, scaleMult = 1) {
   return cloneAsset(avail[Math.floor(rnd() * avail.length)], scaleMult);
 }
 
-(function loadAssets() {
-  if (!THREE.GLTFLoader) return;
+let assetLoadingStarted = false;
+function startAssetLoading() {
+  if (assetLoadingStarted || !THREE.GLTFLoader) return;
+  assetLoadingStarted = true;
   const loader = new THREE.GLTFLoader();
   const keys = Object.keys(ASSET_DEFS);
   if (THREE.DRACOLoader) {
@@ -77,6 +79,7 @@ function pickAsset(keys, scaleMult = 1) {
     loader.setDRACOLoader(draco);
   }
   let pending = keys.length;
+  if (!pending) return;
   const done = () => {
     if (--pending === 0) {
       if (state === 'title' && typeof initTrack === 'function') initTrack();
@@ -91,30 +94,34 @@ function pickAsset(keys, scaleMult = 1) {
   };
   for (const k of keys) {
     const [url, targetH, maxW] = ASSET_DEFS[k];
+    let settled = false;
+    const finish = () => { if (!settled) { settled = true; done(); } };
+    const fail = error => { console.warn("[OldOneHunts][asset]", k, error); finish(); };
     const onReady = gltf => {
-      const root = gltf.scene;
-      root.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
-      const box = new THREE.Box3().setFromObject(root);
-      const sz = box.getSize(new THREE.Vector3());
-      const ctr = box.getCenter(new THREE.Vector3());
-      const sc = Math.min(targetH / Math.max(.01, sz.y), maxW / Math.max(.01, sz.x, sz.z));
-      root.scale.setScalar(sc);
-      root.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
-      const wrap = new THREE.Group();
-      wrap.add(root);
-      ASSETS[k] = wrap;
-      ASSET_ANIMS[k] = gltf.animations || [];
-      if (typeof refreshEntityModels === 'function') refreshEntityModels();
-      done();
-    };
-    if (window.GLB_B64 && window.GLB_B64[k]) {
+      if (settled) return;
       try {
-        loader.parse(b64ToBuf(window.GLB_B64[k]), '', onReady, done);
-      } catch (e) {
-        done();
+        const root = gltf.scene;
+        root.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+        const box = new THREE.Box3().setFromObject(root);
+        const sz = box.getSize(new THREE.Vector3());
+        const ctr = box.getCenter(new THREE.Vector3());
+        const sc = Math.min(targetH / Math.max(.01, sz.y), maxW / Math.max(.01, sz.x, sz.z));
+        root.scale.setScalar(sc);
+        root.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
+        const wrap = new THREE.Group();
+        wrap.add(root);
+        ASSETS[k] = wrap;
+        ASSET_ANIMS[k] = gltf.animations || [];
+        if (typeof refreshEntityModels === 'function') refreshEntityModels();
+      } catch (error) { fail(error); } finally { finish(); }
+    };
+    try {
+      if (window.GLB_B64 && window.GLB_B64[k]) {
+        loader.parse(b64ToBuf(window.GLB_B64[k]), '', onReady, fail);
+      } else {
+        loader.load(url, onReady, undefined, fail);
       }
-    } else {
-      loader.load(url, onReady, undefined, done);
-    }
+    } catch (error) { fail(error); }
   }
-})();
+}
+

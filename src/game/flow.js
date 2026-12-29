@@ -88,10 +88,12 @@ function getActiveMods() {
 }
 
 let _dieTimer = null;
+let activeStoryChapterId = null;
 let _checkpointLv = -1;
 let _checkpointDist = 0;
 
 function reset(startDist = 0) {
+  if (typeof clearTouchGesture === 'function') clearTouchGesture();
   if (_dieTimer) { clearTimeout(_dieTimer); _dieTimer = null; }
   if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);
   if ($('cutscene')) {
@@ -209,12 +211,14 @@ function reset(startDist = 0) {
   }
 }
 
-function start(n = LV, fromCheckpoint = false) {
+function start(n = LV, fromCheckpoint = false, chapterId = null) {
+  const sameRun = n === LV && chapterId === activeStoryChapterId;
+  activeStoryChapterId = chapterId;
   if (document.activeElement) document.activeElement.blur();
   hideGameOverScreen();
   audio();
   const targetCfg = LVC[n] || curCfg();
-  const useCp = fromCheckpoint && checkpointsEnabled && !targetCfg.endingOnWin && n === _checkpointLv && _checkpointDist > 0;
+  const useCp = sameRun && fromCheckpoint && checkpointsEnabled && !targetCfg.endingOnWin && n === _checkpointLv && _checkpointDist > 0;
   applyLevel(n);
   if (!useCp) { _checkpointLv = n; _checkpointDist = 0; }
   reset(useCp ? _checkpointDist : 0);
@@ -224,7 +228,18 @@ function start(n = LV, fromCheckpoint = false) {
   syncHudVisibility();
 }
 
+function retryRun(n = LV, fromCheckpoint = false) {
+  start(n, fromCheckpoint, n === LV ? activeStoryChapterId : null);
+}
+
+function prepareStoryRun(chapterId) {
+  activeStoryChapterId = chapterId;
+  _checkpointLv = -1;
+  _checkpointDist = 0;
+}
+
 function startCampaign() {
+  prepareStoryRun('ch1_alley');
   if (document.activeElement) document.activeElement.blur();
   audio();
   applyLevel(4);
@@ -235,6 +250,7 @@ function startCampaign() {
 }
 
 function startChapter2() {
+  prepareStoryRun('ch2_to_school');
   if (document.activeElement) document.activeElement.blur();
   audio();
   applyLevel(5);
@@ -245,6 +261,7 @@ function startChapter2() {
 }
 
 function startChapter3() {
+  prepareStoryRun('ch3_police_escape');
   if (document.activeElement) document.activeElement.blur();
   audio();
   applyLevel(6);
@@ -255,6 +272,7 @@ function startChapter3() {
 }
 
 function startCh3FreeRoam() {
+  prepareStoryRun(null);
   if (document.activeElement) document.activeElement.blur();
   audio();
   applyLevel(15);
@@ -268,6 +286,7 @@ function startAct2(phaseIdx) {
   if (document.activeElement) document.activeElement.blur();
   audio();
   const lv = phaseIdx === 0 ? 14 : 6 + phaseIdx; // 0->14 (Free Fall), 1->7, 2->8, 3->9, 4->10
+  prepareStoryRun(LVC[lv].id);
   applyLevel(lv);
   reset();
   playCutscene('act2_' + phaseIdx + '_intro', () => {
@@ -279,6 +298,7 @@ function startAct3(phaseIdx) {
   if (document.activeElement) document.activeElement.blur();
   audio();
   const lv = 10 + phaseIdx; // 1->11, 2->12
+  prepareStoryRun(LVC[lv].id);
   applyLevel(lv);
   reset();
   playCutscene('act3_' + phaseIdx + '_intro', () => {
@@ -290,12 +310,13 @@ function startAct4(phaseIdx) {
   if (document.activeElement) document.activeElement.blur();
   audio();
   const map = {
-    1: [1, 'act4_1_intro'],
-    2: [2, 'act4_2_intro'],
-    3: [3, 'act4_3_intro'],
-    4: [13, 'act4_finale_intro']
+    1: [1, 'act4_1_intro', 'act4_1_ward'],
+    2: [2, 'act4_2_intro', 'act4_2_twisted'],
+    3: [3, 'act4_3_intro', 'act4_3_courtyard'],
+    4: [13, 'act4_finale_intro', 'act4_finale']
   };
-  const [lv, csId] = map[phaseIdx] || map[1];
+  const [lv, csId, chapterId] = map[phaseIdx] || map[1];
+  prepareStoryRun(chapterId);
   applyLevel(lv);
   reset();
   playCutscene(csId, () => {
@@ -404,11 +425,16 @@ function getStoryProgress() {
 }
 
 function markChapterCompleted(levelId) {
-  if (!levelId) return;
+  if (!STORY_ORDER.some(ch => ch.id === levelId)) return;
+  // Retain legacy entries without guessing whether ward/twisted/courtyard were classic or campaign.
   const done = new Set(getStoryProgress());
   done.add(levelId);
   try { localStorage.setItem('oldone-progress', JSON.stringify([...done])); } catch (e) {}
   syncStoryProgressUI();
+}
+
+function completeActiveStoryChapter() {
+  markChapterCompleted(activeStoryChapterId);
 }
 
 function getNextStoryChapter() {
@@ -615,7 +641,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
       : (typeof tUI === 'function' ? tUI('btnRetry') : 'Tentar novamente');
     retryBtn.onclick = () => {
       hideGameOverScreen();
-      start(retryLv, hasCp);
+      retryRun(retryLv, hasCp);
     };
   }
   const nextBtn = $('goNextChapBtn');
@@ -632,7 +658,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
       nextBtn.textContent = pt ? 'Recomeçar do início (0 m)' : 'Restart from 0 m';
       nextBtn.onclick = () => {
         hideGameOverScreen();
-        start(retryLv, false);
+        retryRun(retryLv, false);
       };
       nextBtn.style.display = '';
     } else {
@@ -653,6 +679,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
 function pauseGame() {
   if (state !== 'play' || paused) return;
   paused = true;
+  if (typeof clearTouchGesture === 'function') clearTouchGesture();
   for (const k in keysDown) keysDown[k] = false;
   if (document.pointerLockElement && document.exitPointerLock) {
     try { document.exitPointerLock(); } catch (e) {}
@@ -684,6 +711,7 @@ function togglePause() {
 }
 
 function exitToMenu() {
+  prepareStoryRun(null);
   paused = false;
   if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);
   if ($('cutscene')) {
@@ -728,7 +756,7 @@ function showRetryButton(lvIdx = LV) {
   const gn = $('goNext');
   if (!gn) return;
   gn.textContent = typeof tUI === 'function' ? tUI('btnRetry') : 'Tentar novamente';
-  gn.onclick = () => start(lvIdx);
+  gn.onclick = () => retryRun(lvIdx);
   gn.style.display = '';
 }
 
@@ -972,7 +1000,7 @@ function win() {
   try { localStorage.setItem('oldone-best' + LV, GOAL); } catch (e) {}
   $('turnHint').classList.remove('on');
   const c = LVC[LV];
-  markChapterCompleted(c.id);
+  completeActiveStoryChapter();
   if (c.beatdownOnWin) {
     state = 'beatdown';
     beatT = 0;
@@ -1040,7 +1068,7 @@ function win() {
     return;
   }
   state = 'win';
-  if (c.outroCutscene) {
+  if (activeStoryChapterId && c.outroCutscene) {
     setTimeout(() => {
       playCutscene(c.outroCutscene, () => {
         if (c.outroCutscene === 'ch2_end') { startChapter3(); return; }
@@ -1065,6 +1093,7 @@ function win() {
     return;
   }
   const winLv = LV;
+  const nextLv = activeStoryChapterId || (LV < 3 && c.next != null && c.next < 4) ? c.next : null;
   setTimeout(() => {
     showGameOverScreen({
       title: typeof tLevel === 'function' ? tLevel(c, 'winTtl') : c.winTtl,
@@ -1072,8 +1101,9 @@ function win() {
       distM: GOAL,
       bestM: best,
       retryLv: winLv,
-      nextLabel: c.next !== null ? ((typeof tLevel === 'function' && tLevel(c, 'nextLbl')) || c.nextLbl || (typeof tUI === 'function' ? tUI('btnNextChapter') : 'Próximo capítulo')) : null,
-      onNext: c.next !== null ? () => start(c.next) : null
+      nextLabel: nextLv != null ? ((typeof tLevel === 'function' && tLevel(c, 'nextLbl')) || c.nextLbl || (typeof tUI === 'function' ? tUI('btnNextChapter') : 'Próximo capítulo')) : null,
+      onNext: nextLv != null ? () => start(nextLv) : null
     });
   }, 900);
 }
+

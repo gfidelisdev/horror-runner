@@ -2891,7 +2891,9 @@ function updateFFBedCutscene(dt) {
 
   // Transition directly into Heavy Sedation!
   if (bt >= 13.8) {
+    completeActiveStoryChapter();
     cleanupFreefall();
     startAct2(1);
   }
 }
+
