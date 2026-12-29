@@ -493,10 +493,11 @@ const { chromium } = require('playwright');
             const seg=makeSeg('straight',new THREE.Vector3(0,0,-start),0,{noMesh:true,len:TL,trackStart:start,parent,lanes:count});
             if(parent)parent.next=seg;
             parent=seg;curSeg=seg;segS=0;
-            const before=seg.pacingAnchor,center=start+seg.len*.5,lanes=getSegLanes(seg);
-            const spec=runnerPacingSpec(cfg,{distance:center,score:dist,currentSpeed:speed,preset:getDifficultyPreset(),profile});
-            const allowed=runnerCanSpawn(seg,center,spec);
+            const before=seg.pacingAnchor,lanes=getSegLanes(seg);
             spawnOnSeg(seg);result.segments++;
+            const center=seg.pacingSpawnCenter??(start+seg.len*.5);
+            const spec=runnerPacingSpec(cfg,{distance:center,score:dist,currentSpeed:speed,preset:getDifficultyPreset(),profile});
+            const allowed=runnerCanSpawn({pacingAnchor:before},center,spec);
             const generated=obs.filter(o=>o.seg===seg);
             if(cfg.biome==='act3_calling'&&center<350){
               if(generated.length)result.invalid++;
@@ -510,7 +511,7 @@ const { chromium } = require('playwright');
             if(before){
               const gap=(center-before.end-2)/spec.recoverySpeed;
               result.minClearGapSeconds=result.minClearGapSeconds===null?gap:Math.min(result.minClearGapSeconds,gap);
-              if(gap+1e-9<spec.recoverySeconds)result.invalid++;
+              if(gap+1e-6<spec.recoverySeconds)result.invalid++;
             }
             for(const row of plan.rows){
               if(row.reactive)result.reactiveRows++;
@@ -532,19 +533,29 @@ const { chromium } = require('playwright');
       clearTrack();
       const after=trackResourceStats();
       // Drive the real jump and collision loop through the low funnel crate.
-      difficultyMode='normal';start(4,false,'ch1_alley');immortal=true;
-      clearTrack();dist=1700;dread=.1;lane=0;px=pxVel=py=vy=0;slide=0;
-      curSeg=makeSeg('straight',new THREE.Vector3(),0,{noMesh:true,len:TL,trackStart:1700,lanes:1});
-      mkCrate(curSeg,12,0,true);const crate=obs[0];
-      speed=physicalRunnerTargetSpeed(curCfg(),dist,GOAL);
-      const jumpStart=12-speed*.31;
-      segS=jumpStart;jump();
-      let maxY=py;
-      for(let i=0;i<45&&segS<crate.s+crate.hd+.5;i++){update(1/60);maxY=Math.max(maxY,py);}
-      const jumped=!crate.hit&&segS>crate.s+crate.hd+.35;
-      crate.hit=false;segS=jumpStart;py=vy=0;inv=0;
-      for(let i=0;i<45&&segS<crate.s+crate.hd+.5;i++)update(1/60);
-      const collision={jumped,standingHit:crate.hit,height:crate.yt,visualScale:crate.m.scale.y,maxY};
+      function crossCrate(doJump){
+        difficultyMode='normal';start(4,false,'ch1_alley');immortal=true;
+        clearTrack();dist=1700;dread=.1;lane=0;px=pxVel=py=vy=0;slide=inv=0;
+        curSeg=makeSeg('straight',new THREE.Vector3(),0,{noMesh:true,len:TL,trackStart:1700,lanes:1});
+        const segment=curSeg;
+        mkCrate(curSeg,12,0,true);const crate=obs.find(o=>o.seg===segment);
+        speed=physicalRunnerTargetSpeed(curCfg(),dist,GOAL);
+        segS=12-speed*.31;
+        if(doJump)jump();
+        let maxY=py,contactFrames=0,groundContact=0;
+        for(let i=0;i<45&&segS<crate.s+crate.hd+.5;i++){
+          update(1/60);maxY=Math.max(maxY,py);
+          if(Math.abs(segDistFromPlayer(crate.seg,crate.s))<crate.hd+.35&&Math.abs(crate.x-px)<crate.hw+.3){
+            contactFrames++;if(py<crate.yt)groundContact++;
+          }
+        }
+        return {hit:!!crate.hit,crossed:curSeg===segment&&segS>crate.s+crate.hd+.35,
+          maxY,contactFrames,groundContact,height:crate.yt,visualScale:crate.m.scale.y,
+          state,segS,px,py,stillPresent:obs.includes(crate)};
+      }
+      const jumping=crossCrate(true),standing=crossCrate(false);
+      const collision={jumped:jumping.crossed&&!jumping.hit,standingHit:standing.crossed&&standing.hit,
+        height:jumping.height,visualScale:jumping.visualScale,maxY:jumping.maxY,jumping,standing};
       exitToMenu();
       return {samples,baseline,after,collision,generationMs:Math.round(performance.now()-started)};
     });
@@ -560,7 +571,7 @@ const { chromium } = require('playwright');
     }
     assert.equal(pacing.baseline.roots,pacing.after.roots);
     assert.equal(pacing.baseline.disposableResources,pacing.after.disposableResources);
-    assert.ok(pacing.collision.jumped&&pacing.collision.standingHit&&pacing.collision.height<1.2&&pacing.collision.visualScale===.72,JSON.stringify(pacing.collision));
+    assert.ok(pacing.collision.jumped&&pacing.collision.standingHit&&pacing.collision.height<1.2&&pacing.collision.visualScale===.72&&pacing.collision.jumping.contactFrames>0&&pacing.collision.standing.groundContact>0,JSON.stringify(pacing.collision));
     await page.waitForTimeout(350);
     assert.deepEqual(errors, []);
   } finally {

@@ -3175,13 +3175,25 @@ function spawnOnSeg(seg) {
   if (rawBiome === 'act3_calling' && d < 350) return;
 
   const cfg=curCfg(), procedural=supportsRunnerPacing(cfg);
-  const s = seg.isBranchStart ? seg.len * .68 : seg.len * .5;
-  const center=(seg.trackStart ?? nextSegDist)+s;
+  let s = seg.isBranchStart ? seg.len * .68 : seg.len * .5;
+  let center=(seg.trackStart ?? nextSegDist)+s;
   if(procedural&&rawBiome==='act3_calling'&&center<350)return;
   const isFinale=rawBiome==='act4_finale';
   const fProf=(typeof activeForkStretch!=='undefined'&&activeForkStretch&&activeForkStretch.profile)||null;
   const preset=getDifficultyPreset();
-  const spec=procedural?runnerPacingSpec(cfg,{distance:center,score:dist,currentSpeed:speed,preset,profile:fProf}):null;
+  const specAt=pos=>runnerPacingSpec(cfg,{distance:pos,score:dist,currentSpeed:speed,preset,profile:fProf});
+  let spec=procedural?specAt(center):null;
+  if(procedural&&seg.pacingAnchor){
+    // A small number of bounded refinements accounts for the speed ramp
+    // at the selected actual contact position.
+    for(let attempt=0;attempt<4;attempt++){
+      const offset=runnerEncounterPosition(seg,s,spec);
+      if(offset===null)return;
+      s=offset;center=seg.trackStart+s;spec=specAt(center);
+      if(runnerCanSpawn(seg,center,spec))break;
+    }
+    if(rawBiome==='act3_calling'&&center<350)return;
+  }
   const earlyPhase=spec?spec.early:(d<(isFinale?120:300));
   const diffFrac=spec?spec.fraction:Math.min(1,Math.max(0,(d-(isFinale?120:300))/(isFinale?2600:1400)));
   const effSpd=Math.max(cfg.base||12,speed||12);
@@ -3193,6 +3205,7 @@ function spawnOnSeg(seg) {
     if(d<Math.max(isFinale?24:32,effSpd*(isFinale?1.1:1.4))||d-_lastObsSpawnDist<minSpawnGap)return;
     _lastObsSpawnDist=d;
   }else if(d<Math.max(isFinale?24:32,effSpd*(isFinale?1.1:1.4))||!runnerCanSpawn(seg,center,spec))return;
+  if(procedural)seg.pacingSpawnCenter=center;
   const segLanes = (typeof getSegLanes === 'function' ? getSegLanes(seg) : LANES);
   const ls=segLanes.map((_,idx)=>idx);
   if(procedural){

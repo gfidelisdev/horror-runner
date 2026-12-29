@@ -32,16 +32,29 @@ function runnerPacingSpec(cfg,{distance,score=distance,currentSpeed=0,preset={sp
   const fast=Math.max(physicalRunnerTargetSpeed(cfg,at,cfg.goal,preset.speedMult||1,1.16),
     physicalRunnerTargetSpeed(cfg,at,cfg.goal,preset.speedMult||1,profile?.speedMult||1));
   const recoverySpeed=Math.max(currentSpeed,fast+Math.min(RUNNER_SPRINT.maxBonus,fast*RUNNER_SPRINT.boost));
-  const recoverySeconds=RUNNER_RECOVERY_SECONDS+Math.max(0,(preset.gapMult||1)-1)*1.2;
+  const gapFactor=preset.gapMult||1;
+  const recoverySeconds=gapFactor>1?1.15:gapFactor<1?RUNNER_RECOVERY_SECONDS:.92;
   const recoveryGap=recoverySpeed*recoverySeconds;
   const minSpeed=Math.max(6,physicalRunnerTargetSpeed(cfg,at,cfg.goal,preset.speedMult||1,.94)*.88);
   return {early,fraction,desiredGap,recoverySpeed,recoveryGap,recoverySeconds,minSpeed,
     minGap:Math.max(desiredGap,recoveryGap+2)};
 }
+function runnerEncounterPosition(seg,preferred,spec){
+  const previous=seg.pacingAnchor;
+  if(!previous)return preferred;
+  // Adjust within the segment rather than rounding every requested gap to
+  // a multiple of 24m. Leave a clear margin before each segment boundary.
+  const edge=Math.min(seg.len*.32,8);
+  const minLocal=seg.isBranchStart?seg.len*.60:edge;
+  const maxLocal=seg.len-edge*.75;
+  const required=Math.max(previous.center+spec.minGap,previous.end+spec.recoveryGap+2);
+  const local=Math.max(minLocal,required-seg.trackStart);
+  return local<=maxLocal+1e-8?Math.min(local,maxLocal):null;
+}
 function runnerCanSpawn(seg,center,spec){
   const previous=seg.pacingAnchor;
-  return !previous||(center-previous.center>=spec.minGap&&
-      center-previous.end-2>=spec.recoveryGap);
+  return !previous||(center-previous.center+1e-7>=spec.minGap&&
+      center-previous.end-2+1e-7>=spec.recoveryGap);
 }
 function runnerHazardBounds(o){
   const b=o.pacingBounds||o;

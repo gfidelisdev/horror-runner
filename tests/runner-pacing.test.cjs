@@ -3,7 +3,7 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const c=vm.createContext({});
 for(const f of ['src/config.js','src/game/sprint.js','src/game/pacing.js'])vm.runInContext(read(f),c);
 const run=s=>vm.runInContext(s,c);
-const api=run('({runnerPacingSpec,runnerCanSpawn,runnerRowOptions,runnerHazardBounds,planRunnerEncounter,runnerJumpWindow,recordRunnerEncounter,physicalRunnerTargetSpeed,supportsRunnerPacing,LVC,DIFFICULTY_PRESETS})');
+const api=run('({runnerPacingSpec,runnerCanSpawn,runnerEncounterPosition,runnerRowOptions,runnerHazardBounds,planRunnerEncounter,runnerJumpWindow,recordRunnerEncounter,physicalRunnerTargetSpeed,supportsRunnerPacing,LVC,DIFFICULTY_PRESETS})');
 const lanes=[-2.4,0,2.4],cfg=api.LVC[4];
 const hazard=(x,s=12,extra={})=>({s,x,hw:.9,hd:.55,yb:0,yt:2.5,...extra});
 const spec={recoveryGap:20,minSpeed:12};
@@ -33,6 +33,15 @@ test('preset spacing is differentiated and safety floor includes the burst and f
   }
   const finale=api.runnerPacingSpec(api.LVC[13],{distance:4900,preset:p.nightmare,currentSpeed:46.5,profile:{speedMult:1.16,spawnGapMult:.78}});
   assert.ok(finale.recoveryGap>=46.5*.82);
+});
+test('within-segment placement avoids quantizing difficulty into 24m increments',()=>{
+  const previous={center:12,end:13};
+  const seg={trackStart:24,len:24,pacingAnchor:previous};
+  const normal=api.runnerEncounterPosition(seg,12,{minGap:26,recoveryGap:20});
+  const nightmare=api.runnerEncounterPosition(seg,12,{minGap:23,recoveryGap:18});
+  assert.equal(normal,14);assert.equal(nightmare,11);
+  assert.ok(api.runnerCanSpawn(seg,24+normal,{minGap:26,recoveryGap:20}));
+  assert.equal(api.runnerEncounterPosition(seg,12,{minGap:48,recoveryGap:36}),null);
 });
 test('route pacing is inherited immutably and independent between fork alternatives',()=>{
   const root={trackStart:100,pacingAnchor:null},a=hazard(0);
