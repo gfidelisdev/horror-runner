@@ -84,6 +84,10 @@ const URBAN_SURFACES = Object.freeze({
   field: { size:3.4, roughness:.95, bump:.045 },
   plank: { size:2.4, roughness:.85, bump:.055 },
   reed: { size:1.5, roughness:.93, bump:0 },
+  rustedMetal: { size:2.4, roughness:.76, metalness:.18, bump:.075 },
+  saltStone: { size:3.4, roughness:.94, bump:.075 },
+  crackedTile: { size:3.2, roughness:.66, bump:.035 },
+  marble: { size:3.2, roughness:.66, bump:.025 },
   lightPanel: { size:1, roughness:1, bump:0, unlit:true },
   wardSign: { size:1, roughness:.86, bump:0 },
   observationSign: { size:1, roughness:.86, bump:0 },
@@ -165,6 +169,20 @@ function makeUrbanTexture(kind) {
       if((Math.floor(y/32)%2)*64===x%128)v-=45;
     }else if(kind==='reed'){
       v=190+noise*17+Math.sin(x*.30)*21+cloud*30;
+    }else if(kind==='rustedMetal'){
+      const bands=Math.sin(y*Math.PI/9);
+      v=175+cloud*74+noise*26+bands*10;
+      if(cloud<-.23)v-=35;
+    }else if(kind==='saltStone'){
+      const yy=y%48,xx=(x+(Math.floor(y/48)%2)*48)%96;
+      v=191+cloud*56+noise*33;
+      if(xx<3||yy<3)v-=66;
+    }else if(kind==='crackedTile'){
+      v=222+cloud*38+noise*17;
+      if(x%64<2||y%64<2)v-=50;
+    }else if(kind==='marble'){
+      const vein=Math.sin((x+y*.64)*.063+2.4*Math.sin(y*.049)+cloud*5);
+      v=226+cloud*26+noise*14-(vein>.94?34:0);
     }else if(kind==='paving'){
       const xx=x%64,yy=y%64;v=197+cloud*48+noise*20;
       if(xx<2||yy<2)v=105+noise*18;
@@ -185,6 +203,15 @@ function makeUrbanTexture(kind) {
     const o=(y*n+x)*4;img.data[o]=img.data[o+1]=img.data[o+2]=Math.max(32,Math.min(255,v));img.data[o+3]=255;
   }
   ctx.putImageData(img,0,0);
+  if(kind==='crackedTile'){
+    // Seeded branching hairline crazing, not holes in the running surface.
+    for(let i=0;i<8;i++){
+      let x=r()*n,y=r()*n;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.strokeStyle='rgba(65,58,67,.52)';ctx.lineWidth=.8+r()*1.4;
+      for(let j=0;j<5;j++){x+=(r()-.5)*65;y+=(r()-.25)*40;ctx.lineTo(x,y);}
+      ctx.stroke();
+    }
+  }
   // Short weathered streaks: legible at running distance, not black noise.
   if(kind==='plaster'||kind==='concrete'){
     for(let i=0;i<20;i++){

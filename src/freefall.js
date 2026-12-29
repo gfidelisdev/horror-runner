@@ -1548,6 +1548,9 @@ function triggerFFTumble(fromHit = true) {
 
 function initFreefall() {
   buildFFScene();
+  if(curCfg().id==='act2_0_freefall'&&!curCfg().editorLevel){
+    ensureFreefallDreamVista();resetFreefallDreamVista();
+  }else if(FF.dreamVista)FF.dreamVista.root.visible=false;
   attachFFModels();
   clearFFObstacles();
   clearFFMemories();
@@ -1895,6 +1898,8 @@ function updateFFFall(dt, play) {
       cg.position.z = Math.sin(ang) * rad;
     }
   }
+
+  if(FF.dreamVista?.root.visible)updateFreefallDreamVista(dt,p,play);
 
   // Realistic Deep Ocean & Procedural Maelstrom lifecycle:
   // 0.00..0.30 calm ocean -> 0.30..0.48 maelstrom forms -> 0.48..0.72 peak swirl -> 0.72..0.88 calms down -> 0.88..1.00 calm splashdown

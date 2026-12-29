@@ -863,6 +863,7 @@ function update(dt) {
     const pathDistance=curSeg.trackStart+segS;
     applyWoodlandFringeAtmosphere(cfg,pathDistance);
     applyWildernessAtmosphere(cfg,pathDistance);
+    applyDreamAtmosphere(cfg,pathDistance);
   }
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 

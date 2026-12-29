@@ -494,6 +494,164 @@ const { chromium } = require('playwright');
     for(const r of wilderness.resources){
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
+    await browser.close();browser=await launch();page=await openGame(3212);
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
+    // Sprint 12: actual rendering of all five Act II chapters, visual-only
+    // clearances and a full freefall lifecycle (including existing hit regression).
+    const dreams=await page.evaluate(async()=>{
+      await assetQueue.request('mc_boy',0,true);
+      const cases=[
+        {n:7,chapter:'act2_1_jacob',label:'jacob-intake',d:120},
+        {n:7,chapter:'act2_1_jacob',label:'jacob-inversion',d:1752},
+        {n:8,chapter:'act2_2_shutter',label:'shutter-infirmary',d:690},
+        {n:8,chapter:'act2_2_shutter',label:'shutter-coast',d:1200},
+        {n:10,chapter:'act2_4_cracks',label:'cracks-clean',d:120},
+        {n:10,chapter:'act2_4_cracks',label:'cracks-collapse',d:2232},
+        {n:9,chapter:'act2_3_clouds',label:'clouds-paradise',d:168,flight:0.05},
+        {n:9,chapter:'act2_3_clouds',label:'clouds-intrusion',d:1536,flight:.96}
+      ];
+      function install(type,pos,opts,legacy=false){
+        const seg=makeSeg(type,pos,0,{noMesh:true,...opts});buildSegMesh(seg,{legacyDream:legacy});
+        scene.add(ownTrackRoot(seg.group));return seg;
+      }
+      function render(){
+        R.info.reset();R.render(scene,cam);
+        const cv=document.createElement('canvas');cv.width=64;cv.height=36;
+        const ctx=cv.getContext('2d');ctx.drawImage(R.domElement,0,0,64,36);
+        return {picture:R.domElement.toDataURL('image/png'),pixels:Array.from(ctx.getImageData(0,0,64,36).data),stats:{calls:R.info.render.calls,triangles:R.info.render.triangles}};
+      }
+      function fixture(c,legacy){
+        clearTrack();state='title';
+        if(typeof window.__pacingSetSeed==='function')window.__pacingSetSeed(63291+c.d);
+        let prev=null,first=null,roots=0;
+        for(let i=0;i<3;i++){
+          const seg=install('straight',new THREE.Vector3(0,0,-i*TL),{trackStart:c.d+i*TL,parent:prev},legacy);
+          if(prev)prev.next=seg;else first=seg;prev=seg;
+          if(seg.group.getObjectByName(c.flight!==undefined?'dream-flight-vista':'dream-environment'))roots++;
+        }
+        const cfg=curCfg();scene.background.setHex(cfg.bg);scene.fog.density=cfg.fog;hemi.intensity=cfg.hemi[2];moonL.intensity=.75;
+        P.visible=true;D.visible=false;syncUrbanSky(false);
+        if(c.flight!==undefined){
+          setHeavenHellDebug(c.flight);dist=c.d;updateHeavenHellAtmosphere(.016,first.sample(0));
+          P.position.set(0,3.3,-6.8);P.rotation.set(-1.10,0,0);
+          cam.position.set(0,5.3,1.8);cam.lookAt(0,2.9,-33);
+        }else{
+          if(!legacy)applyDreamAtmosphere(cfg,c.d);
+          scene.fog.color.copy(scene.background);
+          P.position.set(0,0,-5.8);P.rotation.set(0,0,0);
+          cam.position.set(0,2.80,1.5);cam.lookAt(0,1.95,-28);
+        }
+        return {...render(),roots};
+      }
+      function compare(label,before,after,roots,flight=false){
+        let changedPixels=0;const colors=new Set();
+        for(let i=0;i<after.pixels.length;i+=4){
+          const p=after.pixels,b=before.pixels;
+          if(Math.abs(p[i]-b[i])+Math.abs(p[i+1]-b[i+1])+Math.abs(p[i+2]-b[i+2])>24)changedPixels++;
+          colors.add((p[i]<<16)|(p[i+1]<<8)|p[i+2]);
+        }
+        return {label,before:before.picture,after:after.picture,changedPixels,colors:colors.size,roots,flight,beforeStats:before.stats,afterStats:after.stats};
+      }
+      const pairs=[];
+      for(const c of cases){
+        start(c.n,false,c.chapter);immortal=true;
+        refreshEntityModels();updatePlayerAppearance('boy');
+        for(let i=0;i<20;i++)animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
+        const before=fixture(c,true),after=fixture(c,false);
+        pairs.push(compare(c.label,before,after,after.roots,c.flight!==undefined));
+        if(c.flight!==undefined)resetFlightPresentation();
+      }
+      const fixtures=[
+        [7,'act2_1_jacob',[[120,'straight'],[620,'curve',{len:30,dYaw:Math.PI/2}],[1180,'stairs',{dy:-4.5}],[1850,'straight'],[2050,'yfork'],[2080,'straight',{isBranchStart:true}]]],
+        [8,'act2_2_shutter',[[132,'straight'],[804,'curve',{len:30,dYaw:-Math.PI/2}],[1200,'straight'],[1500,'hill',{hillH:3.5}],[1800,'sideexit',{sideDir:1}]]],
+        [10,'act2_4_cracks',[[120,'straight'],[850,'curve',{len:30,dYaw:Math.PI/2}],[1380,'stairs'],[2184,'straight'],[2304,'yfork']]],
+        [9,'act2_3_clouds',[[120,'straight'],[780,'curve',{len:30,dYaw:.65}],[1480,'hill',{hillH:3.0}],[1896,'straight']]]
+      ];
+      function nearest(x,z,samples){
+        let best=Infinity,y=0;
+        for(let j=1;j<samples.length;j++){
+          const a=samples[j-1].pos,b=samples[j].pos,dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
+          const u=l?Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/l)):0,v=Math.hypot(x-a.x-u*dx,z-a.z-u*dz);
+          if(v<best){best=v;y=a.y+u*(b.y-a.y);}
+        }
+        return {d:best,y};
+      }
+      let segments=0,invalid=0,near=0,minClearance=Infinity,minFlight=Infinity,minCloud=Infinity,maxBatches=0,maxTriangles=0,ends=0;
+      const details=[],resources=[];
+      for(const [n,chapter,types] of fixtures){
+        start(n,false,chapter);clearTrack();state='title';const before=trackResourceStats();const flight=n===9;
+        for(const [d,type,extra] of types){
+          const seg=install(type,new THREE.Vector3(0,0,-d),{trackStart:d,...extra});
+          const root=seg.group.getObjectByName(flight?'dream-flight-vista':'dream-environment');
+          if(!root)throw Error('Dream composer missing '+chapter+' '+d);
+          segments++;maxBatches=Math.max(maxBatches,root.userData.batches);maxTriangles=Math.max(maxTriangles,root.userData.triangles);
+          let localNear=0,localClearance=Infinity;
+          root.traverse(o=>{
+            if(!o.isMesh)return;
+            if(o.isInstancedMesh){
+              const m=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),sc=new THREE.Vector3();
+              for(let i=0;i<o.count;i++){
+                o.getMatrixAt(i,m);m.decompose(p,q,sc);
+                if(!Number.isFinite(p.x+p.y+p.z+sc.x+sc.y+sc.z))invalid++;
+                const dist=nearest(p.x,p.z,seg.samples).d-Math.max(sc.x,sc.z);
+                minCloud=Math.min(minCloud,dist);if(dist<6.8)localNear++;
+              }
+              return;
+            }
+            const p=o.geometry.attributes.position;
+            for(let i=0;i<p.count;i++){
+              const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+              if(!Number.isFinite(x+y+z))invalid++;
+              const nd=nearest(x,z,seg.samples);
+              if(!flight&&y-nd.y>3.2)continue;
+              if(!flight&&y-nd.y<-.80)continue; // floating platform understructure below the route
+              localClearance=Math.min(localClearance,nd.d);
+              if(nd.d<(flight?6.8:3.25))localNear++;
+            }
+          });
+          if(flight)minFlight=Math.min(minFlight,localClearance);else minClearance=Math.min(minClearance,localClearance);
+          near+=localNear;details.push({chapter,type,d,sector:root.userData.sector,localNear,clearance:Number.isFinite(localClearance)?localClearance:null});
+          clearTrack();
+        }
+        if(!flight){
+          const seg=install('haven',new THREE.Vector3(),{trackStart:GOAL});
+          if(seg.group.getObjectByName('dream-haven'))ends++;clearTrack();
+        }
+        resources.push({chapter,before,after:trackResourceStats()});
+      }
+      // Same exact fall camera and moment, only the new peripheral layer toggled.
+      start(14,false,'act2_0_freefall');FF.spawnTimer=100;FF.alt=FF.maxAlt*.47;immortal=true;
+      updateFreefall(.016);
+      const vista=FF.dreamVista,entries=vista.entries.length;
+      const visibleMemories=vista.entries.filter(x=>x.memory&&x.mesh.visible).length;
+      const minRadius=Math.min(...vista.entries.map(a=>Math.hypot(a.mesh.position.x,a.mesh.position.z)));
+      const obsBefore=FF.obs.length;
+      vista.root.visible=false;const fallBefore=render();vista.root.visible=true;const fallAfter=render();
+      pairs.push(compare('freefall-memory',fallBefore,fallAfter,1));
+      const noNewHazards=FF.obs.length===obsBefore&&!FF.obs.some(o=>vista.entries.some(a=>o.mesh===a.mesh));
+      enterUnderwater();const hiddenUnderwater=!FF.fallGroup.visible;
+      exitToMenu();const hiddenAfterExit=!FF.root.visible&&!FF.active;
+      start(14,false,'act2_0_freefall');
+      const reused=FF.dreamVista===vista&&vista.entries.length===entries&&vista.entries.every(a=>a.mesh.position.y===a.y);
+      exitToMenu();D.visible=true;immortal=false;syncUrbanSky();
+      return {pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
+    });
+    for(const p of dreams.pairs){
+      saveImage('s12-'+p.label+'-before.png',p.before);saveImage('s12-'+p.label+'-after.png',p.after);delete p.before;delete p.after;
+    }
+    console.log('Sprint 12 dreamscapes:',JSON.stringify(dreams));
+    fs.writeFileSync(path.join(evidenceDir,'sprint12-dreamscapes.json'),JSON.stringify(dreams,null,2)+'\n');
+    for(const p of dreams.pairs){
+      const ff=p.label==='freefall-memory';assert.equal(p.roots,ff?1:3,JSON.stringify(p));
+      assert.ok(p.changedPixels>(ff?40:p.flight?80:250)&&p.colors>30&&p.afterStats.calls<650,JSON.stringify(p));
+    }
+    assert.equal(dreams.segments,20);assert.equal(dreams.ends,3);
+    assert.equal(dreams.invalid,0);assert.equal(dreams.near,0,JSON.stringify(dreams.details));
+    assert.ok(dreams.maxBatches<=15&&dreams.maxTriangles<40000,JSON.stringify(dreams));
+    assert.ok(dreams.freefall.entries===25&&dreams.freefall.visibleMemories>0&&dreams.freefall.minRadius>=22&&dreams.freefall.noNewHazards&&dreams.freefall.hiddenUnderwater&&dreams.freefall.hiddenAfterExit&&dreams.freefall.reused,JSON.stringify(dreams.freefall));
+    for(const r of dreams.resources){
+      assert.equal(r.after.roots,r.before.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.before.disposableResources,JSON.stringify(r));
+    }
     await browser.close();browser=await launch();page=await openGame();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     const alley=await page.evaluate(async()=>{

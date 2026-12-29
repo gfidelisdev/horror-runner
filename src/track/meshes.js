@@ -1,5 +1,5 @@
 // Per-biome and editor segment mesh builders
-function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false } = {}) {
+function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false } = {}) {
   if (curCfg().customMapUrl) return;
   if (curCfg().editorLevel) {
     const rawBiome = seg.edgeBiome || curCfg().biome, sp = seg.samples;
@@ -189,9 +189,10 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   const hospital = !legacyMadhouse && supportsMadhouseEnvironment(curCfg()) && ['ward','twisted','courtyard'].includes(biome);
   const fringe = !legacyTransition && isWoodlandFringe(curCfg(),seg) && ['street','woods'].includes(biome);
   const wilderness = !legacyWilderness && !fringe && supportsWildernessEnvironment(curCfg()) && ['woods','swamp','rural'].includes(biome);
+  const dream = !legacyDream && supportsDreamEnvironment(curCfg());
   const flW = funnel ? (_,u)=>2*(alleyWallHalfWidth(seg,u)-.35) : seg.type === 'plaza' ? 20 : (biome === 'alley' && lanes < 3 ? laneWalkW : 8);
   const trunkSp = seg.type === 'yfork' ? sp.slice(0, 4) : sp;
-  if (!urban && !hospital && !fringe && !wilderness && biome !== 'dream_clouds') {
+  if (!urban && !hospital && !fringe && !wilderness && !dream && biome !== 'dream_clouds') {
     const flMat = (biome === 'alley' || biome === 'street') ? mSidewalk : mGround;
     const fl = new THREE.Mesh(ribbonGeo(trunkSp, flW, 0), flMat);
     g.add(fl);
@@ -205,6 +206,8 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     buildHospitalInterior(seg,g,biome,sp);
   } else if (wilderness) {
     buildWildernessEnvironment(seg,g,sp,trunkSp,curCfg());
+  } else if (dream) {
+    buildDreamEnvironment(seg,g,sp,trunkSp,biome);
   } else if (biome === 'woods') {
     const tr = new THREE.Mesh(ribbonGeo(trunkSp, 5.2, .025), mTrail); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.15), mSide); g.add(sd);
@@ -395,6 +398,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     // Layered instanced cloud sea + parallax flanking banks + high clouds + soft billboard sprites
     if (typeof buildFlightCloudSegment === 'function') {
       buildFlightCloudSegment(seg, g);
+      if (!legacyDream && supportsDreamFlight(curCfg())) buildDreamFlightVista(seg,g);
     } else {
       for (let i = 0; i < 22; i++) {
         const s = (i / 22) * seg.len + (rnd() - .5) * 1.4;
@@ -529,6 +533,10 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
         const m=u=>wildernessMix(curCfg(),seg.trackStart+u*seg.len);
         g.add(urbanStrip(seg,armSp,0,9.1,.010+idx*.002,'soil',u=>wildVergeTint(m(u)),'wild-arm-verge'));
         g.add(urbanStrip(seg,armSp,0,u=>wildernessRoadWidth(m(u)),.028+idx*.002,'trailDirt',u=>wildRoadTint(m(u)),'wild-arm-path'));
+      } else if (dream) {
+        const tint=u=>dreamFloorTint(biome,dreamProfile(biome,seg.trackStart+u*seg.len,GOAL).fracture);
+        g.add(urbanStrip(seg,armSp,0,10.2,.008+idx*.002,biome==='dream_cracks'?'crackedTile':'terrazzo',tint,'dream-arm-verge'));
+        g.add(urbanStrip(seg,armSp,0,dreamRoadWidth(biome),.028+idx*.002,dreamFloorMaterial(biome),tint,'dream-arm-path'));
       } else if (!hospital) {
         g.add(new THREE.Mesh(ribbonGeo(armSp, walkWY, idx * .002), walkMatY));
         g.add(new THREE.Mesh(ribbonGeo(armSp, roadWY, (biome === 'woods' ? .025 : .02) + idx * .002), roadMatY));
@@ -555,7 +563,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   }
 
   if (seg.type === 'haven') {
-    buildHavenArch(seg, biome, rawBiome, urban, wilderness);
+    buildHavenArch(seg, biome, rawBiome, urban, wilderness, dream);
   }
 }
 

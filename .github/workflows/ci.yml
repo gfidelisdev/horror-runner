@@ -29,6 +29,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sprint11-wilderness-visuals
+          name: sprint12-dreamscapes-visuals
           path: artifacts/playtest/
           if-no-files-found: ignore

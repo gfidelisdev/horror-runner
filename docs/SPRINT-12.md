@@ -1,0 +1,15 @@
+# Sprint 12 — Act II: Dreamscapes
+
+## Art direction
+- **Freefall:** mist layers and peripheral fragments of institutional memories move through the fall, with a fixed seeded layout and altitude-dependent visibility. They never enter the obstacle collection. The existing maelstrom, water, swimming, mechanics and cutscenes are retained.
+- **Jacob / Heavy Sedation:** stained hospital tiles, steel doors, towering industrial architecture, pipes, mechanical panels, fluorescent exposure and inverted beds. Intake, machinery, inversion and deep sedation form a progressive nightmare. Stair and junction layouts retain the existing geometry.
+- **Shutter / Frosted Glass:** a cold, fogbound asylum island with masonry wards, barred windows, coastal paths, seawalls, cliff faces, ocean and a distant lighthouse rooted in a sea stack. Arrival, infirmary, cliffwalk and fogbound sectors develop along the route.
+- **Clouds:** preserve the existing Paradise/Hell presentation, flight controller, effects, enemies and setpieces. Add distant cloud banks, original floating architectural islands and progressive ruins/memory fragments outside the controllable flight envelope.
+- **Cracks:** pale marble and institutional fragments gradually fracture into dark suspended slabs, red edge seams, broken overhead modules and violet haze. The path itself remains solid and collision geometry is unchanged.
+- Distinct final thresholds for Jacob, Shutter, and Cracks retain their existing trigger/cutscene.
+
+## Implementation and accessibility
+Shared procedural textures, deterministic site selection and material-batched geometry reuse prior sprint architecture. No new asset fetches, lighting flashes, obstacle types, inputs, scoring, panic or hitbox changes. The extra freefall layer honors reduce-motion for its own drift and is hidden along with the fall group under water; the persistent pool is reused on retry. Editor/custom/free-roam layout is excluded. Visual water is textured, not a new simulation.
+
+## Verification
+Unit tests cover scope, physical progress, scenery seeds, openings and coast geometry. Chromium fixtures capture eight paired runner/flight scenes plus one paired freefall scene; inspect 20 segments and three final thresholds, safe offsets, finite geometry and resource cleanup. Verify the freefall layer's isolation, hide on water entry and reuse on retry. All previous regressions and rig validation remain enabled. Pages build only during PR checks; merge is performed after green CI and visual review when authorized.
