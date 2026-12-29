@@ -715,10 +715,15 @@ const { chromium } = require('playwright');
     }
     if(enabled('alley')){
     console.log('Smoke suite: alley');
-    await fresh();
+    await fresh(3206);
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const alley=await page.evaluate(async()=>{
+      // All movement in this fixture is manually stepped below. Don't
+      // decode unrelated city assets concurrently with its fixed camera.
+      assetFullPreload=true;assetQueue.limit=1;
       await assetQueue.request('mc_boy',0,true);
+      window.__pacingSetSeed(3206);
       start(4,false,'ch1_alley');
       immortal=true;dread=.32;dist=100;
       speed=curCfg().base*(.88+.12*100/300);
@@ -971,10 +976,13 @@ const { chromium } = require('playwright');
     }
     if(enabled('calling')){
     console.log('Smoke suite: calling');
-    await fresh();
+    await fresh(3211);
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const calling=await page.evaluate(async()=>{
+      assetFullPreload=true;assetQueue.limit=1;
       await assetQueue.request('old_one_vortex',0,true);
       await assetQueue.request('mc_adult',0,true);
+      window.__pacingSetSeed(3211);
       start(11,false,'act3_1_calling');
       immortal=true; dread=.3; dist=GOAL-24; initTrack(GOAL-24);
       const haven=curSeg.next;
@@ -982,11 +990,11 @@ const { chromium } = require('playwright');
       const target=haven.callingVortex;
       const model=target.model, hasPortal=!!target.portal;
       curSeg=haven;segS=haven.len*.52;curYaw=camYaw=haven.startYaw;
-      py=vy=px=0;camB=1;FP=false;state='skid_turn';beatT=1.1;
+      py=vy=px=shake=0;camB=1;FP=false;state='skid_turn';beatT=1.1;
       update(.016);
       applyGraphicsQuality('high');
       const fx=callingVortexFrame(cam);
-      if(!fx)throw Error('No vortex in the actual skid camera');
+      if(!fx)throw Error('No vortex in the actual skid camera: '+JSON.stringify({state,segment:curSeg?.type,segS,beatT,distance:segDistFromPlayer(haven,haven.len*.72+2),camera:cam.position.toArray(),anchor:target.anchor.getWorldPosition(new THREE.Vector3()).project(cam).toArray(),registered:!!findCallingVortex(curSeg)}));
       const anchor=target.anchor.getWorldPosition(new THREE.Vector3()).project(cam);
       renderMainFrame();
       const screenshot=R.domElement.toDataURL('image/png');
