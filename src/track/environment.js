@@ -185,9 +185,10 @@ class EnvironmentBatch {
     this.box=new THREE.BoxGeometry(1,1,1);
     this.foliage=new THREE.IcosahedronGeometry(1,1);
     this.cylinder=new THREE.CylinderGeometry(.5,.5,1,12);
+    this.cone=new THREE.ConeGeometry(.5,1,9);
   }
-  shape(frame,key,x,y,z,w,h,d,tint,{rx=0,ry=0,rz=0,foliage=false,cylinder=false}={}){
-    const geom=foliage?this.foliage:cylinder?this.cylinder:this.box, p=geom.attributes.position, n=geom.attributes.normal,uv=geom.attributes.uv;
+  shape(frame,key,x,y,z,w,h,d,tint,{rx=0,ry=0,rz=0,foliage=false,cylinder=false,cone=false}={}){
+    const geom=foliage?this.foliage:cone?this.cone:cylinder?this.cylinder:this.box, p=geom.attributes.position, n=geom.attributes.normal,uv=geom.attributes.uv;
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry+frame.yaw,rz,'YXZ'));
     const pos=urbanLocalPoint(frame,x,y,z);
     const m=URBAN_SURFACES[key], scale=m.size;
@@ -220,7 +221,7 @@ class EnvironmentBatch {
       triangles+=out.indices.length/3;
     }
     root.userData.triangles=triangles;root.userData.batches=root.children.length;
-    group.add(root);this.box.dispose();this.foliage.dispose();this.cylinder.dispose();return root;
+    group.add(root);this.box.dispose();this.foliage.dispose();this.cylinder.dispose();this.cone.dispose();return root;
   }
 }
 function urbanWindow(add,x,y,w,h,accent,curtains=false){

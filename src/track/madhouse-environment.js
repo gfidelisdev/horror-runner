@@ -39,7 +39,7 @@ function planMadhouseBays(seg,biome,goal) {
       for(let i=0;i<count;i++){
         const s=from+(i+.5)*width;
         const mode=biome==='courtyard'?(sector==='garden'&&side===1&&r()<.58?'garden':sector==='service-yard'&&r()<.5?'service':'wing'):
-          sector==='observation'?'window':sector==='service'?'equipment':sector==='treatment'?'treatment':
+          sector==='observation'?(r()<.76?'window':'door'):sector==='service'?(r()<.72?'equipment':'door'):sector==='treatment'?(r()<.76?'treatment':'window'):
           biome==='twisted'?(r()<.35?'window':r()<.67?'door':'equipment'):(r()<.62?'door':'window');
         bays.push({side,s,width:width-.22,mode,seed:Math.floor(r()*4294967296)});
       }
@@ -303,14 +303,33 @@ function isWoodlandFringe(cfg,seg){
   return b!==null&&d+seg.len>b-360&&d<b+240;
 }
 function woodlandTree(batch,seg,s,side,lat,r,p){
-  const f=urbanFrame(seg,s,side,lat),h=4.5+r()*3.8,add=(...args)=>batch.shape(f,...args);
-  const trunk=0x625347;
-  add('timber',0,h*.36,0,.30,h*.74,.34,trunk,{cylinder:true,rz:(r()-.5)*.06});
-  for(let i=0;i<3;i++){
-    const x=(i-1)*.8,z=(r()-.5)*.7;
-    const y=h*.68+i*.35;
-    add('timber',x*.36,y-.55,z*.6,.17,1.65,.17,trunk,{rz:-x*.54,cylinder:true});
-    add('foliage',x,y,z,1.08+r()*.39,1.15+r()*.50,1.05+r()*.43,[0x556849,0x425a43,0x59654d][i],{foliage:true});
+  const f=urbanFrame(seg,s,side,lat),h=5.8+r()*5.1,add=(...args)=>batch.shape(f,...args);
+  const trunk=[0x574b40,0x665747,0x463e37][Math.floor(r()*3)],lean=(r()-.5)*.18;
+  const species=r(),thick=.31+r()*.23;
+  add('timber',0,h*.40,0,thick,h*.82,thick*.88,trunk,{cylinder:true,rz:lean});
+  if(species<.40){
+    // Layered conifers, darker beneath each crown, with irregular widths.
+    const colors=[0x354c38,0x405640,0x4b6048,0x55684d];
+    for(let j=0;j<4;j++){
+      const y=h*(.48+j*.135),w=(2.55-j*.43)*(1+r()*.16);
+      add('foliage',(r()-.5)*.30,y,(r()-.5)*.25,w,h*(.37-j*.045),w*(.83+r()*.20),colors[j],{cone:true,rz:lean,ry:r()*6.28});
+    }
+  }else{
+    const bare=species>.90&&p>.35,colors=[0x3d5038,0x526448,0x445d3f,0x66704b,0x344c39];
+    // Angular forked limbs and multiple overlapping, asymmetrical leaf clumps.
+    for(let i=0;i<(bare?5:4);i++){
+      const theta=i*2.40+r()*.48,length=.78+r()*.84,x=Math.cos(theta)*length,z=Math.sin(theta)*length;
+      const y=h*(.60+i*.063),branchHeight=h*.25;
+      add('timber',x*.5,y-branchHeight*.42,z*.5,thick*.40,branchHeight,thick*.42,trunk,{cylinder:true,rz:-x*.47,rx:z*.47});
+      if(bare){
+        add('timber',x*1.10,y+.40,z*1.08,thick*.19,1.35,thick*.18,trunk,{cylinder:true,rz:-x*.67,rx:z*.56});
+      }else{
+        const shade=colors[Math.floor(r()*colors.length)];
+        add('foliage',x,y,z,1.03+r()*.38,.78+r()*.45,1.04+r()*.45,shade,{foliage:true,ry:theta,rz:(r()-.5)*.28});
+        add('foliage',x*.68,y+.56,z*.70,.80+r()*.37,.75+r()*.39,.86+r()*.25,colors[(i+2)%colors.length],{foliage:true,ry:theta+.5});
+      }
+    }
+    if(!bare)add('foliage',-.13,h*.91,.20,1.1+r()*.30,.92,1.13+r()*.26,colors[1],{foliage:true,ry:r()*6.28});
   }
 }
 function buildWoodlandFringe(seg,g,sp,trunkSp,cfg){
@@ -327,18 +346,39 @@ function buildWoodlandFringe(seg,g,sp,trunkSp,cfg){
   const layout=planUrbanLots(seg,GOAL,'service');
   for(const lot of layout.lots){
     const r=environmentRandom(lot.seed^0x49a71d);
-    if(r()<Math.max(0,1-p*1.55))buildUrbanLot(batch,seg,{...lot,car:false},'service');
+    if(r()<Math.pow(1-p,1.35))buildUrbanLot(batch,seg,{...lot,car:false},'service');
   }
   if(!['fork','turn','sideexit','yfork','plaza'].includes(seg.type)){
-    const from=seg.isBranchStart?12:0,count=Math.max(1,Math.round((seg.len-from)/5.2));
-    for(const side of [-1,1])for(let i=0;i<count;i++){
-      const s=from+(i+.5)*(seg.len-from)/count;
-      const r=environmentRandom(environmentSeed('fringe-tree',d,s,side));
-      if(r()>.22+.78*p)continue;
-      const lat=7.1+2.8*r();
-      woodlandTree(batch,seg,s,side,lat,r,p);
-      const f=urbanFrame(seg,s,side,5.35+r()*.8);
-      for(let j=0;j<2;j++)batch.shape(f,'foliage',(r()-.5)*1.7,.32,-r()*.6,.56,.39,.51,0x546545,{foliage:true});
+    const from=seg.isBranchStart?12:0,span=seg.len-from;
+    // Three irregular depth bands: roadside trees, mixed woodland and a
+    // broken silhouette deeper off the road. Density increases with progress.
+    if(span>2)for(const side of [-1,1])for(let band=0;band<3;band++){
+      const count=Math.max(1,Math.round(span/[5.8,5.2,6.1][band]));
+      for(let i=0;i<count;i++){
+        const r=environmentRandom(environmentSeed('fringe-tree',d,i,side,band));
+        const s=Math.max(from+.8,Math.min(seg.len-.8,from+(i+.5+(r()-.5)*.66)*span/count));
+        const density=band===0?.18+.76*p:band===1?.09+.83*p:.03+.89*p;
+        if(r()>density)continue;
+        const lat=[7.25,12.6,18.4][band]+r()*[2.3,3.8,5.0][band];
+        woodlandTree(batch,seg,s,side,lat,r,p);
+        if(band===0||r()<.6){
+          const f=urbanFrame(seg,s,side,band===0?5.45+r()*1.0:lat-1.5);
+          for(let j=0;j<3;j++){
+            const sz=.58+r()*.46;
+            batch.shape(f,'foliage',(r()-.5)*2.9,.21+sz*.27,-r()*.8,sz,.36+r()*.32,sz*.71,[0x43553b,0x586345,0x394f39][j],{foliage:true,ry:r()*6.28});
+          }
+        }
+      }
+    }
+    // A few remnants of civilization remain between the buildings and woods.
+    if(span>5&&p<.86){
+      for(const side of [-1,1]){
+        const r=environmentRandom(environmentSeed('fringe-fence',d,side));
+        if(r()>.78*(1-p))continue;
+        const s=from+span*(.3+.4*r()),f=urbanFrame(seg,s,side,5.05+r()*.6);
+        for(const x of [-1.8,0,1.8])batch.shape(f,'timber',x,.72,0,.16,1.44,.18,0x625646,{rz:(r()-.5)*.12});
+        for(const y of [.45,.97])batch.shape(f,'timber',0,y,0,3.65,.13,.13,0x736455,{rz:(r()-.5)*.04});
+      }
     }
   }
   const root=batch.finish(g,'woodland-fringe');
