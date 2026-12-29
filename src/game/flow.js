@@ -166,7 +166,7 @@ function reset(startDist = 0) {
     $('swimDir').textContent = '';
     $('swimDir').className = '';
   }
-  t = dist = deathT = beatT = nextHit = crackLeft = spiralRoll = twistedSpiralLeft = slide = inv = py = vy = px = pxVel = flyVx = flyVy = timeLeft = flash = slow = stumbleT = 0;
+  phase = t = dist = deathT = beatT = nextHit = crackLeft = spiralRoll = twistedSpiralLeft = slide = inv = py = vy = px = pxVel = flyVx = flyVy = timeLeft = flash = slow = stumbleT = 0;
   if (startDist > 0 && startDist < GOAL) {
     dist = startDist;
   } else if (LV !== _checkpointLv) {

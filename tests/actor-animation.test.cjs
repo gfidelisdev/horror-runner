@@ -108,3 +108,15 @@ test('jump uses ascending, apex and landing poses tied to simulation, without ch
     [{gameState:'play',flight:true,speed:12},'flight']
   ]) {assert.equal(run('selectPlayerAnimation('+JSON.stringify(input)+')'),want);}
 });
+
+test('invalid frame inputs cannot contaminate jump envelopes or saved rig samples',()=>{
+  const {c,run}=context();const r=rig();c.root=r.root;
+  assert.deepEqual(plain(run('playerJumpEnvelope(NaN, Infinity)')),{air:0,tuck:0,takeoff:0,landing:0});
+  run("globalThis.ctrl=new ActorAnimationController(root,[],{role:'pursuer'});ctrl.update(.016,'pursue')");
+  r.arm.position.x=NaN;
+  run('ctrl.pose.captureClean()');
+  assert.equal(r.arm.position.x,0);
+  assert.equal(run('ctrl.stats().invalidSamples'),1);
+  run("ctrl.update(NaN,'pursue',Infinity)");
+  assert.equal(r.arm.position.x,0);
+});

@@ -17,6 +17,8 @@ const ACTOR_ONESHOTS = new Set(['jump','land','stumble','death','capture']);
 const HUMANOID_BONES = ['Hips','Spine','Spine1','Spine2','Neck','Head','LeftArm','RightArm','LeftForeArm','RightForeArm',
   'LeftHand','RightHand','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftFoot','RightFoot','LeftShoulder','RightShoulder'];
 
+function actorNumber(value, fallback=0) { return Number.isFinite(value) ? value : fallback; }
+
 function animationName(name) {
   return String(name || '').toLowerCase().replace(/[^a-z0-9]/g,'');
 }
@@ -47,6 +49,7 @@ class ActorPoseLayer {
   constructor(root) {
     this.records = [];
     this.bones = Object.create(null);
+    this.invalidSamples = 0;
     root.traverse(bone => {
       if (!bone.isBone) return;
       const rest = this.snapshot(bone), clean = this.snapshot(bone);
@@ -70,7 +73,19 @@ class ActorPoseLayer {
   restoreRest() {
     for (const r of this.records) { this.copy(r.bone,r.rest); this.copy(r.clean,r.rest); }
   }
-  captureClean() { for (const r of this.records) this.copy(r.clean,r.bone); }
+  captureClean() {
+    for (const r of this.records) {
+      const {position:p,quaternion:q,scale:s} = r.bone;
+      if (Number.isFinite(p.x+p.y+p.z+q.x+q.y+q.z+q.w+s.x+s.y+s.z)) {
+        this.copy(r.clean,r.bone);
+      } else {
+        // Invalid samples must never poison the last good pose or disappear
+        // into the next frame. Expose this in diagnostics.
+        this.invalidSamples++;
+        this.copy(r.bone,r.clean);
+      }
+    }
+  }
 }
 
 // Root motion belongs to the simulation. Work with cloned clips; never mutate
@@ -157,7 +172,8 @@ class ActorAnimationController {
     this.native = false;
   }
   update(dt, state, speed=0, options={}) {
-    const safeDt = Math.max(0,Math.min(.1,dt || 0));
+    const safeDt = Math.max(0,Math.min(.1,actorNumber(dt)));
+    speed = actorNumber(speed);
     this.pose.restoreClean();
     const plan = this.resolve(state);
     const action = this.getAction(plan.clip);
@@ -215,7 +231,7 @@ class ActorAnimationController {
   }
   stats() {
     return {role:this.role,state:this.state,native:this.native,clip:this.currentClip,bones:this.pose.records.length,
-      supported:Object.keys(this.clips),activeActions:this.weights.size};
+      supported:Object.keys(this.clips),activeActions:this.weights.size,invalidSamples:this.pose.invalidSamples};
   }
 }
 
@@ -235,6 +251,7 @@ function selectPlayerAnimation({gameState,flight=false,py=0,vy=0,slide=0,stumble
 // For the procedural jump: distinct push-off, tuck near the apex, leg extension
 // on descent. Ground contact fades naturally without a physics or hitbox change.
 function playerJumpEnvelope(height, velocity) {
+  height = actorNumber(height); velocity = actorNumber(velocity);
   const clamp = n => Math.max(0,Math.min(1,n));
   const air = clamp(height/.28);
   const phase = clamp((9.2-velocity)/18.4);

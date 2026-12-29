@@ -57,21 +57,25 @@ function resetActorAnimations() {
 }
 
 function animatePlayerFrame(dt, amt, motion = {}) {
-  const height = motion.py ?? py, velocity = motion.vy ?? vy;
+  const height = actorNumber(motion.py ?? py), velocity = actorNumber(motion.vy ?? vy);
+  const frame = {speed:actorNumber(motion.speed ?? speed),stumble:actorNumber(motion.stumble ?? stumbleT),
+    phase:actorNumber(phase),t:actorNumber(t),pxVel:actorNumber(pxVel),state:motion.state || state};
+  amt = Math.max(0,Math.min(1,actorNumber(amt)));
+  dt = Math.max(0,actorNumber(dt));
   if (_prevPlayerPy > .045 && height <= .02) _landComp = 1;
   _prevPlayerPy = height;
   _landComp = Math.max(0, _landComp - dt * 5.5);
   const desired = selectPlayerAnimation({
-    gameState: motion.state || state, py:height, vy:velocity, slide:amt,
-    stumble:motion.stumble ?? stumbleT, speed:motion.speed ?? speed, landing:_landComp,
+    gameState: frame.state, py:height, vy:velocity, slide:amt,
+    stumble:frame.stumble, speed:frame.speed, landing:_landComp,
     sprint:typeof sprinting !== 'undefined' && sprinting
   });
   const controller = activePlayerModel && activePlayerModel.userData.actorAnimation;
   if (FP) return false;
-  const native = controller && controller.update(dt,desired,motion.speed ?? speed,
+  const native = controller && controller.update(dt,desired,frame.speed,
     {fade: desired === 'jump' || desired === 'land' ? .085 : .14});
   if (!native && !['death','scripted'].includes(desired)) {
-    applyPlayerCrouchPose(amt,dt,height,velocity,desired);
+    applyPlayerCrouchPose(amt,dt,height,velocity,frame);
   }
   return !!native;
 }
@@ -88,15 +92,15 @@ function actorAnimationStats() {
     pursuer:info(vortexModel)};
 }
 
-function applyPlayerCrouchPose(amt, dt = 0.016, height = py, velocity = vy, desired = 'run') {
+function applyPlayerCrouchPose(amt, dt, height, velocity, frame) {
   const c = Math.max(0, Math.min(1, amt));
   const jumpPose = playerJumpEnvelope(height,velocity);
   const airAmt = jumpPose.air;
   const tuck = jumpPose.tuck, launch = jumpPose.takeoff, extension = jumpPose.landing;
-  const runAmt = (state === 'play' || state === 'title') && speed > 0.6 && height < 0.06 && c < 0.25 ? Math.min(1, speed / 14) : 0;
-  const stumAmt = (typeof stumbleT !== 'undefined' && stumbleT > 3.1) ? Math.min(1, (stumbleT - 3.1) / 1.1) : 0;
-  const bankAmt = Math.max(-1, Math.min(1, -pxVel * 0.09));
-  const swing = Math.sin(phase);
+  const runAmt = (['play','title','ch2_static'].includes(frame.state)) && frame.speed > 0.6 && height < 0.06 && c < 0.25 ? Math.min(1, frame.speed / 14) : 0;
+  const stumAmt = (frame.stumble > 3.1) ? Math.min(1, (frame.stumble - 3.1) / 1.1) : 0;
+  const bankAmt = Math.max(-1, Math.min(1, -frame.pxVel * 0.09));
+  const swing = Math.sin(frame.phase);
 
   // Animate primitive fallback arms & legs too (used while GLB loads or without rigged asset)
   if (typeof pArms !== 'undefined' && pArms.length === 2) {
@@ -114,8 +118,8 @@ function applyPlayerCrouchPose(amt, dt = 0.016, height = py, velocity = vy, desi
     } else {
       legs[0].rotation.x = swing * 0.95 * runAmt;
       legs[1].rotation.x = -swing * 0.95 * runAmt;
-      pArms[0].rotation.x = -swing * 0.85 * runAmt + Math.sin(t * 22) * 0.35 * stumAmt;
-      pArms[1].rotation.x = swing * 0.85 * runAmt - Math.sin(t * 22) * 0.35 * stumAmt;
+      pArms[0].rotation.x = -swing * 0.85 * runAmt + Math.sin(frame.t * 22) * 0.35 * stumAmt;
+      pArms[1].rotation.x = swing * 0.85 * runAmt - Math.sin(frame.t * 22) * 0.35 * stumAmt;
     }
     pArms[0].rotation.z = -0.14;
     pArms[1].rotation.z = 0.14;
@@ -147,8 +151,8 @@ function applyPlayerCrouchPose(amt, dt = 0.016, height = py, velocity = vy, desi
   // Torso lean: subtle forward sprint lean while running; lean BACK on slide (never lying flat!); stagger on stumble
   const fwdLean = 0.14 * runAmt + 0.12 * _landComp;
   const slideLeanBack = -0.34 * c;
-  const stumPitch = Math.sin(t * 20) * 0.18 * stumAmt;
-  const stumRoll = Math.cos(t * 17) * 0.22 * stumAmt;
+  const stumPitch = Math.sin(frame.t * 20) * 0.18 * stumAmt;
+  const stumRoll = Math.cos(frame.t * 17) * 0.22 * stumAmt;
   if (b.Spine) {
     b.Spine.bone.rotation.x = b.Spine.baseRx + fwdLean + slideLeanBack + stumPitch + .18 * launch + .10 * tuck - .08 * extension;
     b.Spine.bone.rotation.z = b.Spine.baseRz + bankAmt * 0.14 + stumRoll;
@@ -161,9 +165,9 @@ function applyPlayerCrouchPose(amt, dt = 0.016, height = py, velocity = vy, desi
   if (b.Head) b.Head.bone.rotation.x = b.Head.baseRx + 0.14 * c;
 
   // Arms: natural tucked running pump (unless holding rifle in Ch. 2, which runs right after!)
-  if (!weaponGroup.visible) {
+  if (!weaponGroup.visible && activePlayerForm !== 'straitjacket') {
     const armPump = swing * 0.62 * runAmt;
-    const armFlail = Math.sin(t * 24) * 0.42 * stumAmt;
+    const armFlail = Math.sin(frame.t * 24) * 0.42 * stumAmt;
     if (b.LeftArm) {
       b.LeftArm.bone.rotation.set(
         b.LeftArm.baseRx - armPump - .25 * airAmt - .40 * launch - .22 * tuck + 0.25 * c + armFlail,
@@ -347,7 +351,7 @@ function refreshEntityModels() {
   for (const form in mcMap) {
     const key = mcMap[form];
     if (!playerModels[form] && ASSETS[key]) {
-      const m = cloneAsset(key, 1.0, 'Walk', {role:'player'});
+      const m = cloneAsset(key, 1.0, 'Walk', {role:'player',clipMap:form === 'straitjacket' ? {stumble:['Struggle']} : {}});
       if (m) {
         m.rotation.y = Math.PI;
         if (m.userData.mixer) MIXERS.find(x => x.root === m).keep = true;

@@ -152,9 +152,13 @@ const { chromium } = require('playwright');
         for (let i=0;i<15;i++) animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
         const run = actor.stats();
         const atRun=invalid();
+        // Reproduce a non-finite frame input explicitly; animation math must remain finite.
+        const oldPhase = phase;
+        phase = NaN;
         for (let i=0;i<21;i++) animatePlayerFrame(.016,0,{py:1.5,vy:0,speed:12,stumble:0});
         const jump = actor.stats();
         const invalidJump=invalid();
+        phase = oldPhase;
         const finite = !invalidJump.length;
         animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
         const land = actor.stats();
@@ -171,6 +175,9 @@ const { chromium } = require('playwright');
     for (const entry of actors.results) {
       assert.equal(entry.missing,undefined,JSON.stringify(entry));
       assert.ok(entry.run.bones>0 && entry.finite,JSON.stringify(entry));
+      assert.equal(entry.atRest.length,0,JSON.stringify(entry));
+      assert.equal(entry.atRun.length,0,JSON.stringify(entry));
+      assert.equal(entry.recovered.invalidSamples,0,JSON.stringify(entry));
       assert.equal(entry.jump.state,'jump');
       assert.equal(entry.land.state,'land');
       assert.ok(['run','sprint','walk'].includes(entry.recovered.state));
