@@ -21,18 +21,22 @@ function cloneAsset(key, scaleMult = 1, animName = null) {
   return c;
 }
 
-function updateMixers(dt) {
+function releaseDetachedMixers() {
   for (let i = MIXERS.length - 1; i >= 0; i--) {
     const m = MIXERS[i];
-    // Prune detached mixers whose root is no longer in the scene graph
     let p = m.root;
     while (p && p.parent) p = p.parent;
     if (p !== scene && !m.keep) {
+      m.mixer.stopAllAction();
+      m.mixer.uncacheRoot(m.root);
       MIXERS.splice(i, 1);
-      continue;
     }
-    m.mixer.update(dt);
   }
+}
+
+function updateMixers(dt) {
+  releaseDetachedMixers();
+  for (const m of MIXERS) m.mixer.update(dt);
 }
 
 function loadExtraAsset(k, def, onDone) {
@@ -54,6 +58,7 @@ function loadExtraAsset(k, def, onDone) {
     root.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
     const wrap = new THREE.Group();
     wrap.add(root);
+    if (typeof protectTrackResources === "function") protectTrackResources(wrap);
     ASSETS[k] = wrap;
     ASSET_ANIMS[k] = gltf.animations || [];
     if (typeof rebuildEditorProps === 'function') rebuildEditorProps();
@@ -110,6 +115,7 @@ function startAssetLoading() {
         root.position.set(-ctr.x * sc, -box.min.y * sc, -ctr.z * sc);
         const wrap = new THREE.Group();
         wrap.add(root);
+        if (typeof protectTrackResources === "function") protectTrackResources(wrap);
         ASSETS[k] = wrap;
         ASSET_ANIMS[k] = gltf.animations || [];
         if (typeof refreshEntityModels === 'function') refreshEntityModels();

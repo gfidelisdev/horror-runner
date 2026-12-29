@@ -22,6 +22,7 @@ function commitTurn(dir) {
     }
   }
   const prevSeg = curSeg;
+  recordTrackTransition(prevSeg, br, segS, tp === 'turn' ? .5 : 1);
   curSeg = br;
   segS = tp === 'turn' ? .5 : 1;
   clampLaneToSeg(curSeg, prevSeg);

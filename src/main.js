@@ -174,6 +174,9 @@ function update(dt) {
         curSeg = proj.seg;
         segS = proj.s;
         if (curSeg !== prevSeg) {
+          if (prevSeg && (prevSeg.next === curSeg || (prevSeg.branches && Object.values(prevSeg.branches).includes(curSeg)))) {
+            recordTrackTransition(prevSeg, curSeg);
+          } else traversedTrack.length = 0;
           // If player walked naturally into one of prevSeg's branches, mark junction chosen & stream ahead
           if (prevSeg && prevSeg.branches) {
             for (const k in prevSeg.branches) {
@@ -238,9 +241,8 @@ function update(dt) {
     if (play) {
       t += dt; dist += mv;
       // Generous midpoint checkpoint on long stages (> 2,000 m), NEVER on IV.4 finale (5 km single run)
-      if (checkpointsEnabled && GOAL > 2000 && !cfg.endingOnWin && !cfg.freefall && !cfg.freeRoam && _checkpointDist === 0 && dist >= GOAL * 0.5) {
-        _checkpointLv = LV;
-        _checkpointDist = Math.floor(GOAL * 0.5);
+      if (checkpointsEnabled && GOAL > 2000 && supportsCheckpoint(cfg) && _checkpointDist === 0 && dist >= GOAL * 0.5) {
+        captureRunCheckpoint();
         const tb = $('tutBanner');
         if (tb) {
           const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
@@ -248,7 +250,7 @@ function update(dt) {
             ? `✦ Checkpoint alcançado (${_checkpointDist.toLocaleString('pt-BR')} m)`
             : `✦ Checkpoint reached (${_checkpointDist.toLocaleString('en-US')} m)`;
           tb.classList.add('on');
-          setTimeout(() => { if (tb && (!TUT || !TUT.activeKey)) tb.classList.remove('on'); }, 2600);
+          scheduleRunTask(() => { if (tb && (!TUT || !TUT.activeKey)) tb.classList.remove('on'); }, 2600);
         }
       }
       if (cfg.timeLimit && !immortal) {
@@ -282,6 +284,7 @@ function update(dt) {
         if (nxt) {
           const prevSeg = curSeg;
           segS -= curSeg.len;
+          recordTrackTransition(prevSeg, nxt);
           curSeg = nxt;
           curSeg.queuedTurn = 0;
           clampLaneToSeg(curSeg, prevSeg);
@@ -357,7 +360,7 @@ function update(dt) {
       } else if (segS >= curSeg.len) {
         if (curSeg.branches) for (const k in curSeg.branches) markSubtreeDead(curSeg.branches[k], true);
         $('turnHint').classList.remove('on');
-        if (curSeg.next) { const prevSeg = curSeg; segS -= curSeg.len; curSeg = curSeg.next; clampLaneToSeg(curSeg, prevSeg); ensureTrackAhead(); } else segS = 0;
+        if (curSeg.next) { const prevSeg = curSeg; segS -= curSeg.len; recordTrackTransition(prevSeg, curSeg.next); curSeg = curSeg.next; clampLaneToSeg(curSeg, prevSeg); ensureTrackAhead(); } else segS = 0;
       }
     } else if (curSeg.type === 'haven' && segS >= curSeg.len * .52) {
       // Stop cleanly in front of the wall/gate/monster (placed at seg.len * .72)
@@ -369,13 +372,13 @@ function update(dt) {
         segS = curSeg.len * .52;
       } else if (curSeg.next) {
         const prevSeg = curSeg;
-        segS -= curSeg.len; curSeg = curSeg.next; clampLaneToSeg(curSeg, prevSeg); ensureTrackAhead();
+        segS -= curSeg.len; recordTrackTransition(prevSeg, curSeg.next); curSeg = curSeg.next; clampLaneToSeg(curSeg, prevSeg); ensureTrackAhead();
       } else {
         // Safety recovery: if a branch end has no next segment yet, spawn ahead immediately instead of looping
         ensureTrackAhead();
         if (curSeg.next) {
           const prevSeg = curSeg;
-          segS -= curSeg.len; curSeg = curSeg.next; clampLaneToSeg(curSeg, prevSeg);
+          segS -= curSeg.len; recordTrackTransition(prevSeg, curSeg.next); curSeg = curSeg.next; clampLaneToSeg(curSeg, prevSeg);
         } else segS = 0;
       }
     }
@@ -383,9 +386,7 @@ function update(dt) {
   }
 
   const maxSegsKeep = cfg.freeRoam ? 20 : 14;
-  while (!cfg.graphMap && segs.length > maxSegsKeep && segs[0] !== curSeg && segs[1] !== curSeg && segs[2] !== curSeg) {
-    const old = segs.shift(); scene.remove(old.group);
-  }
+  pruneTrackSegments(maxSegsKeep);
 
   const sm = curSeg.sample(segS);
   let dyaw = sm.yaw - curYaw;
@@ -424,13 +425,16 @@ function update(dt) {
     }
     for (let i = obs.length - 1; i >= 0; i--) {
       const o = obs[i], ds = segDistFromPlayer(o.seg, o.s);
+      const graph = cfg.graphMap || cfg.editorLevel;
+      if (o.seg.deadStub || (!cfg.freeRoam && (ds < -10 || (graph && ds === Infinity)))) {
+        releaseTrackRoot(o.m);
+        obs.splice(i, 1);
+        if (graph && o.seg !== curSeg) resetGraphSpawnIfEmpty(o.seg);
+        continue;
+      }
       if (o.upd) o.upd(o, dt, ds);
       if (cfg.freeRoam) {
         // Oriented bounding box (OBB) 3D collision in obstacle's segment frame so cars, crates, and crouch shortcuts work accurately
-        if (ds < -26 || o.seg.deadStub) {
-          scene.remove(o.m); obs.splice(i, 1);
-          continue;
-        }
         const osm = o.seg.sample(o.s);
         const odx = frX - o.m.position.x, odz = frZ - o.m.position.z;
         const relX = odx * osm.right.x + odz * osm.right.z;
@@ -440,11 +444,6 @@ function update(dt) {
           if (inv <= 0) hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
         }
       } else {
-        if (ds < -10 || o.seg.deadStub) {
-          scene.remove(o.m); obs.splice(i, 1);
-          if (cfg.graphMap && o.seg !== curSeg) o.seg.hasObs = false;
-          continue;
-        }
         if (!o.hit && Math.abs(ds) < o.hd + .35 && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
           o.hit = true;
           if (cfg.flight && o.kind === 'imp' && typeof attachImpToPlayer === 'function') {
@@ -460,6 +459,11 @@ function update(dt) {
     }
     for (let i = sigs.length - 1; i >= 0; i--) {
       const s = sigs[i], ds = segDistFromPlayer(s.seg, s.s);
+      if (s.seg.deadStub || (!cfg.freeRoam && (ds < -10 || ((cfg.graphMap || cfg.editorLevel) && ds === Infinity)))) {
+        releaseTrackRoot(s.m); sigs.splice(i, 1);
+        if ((cfg.graphMap || cfg.editorLevel) && s.seg !== curSeg) resetGraphSpawnIfEmpty(s.seg);
+        continue;
+      }
       if (cfg.flight && s.isCherub && typeof updateFlightCherubEntry === 'function') {
         const morphed = updateFlightCherubEntry(s, dt, ds, i);
         if (morphed) { sigs.splice(i, 1); continue; }
@@ -479,15 +483,13 @@ function update(dt) {
         if (cfg.flight && typeof triggerFlightCherubPulse === 'function') {
           triggerFlightCherubPulse(s.m.position);
           if (s.isCherub && typeof startOrbitingCherub === 'function') startOrbitingCherub(s.m);
-          else scene.remove(s.m);
+          else releaseTrackRoot(s.m);
         } else {
-          scene.remove(s.m);
+          releaseTrackRoot(s.m);
         }
         sigs.splice(i, 1);
         dread = Math.max(0, dread - .2);
         dist = Math.min(GOAL, dist + 20);
-      } else if (ds < -10 || s.seg.deadStub) {
-        scene.remove(s.m); sigs.splice(i, 1);
       }
     }
     if (!cfg.freeRoam) {
@@ -497,7 +499,7 @@ function update(dt) {
     hb -= dt;
     if (hb <= 0) {
       thump(.1 + dread * .4);
-      setTimeout(() => thump(.07 + dread * .3), 160);
+      scheduleRunTask(() => { if (state === 'play' && !paused) thump(.07 + dread * .3); }, 160);
       hb = 1.1 - dread * .7;
     }
   } else if (state === 'dead') {

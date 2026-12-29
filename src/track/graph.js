@@ -81,7 +81,7 @@ function spawnEditorEnemy(seg, s, lat, kind) {
 function rebuildEditorProps() {
   const ed = curCfg().editorLevel;
   if (!ed) return;
-  if (customMapGroup) { scene.remove(customMapGroup); customMapGroup = null; }
+  if (customMapGroup) { releaseTrackRoot(customMapGroup); customMapGroup = null; }
   customMapGroup = new THREE.Group();
   const propGroups = {};
   for (const p of (ed.props || [])) (propGroups[p.key] = propGroups[p.key] || []).push(p);
@@ -144,7 +144,7 @@ function rebuildEditorProps() {
       }
     }
   }
-  scene.add(customMapGroup);
+  scene.add(ownTrackRoot(customMapGroup));
 }
 
 function ensureEditorSegObs(seg) {
@@ -357,3 +357,4 @@ function buildJsonGraph(ed) {
   }
   return first;
 }
+

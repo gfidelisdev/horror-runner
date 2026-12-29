@@ -372,6 +372,7 @@ function getFlightSprites() {
     tex.encoding = THREE.sRGBEncoding || THREE.LinearEncoding;
     // Assign immediately so even the first spawned cherubs/imps/gates at 0 m always use the sprite instead of 3D fallback
     FLIGHT_SPRITES[key] = tex;
+    if (typeof protectTrackResources === "function") protectTrackResources(tex);
   };
   loadTex('cherub', 'assets/sprites/cherub.png?v=1');
   loadTex('imp', 'assets/sprites/imp.png?v=1');
@@ -419,6 +420,7 @@ function getFlightCloudMaterials() {
       fog: true
     })
   };
+  if (typeof protectTrackResources === "function") protectTrackResources(Object.values(FLIGHT_FX.cloudMats));
   return FLIGHT_FX.cloudMats;
 }
 
@@ -1176,7 +1178,7 @@ function updateFlightImps(dt) {
     d.mesh.rotation.y += safeDt * 13;
     d.mesh.rotation.z += safeDt * 8.5;
     if (d.life <= 0 || d.mesh.position.y < P.position.y - 14) {
-      if (d.mesh.parent) d.mesh.parent.remove(d.mesh);
+      releaseTrackRoot(d.mesh);
       FLIGHT_FX.divingImps.splice(i, 1);
     }
   }
@@ -1226,7 +1228,7 @@ function updateFlightCherubEntry(s, dt, ds, idx) {
       return false;
     } else {
       // Transform into an imp with fair dodge distance (~15m ahead)
-      scene.remove(m);
+      releaseTrackRoot(m);
       if (typeof mkImp === 'function') {
         mkImp(s.seg, s.s, s.x, s.y);
       }
@@ -1306,7 +1308,7 @@ function updateOrbitingCherubs(dt) {
       );
     }
     if (oc.life <= 0) {
-      if (oc.mesh.parent) oc.mesh.parent.remove(oc.mesh);
+      releaseTrackRoot(oc.mesh);
       FLIGHT_FX.orbitingCherubs.splice(i, 1);
     }
   }
@@ -1563,9 +1565,9 @@ function resetFlightPresentation() {
   _restoreFlightMaterials();
   stopFlightAudio();
   _clearFlightSetpieces();
-  for (const c of FLIGHT_FX.clingingImps) { if (c.mesh && c.mesh.parent) c.mesh.parent.remove(c.mesh); }
-  for (const d of FLIGHT_FX.divingImps) { if (d.mesh && d.mesh.parent) d.mesh.parent.remove(d.mesh); }
-  for (const oc of FLIGHT_FX.orbitingCherubs) { if (oc.mesh && oc.mesh.parent) oc.mesh.parent.remove(oc.mesh); }
+  for (const c of FLIGHT_FX.clingingImps) { releaseTrackRoot(c.mesh); }
+  for (const d of FLIGHT_FX.divingImps) { releaseTrackRoot(d.mesh); }
+  for (const oc of FLIGHT_FX.orbitingCherubs) { releaseTrackRoot(oc.mesh); }
   FLIGHT_FX.clingingImps.length = 0;
   FLIGHT_FX.divingImps.length = 0;
   FLIGHT_FX.orbitingCherubs.length = 0;
@@ -1994,3 +1996,4 @@ function updateFlightPresentation(dt, sm, pWorld, fallen) {
   updateHeavenHellAtmosphere(safeDt, sm);
   updateFlightAudio(safeDt, Math.max(0, Math.min(1, heavenHell)));
 }
+

@@ -82,6 +82,7 @@ function loadManifestGLB(roleName, entry) {
           animations: gltf.animations || [],
           entry
         };
+        if (typeof protectTrackResources === "function") protectTrackResources(rec.scene);
         MODEL_CACHE.set(entry.file, rec);
         resolve(rec);
       },
@@ -261,3 +262,4 @@ function updateRealisticPlayerAnim(dt) {
   // If the current state lacks a native Mixamo clip, return false so procedural fallback smoothly handles it
   return realisticPlayerCtrl.hasState(desired);
 }
+

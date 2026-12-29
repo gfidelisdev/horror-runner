@@ -249,3 +249,9 @@ function weird() {
 function curCfg() {
   return LVC[LV];
 }
+
+
+// Shared geometry/material palette: never dispose when a generated mesh is retired.
+if (typeof protectTrackResources === "function") protectTrackResources([
+  mBark, mBone, mStone, mGround, mTrail, mSide, mCloak, mHood, mWall, mDoor, mFoliage, mSnake, mSpider, mBlack, mCoat, mScrub, mNurse, mMetal, mRustHook, mChainIron, mBlood, mBrick, mBully, mEye, mSig, mAmber, mAsphalt, mSidewalk, mBrickWall, mStucco, mRoofTile, mWoodPainted, gTrunk, gBranch, gMono, gSpire, gEye, gSph, gStalk, gFrond, gLog, gPost, gFence, gRoot, gSpike, gGlyph, gStone, gBar, gObsPost, gRing, gThread, gLegS, gTwig, gTent, sg, rainGeo
+]);

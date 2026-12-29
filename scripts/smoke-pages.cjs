@@ -45,6 +45,37 @@ const { chromium } = require('playwright');
     await page.waitForTimeout(500);
     assert.deepEqual(errors, []);
     console.log('Pages started and classic run entered play state.');
+    const checkpoint = await page.evaluate(() => {
+      // Act III.1 transitions from the city to the woods at 1 km.
+      start(11);
+      dist = 1500;
+      captureRunCheckpoint();
+      retryRun(11, true);
+      return { state, dist, offset: curSeg.trackStart,
+        biome: resolveBiome(curCfg().biome, curSeg.trackStart), stats: trackResourceStats() };
+    });
+    assert.equal(checkpoint.state, 'play');
+    assert.equal(checkpoint.dist, 1500);
+    assert.equal(checkpoint.offset, 1500);
+    assert.equal(checkpoint.biome, 'woods');
+    console.log('Checkpoint:', checkpoint);
+    await page.waitForTimeout(350);
+    const resets = await page.evaluate(() => {
+      const samples = [];
+      for (let i = 0; i < 3; i++) {
+        retryRun(11, true);
+        samples.push({ segments: segs.length, ...trackResourceStats() });
+      }
+      exitToMenu();
+      return samples;
+    });
+    for (const sample of resets) {
+      assert.ok(sample.segments > 0 && sample.segments <= 20);
+      assert.ok(sample.roots < 100, JSON.stringify(sample));
+    }
+    console.log('Checkpoint retry resource samples:', resets);
+    await page.waitForTimeout(350);
+    assert.deepEqual(errors, []);
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
