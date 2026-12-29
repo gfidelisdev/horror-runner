@@ -156,6 +156,7 @@ function reset(startDist = 0) {
   if (startDist > 0 && checkpointSnapshot && typeof restoreForkCheckpoint === 'function') restoreForkCheckpoint(checkpointSnapshot.route);
   if (typeof resetFlightPresentation === 'function') resetFlightPresentation();
   if (typeof resetActorAnimations === 'function') resetActorAnimations();
+  if (typeof resetHorrorDirector === 'function') resetHorrorDirector();
   paused = false;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
   if ($('airHud')) {
@@ -753,6 +754,7 @@ function togglePause() {
 }
 
 function exitToMenu() {
+  resetHorrorDirector();
   prepareStoryRun(null);
   paused = false;
   if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);

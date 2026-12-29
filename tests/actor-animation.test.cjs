@@ -101,7 +101,7 @@ test('jump uses ascending, apex and landing poses tied to simulation, without ch
   for(const [input,want] of [
     [{gameState:'play',py:.1,vy:7,speed:14},'jump'],
     [{gameState:'play',speed:14,landing:.8},'land'],
-    [{gameState:'play',slide:1,speed:12},'slide'],
+    [{gameState:'play',slide:1,speed:12},'duck'],
     [{gameState:'play',stumble:4,speed:10},'stumble'],
     [{gameState:'play',speed:24},'sprint'],
     [{gameState:'dead'},'death'],
@@ -119,4 +119,30 @@ test('invalid frame inputs cannot contaminate jump envelopes or saved rig sample
   assert.equal(run('ctrl.stats().invalidSamples'),1);
   run("ctrl.update(NaN,'pursue',Infinity)");
   assert.equal(r.arm.position.x,0);
+});
+
+test('duck preserves the running clip, phase and playback rate; landing resumes a looping gait',()=>{
+  const {c,run}=context();c.root=rig().root;c.clips=[clip('Walk'),clip('Idle')];
+  run("globalThis.ctrl=new ActorAnimationController(root,clips);for(let i=0;i<10;i++)ctrl.update(.016,'run',12);globalThis.gait=ctrl.target;globalThis.elapsed=gait.time");
+  run("for(let i=0;i<10;i++)ctrl.update(.016,'duck',12)");
+  assert.equal(run('ctrl.target===gait'),true);
+  assert.equal(run('gait.playCount'),1);
+  assert.ok(run('gait.time>elapsed'));
+  assert.equal(run('gait.timeScale'),12/8.5);
+  run("ctrl.update(.016,'jump',12);ctrl.update(.016,'land',12)");
+  assert.equal(run('ctrl.target===gait'),true);
+  assert.equal(run('gait.loop'),'repeat');
+  assert.ok(run('gait.timeScale>0'));
+});
+
+test('running jump has a forward lead knee, backward trailing knee and changing reach',()=>{
+  const {run}=context();
+  const launch=plain(run('runningJumpStride(7.2,.45)'));
+  const apex=plain(run('runningJumpStride(0,1.55)'));
+  const down=plain(run('runningJumpStride(-7.2,.45)'));
+  assert.ok(apex.leadThigh>45 && apex.trailThigh<0);
+  assert.ok(apex.leadThigh-apex.trailThigh>60);
+  assert.ok(down.leadShin>launch.leadShin && down.trailShin>apex.trailShin);
+  assert.ok(down.leadThigh<apex.leadThigh);
+  assert.equal(plain(run('runningJumpStride(NaN,NaN)')).weight,.35);
 });

@@ -38,180 +38,151 @@ function updatePlayerAppearance(form = activePlayerForm) {
   pFallback.visible = !FP && !activePlayerModel;
 }
 
-// Procedural skeletal & fallback locomotion overlay:
-// 1) True speed-synced run cycle (alternating arms tucked naturally, legs, subtle forward torso lean)
-// 2) Lateral bank on lane change
-// 3) Jump tuck in air + landing compression
-// 4) Low lean-back slide with one leg extended & smooth stand-up (never lying flat)
-// 5) Short stumble stagger & recovery
+// Preserve native gait under a forward torso bend. Airborne poses are aimed
+// in player space so exported skeleton orientation cannot reverse the stride.
 let _prevPlayerPy = 0;
 let _landComp = 0;
+let _jumpLead = 'Left', _wasJumping = false, _jumpActor = null;
+const _poseForward = new THREE.Vector3(), _poseUp = new THREE.Vector3();
+const _poseDir = new THREE.Vector3(), _poseFrom = new THREE.Vector3(), _poseTo = new THREE.Vector3();
+const _poseInverse = new THREE.Matrix4(), _poseTurn = new THREE.Quaternion(), _poseBlend = new THREE.Quaternion();
 
 function resetActorAnimations() {
   _prevPlayerPy = 0;
   _landComp = 0;
+  _jumpLead = 'Left'; _wasJumping = false; _jumpActor = null;
   _wpnAimYaw = 0;
   for (const model of new Set([...Object.values(playerModels), activePlayerModel, vortexModel])) {
     if (model && model.userData.actorAnimation) model.userData.actorAnimation.reset();
   }
 }
 
+function playerPoseAxes() {
+  P.updateWorldMatrix(true,false);
+  _poseForward.set(0,0,-1).transformDirection(P.matrixWorld);
+  _poseUp.set(0,1,0).transformDirection(P.matrixWorld);
+}
+function aimPlayerSegment(b, from, to, degrees, upwards, weight=1) {
+  const bone=b[from]?.bone, tip=b[to]?.bone;
+  if (!bone || !tip || !bone.parent || weight <= 0) return;
+  bone.updateWorldMatrix(true,false);
+  const radians=degrees*Math.PI/180;
+  _poseDir.copy(_poseUp).multiplyScalar((upwards ? 1 : -1)*Math.cos(radians))
+    .addScaledVector(_poseForward,Math.sin(radians));
+  tip.getWorldPosition(_poseTo); bone.getWorldPosition(_poseFrom);
+  _poseTo.sub(_poseFrom);
+  if (_poseTo.lengthSq()<1e-12) return;
+  _poseInverse.copy(bone.parent.matrixWorld).invert();
+  _poseTo.transformDirection(_poseInverse); _poseDir.transformDirection(_poseInverse);
+  _poseTurn.setFromUnitVectors(_poseTo,_poseDir);
+  _poseBlend.identity().slerp(_poseTurn,Math.min(1,weight));
+  bone.quaternion.premultiply(_poseBlend).normalize();
+  bone.updateWorldMatrix(false,false);
+}
+function chooseJumpLead(b) {
+  if (b?.LeftLeg && b?.RightLeg) {
+    playerPoseAxes();
+    const difference=b.LeftLeg.bone.getWorldPosition(_poseTo)
+      .sub(b.RightLeg.bone.getWorldPosition(_poseFrom)).dot(_poseForward);
+    if (Math.abs(difference)>.025) return difference>0?'Left':'Right';
+  }
+  return _jumpLead==='Left'?'Right':'Left';
+}
+function applyRunningDuckPose(amount) {
+  const b=activePlayerModel?.userData.rigBones;
+  if (!b || amount<=0) return;
+  playerPoseAxes();
+  // Bend from the waist; the hips and all leg bones keep the native run cycle.
+  aimPlayerSegment(b,'Spine','Spine1',52,true,amount);
+  aimPlayerSegment(b,'Spine1','Spine2',62,true,amount);
+  aimPlayerSegment(b,'Spine2','Neck',59,true,amount);
+  aimPlayerSegment(b,'Neck','Head',36,true,amount);
+}
+function applyRunningJumpPose(height, velocity, landing=0) {
+  const stride=runningJumpStride(velocity,height);
+  const weight=landing || stride.weight;
+  const lead=_jumpLead, trail=lead==='Left'?'Right':'Left';
+  const b=activePlayerModel?.userData.rigBones;
+  if (!b) {
+    const i=lead==='Left'?0:1;
+    legs[i].rotation.x=stride.leadThigh*Math.PI/180;
+    legs[1-i].rotation.x=stride.trailThigh*Math.PI/180;
+    pArms[i].rotation.x=-.42;
+    pArms[1-i].rotation.x=.70;
+    return;
+  }
+  playerPoseAxes();
+  aimPlayerSegment(b,lead+'UpLeg',lead+'Leg',stride.leadThigh,false,weight);
+  aimPlayerSegment(b,trail+'UpLeg',trail+'Leg',stride.trailThigh,false,weight);
+  aimPlayerSegment(b,lead+'Leg',lead+'Foot',stride.leadShin,false,weight);
+  aimPlayerSegment(b,trail+'Leg',trail+'Foot',stride.trailShin,false,weight);
+  aimPlayerSegment(b,'Spine','Spine1',landing?25:16,true,weight*.8);
+  if (!weaponGroup.visible && activePlayerForm!=='straitjacket') {
+    aimPlayerSegment(b,lead+'Arm',lead+'ForeArm',-28,false,weight*.9);
+    aimPlayerSegment(b,trail+'Arm',trail+'ForeArm',42,false,weight*.9);
+    aimPlayerSegment(b,lead+'ForeArm',lead+'Hand',28,false,weight*.85);
+    aimPlayerSegment(b,trail+'ForeArm',trail+'Hand',92,false,weight*.85);
+  }
+}
+function applyFallbackLocomotion(frame) {
+  const runAmt=frame.speed>.6?Math.min(1,frame.speed/14):0;
+  const swing=Math.sin(frame.phase)*runAmt;
+  const stagger=Math.max(0,Math.min(1,(frame.stumble-3.1)/1.1));
+  legs[0].rotation.x=swing*.95; legs[1].rotation.x=-swing*.95;
+  pArms[0].rotation.x=-swing*.85+Math.sin(frame.t*22)*.35*stagger;
+  pArms[1].rotation.x=swing*.85-Math.sin(frame.t*22)*.35*stagger;
+  const b=activePlayerModel?.userData.rigBones;
+  if (!b) return;
+  playerPoseAxes();
+  if(stagger>0) aimPlayerSegment(b,'Spine','Spine1',15+Math.sin(frame.t*20)*12,true,stagger);
+  for (const side of ['Left','Right']) {
+    const sign=side==='Left'?1:-1;
+    aimPlayerSegment(b,side+'UpLeg',side+'Leg',swing*sign*42,false);
+    aimPlayerSegment(b,side+'Leg',side+'Foot',Math.min(0,swing*sign*68),false);
+    if (!weaponGroup.visible && activePlayerForm!=='straitjacket') {
+      aimPlayerSegment(b,side+'Arm',side+'ForeArm',-swing*sign*30,false);
+      aimPlayerSegment(b,side+'ForeArm',side+'Hand',32,false,runAmt);
+    }
+  }
+}
 function animatePlayerFrame(dt, amt, motion = {}) {
-  const height = actorNumber(motion.py ?? py), velocity = actorNumber(motion.vy ?? vy);
-  const frame = {speed:actorNumber(motion.speed ?? speed),stumble:actorNumber(motion.stumble ?? stumbleT),
+  const height=actorNumber(motion.py ?? py), velocity=actorNumber(motion.vy ?? vy);
+  const frame={speed:actorNumber(motion.speed ?? speed),stumble:actorNumber(motion.stumble ?? stumbleT),
     phase:actorNumber(phase),t:actorNumber(t),pxVel:actorNumber(pxVel),state:motion.state || state};
-  amt = Math.max(0,Math.min(1,actorNumber(amt)));
-  dt = Math.max(0,actorNumber(dt));
-  if (_prevPlayerPy > .045 && height <= .02) _landComp = 1;
-  _prevPlayerPy = height;
-  _landComp = Math.max(0, _landComp - dt * 5.5);
-  const desired = selectPlayerAnimation({
-    gameState: frame.state, py:height, vy:velocity, slide:amt,
-    stumble:frame.stumble, speed:frame.speed, landing:_landComp,
-    sprint:typeof sprinting !== 'undefined' && sprinting
-  });
-  const controller = activePlayerModel && activePlayerModel.userData.actorAnimation;
+  amt=Math.max(0,Math.min(1,actorNumber(amt))); dt=Math.max(0,actorNumber(dt));
+  if (_prevPlayerPy>.045 && height<=.02) _landComp=1;
+  _prevPlayerPy=height;
+  _landComp=Math.max(0,_landComp-dt*5.5);
+  const desired=selectPlayerAnimation({gameState:frame.state,py:height,vy:velocity,slide:amt,
+    stumble:frame.stumble,speed:frame.speed,landing:_landComp,
+    sprint:typeof sprinting!=='undefined' && sprinting});
+  const controller=activePlayerModel?.userData.actorAnimation;
   if (FP) return false;
-  const native = controller && controller.update(dt,desired,frame.speed,
-    {fade: desired === 'jump' || desired === 'land' ? .085 : .14});
-  if (!native && !['death','scripted'].includes(desired)) {
-    applyPlayerCrouchPose(amt,dt,height,velocity,frame);
+  if (desired==='jump' && (!_wasJumping || _jumpActor!==activePlayerModel)) {
+    _jumpLead=chooseJumpLead(activePlayerModel?.userData.rigBones);
+    _jumpActor=activePlayerModel;
+  }
+  _wasJumping=desired==='jump';
+  const native=controller && controller.update(dt,desired,frame.speed,
+    {fade:(desired==='jump'||desired==='land') ? .085 : .14});
+  if (desired==='jump' && !native) applyRunningJumpPose(height,velocity);
+  else if (!['death','scripted'].includes(desired)) {
+    if (!native) applyFallbackLocomotion(frame);
+    if (desired==='duck') applyRunningDuckPose(amt);
+    if (desired==='land' && !controller?.clips.land && activePlayerModel)
+      applyRunningJumpPose(0,-9.2,_landComp*.65);
   }
   return !!native;
 }
 
 function playerHasNativeDeath() {
-  const ctrl = activePlayerModel && activePlayerModel.userData.actorAnimation;
-  return state === 'dead' && !!(ctrl && ctrl.clips.death);
+  const ctrl=activePlayerModel?.userData.actorAnimation;
+  return state==='dead' && !!ctrl?.clips.death;
 }
-
 function actorAnimationStats() {
-  const info = model => model && model.userData.actorAnimation ? model.userData.actorAnimation.stats() : null;
+  const info=model=>model?.userData.actorAnimation?model.userData.actorAnimation.stats():null;
   return {form:activePlayerForm,active:info(activePlayerModel),
-    forms:Object.fromEntries(Object.entries(playerModels).map(([k,m])=>[k,info(m)])),
-    pursuer:info(vortexModel)};
-}
-
-function applyPlayerCrouchPose(amt, dt, height, velocity, frame) {
-  const c = Math.max(0, Math.min(1, amt));
-  const jumpPose = playerJumpEnvelope(height,velocity);
-  const airAmt = jumpPose.air;
-  const tuck = jumpPose.tuck, launch = jumpPose.takeoff, extension = jumpPose.landing;
-  const runAmt = (['play','title','ch2_static'].includes(frame.state)) && frame.speed > 0.6 && height < 0.06 && c < 0.25 ? Math.min(1, frame.speed / 14) : 0;
-  const stumAmt = (frame.stumble > 3.1) ? Math.min(1, (frame.stumble - 3.1) / 1.1) : 0;
-  const bankAmt = Math.max(-1, Math.min(1, -frame.pxVel * 0.09));
-  const swing = Math.sin(frame.phase);
-
-  // Animate primitive fallback arms & legs too (used while GLB loads or without rigged asset)
-  if (typeof pArms !== 'undefined' && pArms.length === 2) {
-    if (c > 0.05) {
-      // Slide: one leg extended forward, other tucked, arms counterbalancing
-      legs[0].rotation.x = -0.95 * c;
-      legs[1].rotation.x = 0.55 * c;
-      pArms[0].rotation.x = -0.45 * c;
-      pArms[1].rotation.x = 0.35 * c;
-    } else if (airAmt > 0.05) {
-      legs[0].rotation.x = -.24 * airAmt - .65 * tuck - .20 * launch + .20 * extension;
-      legs[1].rotation.x = -.16 * airAmt - .48 * tuck + .17 * launch + .28 * extension;
-      pArms[0].rotation.x = -.42 * airAmt - .40 * launch - .20 * tuck;
-      pArms[1].rotation.x = -.32 * airAmt - .32 * launch - .22 * tuck;
-    } else {
-      legs[0].rotation.x = swing * 0.95 * runAmt;
-      legs[1].rotation.x = -swing * 0.95 * runAmt;
-      pArms[0].rotation.x = -swing * 0.85 * runAmt + Math.sin(frame.t * 22) * 0.35 * stumAmt;
-      pArms[1].rotation.x = swing * 0.85 * runAmt - Math.sin(frame.t * 22) * 0.35 * stumAmt;
-    }
-    pArms[0].rotation.z = -0.14;
-    pArms[1].rotation.z = 0.14;
-  }
-
-  if (!activePlayerModel) return;
-  let b = activePlayerModel.userData.rigBones;
-  if (!b) {
-    b = {};
-    activePlayerModel.traverse(o => {
-      if (o.isBone && o.name) {
-        b[o.name] = {
-          bone: o,
-          baseRx: o.rotation.x,
-          baseRy: o.rotation.y,
-          baseRz: o.rotation.z,
-          baseY: o.position.y
-        };
-      }
-    });
-    activePlayerModel.userData.rigBones = b;
-  }
-
-  // Hips height: drop smoothly for slide, brief dip on landing compression, slight lift on air tuck
-  if (b.Hips) {
-    b.Hips.bone.position.y = b.Hips.baseY - 0.36 * c - 0.12 * _landComp + 0.025 * tuck;
-  }
-
-  // Torso lean: subtle forward sprint lean while running; lean BACK on slide (never lying flat!); stagger on stumble
-  const fwdLean = 0.14 * runAmt + 0.12 * _landComp;
-  const slideLeanBack = -0.34 * c;
-  const stumPitch = Math.sin(frame.t * 20) * 0.18 * stumAmt;
-  const stumRoll = Math.cos(frame.t * 17) * 0.22 * stumAmt;
-  if (b.Spine) {
-    b.Spine.bone.rotation.x = b.Spine.baseRx + fwdLean + slideLeanBack + stumPitch + .18 * launch + .10 * tuck - .08 * extension;
-    b.Spine.bone.rotation.z = b.Spine.baseRz + bankAmt * 0.14 + stumRoll;
-  }
-  if (b.Spine1) {
-    b.Spine1.bone.rotation.x = b.Spine1.baseRx + fwdLean * 0.65 - 0.14 * c + .08 * tuck;
-    b.Spine1.bone.rotation.z = b.Spine1.baseRz + bankAmt * 0.08;
-  }
-  if (b.Neck) b.Neck.bone.rotation.x = b.Neck.baseRx + 0.18 * c;
-  if (b.Head) b.Head.bone.rotation.x = b.Head.baseRx + 0.14 * c;
-
-  // Arms: natural tucked running pump (unless holding rifle in Ch. 2, which runs right after!)
-  if (!weaponGroup.visible && activePlayerForm !== 'straitjacket') {
-    const armPump = swing * 0.62 * runAmt;
-    const armFlail = Math.sin(frame.t * 24) * 0.42 * stumAmt;
-    if (b.LeftArm) {
-      b.LeftArm.bone.rotation.set(
-        b.LeftArm.baseRx - armPump - .25 * airAmt - .40 * launch - .22 * tuck + 0.25 * c + armFlail,
-        b.LeftArm.baseRy,
-        b.LeftArm.baseRz - 0.18 + 0.22 * airAmt // tucked naturally close to body, not T-posed!
-      );
-    }
-    if (b.RightArm) {
-      b.RightArm.bone.rotation.set(
-        b.RightArm.baseRx + armPump - .20 * airAmt - .30 * launch - .30 * tuck - 0.35 * c - armFlail,
-        b.RightArm.baseRy,
-        b.RightArm.baseRz + 0.18 - 0.22 * airAmt
-      );
-    }
-    if (b.LeftForeArm) {
-      b.LeftForeArm.bone.rotation.x = b.LeftForeArm.baseRx - 0.68 * runAmt - 0.35 * airAmt - 0.25 * c;
-    }
-    if (b.RightForeArm) {
-      b.RightForeArm.bone.rotation.x = b.RightForeArm.baseRx - 0.68 * runAmt - 0.35 * airAmt - 0.25 * c;
-    }
-  }
-
-  // Legs: slide (one leg extended forward, other tucked), jump tuck in air, landing bend
-  if (c > 0.01) {
-    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x = b.RightUpLeg.baseRx - (1.05 * c); // extended forward
-    if (b.RightLeg) b.RightLeg.bone.rotation.x = b.RightLeg.baseRx + (0.18 * c);
-    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x = b.LeftUpLeg.baseRx - (0.52 * c);   // tucked underneath
-    if (b.LeftLeg) b.LeftLeg.bone.rotation.x = b.LeftLeg.baseRx + (1.48 * c);
-  } else if (airAmt > 0.02) {
-    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x = b.LeftUpLeg.baseRx - (.18 * airAmt + .78 * tuck + .22 * launch - .18 * extension);
-    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x = b.RightUpLeg.baseRx - (.12 * airAmt + .53 * tuck - .13 * launch - .12 * extension);
-    if (b.LeftLeg) b.LeftLeg.bone.rotation.x = b.LeftLeg.baseRx + (.14 * airAmt + 1.02 * tuck + .22 * launch);
-    if (b.RightLeg) b.RightLeg.bone.rotation.x = b.RightLeg.baseRx + (.11 * airAmt + .83 * tuck + .36 * launch);
-  } else if (_landComp > 0.02) {
-    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x = b.LeftUpLeg.baseRx - (0.38 * _landComp);
-    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x = b.RightUpLeg.baseRx - (0.38 * _landComp);
-    if (b.LeftLeg) b.LeftLeg.bone.rotation.x = b.LeftLeg.baseRx + (0.55 * _landComp);
-    if (b.RightLeg) b.RightLeg.bone.rotation.x = b.RightLeg.baseRx + (0.55 * _landComp);
-  } else if (runAmt > 0) {
-    if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.x = b.LeftUpLeg.baseRx + (swing * .82 * runAmt);
-    if (b.RightUpLeg) b.RightUpLeg.bone.rotation.x = b.RightUpLeg.baseRx - (swing * .82 * runAmt);
-    if (b.LeftLeg) b.LeftLeg.bone.rotation.x = b.LeftLeg.baseRx + (Math.max(0,-swing)*.85*runAmt);
-    if (b.RightLeg) b.RightLeg.bone.rotation.x = b.RightLeg.baseRx + (Math.max(0,swing)*.85*runAmt);
-  }
+    forms:Object.fromEntries(Object.entries(playerModels).map(([k,m])=>[k,info(m)])),pursuer:info(vortexModel)};
 }
 
 const _wpnRH = new THREE.Vector3(), _wpnLH = new THREE.Vector3();
