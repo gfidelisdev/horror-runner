@@ -7,6 +7,8 @@ const { chromium } = require('playwright');
 
 (async () => {
   const root = path.resolve(__dirname, '../dist');
+  const rigs = require('./inspect-rigs.cjs').inspectRigs(root);
+  console.log('Rig contracts:', JSON.stringify(rigs));
   const threeRoot = path.resolve(path.dirname(require.resolve('three')), '..');
   const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css',
     '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' };
@@ -128,6 +130,47 @@ const { chromium } = require('playwright');
     assert.ok(impacts.remaining > 2);
     assert.ok(impacts.dread <= .95 && impacts.state === 'play');
     console.log('Consecutive freefall impacts:', impacts);
+    const actors = await page.evaluate(async () => {
+      const keys = ['mc_boy','mc_adult','mc_hat','mc_straitjacket','old_one_vortex'];
+      const loads = await Promise.all(keys.map(k=>assetQueue.request(k,0,true)));
+      const before = actorAnimationStats();
+      const results = [];
+      const oldFP = FP;
+      FP = false;
+      state = 'play';
+      // Use the same visible actor controller used by the frame loop.
+      for (const form of ['boy','adult','hat','straitjacket']) {
+        updatePlayerAppearance(form);
+        const actor = activePlayerModel && activePlayerModel.userData.actorAnimation;
+        if (!actor) { results.push({form,missing:true}); continue; }
+        resetActorAnimations();
+        for (let i=0;i<15;i++) animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
+        const run = actor.stats();
+        for (let i=0;i<21;i++) animatePlayerFrame(.016,0,{py:1.5,vy:0,speed:12,stumble:0});
+        const jump = actor.stats();
+        const finite = actor.pose.records.every(({bone})=>[
+          bone.position.x,bone.position.y,bone.position.z,bone.quaternion.x,bone.quaternion.y,bone.quaternion.z,bone.quaternion.w
+        ].every(Number.isFinite));
+        animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
+        const land = actor.stats();
+        for (let i=0;i<30;i++) animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
+        results.push({form,run,jump,land,recovered:actor.stats(),finite});
+      }
+      FP = oldFP;
+      exitToMenu();
+      return {loads,before,results};
+    });
+    assert.deepEqual(actors.loads, ['ready','ready','ready','ready','ready']);
+    assert.ok(actors.before.pursuer.bones > 0);
+    for (const entry of actors.results) {
+      assert.equal(entry.missing,undefined,JSON.stringify(entry));
+      assert.ok(entry.run.bones>0 && entry.finite,JSON.stringify(entry));
+      assert.equal(entry.jump.state,'jump');
+      assert.equal(entry.land.state,'land');
+      assert.ok(['run','sprint','walk'].includes(entry.recovered.state));
+      assert.ok(entry.recovered.activeActions<=1);
+    }
+    console.log('Actor animation smoke:', JSON.stringify(actors));
     await page.waitForTimeout(350);
     assert.deepEqual(errors, []);
   } finally {

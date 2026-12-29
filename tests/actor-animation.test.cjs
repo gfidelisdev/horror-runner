@@ -1,0 +1,110 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname,'../src/game/animation.js'),'utf8');
+const plain = x => JSON.parse(JSON.stringify(x));
+class Vec {
+  constructor(x=0,y=0,z=0,w=1){Object.assign(this,{x,y,z,w});}
+  clone(){return new Vec(this.x,this.y,this.z,this.w);}
+  copy(v){Object.assign(this,v);return this;}
+}
+class MockAction {
+  constructor(clip){this.clip=clip;this.running=false;this.time=0;this.weight=0;this.playCount=0;}
+  reset(){this.time=0;this.paused=false;return this;}
+  play(){this.running=true;this.playCount++;return this;}
+  stop(){this.running=false;return this;}
+  setLoop(mode,count){this.loop=mode;this.count=count;return this;}
+  setEffectiveWeight(x){this.weight=x;return this;}
+  setEffectiveTimeScale(x){this.timeScale=x;return this;}
+}
+class MockMixer {
+  constructor(root){this.root=root;this.actions=[];this.updates=0;}
+  clipAction(clip){const a=new MockAction(clip);this.actions.push(a);return a;}
+  stopAllAction(){for(const a of this.actions)a.stop();}
+  uncacheRoot(){this.uncached=true;}
+  update(dt){this.updates++;for(const a of this.actions)if(a.running&&!a.paused)a.time+=dt*(a.timeScale??1);}
+}
+function clip(name, tracks=[]){
+  return {name,duration:.8,tracks,clone(){return clip(name,tracks.map(t=>({...t,times:[...t.times],values:[...t.values]})));}};
+}
+function rig(){
+  const root={name:'Character',uuid:'root-id',userData:{},children:[]};
+  const armature={name:'Armature',uuid:'armature-id',parent:root};
+  const bone=(name,parent)=>({name,parent,isBone:true,position:new Vec(0,1,0),quaternion:new Vec(),scale:new Vec(1,1,1),rotation:new Vec()});
+  const hips=bone('mixamorig:Hips',armature);
+  const arm=bone('mixamorigLeftArm',hips);
+  const bones=[hips,arm];
+  root.traverse=fn=>[root,armature,...bones].forEach(fn);
+  return {root,hips,arm};
+}
+function context(){
+  const c=vm.createContext({THREE:{AnimationMixer:MockMixer,LoopOnce:'once',LoopRepeat:'repeat'}});
+  vm.runInContext(source,c);return {c,run:code=>vm.runInContext(code,c)};
+}
+test('clip aliases handle namespaces without treating Running Jump as Run',()=>{
+  const {c,run}=context();c.assets=[clip('Rig|Running Jump'),clip('Armature|Walk'),clip('mixamo.com'),clip('Rig|Dying')];
+  assert.deepEqual(plain(run("Object.fromEntries(Object.entries(resolveActorClips(assets,{idle:['mixamo.com']})).map(([k,v])=>[k,v.name]))")),
+    {idle:'mixamo.com',walk:'Armature|Walk',jump:'Rig|Running Jump',death:'Rig|Dying'});
+  assert.equal(run("canonicalHumanoidBone('mixamorig7:LeftForeArm')"),'LeftForeArm');
+});
+test('root motion is removed on a private copy; hip vertical articulation and other tracks retained',()=>{
+  const {c,run}=context();c.root=rig().root;
+  c.sourceClip=clip('Walk',[
+    {name:'Armature.position',times:[0,1],values:[1,2,3,5,6,7]},
+    {name:'mixamorig:Hips.position',times:[0,1],values:[0,1,0,5,1.2,7]},
+    {name:'mixamorigLeftArm.position',times:[0,1],values:[0,1,0,1,2,3]}
+  ]);
+  const tracks=plain(run('inPlacePlayerClip(sourceClip,root).tracks'));
+  assert.deepEqual(tracks[0].values,[1,2,3,1,2,3]);
+  assert.deepEqual(tracks[1].values,[0,1,0,0,1.2,0]);
+  assert.deepEqual(tracks[2].values,[0,1,0,1,2,3]);
+  assert.deepEqual(c.sourceClip.tracks[0].values,[1,2,3,5,6,7]);
+});
+test('repeated procedural offsets cannot accumulate on unkeyed or constant bones',()=>{
+  const {c,run}=context();const r=rig();c.root=r.root;
+  run("globalThis.ctrl=new ActorAnimationController(root,[],{role:'pursuer'})");
+  for(let i=0;i<1000;i++){run("ctrl.update(.016,'pursue')");r.hips.position.y+=.4;r.arm.scale.x*=2;}
+  assert.equal(r.hips.position.y,1.4);
+  assert.equal(r.arm.scale.x,2);
+  run('ctrl.reset()');assert.equal(r.hips.position.y,1);assert.equal(r.arm.scale.x,1);
+});
+test('per-actor ownership, smooth handoff, unsupported jump holds the cycle, and reset clears actions',()=>{
+  const {c,run}=context();c.first=rig().root;c.second=rig().root;c.clips=[clip('Walk'),clip('Idle'),clip('Dying')];
+  run('globalThis.a=new ActorAnimationController(first,clips);globalThis.b=new ActorAnimationController(second,clips)');
+  run("for(let i=0;i<15;i++) a.update(.016,'run',10); b.update(.016,'idle');");
+  assert.equal(run("a.stats().clip"),'Walk');
+  assert.equal(run("b.stats().clip"),'Idle');
+  assert.equal(run("a.target.playCount"),1);
+  run("a.update(.016,'sprint',20)");assert.equal(run("a.target.playCount"),1);
+  assert.equal(run("a.update(.016,'jump',10)"),false);
+  assert.equal(run('a.target.timeScale'),0);
+  run("for(let i=0;i<20;i++)a.update(.016,'jump',10)");
+  assert.equal(run('a.stats().activeActions'),1);
+  run("a.update(.016,'death');for(let i=0;i<20;i++)a.update(.016,'death')");
+  assert.equal(run('a.target.loop'),'once');assert.equal(run('a.target.playCount'),1);
+  run("a.update(.016,'flight')");assert.equal(run('a.stats().activeActions'),0);
+  assert.equal(run("b.stats().state"),'idle');
+  run("a.update(.016,'run',12);a.reset()");assert.equal(run('a.stats().state'),null);
+  assert.equal(run('a.stats().activeActions'),0);
+});
+test('jump uses ascending, apex and landing poses tied to simulation, without changing physics',()=>{
+  const {run}=context();
+  const launch=plain(run('playerJumpEnvelope(.8,7.2)'));
+  const apex=plain(run('playerJumpEnvelope(1.55,0)'));
+  const down=plain(run('playerJumpEnvelope(.55,-7.2)'));
+  assert.ok(launch.takeoff > apex.takeoff);
+  assert.ok(apex.tuck > launch.tuck && apex.tuck > down.tuck);
+  assert.ok(down.landing > apex.landing);
+  assert.deepEqual(plain(run('playerJumpEnvelope(0,-9.2)')),{air:0,tuck:0,takeoff:0,landing:0});
+  for(const [input,want] of [
+    [{gameState:'play',py:.1,vy:7,speed:14},'jump'],
+    [{gameState:'play',speed:14,landing:.8},'land'],
+    [{gameState:'play',slide:1,speed:12},'slide'],
+    [{gameState:'play',stumble:4,speed:10},'stumble'],
+    [{gameState:'play',speed:24},'sprint'],
+    [{gameState:'dead'},'death'],
+    [{gameState:'play',flight:true,speed:12},'flight']
+  ]) {assert.equal(run('selectPlayerAnimation('+JSON.stringify(input)+')'),want);}
+});

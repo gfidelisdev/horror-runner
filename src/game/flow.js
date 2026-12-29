@@ -155,6 +155,7 @@ function reset(startDist = 0) {
   if (typeof resetForkState === 'function') resetForkState(false);
   if (startDist > 0 && checkpointSnapshot && typeof restoreForkCheckpoint === 'function') restoreForkCheckpoint(checkpointSnapshot.route);
   if (typeof resetFlightPresentation === 'function') resetFlightPresentation();
+  if (typeof resetActorAnimations === 'function') resetActorAnimations();
   paused = false;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
   if ($('airHud')) {
