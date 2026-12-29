@@ -476,8 +476,8 @@ function syncUrbanSky(show=state!=='title'&&supportsUrbanEnvironment(curCfg())){
     const fields=[[8,4,.56],[24,8,.30],[64,16,.14]].map(([nx,ny,amp])=>({nx,ny,amp,data:Array.from({length:nx*ny},()=>r())}));
     const smooth=(t)=>t*t*(3-2*t);
     function sample(f,x,y){
-      const xx=x/w*f.nx,yy=y/h*(f.ny-1),a=Math.floor(xx),b=Math.floor(yy),u=smooth(xx-a),v=smooth(yy-b);
-      const at=(i,j)=>f.data[Math.min(f.ny-1,j)*f.nx+i%f.nx];
+      const xx=x/w*f.nx,yy=y/h*f.ny,a=Math.floor(xx),b=Math.floor(yy),u=smooth(xx-a),v=smooth(yy-b);
+      const at=(i,j)=>f.data[(j%f.ny)*f.nx+i%f.nx];
       return (at(a,b)*(1-u)+at(a+1,b)*u)*(1-v)+(at(a,b+1)*(1-u)+at(a+1,b+1)*u)*v;
     }
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -485,7 +485,7 @@ function syncUrbanSky(show=state!=='title'&&supportsUrbanEnvironment(curCfg())){
       const o=(y*w+x)*4;image.data[o]=image.data[o+1]=image.data[o+2]=Math.round(noise*255);image.data[o+3]=255;
     }
     ctx.putImageData(image,0,0);
-    const tex=new THREE.CanvasTexture(canvas);tex.wrapS=THREE.RepeatWrapping;
+    const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
     const material=new THREE.ShaderMaterial({
       uniforms:{uBase:{value:new THREE.Color()},uCloud:{value:tex}},
       vertexShader:`
@@ -496,9 +496,12 @@ function syncUrbanSky(show=state!=='title'&&supportsUrbanEnvironment(curCfg())){
         varying vec3 vDir; varying vec2 vUv;
         uniform vec3 uBase; uniform sampler2D uCloud;
         void main(){
-          float y=max(0.0,normalize(vDir).y);
+          vec3 ray=normalize(vDir);
+          float y=max(0.0,ray.y);
           float fade=smoothstep(0.015,0.36,y);
-          float cloud=smoothstep(0.33,0.72,texture2D(uCloud,vec2(vUv.x,vUv.y*1.65)).r);
+          // Project a horizontal cloud layer instead of stretching latitude bands.
+          vec2 cloudUV=ray.xz*0.48/max(0.30,y+0.26)+vec2(0.43,0.67);
+          float cloud=smoothstep(0.33,0.72,texture2D(uCloud,cloudUV).r);
           vec3 blue=uBase*vec3(0.78,0.86,0.92);
           vec3 grey=mix(uBase,vec3(dot(uBase,vec3(0.299,0.587,0.114))),0.58)*1.18;
           vec3 col=mix(uBase,mix(blue,grey,cloud*0.86),fade);

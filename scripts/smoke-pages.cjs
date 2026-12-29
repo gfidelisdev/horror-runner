@@ -155,6 +155,7 @@ const { chromium } = require('playwright');
       const originalKeys=Object.keys(ASSET_DEFS).filter(k=>/^(bld_|fence_|urban_|lamp_|tree_bare|tree_dead|tree_plane|tree_oak|bench_log)/.test(k));
       await Promise.all(originalKeys.map(k=>assetQueue.request(k,1,false)));
       refreshEntityModels();updatePlayerAppearance('boy');
+      for(let i=0;i<20;i++)animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
       function install(seg,legacy){
         buildSegMesh(seg,{legacyUrban:legacy});scene.add(ownTrackRoot(seg.group));return seg;
       }
