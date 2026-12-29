@@ -1,5 +1,5 @@
 // Per-biome and editor segment mesh builders
-function buildSegMesh(seg) {
+function buildSegMesh(seg, { legacyUrban = false } = {}) {
   if (curCfg().customMapUrl) return;
   if (curCfg().editorLevel) {
     const rawBiome = seg.edgeBiome || curCfg().biome, sp = seg.samples;
@@ -180,9 +180,10 @@ function buildSegMesh(seg) {
   }
 
   const funnel=biome==='alley'&&isAlleyFinale(seg);
+  const urban = !legacyUrban && biome === 'alley' && supportsUrbanEnvironment(curCfg());
   const flW = funnel ? (_,u)=>2*(alleyWallHalfWidth(seg,u)-.35) : seg.type === 'plaza' ? 20 : (biome === 'alley' && lanes < 3 ? laneWalkW : 8);
   const trunkSp = seg.type === 'yfork' ? sp.slice(0, 4) : sp;
-  if (biome !== 'dream_clouds') {
+  if (!urban && biome !== 'dream_clouds') {
     const flMat = (biome === 'alley' || biome === 'street') ? mSidewalk : mGround;
     const fl = new THREE.Mesh(ribbonGeo(trunkSp, flW, 0), flMat);
     g.add(fl);
@@ -228,10 +229,14 @@ function buildSegMesh(seg) {
   } else if (biome === 'alley' || biome === 'street') {
     // Chapter 1 & 2: Back-alleys / urban streets with textured asphalt & sidewalks
     const roadW = funnel ? (_,u)=>Math.max(2.6,2*alleyWallHalfWidth(seg,u)-2.3) : biome === 'alley' && lanes < 3 ? laneRoadW : (biome === 'street' ? 6.4 : 5.6);
-    const tr = new THREE.Mesh(ribbonGeo(trunkSp, roadW, .02), mAsphalt); g.add(tr);
+    if (urban) buildUrbanGround(seg,g,trunkSp,funnel,roadW,flW);
+    else { const tr = new THREE.Mesh(ribbonGeo(trunkSp, roadW, .02), mAsphalt); g.add(tr); }
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.14), mSide); g.add(sd);
     if (funnel) {
-      buildAlleyFunnelFacades(seg,g);
+      buildAlleyFunnelFacades(seg,g,urban);
+      if (urban) buildUrbanFunnelRoofline(seg,g);
+    } else if (urban) {
+      buildUrbanStreet(seg,g);
     } else {
       const isGraph = seg.type === 'graph' || (curCfg().graphMap && seg.type === 'haven');
       const openStart = isGraph && seg.isCorridorStart;
@@ -521,7 +526,7 @@ function buildSegMesh(seg) {
   }
 
   if (seg.type === 'haven') {
-    buildHavenArch(seg, biome, rawBiome);
+    buildHavenArch(seg, biome, rawBiome, urban);
   }
 }
 

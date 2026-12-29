@@ -146,6 +146,107 @@ const { chromium } = require('playwright');
     // Isolate the lane-runner fixture in a fresh software-renderer process.
     await browser.close();browser=await launch();page=await openGame();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
+    // Compare the previous presentation and the new street composer on
+    // identical authored fixtures, camera, light, character and path geometry.
+    // No visual comparison flag is exposed through the game UI.
+    const environment=await page.evaluate(async()=>{
+      await assetQueue.request('mc_boy',0,true);
+      start(4,false,'ch1_alley');immortal=true;
+      const originalKeys=Object.keys(ASSET_DEFS).filter(k=>/^(bld_|fence_|urban_|lamp_|tree_bare|tree_dead|tree_plane|tree_oak|bench_log)/.test(k));
+      await Promise.all(originalKeys.map(k=>assetQueue.request(k,1,false)));
+      refreshEntityModels();updatePlayerAppearance('boy');
+      function install(seg,legacy){
+        buildSegMesh(seg,{legacyUrban:legacy});scene.add(ownTrackRoot(seg.group));return seg;
+      }
+      const readPixels=()=>{
+        const cv=document.createElement('canvas');cv.width=64;cv.height=36;
+        const ctx=cv.getContext('2d');ctx.drawImage(R.domElement,0,0,64,36);
+        return Array.from(ctx.getImageData(0,0,64,36).data);
+      };
+      function fixture(label,d,legacy){
+        clearTrack();state='title';GOAL=1800;
+        let prev=null,first=null;
+        for(let i=0;i<3;i++){
+          const last=label==='funnel'&&i===2,opts={len:TL,noMesh:true,trackStart:d+i*TL,parent:prev};
+          if(label==='funnel'){opts.lanes=i===0?2:1;opts.special=i===0?'alley_funnel_2':i===1?'alley_funnel_1':'alley_deadend';}
+          const seg=install(makeSeg(last?'haven':'straight',new THREE.Vector3(0,0,-i*TL),0,opts),legacy);
+          if(prev)prev.next=seg;else first=seg;prev=seg;
+        }
+        // Fixed daylight with cooler late-funnel exposure; identical for
+        // both members of each pair. Geometry is the only changed variable.
+        scene.background.setHex(label==='funnel'?0x657586:0x94aec2);
+        scene.fog.color.copy(scene.background);scene.fog.density=label==='funnel'?.026:.016;
+        hemi.intensity=label==='funnel'?.75:1.05;
+        moonL.intensity=.75;cam.position.set(0,2.65,1.5);cam.lookAt(0,1.7,-25);
+        P.position.set(0,0,-5.8);P.rotation.y=0;P.visible=true;D.visible=false;
+        R.info.reset();R.render(scene,cam);
+        const pixels=readPixels(), stats={calls:R.info.render.calls,triangles:R.info.render.triangles};
+        return {picture:R.domElement.toDataURL('image/png'),pixels,stats};
+      }
+      const pairs=[];
+      for(const [label,d] of [['residential',96],['commercial',600],['service',1416],['funnel',1752]]){
+        const before=fixture(label,d,true),after=fixture(label,d,false);
+        let changed=0;const colors=new Set();
+        for(let i=0;i<after.pixels.length;i+=4){
+          if(Math.abs(after.pixels[i]-before.pixels[i])+Math.abs(after.pixels[i+1]-before.pixels[i+1])+Math.abs(after.pixels[i+2]-before.pixels[i+2])>24)changed++;
+          colors.add((after.pixels[i]<<16)|(after.pixels[i+1]<<8)|after.pixels[i+2]);
+        }
+        pairs.push({label,before:before.picture,after:after.picture,changedPixels:changed,colors:colors.size,beforeStats:before.stats,afterStats:after.stats});
+      }
+      clearTrack();const baseline=trackResourceStats();
+      let streetCount=0,maxBatches=0,maxTriangles=0,minClearance=Infinity,nearLaneVertices=0;
+      // Actual generated vertex clearance from the sampled centreline, including
+      // tight curves and entry into junctions. Only non-road vertices below
+      // actor height count; curbs/grounds are intentionally walk surfaces.
+      function pointDistance(x,z,samples){
+        let best=Infinity;
+        for(let j=1;j<samples.length;j++){
+          const a=samples[j-1].pos,b=samples[j].pos,dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
+          const u=l?Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/l)):0;
+          best=Math.min(best,Math.hypot(x-a.x-u*dx,z-a.z-u*dz));
+        }
+        return best;
+      }
+      for(const [d,type,extra] of [[100,'straight',{}],[600,'straight',{}],[1250,'straight',{}],[1400,'straight',{}],
+        [240,'curve',{len:30,dYaw:Math.PI/2}],[760,'curve',{len:30,dYaw:-Math.PI/2}],[1490,'curve',{len:24,dYaw:.5}],
+        [480,'fork',{len:16}],[850,'sideexit',{len:20,sideDir:1}],[1160,'straight',{isBranchStart:true}]]){
+        for(let k=0;k<2;k++){
+          const seg=install(makeSeg(type,new THREE.Vector3(k*30,0,-d),0,{noMesh:true,trackStart:d, ...extra}),false);
+          const root=seg.group.getObjectByName('urban-environment');
+          if(!root)throw Error('urban environment missing');
+          streetCount++;maxBatches=Math.max(maxBatches,root.userData.batches);maxTriangles=Math.max(maxTriangles,root.userData.triangles);
+          root.traverse(o=>{
+            if(!o.isMesh)return;
+            const pos=o.geometry.attributes.position;
+            for(let i=0;i<pos.count;i++){
+              if(pos.getY(i)>3.2)continue;
+              const dd=pointDistance(pos.getX(i),pos.getZ(i),seg.samples);
+              minClearance=Math.min(minClearance,dd);if(dd<3.25)nearLaneVertices++;
+            }
+          });
+          clearTrack();
+        }
+      }
+      const after=trackResourceStats();
+      D.visible=true;immortal=false;exitToMenu();
+      return {pairs,streetCount,minClearance,nearLaneVertices,maxBatches,maxTriangles,baseline,after};
+    });
+    for(const p of environment.pairs){
+      saveImage('s9-'+p.label+'-before.png',p.before);saveImage('s9-'+p.label+'-after.png',p.after);
+      delete p.before;delete p.after;
+      assert.ok(p.changedPixels>400&&p.colors>30,JSON.stringify(p));
+      assert.ok(p.afterStats.calls<350,JSON.stringify(p));
+    }
+    console.log('Sprint 9 environment:',JSON.stringify(environment));
+    fs.writeFileSync(path.join(evidenceDir,'sprint9-environment.json'),JSON.stringify(environment,null,2)+'\n');
+    assert.equal(environment.streetCount,20);
+    assert.equal(environment.nearLaneVertices,0,JSON.stringify(environment));
+    assert.ok(environment.maxBatches<=12&&environment.maxTriangles<22000,JSON.stringify(environment));
+    assert.equal(environment.baseline.roots,environment.after.roots);
+    assert.equal(environment.baseline.disposableResources,environment.after.disposableResources);
+    // Release the visual fixture and start the original playtest fresh.
+    await browser.close();browser=await launch();page=await openGame();
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     const alley=await page.evaluate(async()=>{
       await assetQueue.request('mc_boy',0,true);
       start(4,false,'ch1_alley');

@@ -29,6 +29,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sprint8-playtest-and-pacing
+          name: sprint9-environment-visuals
           path: artifacts/playtest/
           if-no-files-found: ignore
