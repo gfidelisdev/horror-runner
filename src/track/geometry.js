@@ -172,6 +172,7 @@ function makeSeg(type, startPos, startYaw, opts = {}) {
     denseWoods: !!opts.denseWoods,
     isBranchStart: !!opts.isBranchStart,
     parent: opts.parent || null,
+    pacingAnchor: opts.parent?.pacingAnchor || null,
     sinceJunc: opts.sinceJunc != null ? opts.sinceJunc : 99,
     mods: (ec && ec.mods) ? ec.mods : null,
     branches: null, chosen: false, deadStub: false, group: new THREE.Group()

@@ -2030,6 +2030,7 @@ function mkSpider(seg, s, x) {
   sp.scale.setScalar(sc); const th = new THREE.Mesh(gThread, mBone); g.add(sp, th);
   addObs(g, seg, s, x, {
     hw: .6 * sc, hd: .55, yb: 1, yt: 2,
+    pacingBounds:{x,hw:.6*sc,yb:1.3-.4*sc,yt:2.5+.35*sc},
     upd(o) {
       const y = 1.9 + Math.sin(performance.now() / 1000 * 3 + ph) * .6;
       sp.position.y = y; th.position.y = y; th.scale.y = 9 - y; o.yb = y - .4 * sc; o.yt = y + .35 * sc;
@@ -2130,7 +2131,7 @@ function mkStaff(seg, s, tx, kind = 'doc') {
 }
 
 // Chapter 1 Obstacles: Crates/Dumpsters, Alley Barriers, Hanging Pipes, Lunging Bullies
-function mkCrate(seg, s, x) {
+function mkCrate(seg, s, x, low = false) {
   const g = new THREE.Group();
   const m = cloneAsset('urban_trashcan', 1.0);
   if (m) {
@@ -2141,10 +2142,11 @@ function mkCrate(seg, s, x) {
     g.add(box, lid);
   }
   // Subtle crimson/amber danger edge on full-lane crates so dark boxes never vanish into shadow
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(1.56, .08, .12), mRimBlock);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(1.56, .08, .12), low ? mRimLow : mRimBlock);
   rim.position.set(0, 1.34, .54);
   g.add(rim);
-  addObs(g, seg, s, x, { hw: .8, hd: .52, yb: 0, yt: 1.45 });
+  if(low)g.scale.y=.72;
+  addObs(g, seg, s, x, { hw: .8, hd: .52, yb: 0, yt: low?1.044:1.45 });
 }
 
 function mkFenceBar(seg, s, x) {
@@ -2196,6 +2198,7 @@ function mkChainHook(seg, s, x, swinging = false) {
     hd: .44,
     yb: .95,
     yt: 2.35,
+    pacingBounds:{x:baseX,hw:(swinging?.58+Math.sin(maxAng)*armLen:.54),yb:.85,yt:3.4},
     upd: (o, dt) => {
       const ang = Math.sin(t * swingSpd + ph) * maxAng;
       piv.rotation.z = ang;
@@ -3171,42 +3174,45 @@ function spawnOnSeg(seg) {
   const d = seg.type === 'graph' ? Math.max(dist + seg.len, nextSegDist) : (seg.trackStart ?? nextSegDist) + seg.len;
   if (rawBiome === 'act3_calling' && d < 350) return;
 
-  // Distance-based pacing curve + active fork stretch profile modifiers
-  const isFinale = rawBiome === 'act4_finale';
-  const earlyPhase = isFinale ? (d < 120) : (d < 300);
-  const diffFrac = isFinale
-    ? Math.min(1, Math.max(0, (d - 120) / 2600))
-    : Math.min(1, Math.max(0, (d - 300) / 1400));
-  const effSpd = Math.max(curCfg().base || 12, speed || 12);
-  const fProf = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile : null;
-  const gapMult = fProf ? fProf.spawnGapMult : 1.0;
-  const minSpawnGap = (earlyPhase
-    ? Math.max(isFinale ? 26 : 34, effSpd * (isFinale ? 1.35 : 1.85))
-    : isFinale
-      ? Math.max(18, effSpd * lerp(1.16, 0.80, diffFrac))
-      : Math.max(22, effSpd * lerp(1.45, 1.12, diffFrac))) * gapMult;
-  if (d < Math.max(isFinale ? 24 : 32, effSpd * (isFinale ? 1.1 : 1.4))) return;
-  if (d - _lastObsSpawnDist < minSpawnGap) return;
-  _lastObsSpawnDist = d;
-
+  const cfg=curCfg(), procedural=supportsRunnerPacing(cfg);
   const s = seg.isBranchStart ? seg.len * .68 : seg.len * .5;
+  const center=(seg.trackStart ?? nextSegDist)+s;
+  if(procedural&&rawBiome==='act3_calling'&&center<350)return;
+  const isFinale=rawBiome==='act4_finale';
+  const fProf=(typeof activeForkStretch!=='undefined'&&activeForkStretch&&activeForkStretch.profile)||null;
+  const preset=getDifficultyPreset();
+  const spec=procedural?runnerPacingSpec(cfg,{distance:center,score:dist,currentSpeed:speed,preset,profile:fProf}):null;
+  const earlyPhase=spec?spec.early:(d<(isFinale?120:300));
+  const diffFrac=spec?spec.fraction:Math.min(1,Math.max(0,(d-(isFinale?120:300))/(isFinale?2600:1400)));
+  const effSpd=Math.max(cfg.base||12,speed||12);
+  // Legacy spacing remains intact for flight, free-roam and authored maps.
+  if(!procedural){
+    const gapMult=fProf?fProf.spawnGapMult:1;
+    const minSpawnGap=(earlyPhase?Math.max(isFinale?26:34,effSpd*(isFinale?1.35:1.85)):
+      isFinale?Math.max(18,effSpd*lerp(1.16,.80,diffFrac)):Math.max(22,effSpd*lerp(1.45,1.12,diffFrac)))*gapMult;
+    if(d<Math.max(isFinale?24:32,effSpd*(isFinale?1.1:1.4))||d-_lastObsSpawnDist<minSpawnGap)return;
+    _lastObsSpawnDist=d;
+  }else if(d<Math.max(isFinale?24:32,effSpd*(isFinale?1.1:1.4))||!runnerCanSpawn(seg,center,spec))return;
   const segLanes = (typeof getSegLanes === 'function' ? getSegLanes(seg) : LANES);
-  const ls = segLanes.map((_, idx) => idx).sort(() => rnd() - .5);
+  const ls=segLanes.map((_,idx)=>idx);
+  if(procedural){
+    for(let i=ls.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[ls[i],ls[j]]=[ls[j],ls[i]];}
+  }else ls.sort(()=>rnd()-.5);
   // Prevent the center lane from ever being a permanent safe zone: after 2 open center spawns, force a center-lane decision
   const centerIdx = Math.floor(segLanes.length / 2);
-  if (_centerSafeStreak >= (isFinale ? 1 : 2) && segLanes.length >= 2) {
+  if ((procedural?(seg.pacingAnchor?.centerSafeStreak||0):_centerSafeStreak) >= (isFinale ? 1 : 2) && segLanes.length >= 2) {
     const pos = ls.indexOf(centerIdx);
     if (pos > 0) { const tmp = ls[0]; ls[0] = ls[pos]; ls[pos] = tmp; }
   }
   const baseMulti = isFinale ? (0.42 + diffFrac * 0.36) : (0.28 + diffFrac * 0.25);
-  const multiProb = Math.max(0, Math.min(0.86, baseMulti + (fProf ? fProf.multiBonus : 0)));
+  const multiProb = Math.max(0, Math.min(0.86, baseMulti + (fProf ? fProf.multiBonus : 0)+(procedural?(1-preset.gapMult)*.5:0)));
   const maxMulti = earlyPhase ? 1 : (segLanes.length >= 3 && rnd() < multiProb ? 2 : 1);
   const r = rnd();
   const biome = resolveBiome(rawBiome, seg.trackStart ?? nextSegDist);
   if (biome === 'alley') {
     if (segLanes.length === 1) {
       // 1-lane alley funnel: only jumpable/duckable hazards so it is always fair
-      if (r < .55) mkCrate(seg, s, segLanes[0]);
+      if (r < .55) mkCrate(seg, s, segLanes[0], true);
       else mkClothesline(seg, s);
     } else if (segLanes.length === 2) {
       if (r < .35) mkCrate(seg, s, segLanes[ls[0]]);
@@ -3394,8 +3400,15 @@ function spawnOnSeg(seg) {
       else for (let i = 0; i < cnt; i++) ({ stone: mkStone, root: mkRoot, log: mkFallenLog, spider: mkSpider, snake: mkSnake, monster: mkMonster })[k](seg, s, LANES[ls[i]]);
     }
   }
-  // Always validate that at least one survivable route exists on this segment
-  validateSegObstacles(seg, segLanes);
+  if(procedural){
+    const spawned=obs.filter(o=>o.seg===seg);
+    const plan=planRunnerEncounter(spawned,segLanes,spec);
+    for(const o of plan.removed){
+      const i=obs.indexOf(o);
+      if(i>=0){o._removed=true;releaseTrackRoot(o.m);obs.splice(i,1);}
+    }
+    recordRunnerEncounter(seg,plan,spawned.filter(o=>!o._removed),segLanes);
+  }else validateSegObstacles(seg,segLanes);
   const ringProb = fProf ? fProf.ringChance : (earlyPhase ? .42 : .32);
   if (rnd() < ringProb) {
     const m = biome === 'dream_clouds' ? mkCherub() : new THREE.Mesh(gRing, mSig);

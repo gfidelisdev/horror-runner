@@ -55,15 +55,6 @@ function update(dt) {
   const play = state === 'play';
   const cfg = curCfg();
   const isFinale = cfg.biome === 'act4_finale';
-  const baseSpd = cfg.biome === 'act3_calling' && dist < 350 ? 6.5 : cfg.base;
-  const maxBoost = cfg.maxBoost != null ? cfg.maxBoost : (isFinale ? 22.5 : 11);
-  // Distance-driven escalation: gentle 0..300m onboarding on standard stages; Finale ramps hard up to 40+ m/s
-  const introScale = (!isFinale && dist < 300) ? lerp(.88, 1.0, dist / 300) : 1.0;
-  const distRamp = isFinale
-    ? Math.min(1, Math.max(0, (dist - 100) / Math.max(1200, GOAL * .82)))
-    : Math.min(1, Math.max(0, (dist - 250) / Math.max(1200, GOAL * .75)));
-  // Extra late-stage surge on the final 1.5 km of the Finale
-  const finaleSurge = isFinale ? Math.pow(Math.max(0, (dist - 2500) / 2500), 1.4) * 3.5 : 0;
   const speedCap = isFinale ? 43.0 : (cfg.flight ? 36.0 : 26.5);
   const forkSpdMult = (typeof activeForkStretch !== 'undefined' && activeForkStretch && activeForkStretch.profile) ? activeForkStretch.profile.speedMult : 1.0;
   const flightDiveNorm = cfg.flight ? Math.max(0, Math.min(1, -flyVy / 9.5)) : 0;
@@ -71,7 +62,7 @@ function update(dt) {
   let target = play
     ? (cfg.flight && typeof getFlightTargetSpeed === 'function'
       ? Math.min(speedCap, getFlightTargetSpeed(dist, GOAL, flightDiveNorm) * forkSpdMult * diffPreset.speedMult)
-      : Math.min(speedCap, (baseSpd * introScale + maxBoost * distRamp + finaleSurge) * forkSpdMult * diffPreset.speedMult))
+      : physicalRunnerTargetSpeed(cfg,dist,GOAL,diffPreset.speedMult,forkSpdMult))
     : state === 'title' ? 5 : 0;
   const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
   let mv = 0;
