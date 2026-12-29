@@ -19,16 +19,43 @@ jobs:
         run: node scripts/validate-refined-meshes.cjs assets/pessoas --require-originals
       - name: Build Pages (no deploy)
         run: node scripts/build-pages.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: core
+            suites: startup alley actors calling pacing
+          - group: environments
+            suites: urban madhouse wilderness
+          - group: dreams
+            suites: dreams
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build Pages (no deploy)
+        run: node scripts/build-pages.cjs
       - name: Install browser test dependencies
         run: |
           npm install --no-save --no-package-lock playwright@1.51.1 three@0.128.0
           npx playwright install --with-deps chromium
       - name: Smoke test the built game
-        run: node scripts/smoke-pages.cjs
+        run: |
+          result=0
+          for suite in ${{ matrix.suites }}; do
+            echo "::group::Browser suite: $suite"
+            node scripts/smoke-pages.cjs "$suite" || result=1
+            echo "::endgroup::"
+          done
+          exit "$result"
       - name: Upload visual playtest evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sprint11-wilderness-visuals
+          name: sprint12-dreamscapes-visuals-${{ matrix.group }}
           path: artifacts/playtest/
           if-no-files-found: ignore
+          overwrite: true

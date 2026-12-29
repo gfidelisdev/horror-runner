@@ -6,6 +6,10 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 (async () => {
+  const suite=process.argv[2]||'all';
+  const suites=['startup','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing'];
+  assert.ok(suite==='all'||suites.includes(suite),'Unknown smoke suite: '+suite);
+  const enabled=name=>suite==='all'||suite===name;
   const root = path.resolve(__dirname, '../dist');
   const rigs = require('./inspect-rigs.cjs').inspectRigs(root);
   console.log('Rig contracts:', JSON.stringify(rigs));
@@ -29,6 +33,9 @@ const { chromium } = require('playwright');
     async function openGame(seed=null){
       const page=await browser.newPage();
       page.on('pageerror',error=>errors.push(error.message));
+      page.on('console',msg=>{if(msg.text().startsWith('[smoke]'))console.log(msg.text());});
+      page.on('crash',()=>console.error('Chromium page crashed'));
+      page.on('framenavigated',f=>{if(f===page.mainFrame())console.log('Browser navigation:',f.url());});
       if(seed!==null)await page.addInitScript(seed=>{
         let x=seed>>>0;
         window.__pacingSetSeed=value=>{x=value>>>0;};
@@ -44,7 +51,16 @@ const { chromium } = require('playwright');
       await page.waitForFunction(() => document.documentElement.dataset.gameReady, null, { timeout: 90000 });
       return page;
     }
-    browser=await launch();let page=await openGame();
+    const evidenceDir=path.resolve(__dirname,'../artifacts/playtest');
+    fs.mkdirSync(evidenceDir,{recursive:true});
+    const saveImage=(name,data)=>{if(data)fs.writeFileSync(path.join(evidenceDir,name),Buffer.from(data.split(',')[1],'base64'));};
+    let page;
+    async function fresh(seed=null){
+      if(browser)await browser.close();
+      browser=await launch();page=await openGame(seed);
+    }
+    if(enabled('startup')){
+    await fresh();
     const readiness = await page.evaluate(() => ({
       ready: document.documentElement.dataset.gameReady,
       detail: document.getElementById('bootDetail').textContent
@@ -139,21 +155,29 @@ const { chromium } = require('playwright');
     assert.ok(impacts.remaining > 2);
     assert.ok(impacts.dread <= .95 && impacts.state === 'play');
     console.log('Consecutive freefall impacts:', impacts);
-    const evidenceDir=path.resolve(__dirname,'../artifacts/playtest');
-    fs.mkdirSync(evidenceDir,{recursive:true});
-    const saveImage=(name,data)=>{if(data)fs.writeFileSync(path.join(evidenceDir,name),Buffer.from(data.split(',')[1],'base64'));};
     // Freefall and checkpoint stress tests have streamed many assets already.
     // Isolate the lane-runner fixture in a fresh software-renderer process.
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('urban')){
+    console.log('Smoke suite: urban');
+    await fresh(3209);
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Compare the previous presentation and the new street composer on
     // identical authored fixtures, camera, light, character and path geometry.
     // No visual comparison flag is exposed through the game UI.
+    // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const environment=await page.evaluate(async()=>{
-      await assetQueue.request('mc_boy',0,true);
+      // Legacy streaming legitimately renders with only a portion of the
+      // catalog resident. Keeping every alternative GLB decoded at once
+      // exceeded Chromium memory on the baseline master workflow.
+      assetFullPreload=true;assetQueue.limit=1;
+      const originalKeys=['mc_boy','bld_brick','bld_concrete','bld_lbrick','fence_wood','fence_brick','fence_metal','fence_drystone','fence_plaster','fence_plackard','urban_trashcan','urban_busstop','lamp_real','tree_bare'];
+      for(const key of originalKeys){
+        const status=await assetQueue.request(key,0,true);
+        console.log('[smoke] urban asset '+key+': '+status);
+      }
       start(4,false,'ch1_alley');immortal=true;
-      const originalKeys=Object.keys(ASSET_DEFS).filter(k=>/^(bld_|fence_|urban_|lamp_|tree_bare|tree_dead|tree_plane|tree_oak|bench_log)/.test(k));
-      await Promise.all(originalKeys.map(k=>assetQueue.request(k,1,false)));
       refreshEntityModels();updatePlayerAppearance('boy');
       for(let i=0;i<20;i++)animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
       function install(seg,legacy){
@@ -165,7 +189,7 @@ const { chromium } = require('playwright');
         return Array.from(ctx.getImageData(0,0,64,36).data);
       };
       function fixture(label,d,legacy){
-        clearTrack();state='title';GOAL=1800;
+        clearTrack();state='title';GOAL=1800;window.__pacingSetSeed(3209+d);
         let prev=null,first=null;
         for(let i=0;i<3;i++){
           const last=label==='funnel'&&i===2,opts={len:TL,noMesh:true,trackStart:d+i*TL,parent:prev};
@@ -249,9 +273,14 @@ const { chromium } = require('playwright');
     assert.equal(environment.baseline.roots,environment.after.roots);
     assert.equal(environment.baseline.disposableResources,environment.after.disposableResources);
     // Release the visual fixture and start the original playtest fresh.
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('madhouse')){
+    console.log('Smoke suite: madhouse');
+    await fresh();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Sprint 10: real renderer evidence on the same route, camera and lighting.
+    // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const madhouse=await page.evaluate(async()=>{
       for(const form of ['straitjacket','boy','adult'])await assetQueue.request('mc_'+form,0,true);
       const cases=[
@@ -368,10 +397,15 @@ const { chromium } = require('playwright');
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));
       assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('wilderness')){
+    console.log('Smoke suite: wilderness');
+    await fresh();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Sprint 11: before/after renders of the real natural track generators,
     // including the continuous biome boundary and unchanged story setpieces.
+    // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const wilderness=await page.evaluate(async()=>{
       for(const f of ['hat','boy','adult'])await assetQueue.request('mc_'+f,0,true);
       const cases=[
@@ -494,10 +528,202 @@ const { chromium } = require('playwright');
     for(const r of wilderness.resources){
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('dreams')){
+    console.log('Smoke suite: dreams');
+    await fresh(3212);
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
-    const alley=await page.evaluate(async()=>{
+    // Sprint 12: actual rendering of all five Act II chapters, visual-only
+    // clearances and a full freefall lifecycle (including existing hit regression).
+    // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
+    const dreams=await page.evaluate(async()=>{
       await assetQueue.request('mc_boy',0,true);
+      const cases=[
+        {n:7,chapter:'act2_1_jacob',label:'jacob-intake',d:120},
+        {n:7,chapter:'act2_1_jacob',label:'jacob-inversion',d:1752},
+        {n:8,chapter:'act2_2_shutter',label:'shutter-infirmary',d:690},
+        {n:8,chapter:'act2_2_shutter',label:'shutter-coast',d:1200},
+        {n:10,chapter:'act2_4_cracks',label:'cracks-clean',d:120},
+        {n:10,chapter:'act2_4_cracks',label:'cracks-collapse',d:2232},
+        {n:9,chapter:'act2_3_clouds',label:'clouds-paradise',d:168,flight:0.05},
+        {n:9,chapter:'act2_3_clouds',label:'clouds-intrusion',d:1536,flight:.96}
+      ];
+      function install(type,pos,opts,legacy=false){
+        const seg=makeSeg(type,pos,0,{noMesh:true,...opts});buildSegMesh(seg,{legacyDream:legacy});
+        scene.add(ownTrackRoot(seg.group));return seg;
+      }
+      function render(){
+        R.info.reset();R.render(scene,cam);
+        const cv=document.createElement('canvas');cv.width=64;cv.height=36;
+        const ctx=cv.getContext('2d');ctx.drawImage(R.domElement,0,0,64,36);
+        return {picture:R.domElement.toDataURL('image/png'),pixels:Array.from(ctx.getImageData(0,0,64,36).data),stats:{calls:R.info.render.calls,triangles:R.info.render.triangles}};
+      }
+      function fixture(c,legacy){
+        clearTrack();state='title';
+        if(typeof window.__pacingSetSeed==='function')window.__pacingSetSeed(63291+c.d);
+        let prev=null,first=null,roots=0;
+        for(let i=0;i<3;i++){
+          const seg=install('straight',new THREE.Vector3(0,0,-i*TL),{trackStart:c.d+i*TL,parent:prev},legacy);
+          if(prev)prev.next=seg;else first=seg;prev=seg;
+          if(seg.group.getObjectByName(c.flight!==undefined?'dream-flight-vista':'dream-environment'))roots++;
+        }
+        const cfg=curCfg();scene.background.setHex(cfg.bg);scene.fog.density=cfg.fog;hemi.intensity=cfg.hemi[2];moonL.intensity=.75;
+        P.visible=true;D.visible=false;syncUrbanSky(false);
+        if(c.flight!==undefined){
+          setHeavenHellDebug(c.flight);dist=c.d;updateHeavenHellAtmosphere(.016,first.sample(0));
+          P.position.set(0,3.3,-6.8);P.rotation.set(-1.10,0,0);
+          cam.position.set(0,5.3,1.8);cam.lookAt(0,2.9,-33);
+        }else{
+          if(!legacy)applyDreamAtmosphere(cfg,c.d);
+          scene.fog.color.copy(scene.background);
+          P.position.set(0,0,-5.8);P.rotation.set(0,0,0);
+          cam.position.set(0,2.80,1.5);cam.lookAt(0,1.95,-28);
+        }
+        return {...render(),roots};
+      }
+      function compare(label,before,after,roots,flight=false){
+        let changedPixels=0;const colors=new Set();
+        for(let i=0;i<after.pixels.length;i+=4){
+          const p=after.pixels,b=before.pixels;
+          if(Math.abs(p[i]-b[i])+Math.abs(p[i+1]-b[i+1])+Math.abs(p[i+2]-b[i+2])>24)changedPixels++;
+          colors.add((p[i]<<16)|(p[i+1]<<8)|p[i+2]);
+        }
+        return {label,before:before.picture,after:after.picture,changedPixels,colors:colors.size,roots,flight,beforeStats:before.stats,afterStats:after.stats};
+      }
+      const pairs=[];
+      for(const c of cases){
+        start(c.n,false,c.chapter);immortal=true;
+        refreshEntityModels();updatePlayerAppearance('boy');
+        for(let i=0;i<20;i++)animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
+        const before=fixture(c,true),after=fixture(c,false);
+        pairs.push(compare(c.label,before,after,after.roots,c.flight!==undefined));
+        if(c.flight!==undefined)resetFlightPresentation();
+      }
+      const fixtures=[
+        [7,'act2_1_jacob',[[120,'straight'],[620,'curve',{len:30,dYaw:Math.PI/2}],[1180,'stairs',{dy:-4.5}],[1850,'straight'],[2050,'yfork'],[2080,'straight',{isBranchStart:true}]]],
+        [8,'act2_2_shutter',[[132,'straight'],[804,'curve',{len:30,dYaw:-Math.PI/2}],[1200,'straight'],[1500,'hill',{hillH:3.5}],[1800,'sideexit',{sideDir:1}]]],
+        [10,'act2_4_cracks',[[120,'straight'],[850,'curve',{len:30,dYaw:Math.PI/2}],[1380,'stairs'],[2184,'straight'],[2304,'yfork']]],
+        [9,'act2_3_clouds',[[120,'straight'],[780,'curve',{len:30,dYaw:.65}],[1480,'hill',{hillH:3.0}],[1896,'straight']]]
+      ];
+      function nearest(x,z,samples){
+        let best=Infinity,y=0;
+        for(let j=1;j<samples.length;j++){
+          const a=samples[j-1].pos,b=samples[j].pos,dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
+          const u=l?Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/l)):0,v=Math.hypot(x-a.x-u*dx,z-a.z-u*dz);
+          if(v<best){best=v;y=a.y+u*(b.y-a.y);}
+        }
+        return {d:best,y};
+      }
+      let segments=0,invalid=0,near=0,minClearance=Infinity,minFlight=Infinity,minCloud=Infinity,maxBatches=0,maxTriangles=0,ends=0;
+      const details=[],resources=[];
+      for(const [n,chapter,types] of fixtures){
+        start(n,false,chapter);clearTrack();state='title';const before=trackResourceStats();const flight=n===9;
+        for(const [d,type,extra] of types){
+          const seg=install(type,new THREE.Vector3(0,0,-d),{trackStart:d,...extra});
+          const root=seg.group.getObjectByName(flight?'dream-flight-vista':'dream-environment');
+          if(!root)throw Error('Dream composer missing '+chapter+' '+d);
+          segments++;maxBatches=Math.max(maxBatches,root.userData.batches);maxTriangles=Math.max(maxTriangles,root.userData.triangles);
+          let localNear=0,localClearance=Infinity;
+          root.traverse(o=>{
+            if(!o.isMesh)return;
+            if(o.isInstancedMesh){
+              const m=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),sc=new THREE.Vector3();
+              for(let i=0;i<o.count;i++){
+                o.getMatrixAt(i,m);m.decompose(p,q,sc);
+                if(!Number.isFinite(p.x+p.y+p.z+sc.x+sc.y+sc.z))invalid++;
+                const dist=nearest(p.x,p.z,seg.samples).d-Math.max(sc.x,sc.z);
+                minCloud=Math.min(minCloud,dist);if(dist<6.8)localNear++;
+              }
+              return;
+            }
+            const p=o.geometry.attributes.position;
+            for(let i=0;i<p.count;i++){
+              const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+              if(!Number.isFinite(x+y+z))invalid++;
+              const nd=nearest(x,z,seg.samples);
+              if(!flight&&y-nd.y>3.2)continue;
+              if(!flight&&y-nd.y<-.80)continue; // floating platform understructure below the route
+              localClearance=Math.min(localClearance,nd.d);
+              if(nd.d<(flight?6.8:3.25))localNear++;
+            }
+          });
+          if(flight)minFlight=Math.min(minFlight,localClearance);else minClearance=Math.min(minClearance,localClearance);
+          near+=localNear;details.push({chapter,type,d,sector:root.userData.sector,localNear,clearance:Number.isFinite(localClearance)?localClearance:null});
+          clearTrack();
+        }
+        if(!flight){
+          const seg=install('haven',new THREE.Vector3(),{trackStart:GOAL});
+          if(seg.group.getObjectByName('dream-haven'))ends++;clearTrack();
+        }
+        resources.push({chapter,before,after:trackResourceStats()});
+      }
+      // Same exact fall camera and moment, only the new peripheral layer toggled.
+      start(14,false,'act2_0_freefall');FF.spawnTimer=100;FF.alt=FF.maxAlt*.47;immortal=true;
+      updateFreefall(.016);
+      const vista=FF.dreamVista,entries=vista.entries.length;
+      const visibleMemories=vista.entries.filter(x=>x.memory&&x.mesh.visible).length;
+      const minRadius=Math.min(...vista.entries.map(a=>Math.hypot(a.mesh.position.x,a.mesh.position.z)));
+      const obsBefore=FF.obs.length;
+      vista.root.visible=false;const fallBefore=render();vista.root.visible=true;const fallAfter=render();
+      pairs.push(compare('freefall-memory',fallBefore,fallAfter,1));
+      const noNewHazards=FF.obs.length===obsBefore&&!FF.obs.some(o=>vista.entries.some(a=>o.mesh===a.mesh));
+      enterUnderwater();const rig=FF.surfArms,hiddenUnderwater=!FF.fallGroup.visible&&!rig.root.visible;
+      // Exercise the actual surfacing transition, then WASD stroke cadence.
+      FF.subPhase='swim';FF.uwY=-.2;FF.uwVy=3.8;keysDown.w=true;
+      updateFreefall(.016);
+      const surfaced=FF.subPhase==='surface_swim';
+      FF.subT=1;FF.swimKickT=0;updateFreefall(0);
+      const firstWrist=rig.arms.map(a=>a.hand.position.clone());
+      const matchingShirt=!!rig.shirt.map&&rig.source===ASSETS.mc_boy;
+      const visible=rig.root.visible&&rig.root.position.distanceTo(cam.position)<1e-6&&rig.root.quaternion.angleTo(cam.quaternion)<1e-6;
+      rig.root.visible=false;const swimBefore=render();rig.root.visible=true;const swimAfter=render();
+      pairs.push(compare('surface-swim',swimBefore,swimAfter,1));
+      const swimZ=FF.uwZ;updateFreefall(.1);
+      const advancing=FF.uwZ<swimZ&&FF.swimKickT>0;
+      FF.swimKickT=Math.PI;updateFreefall(0);
+      const alternate=rig.arms[0].hand.position.z>firstWrist[0].z+.20&&rig.arms[1].hand.position.z<firstWrist[1].z-.20;
+      const lengths=rig.arms.every(a=>Math.abs(a.upper.position.distanceTo(a.fore.position)-.43)<1e-6&&Math.abs(a.fore.position.distanceTo(a.hand.position)-.42)<1e-6);
+      rig.root.visible=false;const oppositeBefore=render();rig.root.visible=true;
+      const opposite=render();pairs.push(compare('surface-swim-opposite',oppositeBefore,opposite,1));
+      delete keysDown.w;FF.subT=121;updateFreefall(.016);
+      const hiddenVortex=FF.subPhase==='surface_vortex'&&!rig.root.visible;
+      exitToMenu();const hiddenAfterExit=!FF.root.visible&&!FF.active&&!rig.root.visible;
+      start(14,false,'act2_0_freefall');
+      const reused=FF.dreamVista===vista&&vista.entries.length===entries&&vista.entries.every(a=>a.mesh.position.y===a.y);
+      const armsReused=FF.surfArms===rig&&!rig.root.visible;
+      exitToMenu();D.visible=true;immortal=false;syncUrbanSky();
+      return {pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,matchingShirt,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
+    });
+    for(const p of dreams.pairs){
+      saveImage('s12-'+p.label+'-before.png',p.before);saveImage('s12-'+p.label+'-after.png',p.after);delete p.before;delete p.after;
+    }
+    console.log('Sprint 12 dreamscapes:',JSON.stringify(dreams));
+    fs.writeFileSync(path.join(evidenceDir,'sprint12-dreamscapes.json'),JSON.stringify(dreams,null,2)+'\n');
+    for(const p of dreams.pairs){
+      const ff=p.label==='freefall-memory',swim=p.label.startsWith('surface-swim');assert.equal(p.roots,ff||swim?1:3,JSON.stringify(p));
+      assert.ok(p.changedPixels>(ff||swim?40:p.flight?80:250)&&p.colors>30&&p.afterStats.calls<650,JSON.stringify(p));
+    }
+    assert.equal(dreams.segments,20);assert.equal(dreams.ends,3);
+    assert.equal(dreams.invalid,0);assert.equal(dreams.near,0,JSON.stringify(dreams.details));
+    assert.ok(dreams.maxBatches<=15&&dreams.maxTriangles<40000,JSON.stringify(dreams));
+    assert.ok(dreams.freefall.entries===25&&dreams.freefall.visibleMemories>0&&dreams.freefall.minRadius>=22&&dreams.freefall.noNewHazards&&dreams.freefall.hiddenUnderwater&&dreams.freefall.hiddenAfterExit&&dreams.freefall.reused,JSON.stringify(dreams.freefall));
+    assert.ok(Object.values(dreams.swimArms).every(Boolean),JSON.stringify(dreams.swimArms));
+    for(const r of dreams.resources){
+      assert.equal(r.after.roots,r.before.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.before.disposableResources,JSON.stringify(r));
+    }
+    }
+    if(enabled('alley')){
+    console.log('Smoke suite: alley');
+    await fresh(3206);
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
+    const alley=await page.evaluate(async()=>{
+      // All movement in this fixture is manually stepped below. Don't
+      // decode unrelated city assets concurrently with its fixed camera.
+      assetFullPreload=true;assetQueue.limit=1;
+      await assetQueue.request('mc_boy',0,true);
+      window.__pacingSetSeed(3206);
       start(4,false,'ch1_alley');
       immortal=true;dread=.32;dist=100;
       speed=curCfg().base*(.88+.12*100/300);
@@ -582,7 +808,10 @@ const { chromium } = require('playwright');
     // Fresh browser process isolates the high-memory software-rendering
     // actor gallery from track streaming, freefall and graph stress tests.
     // Retain all actual page errors from both sessions.
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('actors')){
+    console.log('Smoke suite: actors');
+    await fresh();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     const actors = await page.evaluate(async () => {
       const keys = ['mc_boy','mc_adult','mc_hat','mc_straitjacket','old_one_vortex'];
@@ -744,10 +973,16 @@ const { chromium } = require('playwright');
     }
     // The real Calling haven and its rig, through the real gameplay renderer.
     // Isolate the large monster/forest assets in a new WebGL process.
-    await browser.close();browser=await launch();page=await openGame();
+    }
+    if(enabled('calling')){
+    console.log('Smoke suite: calling');
+    await fresh(3211);
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
     const calling=await page.evaluate(async()=>{
+      assetFullPreload=true;assetQueue.limit=1;
       await assetQueue.request('old_one_vortex',0,true);
       await assetQueue.request('mc_adult',0,true);
+      window.__pacingSetSeed(3211);
       start(11,false,'act3_1_calling');
       immortal=true; dread=.3; dist=GOAL-24; initTrack(GOAL-24);
       const haven=curSeg.next;
@@ -755,11 +990,11 @@ const { chromium } = require('playwright');
       const target=haven.callingVortex;
       const model=target.model, hasPortal=!!target.portal;
       curSeg=haven;segS=haven.len*.52;curYaw=camYaw=haven.startYaw;
-      py=vy=px=0;camB=1;FP=false;state='skid_turn';beatT=1.1;
+      py=vy=px=shake=0;camB=1;FP=false;state='skid_turn';beatT=1.1;
       update(.016);
       applyGraphicsQuality('high');
       const fx=callingVortexFrame(cam);
-      if(!fx)throw Error('No vortex in the actual skid camera');
+      if(!fx)throw Error('No vortex in the actual skid camera: '+JSON.stringify({state,segment:curSeg?.type,segS,beatT,distance:segDistFromPlayer(haven,haven.len*.72+2),camera:cam.position.toArray(),anchor:target.anchor.getWorldPosition(new THREE.Vector3()).project(cam).toArray(),registered:!!findCallingVortex(curSeg)}));
       const anchor=target.anchor.getWorldPosition(new THREE.Vector3()).project(cam);
       renderMainFrame();
       const screenshot=R.domElement.toDataURL('image/png');
@@ -816,7 +1051,10 @@ const { chromium } = require('playwright');
     // Real runtime obstacle factories across every on-foot story chapter,
     // all three presets and three distance bands. No mocked collision boxes.
     // Seed browser RNG before state.js captures Math.random; not a new game API.
-    await browser.close();browser=await launch();page=await openGame(8675309);
+    }
+    if(enabled('pacing')){
+    console.log('Smoke suite: pacing');
+    await fresh(8675309);
     const pacing=await page.evaluate(()=>{
       const modes=['story','normal','nightmare'];
       const indices=[4,5,6,7,8,10,11,12,1,2,3,13];
@@ -929,6 +1167,7 @@ const { chromium } = require('playwright');
     assert.equal(pacing.baseline.roots,pacing.after.roots);
     assert.equal(pacing.baseline.disposableResources,pacing.after.disposableResources);
     assert.ok(pacing.collision.motionRecovered&&pacing.collision.jumped&&pacing.collision.standingHit&&pacing.collision.height<1.2&&pacing.collision.visualScale===.72&&pacing.collision.jumping.longitudinalFrames>0&&pacing.collision.jumping.contactFrames===pacing.collision.jumping.longitudinalFrames&&pacing.collision.jumping.groundContact===0&&pacing.collision.standing.groundContact>0&&pacing.collision.jumping.invalidFrames===0&&pacing.collision.standing.invalidFrames===0&&pacing.collision.jumping.invalidContactFrames===0&&pacing.collision.standing.invalidContactFrames===0,JSON.stringify(pacing.collision));
+    }
     await page.waitForTimeout(350);
     assert.deepEqual(errors, []);
   } finally {

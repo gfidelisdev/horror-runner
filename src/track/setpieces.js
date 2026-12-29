@@ -96,7 +96,7 @@ function buildPoliceCruiser() {
   return g;
 }
 
-function buildHavenArch(seg, biome, rawBiome, urban = false, wilderness = false) {
+function buildHavenArch(seg, biome, rawBiome, urban = false, wilderness = false, dream = false) {
   const sm = seg.sample(seg.len * .72);
   const arch = new THREE.Group(); arch.position.copy(sm.pos); arch.rotation.y = sm.yaw;
   if (biome === 'alley' && urban && isAlleyFinale(seg)) {
@@ -190,6 +190,8 @@ function buildHavenArch(seg, biome, rawBiome, urban = false, wilderness = false)
   } else if (biome === 'street') {
     // Large school building with semi-open front door (Chapter 2 goal)
     arch.add(buildSchoolFacade(true));
+  } else if (dream) {
+    buildDreamHaven(arch,seg,biome);
   } else if (biome.startsWith('dream_')) {
     const yBase = biome === 'dream_clouds' ? 1.8 : 0;
     for (const sx of [-4.2, 4.2]) {
