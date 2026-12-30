@@ -2624,8 +2624,9 @@ function mkCelestialGate(seg, s, x, y) {
   const g = new THREE.Group();
   const sp = typeof getFlightSprites === 'function' ? getFlightSprites() : null;
   if (sp && sp.gate && typeof curCfg === 'function' && curCfg().flight) {
-    const gMat = new THREE.MeshBasicMaterial({ map: sp.gate, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, fog: true });
-    const card = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.6), gMat);
+    const seal = flightArtEnabled();
+    const gMat = seal ? null : new THREE.MeshBasicMaterial({ map: sp.gate, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, fog: true });
+    const card = seal ? flightSeal() : new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.6), gMat);
     card.position.y = y;
     g.add(card);
     const ph = rnd() * 6.28;
@@ -2635,11 +2636,12 @@ function mkCelestialGate(seg, s, x, y) {
         const h = typeof heavenHell !== 'undefined' ? heavenHell : 0;
         const tt = performance.now() / 1000;
         // Tint from warm ivory/gold in Paradise to ominous crimson-gray in Hell
-        gMat.color.setRGB(lerp(1.0, 0.72, h), lerp(0.98, 0.36, h), lerp(0.94, 0.34, h));
+        if (gMat) gMat.color.setRGB(lerp(1.0, 0.72, h), lerp(0.98, 0.36, h), lerp(0.94, 0.34, h));
         if (h > 0.55) {
           const cyc = 0.5 + 0.5 * Math.sin(tt * 2.4 + ph);
           card.scale.x = lerp(1.0, 0.55, cyc);
           o.hw = cyc > 0.65 ? 0.55 : 1.95;
+          if (seal) card.scale.x = o.hw / 1.95;
           if (cyc < 0.08 && ds > 2 && ds < 26 && tt - o.lastBell > 1.8) {
             o.lastBell = tt;
             if (typeof playFlightObsSfx === 'function') playFlightObsSfx('bell');
@@ -2699,6 +2701,12 @@ function mkCelestialGate(seg, s, x, y) {
 
 // 2) Floating psychiatric ward wall with barred frosted-glass window and watching eyes/silhouettes behind
 function mkSkyWall(seg, s, x, y) {
+  if (flightArtEnabled()) {
+    const cell = flightCell();
+    cell.position.y = y;
+    addObs(cell, seg, s, x, { hw: 2.0, hd: .50, yb: y - 1.25, yt: y + 1.25 });
+    return;
+  }
   const g = new THREE.Group();
   const wall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, .65), mStone); wall.position.y = y;
   const trimT = new THREE.Mesh(new THREE.BoxGeometry(4.4, .22, .78), mBone); trimT.position.y = y + 1.3;
@@ -2752,21 +2760,25 @@ function mkFloatingBed(seg, s, x, y) {
 function mkStraitStrap(seg, s, x, y, vertical = false) {
   const g = new THREE.Group();
   const len = vertical ? 4.4 : 6.4;
-  const strap = new THREE.Mesh(
-    vertical ? new THREE.BoxGeometry(.36, len, .14) : new THREE.BoxGeometry(len, .36, .14),
-    _mStrapCloth
-  );
-  const chain = new THREE.Mesh(
-    vertical ? new THREE.CylinderGeometry(.065, .065, len, 6) : new THREE.CylinderGeometry(.065, .065, len, 6),
-    _mAsylumIron
-  );
-  if (!vertical) chain.rotation.z = Math.PI / 2;
-  chain.position.z = .12;
-  g.add(strap, chain);
-  for (const k of [-1.2, 0, 1.2]) {
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(.44, .44, .22), _mAsylumIron);
-    if (vertical) buckle.position.y = k; else buckle.position.x = k;
-    g.add(buckle);
+  if (flightArtEnabled()) {
+    g.add(flightRestraint(vertical));
+  } else {
+    const strap = new THREE.Mesh(
+      vertical ? new THREE.BoxGeometry(.36, len, .14) : new THREE.BoxGeometry(len, .36, .14),
+      _mStrapCloth
+    );
+    const chain = new THREE.Mesh(
+      vertical ? new THREE.CylinderGeometry(.065, .065, len, 6) : new THREE.CylinderGeometry(.065, .065, len, 6),
+      _mAsylumIron
+    );
+    if (!vertical) chain.rotation.z = Math.PI / 2;
+    chain.position.z = .12;
+    g.add(strap, chain);
+    for (const k of [-1.2, 0, 1.2]) {
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(.44, .44, .22), _mAsylumIron);
+      if (vertical) buckle.position.y = k; else buckle.position.x = k;
+      g.add(buckle);
+    }
   }
   g.position.y = y;
   addObs(g, seg, s, x, {
@@ -2787,6 +2799,18 @@ function mkStraitStrap(seg, s, x, y, vertical = false) {
 
 // 5) Localized rain of giant syringes & pills (flying through sedates controls & blurs vision briefly, no inversion!)
 function mkMedCloud(seg, s, x, y) {
+  if (flightArtEnabled()) {
+    const {g,animate} = medicationSwarm();
+    const {hw,hd,halfHeight,blurSeconds} = FLIGHT_MED;
+    g.position.y = y;
+    addObs(g,seg,s,x,{
+      kind:'med_cloud', hw, hd, yb:y-halfHeight, yt:y+halfHeight, blurSeconds,
+      upd(o,dt,ds) {
+        if (ds < 68 && ds > -9) animate(Math.min(.05,dt));
+      }
+    });
+    return;
+  }
   const g = new THREE.Group();
   const items = [];
   for (let i = 0; i < 6; i++) {
@@ -2838,7 +2862,8 @@ function mkAsylumBell(seg, s, x, y) {
   const wave = new THREE.Mesh(new THREE.TorusGeometry(.9, .055, 6, 18), waveMat);
   wave.rotation.x = Math.PI / 2;
   wave.position.y = -.45;
-  g.add(body, topCap, clapper, wave);
+  if (flightArtEnabled()) g.add(flightBell(), clapper, wave);
+  else g.add(body, topCap, clapper, wave);
   g.position.y = y;
   const ph = rnd() * 6.28;
   addObs(g, seg, s, x, {
@@ -2877,6 +2902,7 @@ function mkCloudVortex(seg, s, x, y) {
     g.add(rm);
     rings.push(rm);
   }
+  if (flightArtEnabled()) rings[0].add(flightIris());
   const core = new THREE.Mesh(new THREE.CircleGeometry(0.75, 14), mBlack);
   g.add(core);
   g.position.y = y;
@@ -3342,7 +3368,8 @@ function spawnOnSeg(seg) {
     }
     // Guide procession / sweeping arc of 3 Cherubs tracing a safe route around the obstacle
     const safeSide = rx >= 0 ? -1 : 1;
-    const ax = safeSide * (2.2 + rnd() * 2.0);
+    const clearance = pick === 'med' && flightArtEnabled() ? FLIGHT_MED.guide : 2.2;
+    const ax = safeSide * (clearance + rnd() * (4.2 - clearance));
     const ay = Math.max(1.8, Math.min(5.8, ry > 4.2 ? 2.4 + rnd() * 1.4 : 4.2 + rnd() * 1.4));
     const hhNow = typeof heavenHell !== 'undefined' ? heavenHell : 0;
     const allowMimic = d > 450 && hhNow >= 0.42 && rnd() < 0.14;

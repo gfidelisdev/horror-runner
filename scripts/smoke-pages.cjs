@@ -573,7 +573,10 @@ const { chromium } = require('playwright');
         {n:10,chapter:'act2_4_cracks',label:'cracks-clean',d:120},
         {n:10,chapter:'act2_4_cracks',label:'cracks-collapse',d:2232},
         {n:9,chapter:'act2_3_clouds',label:'clouds-paradise',d:168,flight:0.05},
-        {n:9,chapter:'act2_3_clouds',label:'clouds-intrusion',d:1536,flight:.96}
+        {n:9,chapter:'act2_3_clouds',label:'clouds-seal',d:528,flight:.29,hazard:'seal'},
+        {n:9,chapter:'act2_3_clouds',label:'clouds-medication',d:1008,flight:.46,hazard:'med'},
+        {n:9,chapter:'act2_3_clouds',label:'clouds-intrusion',d:1536,flight:.96},
+        {n:9,chapter:'act2_3_clouds',label:'clouds-ward',d:1872,flight:.32,hazard:'wall'}
       ];
       function install(type,pos,opts,legacy=false){
         const seg=makeSeg(type,pos,0,{noMesh:true,...opts});buildSegMesh(seg,{legacyDream:legacy});
@@ -600,6 +603,21 @@ const { chromium } = require('playwright');
           setHeavenHellDebug(c.flight);dist=c.d;updateHeavenHellAtmosphere(.016,first.sample(0));
           P.position.set(0,3.3,-6.8);P.rotation.set(-1.10,0,0);
           cam.position.set(0,5.3,1.8);cam.lookAt(0,2.9,-33);
+          if(c.hazard){
+            const spawn={seal:mkCelestialGate,med:mkMedCloud,wall:mkSkyWall}[c.hazard];
+            spawn(first,16,-.65,4.55);
+            const hazard=obs[obs.length-1];
+            if(hazard.upd)hazard.upd(hazard,.016,10);
+            if(c.hazard==='med'){
+              if(legacy && hazard.hw!==1.65)throw Error('Classic cloud changed');
+              if(!legacy){
+                if(hazard.hw!==FLIGHT_MED.hw || hazard.blurSeconds!==4.2)throw Error('Cloud bounds or duration');
+                if(hazard.m.children.filter(m=>m.isInstancedMesh).length!==2)throw Error('Medication batches');
+                triggerFlightSedation(2.6,hazard.blurSeconds);
+                if(FLIGHT_FX.sedatedT!==2.6 || FLIGHT_FX.blurT!==4.2)throw Error('Flight timers');
+              }
+            }
+          }
         }else{
           if(!legacy)applyDreamAtmosphere(cfg,c.d);
           scene.fog.color.copy(scene.background);
@@ -636,7 +654,7 @@ const { chromium } = require('playwright');
         pairs.push(compare(c.label,before,after,after.roots,c.flight!==undefined));
         if(c.flight!==undefined){
           resetFlightPresentation();
-          if(flightSky.visible)throw Error('Flight sky leaked after reset');
+          if(flightSky.visible || FLIGHT_FX.sedatedT || FLIGHT_FX.blurT)throw Error('Flight state leaked after reset');
         }
       }
       const fixtures=[
@@ -664,6 +682,19 @@ const { chromium } = require('playwright');
           if(!root)throw Error('Dream composer missing '+chapter+' '+d);
           segments++;maxBatches=Math.max(maxBatches,root.userData.batches);maxTriangles=Math.max(maxTriangles,root.userData.triangles);
           let localNear=0,localClearance=Infinity;
+          if(flight){
+            const passage=seg.group.children.find(o=>o.name.startsWith('flight-passage-'));
+            if(!passage || passage.userData.batches>2)throw Error('Missing or costly passage');
+            passage.traverse(o=>{
+              if(!o.isMesh)return;
+              const pos=o.geometry.attributes.position;
+              for(let i=0;i<pos.count;i++){
+                const hit=nearest(pos.getX(i),pos.getZ(i),seg.samples);
+                if(!Number.isFinite(hit.d+pos.getY(i)))invalid++;
+                if(hit.d<6.8 && pos.getY(i)-hit.y<9.3)localNear++;
+              }
+            });
+          }
           root.traverse(o=>{
             if(!o.isMesh)return;
             if(o.isInstancedMesh){

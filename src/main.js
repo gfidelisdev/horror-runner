@@ -424,7 +424,7 @@ function update(dt) {
             obs.splice(i, 1);
             attachImpToPlayer(o.m);
           } else if (cfg.flight && o.kind === 'med_cloud' && typeof triggerFlightSedation === 'function') {
-            triggerFlightSedation(2.6);
+            triggerFlightSedation(2.6, o.blurSeconds);
           } else if (inv <= 0) {
             hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
           }
