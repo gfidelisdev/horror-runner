@@ -196,7 +196,8 @@ function fallLanding(b,r){
   // Risers and stone supports follow the steps all the way to the door.
   for(let j=0;j<40;j++){
     const u=j/39,z=32-22.7*u,x=-6-4*u;
-    const y=Math.max(2.7+u*19,4.86+17.28*Math.sqrt(Math.max(0,1-((x+4)/32.4)**2-((z+4)/25.2)**2)));
+    const slope=1-((x+4)/32.4)**2-((z+4)/25.2)**2;
+    const y=Math.max(2.7+u*19,slope>0?4.86+17.28*Math.sqrt(slope):0);
     add('saltStone',x,y/2-.4,z,3.18,y+.48,.73,0x706656);
     add('plank',x,y,z,3.43,.24,.74,0xb58d66);
     if(j%4===0)for(const side of [-1,1])add('plank',x+side*1.52,y-.23,z,.22,3.46,.24,0x504038);
@@ -212,6 +213,14 @@ function fallLanding(b,r){
     const a=j*2.4,h=2+r()*6;
     add('stoneRough',Math.cos(a)*32,h*.27,Math.sin(a)*28,2+r()*3,h,2+r()*2,
       j%3===0?0x4d545a:0x353e45,{crown:true,rz:r()*.5});
+  }
+  // The undertow uncovers the rock below the beach. Carry each basalt
+  // column well below the deepest water displacement.
+  add('stoneRough',0,-14,0,70,28,70,0x202e35,{cylinder:true});
+  for(let i=0;i<43;i++){
+    const a=i*Math.PI*2/43;
+    add('stoneRough',34*Math.cos(a),-10,34*Math.sin(a),3+r()*2,11+r()*3,4+r()*2,
+      i%3===0?0x313e43:0x252e37,{crown:true,rz:.08*r()});
   }
   // Catwalk rails and windows on the lighthouse.
   for(let i=0;i<16;i++){

@@ -2478,8 +2478,12 @@ function updateFFUnderwater(dt, play) {
       const swallowP = s01((FF.subT-.6) / 5.6);
       // Keep the cliff outside the swimmer's orbit until fully submerged.
       const iy = -.4 - 57 * swallowP;
-      const setback = 24 * mAmt;
+      // The eye opens 26 m from the player, potentially just 16 m
+      // from the island centre. Leave room for both the cliff and the
+      // funnel wall without moving a distant island on the timeout path.
+      const clearance = 38 + vRad * .73;
       const coastDist = Math.max(.01,Math.hypot(FF.islandX-FF.vortexCenterX,FF.islandZ-FF.vortexCenterZ));
+      const setback = mAmt * Math.max(0, clearance - coastDist);
       FF.islandGroup.position.set(
         FF.islandX + setback*(FF.islandX-FF.vortexCenterX)/coastDist, iy,
         FF.islandZ + setback*(FF.islandZ-FF.vortexCenterZ)/coastDist);
@@ -2495,7 +2499,7 @@ function updateFFUnderwater(dt, play) {
     const waveBob = reduceMotion ? 0 : Math.sin(t * 4.8) * .13;
     FF.uwY = .95 + mAmt * 2.4 + rim - funnelDip * sinkP + waveBob;
     cam.position.set(FF.uwX, FF.uwY, FF.uwZ);
-    const lookY = lerp(-fDepth * mAmt * s01(FF.subT/4.2), FF.uwY - 2.1, sinkP);
+    const lookY = lerp(-fDepth * mAmt * s01((FF.subT-.7)/3.5), FF.uwY - 2.1, sinkP);
     cam.lookAt(FF.vortexCenterX, lookY, FF.vortexCenterZ);
     if (!reduceMotion) cam.rotateZ(Math.sin(FF.subT * 2.1) * .13 * mAmt);
 
