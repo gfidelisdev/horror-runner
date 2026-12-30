@@ -33,8 +33,18 @@ module.exports=async function(page,saveImage){
     exitToMenu();renderMainFrame();
     if(cam.far!==far||callingSky.visible)throw Error('Leaked horizon');
     start(5,false,'ch2_to_school');immortal=true;
-    for(let i=0;i<80;i++)update(.016);
+    for(let i=0;i<80;i++){
+      update(.016);
+      if(i===0||i===15||i===35||i===79){
+        console.log('[smoke] street',JSON.stringify({i,state,speed,dist,px,py,segS,camB,camYaw,eyeY,shake,
+          position:cam.position.toArray(),quaternion:cam.quaternion.toArray(),target:P.position.toArray(),
+          far:cam.far,fov:cam.fov,aspect:cam.aspect,fog:scene.fog.density}));
+      }
+    }
     save('afternoon');
+    const street=document.createElement('canvas');street.width=80;street.height=45;
+    const view=street.getContext('2d');view.drawImage(R.domElement,0,0,80,45);
+    shots.at(-1).colors=new Set(new Uint32Array(view.getImageData(0,0,80,45).data.buffer)).size;
     const u=callingSky.material.uniforms;
     if(u.rain.value!==0||u.afternoon.value!==1||u.coast.value!==0||hemi.intensity<1)throw Error('Afternoon');
     // Exclude rooftops, actors, camera easing and postprocessing. Sample
@@ -95,5 +105,6 @@ module.exports=async function(page,saveImage){
   for(const s of shots){saveImage('art-'+s.label+'.png',s.picture);delete s.picture;}
   console.log('Atmosphere checks',JSON.stringify(shots));
   assert.equal(shots.length,14);
+  assert.ok(shots.find(s=>s.label==='afternoon').colors>60,'Blank street after leaving the sea');
   assert.ok(shots.find(s=>s.label==='wind-2s').changed>500,'No visible cloud movement');assert.deepEqual(errors,[]);
 };
