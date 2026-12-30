@@ -25,3 +25,18 @@ test('Courtyard sky is scoped and the original setting disables it',()=>{
     scope.state='play';cfg.biome='twisted';assert.ok(!scope.madhouseYardSky());
   }
 });
+test('ward and twisted interiors both propagate the comparison flag to decoration and root',()=>{
+  const stub={GOAL:3000,EnvironmentBatch:class{finish(){return {userData:{}}}},
+    THREE:{DoubleSide:2},ribbonGeo:()=>({}),urbanStrip:()=>({})};
+  let decorated;
+  vm.createContext(stub);
+  vm.runInContext(fs.readFileSync(__dirname+'/../src/track/madhouse-environment.js','utf8')+source,stub);
+  Object.assign(stub,{wardDetails:()=>{decorated=true},planMadhouseBays:()=>({sector:'test',distortion:0,bays:[]}),
+    madhouseWallSpans:()=>[],madhouseColorGeo:()=>({material:{clone:()=>({})}}),buildHospitalLights:()=>{}});
+  for(const biome of ['ward','twisted'])for(const active of [true,false]){
+    decorated=false;
+    const root=stub.buildHospitalInterior({type:'straight',len:24},{add(){}},biome,[],active);
+    assert.equal(root.userData.art,active);
+    assert.equal(decorated,active);
+  }
+});

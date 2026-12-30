@@ -171,7 +171,7 @@ function buildHospitalLights(batch,seg,twist,sector) {
     }
   }
 }
-function buildHospitalInterior(seg,g,biome,sp) {
+function buildHospitalInterior(seg,g,biome,sp,art=false) {
   const layout=planMadhouseBays(seg,biome,GOAL),twist=layout.distortion,batch=new EnvironmentBatch();
   const wallColor=biome==='twisted'?0x9c8078:0xb0b9a8,tileColor=biome==='twisted'?0x67504d:0x6d8d81;
   const floorTint=biome==='twisted'?0x72706e:0x8a9389;
