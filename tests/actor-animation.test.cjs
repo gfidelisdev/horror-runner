@@ -172,3 +172,30 @@ test('moderate duck knee solve keeps both bone lengths and a stable forward knee
   const nearlyStraight=plain(run('sagittalDuckKnee(0,-.84,.45,.45)'));
   assert.ok(nearlyStraight.upperF>.1&&nearlyStraight.upperF<.2);
 });
+
+test('lateral lane dodge, side-jump, cornering turn and 180 skid-turn kinematics remain finite and inert at rest',()=>{
+  const {run}=context();
+  assert.equal(run('playerLateralDodgeKinematics(0,false).active'),false);
+  assert.equal(run('playerLateralDodgeKinematics(NaN,true).active'),false);
+  const groundR=plain(run('playerLateralDodgeKinematics(9.5,false)'));
+  const airR=plain(run('playerLateralDodgeKinematics(9.5,true)'));
+  const groundL=plain(run('playerLateralDodgeKinematics(-9.5,false)'));
+  assert.ok(groundR.active && groundR.leadSide==='Right' && groundR.spineRoll>0 && groundR.leadAbduct<0);
+  assert.ok(airR.active && Math.abs(airR.spineRoll)>Math.abs(groundR.spineRoll) && Math.abs(airR.leadAbduct)>Math.abs(groundR.leadAbduct));
+  assert.ok(groundL.active && groundL.leadSide==='Left' && groundL.spineRoll<0 && groundL.leadAbduct>0);
+
+  assert.equal(run('playerTurnKinematics(0,.016,0).active'),false);
+  const turnL=plain(run('playerTurnKinematics(.06,.016,0)'));
+  const wrapR=plain(run('playerTurnKinematics(Math.PI*2-.06,.016,0)'));
+  assert.ok(turnL.active && turnL.headYaw>0 && turnL.spineYaw>0 && turnL.spineRoll<0);
+  assert.ok(wrapR.active && wrapR.headYaw<0 && wrapR.spineYaw<0 && wrapR.spineRoll>0);
+
+  const brake=plain(run('playerSkidTurnKinematics(.45)'));
+  const recoil=plain(run('playerSkidTurnKinematics(1.25)'));
+  const pivot=plain(run('playerSkidTurnKinematics(1.98)'));
+  assert.equal(brake.phase,'brake');
+  assert.equal(recoil.phase,'recoil');
+  assert.equal(pivot.phase,'pivot');
+  assert.ok(brake.torsoBack>10 && recoil.duck>brake.duck && pivot.twistYaw>20);
+});
+
