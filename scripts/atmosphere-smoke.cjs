@@ -33,26 +33,30 @@ module.exports=async function(page,saveImage){
     exitToMenu();renderMainFrame();
     if(cam.far!==far||callingSky.visible)throw Error('Leaked horizon');
     start(5,false,'ch2_to_school');immortal=true;
-    for(let i=0;i<36;i++)update(.016);
+    for(let i=0;i<80;i++)update(.016);
     save('afternoon');
     const u=callingSky.material.uniforms;
     if(u.rain.value!==0||u.afternoon.value!==1||u.coast.value!==0||hemi.intensity<1)throw Error('Afternoon');
-    // Hold the camera and sun still. The sky itself must change over time.
-    const cv=document.createElement('canvas');cv.width=112;cv.height=30;
-    const ctx=cv.getContext('2d');
-    function skyPixels(){
-      R.render(scene,cam);
-      ctx.drawImage(R.domElement,0,0,960,155,0,0,112,30);
-      return ctx.getImageData(0,0,112,30).data;
-    }
-    const before=skyPixels(),clock=cloudDrift;
+    // Exclude rooftops, actors, camera easing and postprocessing. Sample
+    // the actual framebuffer in a fixed view from above the school.
+    cam.position.set(0,36,0);cam.lookAt(0,52,-25);
+    const clock=cloudDrift;
     paused=true;update(.05);paused=false;
     if(cloudDrift!==clock)throw Error('Wind running while paused');
+    const gl=R.getContext();
+    function skyPixels(label){
+      syncCallingSky(true);save(label);
+      const data=new Uint8Array(224*128*4);
+      gl.readPixels(Math.floor(gl.drawingBufferWidth/2)-112,Math.floor(gl.drawingBufferHeight/2)-64,
+        224,128,gl.RGBA,gl.UNSIGNED_BYTE,data);
+      return data;
+    }
+    const before=skyPixels('wind-0s');
     for(let i=0;i<60;i++)advanceCloudDrift(1/30,'ch2_to_school',false);
-    syncCallingSky(true);const movedSky=skyPixels();
+    const movedSky=skyPixels('wind-2s');
     const changed=before.filter((c,i)=>Math.abs(c-movedSky[i])>8).length;
-    if(changed<80)throw Error('Still sky '+changed);
-    console.log('[smoke] Sky changed samples',changed);
+    shots.at(-1).changed=changed;
+    console.log('[smoke] Sky changed samples',changed,'drift',clock,u.drift.value);
     start(6,false,'ch3_police_escape');update(.016);renderMainFrame();
     if(u.sunset.value!==1||u.afternoon.value!==0)throw Error('Sunset');
     start(13,false,'act4_finale');immortal=true;update(.016);renderMainFrame();
@@ -90,5 +94,6 @@ module.exports=async function(page,saveImage){
   });
   for(const s of shots){saveImage('art-'+s.label+'.png',s.picture);delete s.picture;}
   console.log('Atmosphere checks',JSON.stringify(shots));
-  assert.equal(shots.length,12);assert.deepEqual(errors,[]);
+  assert.equal(shots.length,14);
+  assert.ok(shots.find(s=>s.label==='wind-2s').changed>500,'No visible cloud movement');assert.deepEqual(errors,[]);
 };
