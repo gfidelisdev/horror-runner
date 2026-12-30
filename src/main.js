@@ -875,6 +875,7 @@ function update(dt) {
     applyWoodlandFringeAtmosphere(cfg,pathDistance);
     applyWildernessAtmosphere(cfg,pathDistance);
     applyDreamAtmosphere(cfg,pathDistance);
+    if(cfg.biome==='dream_cracks'&&cracksStory())cracksLight(pathDistance,crack);
     if(!usesClassicArt()&&cfg.id==='ch2_to_school'&&supportsActOneArt(cfg))applySchoolAfternoon();
     if(finaleArtEnabled(cfg))applyFinaleLight(pathDistance);
   }

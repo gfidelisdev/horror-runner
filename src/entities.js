@@ -1947,6 +1947,12 @@ function mkRoot(seg, s, x) {
 function mkStone(seg, s, x) {
   const biome = curCfg().biome;
   const g = new THREE.Group(), m = (biome === 'woods' || biome === 'courtyard') ? pickAsset(['rock_boulder', 'rock_concrete'], 1.0) : null;
+  if (biome==='dream_cracks' && cracksStory()) {
+    cracksHazard(g,'locker',seg,s);
+    g.rotation.z=(rnd()-.5)*.08;
+    addObs(g,seg,s,x,{hw:.8,hd:.55,yb:0,yt:2.8});
+    return;
+  }
   if (biome==='dream_shutter' && shutterStory()) {
     shutterBarrier(g);
     g.rotation.z=(rnd()-.5)*.08;
@@ -2625,7 +2631,8 @@ function mkCar(seg, s, x) {
 
 function mkCloud(seg, s, x) {
   const g = new THREE.Group();
-  for (let i = 0; i < 3; i++) {
+  if(curCfg().biome==='dream_cracks'&&cracksStory())cracksHazard(g,'cart',seg,s);
+  else for (let i = 0; i < 3; i++) {
     const c = new THREE.Mesh(gSph, mBone);
     c.position.set((i - 1) * .45, .42, 0);
     c.scale.set(.62, .45, .55);
@@ -2636,10 +2643,13 @@ function mkCloud(seg, s, x) {
 
 function mkDreamArch(seg, s) {
   const g = new THREE.Group();
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(8.0, .45, .45), mSig); bar.position.y = 1.65;
-  g.add(bar);
-  for (const sx of [-3.9, 3.9]) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(.4, 2.8, .4), mBone); p.position.set(sx, 1.4, 0); g.add(p);
+  if(curCfg().biome==='dream_cracks'&&cracksStory())cracksHazard(g,'lamp',seg,s);
+  else {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(8.0, .45, .45), mSig); bar.position.y = 1.65;
+    g.add(bar);
+    for (const sx of [-3.9, 3.9]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(.4, 2.8, .4), mBone); p.position.set(sx, 1.4, 0); g.add(p);
+    }
   }
   addObs(g, seg, s, 0, { hw: 4.2, hd: .45, yb: 1.35, yt: 2.15 });
 }
