@@ -266,6 +266,7 @@ function buildDreamEnvironment(seg,g,sp,trunkSp,biome){
   root.userData.sector=l.profile.sector;root.userData.fracture=l.profile.fracture;root.userData.sites=l.sites.length;return root;
 }
 function buildDreamHaven(arch,seg,biome){
+  if(biome==='dream_shutter'&&shutterStory())return shutterHaven(arch);
   const b=new EnvironmentBatch(),f={origin:new THREE.Vector3(),yaw:0},add=(...a)=>b.shape(f,...a);
   const key=biome==='dream_jacob'?'rustedMetal':biome==='dream_shutter'?'saltStone':'crackedTile';
   const color=biome==='dream_jacob'?0x8b7669:biome==='dream_shutter'?0x96a2a4:0xb9bfc5;

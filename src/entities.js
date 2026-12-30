@@ -1947,6 +1947,12 @@ function mkRoot(seg, s, x) {
 function mkStone(seg, s, x) {
   const biome = curCfg().biome;
   const g = new THREE.Group(), m = (biome === 'woods' || biome === 'courtyard') ? pickAsset(['rock_boulder', 'rock_concrete'], 1.0) : null;
+  if (biome==='dream_shutter' && shutterStory()) {
+    shutterBarrier(g);
+    g.rotation.z=(rnd()-.5)*.08;
+    addObs(g,seg,s,x,{hw:.8,hd:.55,yb:0,yt:2.8});
+    return;
+  }
   if (m) {
     g.add(m);
   } else {
@@ -1966,6 +1972,16 @@ function mkStone(seg, s, x) {
 function mkArch(seg, s) {
   const halfW = ((LANE_WALK_WIDTH[(seg && seg.lanes) || 3] || 8) * .5) - .1;
   const g = new THREE.Group();
+  if (curCfg().biome==='dream_shutter' && shutterStory()) {
+    shutterBarrier(g,halfW);
+    // The original arch uses five random eye positions. Keep its RNG cadence.
+    for(let i=0;i<5;i++){
+      const rivet=new THREE.Mesh(gEye,mRimHigh);
+      rivet.position.set((rnd()-.5)*halfW*1.5,2.13,.197);g.add(rivet);
+    }
+    addObs(g,seg,s,0,{hw:halfW+.3,hd:.45,yb:1.35,yt:2.2});
+    return;
+  }
   const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, halfW * 2 + .4, 6), mBark);
   b.rotation.z = Math.PI / 2; b.position.y = 1.75; g.add(b);
   // Subtle underside clearance rim along the bottom of the overhead beam (signals: slide underneath!)
@@ -2066,7 +2082,7 @@ function mkSnake(seg, s, tx) {
 function mkStaff(seg, s, tx, kind = 'doc') {
   const isDoc = kind === 'doc' || kind === 'tentdoc', isTent = kind === 'tentdoc', isNurse = kind === 'nurse';
   const g = new THREE.Group();
-  const docModel = isDoc
+  let docModel = isDoc
     ? pickAsset(['mad_doctor_v2', 'mad_doctor_v2', 'mad_doctor', 'mad_doctor_2', 'mad_doctor_heavy'])
     : isNurse
       ? cloneAsset('monster_nurse', 1.0)
@@ -2100,6 +2116,9 @@ function mkStaff(seg, s, tx, kind = 'doc') {
     legR = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legR.position.set(.16, .32, 0);
     g.add(legL, legR);
   }
+  const pending = docModel ? null : pendingEnemy(g,
+    isDoc ? ['mad_doctor_v2','mad_doctor','mad_doctor_2','mad_doctor_heavy'] : [isNurse?'monster_nurse':'surgeon'],
+    model=>{docModel=model;}, isNurse||isDoc ? null : 'Walk');
   const staffTents = [];
   if (isTent) {
     for (let i = 0; i < 4; i++) {
@@ -2109,6 +2128,7 @@ function mkStaff(seg, s, tx, kind = 'doc') {
   }
   const ph = rnd() * 6.28, lunge = !isDoc || isTent, startX = lunge ? (rnd() < .5 ? -3.4 : 3.4) : tx;
   addObs(g, seg, s, startX, {
+    pendingEnemy:pending,
     hw: isTent ? .7 : .55, hd: .55, yb: 0, yt: 2.15,
     upd(o, dt, ds) {
       const tt = performance.now() / 1000;
@@ -2349,7 +2369,7 @@ function mkBully(seg, s, tx, forceClassic = false) {
     return;
   }
   const g = new THREE.Group();
-  const teenModel = cloneAsset('delinquent_teen', 1.0);
+  let teenModel = cloneAsset('delinquent_teen', 1.0);
   let legL = null, legR = null;
   if (teenModel) {
     g.add(teenModel);
@@ -2367,6 +2387,7 @@ function mkBully(seg, s, tx, forceClassic = false) {
   }
   const ph = rnd() * 6.28, startX = rnd() < .5 ? -3.8 : 3.8;
   addObs(g, seg, s, startX, {
+    pendingEnemy:teenModel?null:pendingEnemy(g,['delinquent_teen'],model=>{teenModel=model;}),
     kind: 'bully', hw: .6, hd: .55, yb: 0, yt: 2.05,
     upd(o, dt, ds) {
       if (o.downed) {
@@ -2536,7 +2557,7 @@ function mkMalachaiBully(seg, s, tx) {
 // Fast, unpredictable reflex-dodge scenario monster (monstro_lowpoly.glb)
 function mkMonster(seg, s, tx) {
   const g = new THREE.Group();
-  const monModel = cloneAsset('monster_stalker', 1.0);
+  let monModel = cloneAsset('monster_stalker', 1.0);
   if (monModel) {
     g.add(monModel);
   } else {
@@ -2546,6 +2567,7 @@ function mkMonster(seg, s, tx) {
   }
   const ph = rnd() * 6.28, startX = rnd() < .5 ? -4.0 : 4.0;
   addObs(g, seg, s, startX, {
+    pendingEnemy:monModel?null:pendingEnemy(g,['monster_stalker'],model=>{monModel=model;}),
     hw: .68, hd: .58, yb: 0, yt: 2.2,
     upd(o, dt, ds) {
       const tt = performance.now() / 1000;

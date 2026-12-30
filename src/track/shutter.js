@@ -36,7 +36,11 @@ function shutterRoad(){
     const i=(y*w+x)*4,u=x/w,v=y/h*Math.PI*2,edge=Math.abs(u-.5);
     const swell=Math.sin(u*31+Math.sin(v*2)*1.5)+Math.cos(v*3+Math.sin(u*48))+.45*Math.sin(v*13+u*29);
     const wet=dreamSmooth(.35,1.25,swell+(r()-.5)*.55);
-    const shade=1-.46*dreamSmooth(.32,.5,edge),grain=(r()-.5)*29;
+    const shade=.76-.42*dreamSmooth(.27,.5,edge),grain=(r()-.5)*33;
+    // Break the lamplight into short wet glints and long, uneven seams.
+    const reflection=wet*Math.pow(.5+.5*Math.cos(v*48+Math.sin(x*.08)*4),4);
+    const lamp=reflection*dreamSmooth(.14,.44,edge);
+    p[i]+=lamp*125;p[i+1]+=lamp*69;p[i+2]+=reflection*27;
     for(let c=0;c<3;c++)p[i+c]=(p[i+c]+grain)*shade*(1-.24*wet)+wet*(22+c*15);
   }
   ctx.putImageData(img,0,0);
@@ -71,7 +75,7 @@ function shutterLantern(batch,g,frame,lit=true){
   add(lit?'lightPanel':'glass',0,3.21,.74,.32,.48,.32,lit?0xffb557:0xb6c2c1);
   for(const dx of [-.17,.17])for(const dz of [-.17,.17])add('metal',dx,3.21,.74+dz,.035,.53,.035,0x362e28);
   add('metal',0,2.95,.74,.47,.08,.47,0x332d28);
-  if(lit)shutterGlow(g,urbanLocalPoint(frame,0,3.22,.78),3.8,1);
+  if(lit)shutterGlow(g,urbanLocalPoint(frame,0,3.22,.78),6.2,1);
 }
 // CPU-only templates. EnvironmentBatch copies them into the existing material
 // batches. Leave the backs of flush panes and the buried grass bases out.
@@ -87,7 +91,9 @@ function shutterTemplates(){
 function shutterWindow(add,x,y,w,h,lit,r){
   const {pane}=shutterTemplates();
   add('stoneRough',x,y,.08,w+.28,h+.32,.19,0x454741);
-  add(lit?'lightPanel':'glass',x,y,.20,w,h,.08,lit?(r()<.5?0xa67d4c:0xd3b57b):0x192b35,pane);
+  const tone=lit?r():0;
+  add(lit&&tone<.25?'observationSign':'wardSign',x,y,.20,w,h,.08,
+    lit?(tone<.5?0xbce1d9:0xffbf74):0x263c51,pane);
   for(const k of [-.30,0,.30])add('metal',x+k*w,y,.24,.063,h+.06,.04,0x293135,pane);
   add('metal',x,y+.19*h,.25,w,.065,.052,0x222c2c,pane);
   add('saltStone',x,y-h/2-.08,.25,w+.42,.15,.44,0x99938a);
@@ -139,10 +145,22 @@ function shutterGallery(batch,seg,s,plan){
   add('roof',0,9.30,0,15,.28,2.92,0x3c494d);
   add('saltStone',0,6.5,0,15,.23,2.88,0x998d77);
   for(let i=-6;i<=6;i++){
-    add(i%4===0&&!plan.last?'lightPanel':'glass',i,7.85,1.22,.81,1.87,.12,plan.last?0x30434a:0xc39e6c);
+    const watch=plan.last?Math.abs(i)===2:i===0||i===-4;
+    const color=plan.last?(watch?0xf79b71:0x375570):plan.ward?0xa2e7d8:0xeec382;
+    add(watch?'observationSign':'wardSign',i,7.85,1.22,.86,1.87,.12,color,shutterTemplates().pane);
+    if(plan.last&&i%3===0)add('plank',i,7.75,1.46,.2,2.2,.12,0x654936,{rz:.47});
     add('metal',i,8.15,1.34,.84,.07,.10,0x30393a);
     add('metal',i,7.85,1.34,.056,1.86,.10,0x30393a);
   }
+  // Ward clock above the span. In the last sector its hands have fallen.
+  add('metal',0,7.87,1.55,2.48,.24,2.48,0x40352d,{cylinder:true,rx:Math.PI/2});
+  add('lightPanel',0,7.87,1.69,2.19,.09,2.19,plan.last?0xff8554:0xffd79c,{cylinder:true,rx:Math.PI/2});
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    add('metal',.91*Math.sin(a),7.87+.91*Math.cos(a),1.75,.07,.19,.04,0x251e1c,{rz:-a});
+  }
+  for(const [a,len] of [[plan.last?3.28:.24,.78],[plan.last?2.95:-1.9,.55]])
+    add('metal',Math.sin(a)*len*.5,7.87+Math.cos(a)*len*.5,1.8,.109,len,.06,0x130f0e,{rz:-a});
 }
 function shutterBeacon(batch,g,frame,r){
   const add=(...a)=>batch.shape(frame,...a);
@@ -163,7 +181,8 @@ function shutterBeacon(batch,g,frame,r){
   add('roof',0,15.31,0,4.51,1.67,4.51,0x603b32,{cone:true});
   add('metal',0,16.43,0,.13,1.26,.13,0x282926);
   for(const y of [2.5,5.3,8.1,10.9])add('glass',0,y,2.05-y*.068,.52,1.02,.20,0x222e33);
-  shutterGlow(g,urbanLocalPoint(frame,0,13.45,1.47),10,1);
+  shutterGlow(g,urbanLocalPoint(frame,0,13.45,1.47),17,1);
+  shutterLightBeam(g,frame);
 }
 
 function shutterPine(batch,f,r){
@@ -171,9 +190,9 @@ function shutterPine(batch,f,r){
   add('plank',-.46,h*.43,0,.28,h*.91,.29,0x3d332b,{rz:.12});
   // Wind shears the crowns away from the water.
   for(let i=0;i<7;i++){
-    const radius=(1-i*.095)*(1+r()*.48);
-    add('foliage',-.43-i*.15,h*(.34+i*.087),r()*.23,radius,h*.15,radius*.86,
-      [0x273b37,0x35473d,0x243938][i%3],{crown:true,rz:.13+r()*.32});
+    const radius=(1-i*.088)*(2.6+r()*.48);
+    add('foliage',-.43-i*.15,h*(.34+i*.087),r()*.23,radius,h*.32,radius*.86,
+      [0x273b37,0x35473d,0x243938][i%3],{cone:true,rz:.13+r()*.24});
   }
 }
 function shutterRail(batch,seg,site,open,r){
@@ -219,7 +238,16 @@ function buildShutterCoast(seg,g,sp,trunkSp,layout){
   }
   // Continuous shoreline, including on slopes. Keep the original verge and
   // branch aprons. Shallow water reaches the foot of the basalt retaining wall.
-  g.add(urbanStrip(seg,sp,0,92,-1.85,'water',0x61808d,'shutter-ocean'));
+  const ocean=urbanStrip(seg,sp,0,92,-1.85,'water',0x567785,'shutter-ocean');
+  if(!shutterSeaMaterial){
+    shutterSeaMaterial=ocean.material.clone();
+    const water=ocean.material.map.clone();water.needsUpdate=true;
+    water.repeat.set(.66,2.65);
+    shutterSeaMaterial.map=shutterSeaMaterial.bumpMap=water;
+    shutterSeaMaterial.bumpScale=.075;
+    protectTrackResources(shutterSeaMaterial);
+  }
+  ocean.material=shutterSeaMaterial;g.add(ocean);
   for(const side of [-1,1]){
     const width=u=>shIslandEdge(dreamProfile('dream_shutter',seg.trackStart+u*seg.len,GOAL),side)-4.45;
     g.add(urbanStrip(seg,sp,u=>side*(4.45+width(u)*.5),width,-.065,'stoneRough',0x555d57,'shutter-island'));
@@ -242,6 +270,8 @@ function buildShutterCoast(seg,g,sp,trunkSp,layout){
         const x=(i-1)*1.8,h=1+r()*.71;
         b.shape(frame,'saltStone',x,h*.5,-1,.76,h,.27,0x898d80,{rz:(r()-.5)*.24});
         b.shape(frame,'stoneRough',x,.15,-1,1.1,.34,.6,0x50554d);
+        b.shape(frame,'metal',x,h+.37,-1,.095,.91,.095,0x423d34);
+        b.shape(frame,'metal',x,h+.53,-1,.61,.092,.09,0x423d34);
       }
     }
     shutterRail(b,seg,site,open,r);
@@ -249,7 +279,7 @@ function buildShutterCoast(seg,g,sp,trunkSp,layout){
       shutterLantern(b,g,urbanFrame(seg,s,side,4.67));
   }
   if(plan.gallery)shutterGallery(b,seg,seg.len*.68,plan);
-  if(plan.beacon)shutterBeacon(b,g,urbanFrame(seg,seg.len*.79,1,14.8),environmentRandom(environmentSeed('phare',seg.trackStart)));
+  if(plan.beacon)shutterBeacon(b,g,urbanFrame(seg,seg.len*.96,1,14.8),environmentRandom(environmentSeed('phare',seg.trackStart)));
   if(plan.tower){
     const f=urbanFrame(seg,seg.len*.52,-1,11.9),add=(...a)=>b.shape(f,...a);
     add('brick',0,6.65,0,4.25,13.45,4.25,0x76554b);
@@ -257,7 +287,8 @@ function buildShutterCoast(seg,g,sp,trunkSp,layout){
     add('roof',0,15.34,0,6.1,4.4,6.1,0x2e393f,{cone:true});
     for(const x of [-1,0,1])add('glass',x,11.29,2.15,.56,2.16,.2,0x15262d);
   }
-  const root=b.finish(g,'dream-environment');
+  if(plan.flat)shutterMist(g,seg,plan);
+  const root=finishShutterBatch(b,g,'dream-environment');
   Object.assign(root.userData,{sector:profile.sector,sites:sites.length,fracture:profile.fracture,shutter:plan});
   return root;
 }
@@ -305,6 +336,167 @@ function syncShutterSky(show=!usesClassicArt()&&state!=='title'&&curCfg().biome=
     scene.add(shutterSky);protectTrackResources([shutterSky,noise]);
   }
   shutterSky.visible=true;shutterSky.position.copy(cam.position);
+  if(shutterBeamMaterial)shutterBeamMaterial.uniforms.phase.value=cloudDrift*770;
+  if(shutterSeaMaterial)shutterSeaMaterial.map.offset.x=cloudDrift*19;
   shutterSky.material.uniforms.haze.value.copy(scene.fog.color);
   shutterSky.material.uniforms.drift.value=cloudDrift;
+}
+
+// Pane UVs must span one whole print, regardless of the size of the frame.
+// These two sign slots already have unit UVs in EnvironmentBatch. They are
+// remapped only in the local batch; the urban palette is never modified.
+const shutterPaneCache=new Map();
+function shutterPaneMaterial(watcher){
+  if(shutterPaneCache.has(watcher))return shutterPaneCache.get(watcher);
+  const cv=document.createElement('canvas');cv.width=256;cv.height=384;
+  const ctx=cv.getContext('2d'),rng=environmentRandom(watcher?7307:7308);
+  const glow=ctx.createRadialGradient(123,100,4,128,172,223);
+  glow.addColorStop(0,'#f5fff0');glow.addColorStop(.59,'#abcaca');glow.addColorStop(1,'#354852');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,256,384);
+  if(watcher){
+    // Backlit head and shoulders, one palm close enough to clear the mist.
+    function shadow(x,y,w,h,a){
+      ctx.beginPath();ctx.ellipse(x,y,w,h,a,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#13242c';ctx.filter='blur(9px)';
+    shadow(144,147,42,63,.23);shadow(157,222,24,66,-.2);
+    shadow(159,355,101,132,-.18);shadow(62,314,21,104,-.15);
+    ctx.filter='blur(3px)';
+    shadow(52,205,23,30,-.22);
+    for(let i=0;i<5;i++)shadow(27+i*14,174+Math.abs(1.7-i)*10,5,i===4?17:27,(i-2)*.27);
+    ctx.filter='none';
+  }
+  const img=ctx.getImageData(0,0,256,384),pixels=img.data;
+  for(let y=0;y<384;y++)for(let x=0;x<256;x++){
+    const i=4*(y*256+x),frost=1-dreamSmooth(0,48,Math.min(x,y,255-x,383-y));
+    const ice=(rng()-.5)*44+frost*(rng()*96-25)+9*Math.sin(x*.43+y*.02);
+    for(let j=0;j<3;j++)pixels[i+j]+=ice;
+  }
+  ctx.putImageData(img,0,0);
+  for(let i=0;i<420;i++){
+    const x=256*rng(),y=384*rng(),h=1+Math.pow(rng(),8)*102;
+    ctx.fillStyle='rgba(16,44,53,.24)';ctx.fillRect(x,y,1.6,h);
+    ctx.fillStyle='rgba(255,255,247,.46)';ctx.fillRect(x+1,y+h,1.5,1.4);
+  }
+  const map=new THREE.CanvasTexture(cv);map.anisotropy=2;
+  const material=new THREE.MeshBasicMaterial({map,vertexColors:true});
+  protectTrackResources(material);shutterPaneCache.set(watcher,material);return material;
+}
+function finishShutterBatch(batch,group,name){
+  const root=batch.finish(group,name);
+  for(const mesh of root.children){
+    if(mesh.name==='urban-surface-wardSign'||mesh.name==='urban-surface-observationSign'){
+      const watcher=mesh.name.endsWith('observationSign');
+      mesh.material=shutterPaneMaterial(watcher);
+      mesh.name=watcher?'shutter-watcher':'shutter-condensation';
+    }
+  }
+  return root;
+}
+
+function shutterStory(){
+  return !usesClassicArt() && curCfg().biome==='dream_shutter' && supportsDreamEnvironment(curCfg());
+}
+function shutterDoor(add,x,watcher){
+  add('metal',x,1.38,0,1.49,2.76,.62,0x435455);
+  add('rustedMetal',x,.69,.34,1.26,1.09,.10,0x885941);
+  add(watcher?'observationSign':'wardSign',x,1.95,.325,1.19,1.29,.08,0xb9ebdc,shutterTemplates().pane);
+  for(const side of [-1,1]){
+    add('metal',x+side*.715,1.4,.32,.092,2.8,.25,0xb2b29b);
+    add('metal',x+side*.36,1.95,.39,.033,1.37,.04,0x222f32);
+  }
+  for(const y of [.18,1.26,2.68])add('lightPanel',x,y,.42,1.45,.067,.09,0xef6441);
+  add('metal',x+.46,1.05,.48,.08,.32,.11,0xe6e1c1);
+  for(let i=0;i<4;i++)add('metal',x,.41+i*.11,.415,.85,.062,.065,0x202c32);
+}
+function shutterBarrier(g,halfW){
+  const batch=new EnvironmentBatch(),frame={origin:new THREE.Vector3(),yaw:0};
+  const add=(...a)=>batch.shape(frame,...a);
+  if(!halfW)shutterDoor(add,0,true);
+  else{
+    for(const side of [-1,1]){
+      add('rustedMetal',side*halfW,1.61,0,.19,3.22,.35,0x65584c);
+      add('metal',side*(halfW-.19),2.68,0,.06,1.18,.08,0x81796d);
+    }
+    const w=halfW*2;
+    for(const y of [1.45,2.13])add('metal',0,y,0,w,.15,.37,0x445053);
+    for(let i=0;i<18;i++)add('rustedMetal',w*((i+.5)/18-.5),1.79,0,.09,.59,.17,0x8d695a);
+    for(const x of [-.33*w,0,.33*w])for(const s of [-1,1])
+      add('lightPanel',x+s*.18,1.82,.14,.49,.105,.08,0x9cd7d9,{rz:s*.67});
+    add('lightPanel',0,1.39,.19,w,.077,.07,0xb0f4ee);
+  }
+  finishShutterBatch(batch,g,halfW?'shutter-grille':'shutter-isolation');
+}
+function shutterHaven(arch){
+  const batch=new EnvironmentBatch(),frame={origin:new THREE.Vector3(),yaw:0};
+  const add=(...a)=>batch.shape(frame,...a);
+  for(const side of [-1,1]){
+    add('brick',side*5.1,4,-.8,7,8,1.5,0x684233);
+    shutterDoor(add,side*.78,side<0);
+    add('saltStone',side*1.81,1.6,.09,.45,3.2,1.2,0x9e9b89);
+    for(let i=0;i<4;i++)shutterWindow(add,side*(2.86+1.55*i),2.2,1.15,2.66,i!==2,environmentRandom(i+54));
+  }
+  add('brick',0,5.41,-.8,3.3,5.23,1.5,0x654130);
+  add('metal',0,3.2,.44,4.65,.29,2.6,0x405155);
+  add('lightPanel',0,3.04,1.04,2.79,.085,.29,0xffd290);
+  add('saltStone',0,4.18,.12,17.4,.36,.77,0x908e82);
+  for(let x=-7;x<=7;x++)add(x===0?'observationSign':'wardSign',x,5.97,.09,.91,2.5,.16,
+    Math.abs(x)<2?0xd9fffc:0x426479,shutterTemplates().pane);
+  for(const w of [1.26,.33])add('lightPanel',0,5.95,.28,w,w<1?1.26:.33,.14,0xc13826);
+  finishShutterBatch(batch,arch,'dream-haven');
+  shutterGlow(arch,new THREE.Vector3(0,3,1.1),5,1);
+}
+
+// One low-opacity, feathered sheet well below eye height. Its centre is
+// nearly clear so the crouch cue and lane markers keep their contrast.
+let shutterMistMaterial,shutterBeamMaterial,shutterSeaMaterial;
+function shutterMist(group,seg,plan){
+  if(!shutterMistMaterial){
+    const cv=document.createElement('canvas');cv.width=256;cv.height=64;
+    const ctx=cv.getContext('2d'),rng=environmentRandom(2925);
+    for(let i=0;i<150;i++){
+      const x=rng()*256,y=25+rng()*20;
+      const fog=ctx.createRadialGradient(x,y,1,x,y,19);
+      fog.addColorStop(0,'rgba(172,212,222,'+(.04+.24*Math.abs(x-128)/128)+')');
+      fog.addColorStop(1,'rgba(172,212,222,0)');
+      ctx.fillStyle=fog;ctx.fillRect(x-19,y-19,38,38);
+    }
+    shutterMistMaterial=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),
+      transparent:true,depthWrite:false,opacity:.44,blending:THREE.AdditiveBlending});
+    protectTrackResources(shutterMistMaterial);
+  }
+  const sm=seg.sample(seg.len*.76);
+  const vapor=new THREE.Mesh(new THREE.PlaneGeometry(19,plan.last?3.6:1.7),shutterMistMaterial);
+  vapor.name='shutter-sea-mist';vapor.position.copy(sm.pos);vapor.position.y+=.34;
+  vapor.rotation.y=sm.yaw;group.add(vapor);
+}
+function shutterLightBeam(group,frame){
+  if(!shutterBeamMaterial){
+    shutterBeamMaterial=new THREE.ShaderMaterial({
+      uniforms:{phase:{value:0}},transparent:true,depthWrite:false,
+      blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+      vertexShader:`
+        uniform float phase;
+        varying vec2 st;
+        void main(){
+          st=uv;
+          float a=sin(phase)*1.15;
+          float lengthAlong=uv.x*38.;
+          vec3 ray=vec3(sin(a)*lengthAlong,position.y*(1.2+uv.x*6.)-lengthAlong*.13,cos(a)*lengthAlong);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(ray,1.);
+        }`,
+      fragmentShader:`
+        varying vec2 st;
+        void main(){
+          float fade=1.-smoothstep(.0,.5,abs(st.y-.5));
+          gl_FragColor=vec4(1.,.81,.47,.4*fade*(1.-st.x));
+        }`
+    });
+    protectTrackResources(shutterBeamMaterial);
+  }
+  const geo=new THREE.PlaneGeometry(1,1,5,1);
+  geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),40);
+  const beam=new THREE.Mesh(geo,shutterBeamMaterial);
+  beam.name='shutter-beacon-sweep';beam.rotation.y=frame.yaw;
+  beam.position.copy(urbanLocalPoint(frame,0,13.45,0));group.add(beam);
 }

@@ -1294,6 +1294,7 @@ function initializeGame() {
     const elapsedMs = Math.max(0, now - last);
     const dt = Math.min(.05, elapsedMs / 1000);
     last = now;
+    if (waitingForOpeningEnemies(now)) { requestAnimationFrame(loop); return; }
     recordFramePerformance(elapsedMs);
     update(dt);
     R.info.reset();

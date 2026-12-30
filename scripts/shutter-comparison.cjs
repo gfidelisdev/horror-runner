@@ -46,10 +46,41 @@ module.exports=async function compareShutter(page,dir,saveImage){
       pairs.push({label,d,changed,before:a.picture,after:b.picture,base:a.metrics,experiment:b.metrics,
         switched:a.plans.every(p=>!p)&&b.plans.every(Boolean),gallery:b.plans.some(p=>p.gallery),beacon:b.plans.some(p=>p.beacon)});
     }
+    // Force a genuine cold obstacle before requesting its GLB. Keep the
+    // simulation stopped but let the normal catalog loader resolve.
+    clearTrack();
+    const testSeg=makeSeg('straight',new THREE.Vector3(),0,{trackStart:672});
+    curSeg=testSeg;segS=0;
+    mkStaff(testSeg,13,0,'infirmier');
+    const first=obs.at(-1),root=first.m;
+    if(!first.pendingEnemy)throw Error('Expected a cold surgeon fixture');
+    assetFullPreload=false;
+    if(!waitingForOpeningEnemies(0))throw Error('First enemy was not prioritized');
+    if(await assetQueue.request('surgeon')!=='ready')throw Error('Surgeon unavailable');
+    if(waitingForOpeningEnemies(100)||first.pendingEnemy||first.m!==root||
+        !root.children.some(c=>c.userData.assetKey==='surgeon'))throw Error('Unresolved first enemy');
+    first.upd(first,.016,12);
+    assetFullPreload=true;
+    clearTrack();
+    const hazards=makeSeg('straight',new THREE.Vector3(),0,{trackStart:672});
+    mkStone(hazards,10,-1.8);mkArch(hazards,17);
+    const [door,grille]=obs.slice(-2);
+    if(!door.m.getObjectByName('shutter-isolation')||!grille.m.getObjectByName('shutter-grille')||
+        door.hw!==.8||door.yt!==2.8||grille.yb!==1.35||grille.yt!==2.2)throw Error('Shutter hazard mismatch');
+    R.info.reset();R.render(scene,cam);
+    const encounter=R.domElement.toDataURL('image/png');
+    clearTrack();
+    const end=makeSeg('haven',new THREE.Vector3(),0,{trackStart:2200});
+    if(!end.group.getObjectByName('shutter-watcher'))throw Error('Missing ward doors');
+    R.info.reset();R.render(scene,cam);
+    const finale=R.domElement.toDataURL('image/png');
     clearTrack();const after=trackResourceStats();
     exitToMenu();syncShutterSky();
-    return {pairs,initial,after,liveSky,hidden:!shutterSky.visible};
+    return {pairs,initial,after,encounter,finale,liveSky,hidden:!shutterSky.visible};
   });
+  for(const id of ['encounter','finale']){
+    saveImage('shutter-'+id+'.png',result[id]);delete result[id];
+  }
   for(const p of result.pairs){
     saveImage('shutter-'+p.label+'-12.png',p.before);
     saveImage('shutter-'+p.label+'-125.png',p.after);
