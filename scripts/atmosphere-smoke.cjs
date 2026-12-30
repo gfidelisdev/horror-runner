@@ -35,7 +35,7 @@ module.exports=async function(page,saveImage){
     start(5,false,'ch2_to_school');immortal=true;
     for(let i=0;i<80;i++){
       update(.016);
-      if(![curYaw,...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite))
+      if(![curYaw,camYaw,...P.position.toArray(),...P.quaternion.toArray(),...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite))
         throw Error('Invalid view '+i+' camera '+camYaw+' player '+curYaw+' xyz '+cam.position.toArray()+' quat '+cam.quaternion.toArray());
     }
     save('afternoon');

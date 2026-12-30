@@ -619,14 +619,14 @@ function update(dt) {
       // Brake hard -> slip & fall -> scramble up and turn 180 deg away from the Old One
       P.position.set(pWorld.x, pWorld.y, pWorld.z);
       if (beatT < .85) {
-        P.rotation.y = curYaw;
+        P.rotation.y = heading;
         P.rotation.x += (-.55 - P.rotation.x) * Math.min(1, dt * 10);
       } else if (beatT < 1.65) {
-        P.rotation.y = curYaw;
+        P.rotation.y = heading;
         P.rotation.x += (-1.45 - P.rotation.x) * Math.min(1, dt * 10);
       } else {
         const turnP = Math.min(1, (beatT - 1.65) / .65);
-        P.rotation.y = curYaw + Math.PI * turnP;
+        P.rotation.y = heading + Math.PI * turnP;
         P.rotation.x += (0 - P.rotation.x) * Math.min(1, dt * 8);
       }
       legs[0].rotation.x = 0; legs[1].rotation.x = 0;
@@ -654,7 +654,7 @@ function update(dt) {
       const stepLift = py < .01 && !fallen ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
       const runBob = py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .065 : 0;
       P.position.set(pWorld.x, pWorld.y + py + stepLift + runBob, pWorld.z);
-      P.rotation.y = curYaw + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
+      P.rotation.y = heading + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.18, Math.min(0.18, -pxVel * 0.026)) + stumRoll;
       // Subtle forward lean while sprinting, forward duck for primitive fallback (never lying flat!)
       const targetRx = fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel ? (0.35 * crouchBlend + (speed > 2 && crouchBlend < .2 ? 0.08 : 0)) : 0);
@@ -902,8 +902,8 @@ function update(dt) {
       sm.pos.y + (FP ? eyeY + py - Math.sin(frCamPitch - .2) * 3 : 1.55 + py * .5),
       frZ + cf.z * (FP ? 10 : 4.5)
     );
-    const camTitlePos = sm.pos.clone().addScaledVector(rightVec(curYaw), 2.5).addScaledVector(fwdVec(curYaw), 6.5).add(new THREE.Vector3(0, 2.3, 0));
-    const lookTitle = sm.pos.clone().addScaledVector(fwdVec(curYaw), -10).add(new THREE.Vector3(0, 4.2, 0));
+    const camTitlePos = sm.pos.clone().addScaledVector(rightVec(heading), 2.5).addScaledVector(fwdVec(heading), 6.5).add(new THREE.Vector3(0, 2.3, 0));
+    const lookTitle = sm.pos.clone().addScaledVector(fwdVec(heading), -10).add(new THREE.Vector3(0, 4.2, 0));
     const effShake = ((typeof screenShakeEnabled === 'undefined' || screenShakeEnabled) && !(typeof reduceMotion !== 'undefined' && reduceMotion)) ? shake : 0;
     cam.position.lerpVectors(camTitlePos, camPlayPos, e);
     cam.position.x += (rnd() - .5) * effShake * .5;
@@ -1025,6 +1025,10 @@ function update(dt) {
   $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : Math.min(1,.15 + dread * .85 + horror.vignette)).toFixed(2);
   $('hit').style.opacity = flash.toFixed(2);
   if(guardMotion)recoverRunnerMotion();
+  // Keep the persistent values used by the next frame aligned with the
+  // actual transforms, even if a presentation update invalidated one.
+  if(!Number.isFinite(curYaw))curYaw=heading;
+  if(!Number.isFinite(camYaw))camYaw=heading;
 }
 
 // Procedural screen-space gravitational vortex & space-distortion post-processing pass
