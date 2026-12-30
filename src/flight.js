@@ -1,6 +1,4 @@
-// Prompt 0 & Prompt 1 — Aerial Flight Presentation + Heaven/Hell Dichotomy (act2_3_clouds)
-// Purely visual/procedural locomotion, luminous trail, and continuous heavenHell (0..1) atmosphere.
-// Does NOT modify flight controls, max speeds, lateral/vertical bounds, collisions, or level goal.
+// Cloud Walk movement, encounters, and dread-driven presentation.
 
 let heavenHell = 0;
 
@@ -31,7 +29,6 @@ function getFlightTargetSpeed(distM, goalM, diveNorm = 0) {
 const FLIGHT_FX = {
   inited: false,
   active: false,
-  hhOffset: 0,
   hhDebugOverride: null,
   savedMats: null,
   hellUnderLight: null,
@@ -624,26 +621,14 @@ function updateHeavenHellAtmosphere(dt, sm) {
   _snapshotFlightMaterials();
   const safeDt = Math.max(0.001, Math.min(0.05, dt));
 
-  // Natural 0..2000m progression curve (Paradise -> Fissures -> Oscillation -> Intrusion -> False Dawn)
-  let baseHH = 0;
-  if (dist < 400) {
-    baseHH = (dist / 400) * 0.14;
-  } else if (dist < 900) {
-    baseHH = 0.14 + ((dist - 400) / 500) * 0.36;
-  } else if (dist < 1400) {
-    const u = (dist - 900) / 500;
-    baseHH = 0.50 + u * 0.22 + Math.sin((dist - 900) / 95) * 0.16;
-  } else if (dist < 1800) {
-    baseHH = 0.72 + ((dist - 1400) / 400) * 0.28;
-  } else {
-    // 1800..2000m: False Dawn brightening toward the final gate
-    baseHH = 1.0 - ((dist - 1800) / 200) * 0.72;
-  }
-
-  FLIGHT_FX.hhOffset = Math.max(-0.38, Math.min(0.42, FLIGHT_FX.hhOffset * Math.exp(-safeDt * 0.12)));
-  const targetHH = FLIGHT_FX.hhDebugOverride !== null
-    ? FLIGHT_FX.hhDebugOverride
-    : Math.max(0, Math.min(1, baseHH + FLIGHT_FX.hhOffset));
+  // Dread follows the live run. Approach lighting resolves toward
+  // the same destination as the physical haven, even with score bonuses.
+  const gate=flightGateAhead();
+  const remaining=gate?gate.trackStart+gate.len*.72-curSeg.trackStart-segS:Infinity;
+  if(gate)syncJudgmentGate(gate,dread,remaining);
+  const approach=1-dreamSmooth(6,48,remaining);
+  const destination=flightGateChoice(dread)==='hell'?1:0;
+  const targetHH=FLIGHT_FX.hhDebugOverride ?? lerp(flightStorm(dread),destination,approach);
   heavenHell += (targetHH - heavenHell) * Math.min(1, safeDt * 2.4);
   const h = Math.max(0, Math.min(1, heavenHell));
 
@@ -675,7 +660,7 @@ function updateHeavenHellAtmosphere(dt, sm) {
   const targetContam = Math.min(0.45, FLIGHT_FX.impNearFrame * 0.13 + FLIGHT_FX.clingingImps.length * 0.24);
   FLIGHT_FX.impNearFrame = 0;
   FLIGHT_FX.impContam += (targetContam - FLIGHT_FX.impContam) * Math.min(1, safeDt * 3.8);
-  const hCloud = Math.min(1, h + FLIGHT_FX.impContam);
+  const hCloud = Math.min(1, h + FLIGHT_FX.impContam * .42 * (1-approach));
   syncFlightArt(hCloud, dist, t);
   const cm = FLIGHT_FX.cloudMats;
   if (cm) {
@@ -1088,6 +1073,14 @@ function attachImpToPlayer(impMesh) {
   FLIGHT_FX.group.add(impMesh);
   const slot = FLIGHT_FX.clingingImps.length;
   const side = slot === 0 ? -1 : 1;
+  if(!immortal){
+    dread=flightImpact(dread,'imp',getDifficultyPreset().dreadMult);
+    if(dread>=1){
+      releaseTrackRoot(impMesh);
+      die(null,'pursuer_caught');
+      return;
+    }
+  }
   FLIGHT_FX.clingingImps.push({
     mesh: impMesh,
     timer: 2.05,
@@ -1097,7 +1090,6 @@ function attachImpToPlayer(impMesh) {
     upOff: -0.22
   });
   FLIGHT_FX.impClingT = Math.max(FLIGHT_FX.impClingT, 2.05);
-  FLIGHT_FX.hhOffset = Math.min(0.55, FLIGHT_FX.hhOffset + 0.14);
   if (typeof playImpSfx === 'function') playImpSfx('cling');
   if (typeof shake !== 'undefined' && (typeof screenShakeEnabled === 'undefined' || screenShakeEnabled) && !(typeof reduceMotion !== 'undefined' && reduceMotion)) shake = Math.max(shake, 0.36);
   if (typeof flash !== 'undefined' && !(typeof reduceFlashes !== 'undefined' && reduceFlashes)) flash = Math.max(flash, 0.25);
@@ -1156,9 +1148,8 @@ function updateFlightImps(dt) {
     if (play) {
       // Noticeable downward pull (beatable by flying up, never unfair)
       py = Math.max(0.9, py - 3.4 * safeDt);
-      FLIGHT_FX.hhOffset = Math.min(0.55, FLIGHT_FX.hhOffset + 0.14 * safeDt);
       if (!immortal) {
-        dread = Math.min(1, dread + 0.085 * safeDt);
+        dread = flightDreadChange(dread, .031 * safeDt);
         if (dread >= 1 && typeof die === 'function') {
           releaseAllClingingImps(false);
           die(null, 'pursuer_caught');
@@ -1324,7 +1315,6 @@ function updateOrbitingCherubs(dt) {
 function triggerFlightCherubPulse(worldPos) {
   ensureFlightVisuals();
   FLIGHT_FX.cherubPulseT = 1.0;
-  FLIGHT_FX.hhOffset = Math.max(-0.45, FLIGHT_FX.hhOffset - 0.16);
   releaseAllClingingImps(true);
   if (typeof playCherubReliefSfx === 'function') playCherubReliefSfx();
   const ox = worldPos ? worldPos.x : P.position.x;
@@ -1350,7 +1340,6 @@ function triggerFlightCherubPulse(worldPos) {
 function triggerFlightHitJolt() {
   FLIGHT_FX.hitJoltT = 0.52;
   FLIGHT_FX.hitJoltDir = Math.random() < 0.5 ? 1 : -1;
-  FLIGHT_FX.hhOffset = Math.min(0.45, FLIGHT_FX.hhOffset + 0.18);
 }
 
 function _clearFlightSetpieces() {
@@ -1363,7 +1352,7 @@ function _clearFlightSetpieces() {
   FLIGHT_FX.sp1850Done = false;
 }
 
-// Prompt 7 — Three non-blocking narrative setpieces during act2_3_clouds (never takes control from player)
+// A hospital bed borne across the sky precedes the two physical corridors.
 function _spawnSetpiece600(sm) {
   ensureFlightVisuals();
   const f = fwdVec(curYaw), r = rightVec(curYaw);
@@ -1400,124 +1389,6 @@ function _spawnSetpiece600(sm) {
   _playParadiseChime();
 }
 
-function _spawnSetpiece1200(sm) {
-  ensureFlightVisuals();
-  const f = fwdVec(curYaw);
-  const g = new THREE.Group();
-  // Grand celestial arch opening into a dark endless psychiatric corridor behind it
-  const pilMat = mBone, archMat = mSig;
-  const ironMat = typeof _mAsylumIron !== 'undefined' ? _mAsylumIron : mStone;
-  for (const sx of [-4.4, 4.4]) {
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.0, 8.6, 1.0), pilMat);
-    pil.position.set(sx, 4.3, 0);
-    g.add(pil);
-  }
-  const archTop = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.0, 1.2), archMat);
-  archTop.position.set(0, 8.8, 0);
-  g.add(archTop);
-
-  // Two swinging barred leaves that open as player approaches
-  const leafL = new THREE.Group(); leafL.position.set(-3.9, 4.2, 0);
-  const leafR = new THREE.Group(); leafR.position.set(3.9, 4.2, 0);
-  for (let i = 0; i < 4; i++) {
-    const bL = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 7.8, 5), ironMat); bL.position.set(.5 + i * .9, 0, 0); leafL.add(bL);
-    const bR = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 7.8, 5), ironMat); bR.position.set(-.5 - i * .9, 0, 0); leafR.add(bR);
-  }
-  g.add(leafL, leafR);
-
-  // Deep psychiatric corridor illusion behind the gate (-Z in local space)
-  const corrWallMat = new THREE.MeshStandardMaterial({ color: 0x26292d, emissive: 0x0a0d0e, roughness: 0.92, side: THREE.DoubleSide });
-  const corrFloor = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 34), corrWallMat);
-  corrFloor.rotation.x = -Math.PI / 2; corrFloor.position.set(0, 0.3, -17.5);
-  const corrCeil = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 34), corrWallMat);
-  corrCeil.rotation.x = Math.PI / 2; corrCeil.position.set(0, 8.2, -17.5);
-  const corrL = new THREE.Mesh(new THREE.PlaneGeometry(34, 8.0), corrWallMat);
-  corrL.rotation.y = Math.PI / 2; corrL.position.set(-4.1, 4.25, -17.5);
-  const corrR = new THREE.Mesh(new THREE.PlaneGeometry(34, 8.0), corrWallMat);
-  corrR.rotation.y = -Math.PI / 2; corrR.position.set(4.1, 4.25, -17.5);
-  g.add(corrFloor, corrCeil, corrL, corrR);
-  if (flightArtEnabled()) flightWardTrim(g, -.6);
-
-  const flLights = [];
-  const flMat = new THREE.MeshBasicMaterial({ color: 0xd8f0e8 });
-  for (let z = -5; z >= -30; z -= 6.5) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.35), flMat);
-    strip.position.set(0, 8.05, z);
-    g.add(strip);
-    flLights.push(strip);
-  }
-
-  g.position.copy(sm.pos).addScaledVector(f, 44);
-  g.rotation.y = curYaw;
-  FLIGHT_FX.group.add(ownTrackRoot(g));
-  FLIGHT_FX.setpieces.push({
-    kind: 'sp1200',
-    mesh: g,
-    leafL,
-    leafR,
-    flLights,
-    impsReleased: false,
-    life: 16
-  });
-  playFlightObsSfx('bell');
-}
-
-function _spawnSetpiece1850(sm) {
-  ensureFlightVisuals();
-  const f = fwdVec(curYaw);
-  const g = new THREE.Group();
-
-  // 6 cherubs lining both sides of the False Dawn path — ALL turned away from the player!
-  if (typeof mkCherub === 'function') {
-    for (let i = 0; i < 6; i++) {
-      const ch = mkCherub();
-      const side = i % 2 === 0 ? -1 : 1;
-      const zOff = -i * 6.5;
-      ch.position.set(side * 4.4, 3.6 + (i % 3) * 0.65, zOff);
-      // Turned completely away (facing -Z, showing only their backs)
-      ch.rotation.y = Math.PI;
-      if (ch.userData && ch.userData.wings) {
-        ch.userData.wings[0].rotation.z = 0.16;
-        ch.userData.wings[1].rotation.z = -0.16;
-      }
-      g.add(ch);
-    }
-  }
-
-  // Final grand gate opening into the psychiatric ward at the end of the corridor
-  const ironMat = typeof _mAsylumIron !== 'undefined' ? _mAsylumIron : mStone;
-  const wardMat = new THREE.MeshStandardMaterial({ color: 0x32383c, emissive: 0x101416, roughness: 0.9, side: THREE.DoubleSide });
-  const gateZ = -42;
-  for (const sx of [-4.6, 4.6]) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(1.1, 9.0, 1.1), mBone);
-    p.position.set(sx, 4.5, gateZ);
-    g.add(p);
-  }
-  const topB = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.1, 1.2), mSig);
-  topB.position.set(0, 9.2, gateZ);
-  g.add(topB);
-  const wardFloor = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 26), wardMat);
-  wardFloor.rotation.x = -Math.PI / 2; wardFloor.position.set(0, 0.2, gateZ - 13);
-  const wardL = new THREE.Mesh(new THREE.PlaneGeometry(26, 8.6), wardMat);
-  wardL.rotation.y = Math.PI / 2; wardL.position.set(-4.3, 4.5, gateZ - 13);
-  const wardR = new THREE.Mesh(new THREE.PlaneGeometry(26, 8.6), wardMat);
-  wardR.rotation.y = -Math.PI / 2; wardR.position.set(4.3, 4.5, gateZ - 13);
-  const wardBack = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 8.6), ironMat);
-  wardBack.position.set(0, 4.5, gateZ - 26);
-  g.add(wardFloor, wardL, wardR, wardBack);
-  if (flightArtEnabled()) flightWardTrim(g, gateZ);
-
-  g.position.copy(sm.pos).addScaledVector(f, 38);
-  g.rotation.y = curYaw;
-  FLIGHT_FX.group.add(ownTrackRoot(g));
-  FLIGHT_FX.setpieces.push({
-    kind: 'sp1850',
-    mesh: g,
-    life: 20
-  });
-  _playParadiseChime();
-}
-
 function updateFlightSetpieces(dt, sm) {
   if (state !== 'play' || !sm) return;
   const safeDt = Math.max(0.001, Math.min(0.05, dt));
@@ -1528,15 +1399,29 @@ function updateFlightSetpieces(dt, sm) {
   }
   if (!FLIGHT_FX.sp1200Done && dist >= 1180 && dist < 1260) {
     FLIGHT_FX.sp1200Done = true;
-    _spawnSetpiece1200(sm);
+    buildFlightTunnel(44,34,true);
   }
   if (!FLIGHT_FX.sp1850Done && dist >= 1835 && dist < 1960) {
     FLIGHT_FX.sp1850Done = true;
-    _spawnSetpiece1850(sm);
+    buildFlightTunnel(36,26,false);
   }
 
   for (let i = FLIGHT_FX.setpieces.length - 1; i >= 0; i--) {
     const sp = FLIGHT_FX.setpieces[i];
+    if (sp.path) {
+      const ahead=sp.start-curSeg.trackStart-segS;
+      if(sp.ambush && !sp.impsReleased && ahead<28){
+        sp.impsReleased=true;
+        const spawnS=Math.min(curSeg.len-2,segS+16);
+        mkImp(curSeg,spawnS,-2.4,3.2);
+        mkImp(curSeg,spawnS,2.4,4.6);
+      }
+      if(ahead+sp.length < -18){
+        releaseTrackRoot(sp.mesh);
+        FLIGHT_FX.setpieces.splice(i,1);
+      }
+      continue;
+    }
     sp.life -= safeDt;
     if (sp.kind === 'sp600') {
       sp.lat += safeDt * 3.1;
@@ -1548,20 +1433,6 @@ function updateFlightSetpieces(dt, sm) {
           w[0].rotation.z = 0.32 + fl;
           w[1].rotation.z = -0.32 - fl;
         }
-      }
-    } else if (sp.kind === 'sp1200') {
-      const distToGate = sp.mesh.position.distanceTo(P.position);
-      const openAmt = Math.max(0, Math.min(1, (38 - distToGate) / 18));
-      sp.leafL.rotation.y = openAmt * 1.45;
-      sp.leafR.rotation.y = -openAmt * 1.45;
-      for (let k = 0; k < sp.flLights.length; k++) {
-        sp.flLights[k].visible = Math.sin(t * (18 + k * 4)) > -0.65;
-      }
-      if (!sp.impsReleased && distToGate < 28 && typeof mkImp === 'function' && curSeg) {
-        sp.impsReleased = true;
-        const spawnS = Math.min(curSeg.len - 2, segS + 16);
-        mkImp(curSeg, spawnS, -2.4, 3.2);
-        mkImp(curSeg, spawnS, 2.4, 4.6);
       }
     }
     if (sp.life <= 0) {
@@ -1590,7 +1461,6 @@ function resetFlightPresentation() {
   if (cv && cv.style.filter) cv.style.filter = '';
   FLIGHT_FX.active = false;
   heavenHell = 0;
-  FLIGHT_FX.hhOffset = 0;
   FLIGHT_FX.hhDebugOverride = null;
   FLIGHT_FX.prevVx = 0;
   FLIGHT_FX.prevVy = 0;

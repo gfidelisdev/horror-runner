@@ -365,7 +365,7 @@ function update(dt) {
   const heading = followTrackHeading(curYaw,sm.yaw,curSeg.startYaw,dt,cfg.freeRoam);
   setTrackYaw(heading);
 
-  if (play) {
+  if (play && (!cfg.flight || state === "play")) {
     let bot = py, top = py + (slide > 0 ? .75 : 1.9);
     if (cfg.flight) {
       const ix = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
@@ -376,6 +376,7 @@ function update(dt) {
       flyVy += (iy * 9.5 * sed - flyVy) * Math.min(1, dt * resp);
       px = Math.max(-5.4, Math.min(5.4, px + flyVx * dt));
       py = Math.max(.9, Math.min(7.4, py + flyVy * dt));
+      constrainFlightWalls();
       bot = py - .42; top = py + .45;
     } else if (cfg.freeRoam) {
       vy -= 27 * dt; py += vy * dt;
@@ -425,13 +426,17 @@ function update(dt) {
             attachImpToPlayer(o.m);
           } else if (cfg.flight && o.kind === 'med_cloud' && typeof triggerFlightSedation === 'function') {
             triggerFlightSedation(2.6, o.blurSeconds);
+            if (!immortal && inv <= 0) {
+              dread = flightImpact(dread,'mist',diffPreset.dreadMult);
+              if (dread >= 1) die(null,'dread_max');
+            }
           } else if (inv <= 0) {
             hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
           }
         }
       }
     }
-    for (let i = sigs.length - 1; i >= 0; i--) {
+    for (let i = sigs.length - 1; i >= 0 && (!cfg.flight || state === 'play'); i--) {
       const s = sigs[i], ds = segDistFromPlayer(s.seg, s.s);
       if (s.seg.deadStub || (!cfg.freeRoam && (ds < -10 || ((cfg.graphMap || cfg.editorLevel) && ds === Infinity)))) {
         releaseTrackRoot(s.m); sigs.splice(i, 1);
@@ -462,11 +467,15 @@ function update(dt) {
           releaseTrackRoot(s.m);
         }
         sigs.splice(i, 1);
-        dread = Math.max(0, dread - .2);
+        dread = cfg.flight ? flightDreadChange(dread,-.055) : Math.max(0, dread - .2);
         dist = Math.min(GOAL, dist + 20);
       }
     }
-    if (!cfg.freeRoam) {
+    if (cfg.flight) {
+      // Vortices can displace the player after steering.
+      constrainFlightWalls();
+      if (state === 'play') dread = flightDreadChange(dread,-dt*.004);
+    } else if (!cfg.freeRoam) {
       const floor = Math.min(.4, .1 + dist / 8000);
       dread = Math.max(floor, dread - dt * .03);
     }
@@ -920,6 +929,7 @@ function update(dt) {
     if (cfg.flight && !FP && typeof resolveFlightCameraCollision === 'function') {
       const pCamRef = sm.pos.clone().addScaledVector(cr, px).add(new THREE.Vector3(0, py, 0));
       resolveFlightCameraCollision(camPlayPos, pCamRef);
+      keepFlightCameraInside(camPlayPos);
     }
     const camTitlePos = sm.pos.clone().addScaledVector(cr, 2.5).addScaledVector(cf, 6.5).add(new THREE.Vector3(0, 2.3, 0));
     const lookPlay = sm.pos.clone().addScaledVector(cr, lxOff).addScaledVector(cf, FP ? 13 : 9).add(new THREE.Vector3(0, lyOff, 0));
@@ -985,7 +995,11 @@ function update(dt) {
     }
   }
   $('bar').style.width = (dread * 100).toFixed(0) + '%';
-  if (cfg.freeRoam) {
+  if (cfg.flight) {
+    const dl=$('dreadLabel');
+    const pct=dread>.5 && dread<.505?'>50':Math.round(dread*100);
+    if(dl)dl.textContent=tUI('hudDread')+' · '+pct+'%';
+  } else if (cfg.freeRoam) {
     const dl = $('dreadLabel');
     if (dl) {
       const copState = copSprinting ? tUI('hudSprinting') : copExhausted ? tUI('hudWinded') : '';
