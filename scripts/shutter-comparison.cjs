@@ -5,7 +5,11 @@ module.exports=async function compareShutter(page,dir,saveImage){
   const errors=[];
   page.on('console',msg=>{if(msg.type()==='error'&&/shader|WebGLProgram/i.test(msg.text()))errors.push(msg.text());});
   const result=await page.evaluate(async()=>{
+    // Replacing RAF does not cancel the game's already scheduled update.
+    // Drain it before recording positions across an asynchronous GLB load.
+    const drained=new Promise(resolve=>window.requestAnimationFrame(resolve));
     window.requestAnimationFrame=()=>0;
+    await drained;
     assetFullPreload=true;
     if(await assetQueue.request('mc_boy',0,true)!=='ready')throw Error('Protagonist unavailable');
     start(8,false,'act2_2_shutter');immortal=true;
@@ -61,8 +65,10 @@ module.exports=async function compareShutter(page,dir,saveImage){
     first.upd(first,.016,14);
     const firstX=first.x;
     if(await assetQueue.request('surgeon')!=='ready')throw Error('Surgeon unavailable');
-    if(waitingForOpeningEnemies(100)||first.pendingEnemy||first.m!==root||first.x!==firstX||!first.go||
-        !root.children.some(c=>c.userData.assetKey==='surgeon'))throw Error('Unresolved first enemy');
+    if(waitingForOpeningEnemies(3600))throw Error('Opening restarted after timeout');
+    if(first.pendingEnemy||first.m!==root||!root.children.some(c=>c.userData.assetKey==='surgeon'))
+      throw Error('Unresolved first enemy');
+    if(first.x!==firstX||!first.go)throw Error('Attack changed during load '+JSON.stringify({firstX,x:first.x,go:first.go}));
     first.upd(first,.016,12);
     assetFullPreload=true;
     clearTrack();
