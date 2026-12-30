@@ -450,7 +450,8 @@ addEventListener('blur', () => { for (const k in keysDown) keysDown[k] = false; 
 let frMouseDrag = false;
 $('c').addEventListener('mousedown', e => {
   if (state !== 'play') return;
-  if (curCfg().freefall && typeof FF !== 'undefined' && FF.subPhase === 'swim') {
+  if (curCfg().freefall && typeof FF !== 'undefined' &&
+      ['swim', 'surface_swim', 'surface_vortex'].includes(FF.subPhase)) {
     keysDown[' '] = true;
     return;
   }
@@ -482,21 +483,24 @@ function findTouch(touches, id) {
   return Array.from(touches).find(touch => touch.identifier === id);
 }
 function clearTouchGesture() {
-  if (touchGesture && touchGesture.swimming) keysDown[' '] = false;
   touchGesture = null;
 }
 function touchCanPlay() {
   return state === 'play' && !paused;
+}
+// Read the live touch independently of keyboard/gamepad keys. A held finger
+// remains active when the player transitions from sinking to swimming to the surface.
+function isFreefallSwimTouchHeld() {
+  return !!(touchGesture && touchCanPlay() && touchGesture.lv === LV && curCfg().freefall &&
+    typeof FF !== 'undefined' && ['swim', 'surface_swim', 'surface_vortex'].includes(FF.subPhase));
 }
 addEventListener('touchstart', e => {
   if (typeof setInputMode === 'function') setInputMode('touch');
   if (!touchCanPlay() || touchGesture || !e.changedTouches.length) return;
   if (e.target.closest && e.target.closest('button, a, input, select, textarea, dialog, #pauseOv')) return;
   const c = e.changedTouches[0];
-  const swimming = !!(curCfg().freefall && typeof FF !== 'undefined' && FF.subPhase === 'swim');
   touchGesture = { id: c.identifier, startX: c.clientX, startY: c.clientY,
-    lastX: c.clientX, lastY: c.clientY, lv: LV, swimming };
-  if (swimming) keysDown[' '] = true;
+    lastX: c.clientX, lastY: c.clientY, lv: LV };
 }, { passive: true });
 addEventListener('touchmove', e => {
   if (!touchGesture) return;
@@ -514,6 +518,9 @@ addEventListener('touchmove', e => {
       FF.vz += dy * .16;
     } else if (FF.subPhase === 'swim') {
       FF.uwX = Math.max(-5.5, Math.min(5.5, FF.uwX + dx * .022));
+    } else if (FF.subPhase === 'surface_swim' || FF.subPhase === 'surface_vortex') {
+      // Horizontal drag changes heading while the held finger propels the swimmer.
+      FF.surfSwimYaw -= dx * .006;
     }
   }
 }, { passive: true });

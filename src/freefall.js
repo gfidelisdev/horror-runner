@@ -2152,6 +2152,25 @@ function enterUnderwater() {
   cam.up.set(0, 1, 0);
 }
 
+// Shared forward input remains held across underwater/surface phase changes.
+function ffSwimForwardHeld() {
+  return !!(keysDown.arrowup || keysDown.w || keysDown[' '] ||
+    (typeof isFreefallSwimTouchHeld === 'function' && isFreefallSwimTouchHeld()));
+}
+
+function stepFFSurfaceSwim(dt) {
+  const fwd = (ffSwimForwardHeld() ? 1 : 0) - (keysDown.arrowdown || keysDown.s ? 1 : 0);
+  const lr = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
+  if (lr !== 0) FF.surfSwimYaw -= lr * dt * 1.05;
+  const fx = -Math.sin(FF.surfSwimYaw), fz = -Math.cos(FF.surfSwimYaw);
+  const rx = Math.cos(FF.surfSwimYaw), rz = -Math.sin(FF.surfSwimYaw);
+  const speedScale = 1.15; // Shorten the approach to the island without changing its distance or timeout.
+  FF.uwX += (fx * fwd * 2.15 + rx * lr * 1.45) * speedScale * dt;
+  FF.uwZ += (fz * fwd * 2.15 + rz * lr * 1.45) * speedScale * dt;
+  FF.swimKickT += dt * (fwd !== 0 || lr !== 0 ? 5.8 : 2.2);
+  FF.air = Math.min(1.0, FF.air + dt * 0.42);
+}
+
 function updateFFUnderwater(dt, play) {
   FF.subT += dt;
 
@@ -2232,7 +2251,7 @@ function updateFFUnderwater(dt, play) {
     th.textContent = typeof tUI === 'function' ? tUI(hintKey) : 'HOLD W / ↑ / SPACE TO SWIM UP';
     th.classList.add('on');
 
-    const up = play && !!(keysDown.arrowup || keysDown.w || keysDown[' ']);
+    const up = play && ffSwimForwardHeld();
     const lr = play ? ((keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0)) : 0;
 
     if (play) {
@@ -2417,21 +2436,12 @@ function updateFFUnderwater(dt, play) {
     // Player swims toward the distant safe-space island for ~2 minutes (120s) before the maelstrom restarts!
     const SWIM_DUR = 120.0;
     const th = $('turnHint');
-    th.textContent = typeof tUI === 'function' ? tUI('hintSwimIsland') : 'SWIM TOWARD THE ISLAND — WASD / ARROWS';
+    const mode = typeof lastInputMode !== 'undefined' ? lastInputMode : 'kb';
+    const hintKey = mode === 'touch' ? 'hintSwimIslandTouch' : mode === 'gp' ? 'hintSwimIslandGp' : 'hintSwimIsland';
+    th.textContent = typeof tUI === 'function' ? tUI(hintKey) : 'SWIM TOWARD THE ISLAND — HOLD TO SWIM';
     th.classList.add('on');
 
-    if (play) {
-      const fwd = (keysDown.arrowup || keysDown.w ? 1 : 0) - (keysDown.arrowdown || keysDown.s ? 1 : 0);
-      const lr = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
-      if (lr !== 0) FF.surfSwimYaw -= lr * dt * 1.05;
-      const fx = -Math.sin(FF.surfSwimYaw), fz = -Math.cos(FF.surfSwimYaw);
-      const rx = Math.cos(FF.surfSwimYaw), rz = -Math.sin(FF.surfSwimYaw);
-      FF.uwX += (fx * fwd * 2.15 + rx * lr * 1.45) * dt;
-      FF.uwZ += (fz * fwd * 2.15 + rz * lr * 1.45) * dt;
-      if (fwd !== 0 || lr !== 0) FF.swimKickT += dt * 5.8;
-      else FF.swimKickT += dt * 2.2;
-      FF.air = Math.min(1.0, FF.air + dt * 0.42);
-    }
+    if (play) stepFFSurfaceSwim(dt);
     updateAirHud();
 
     // Warm hopeful horizon & clear enough mist so the distant island steadily approaches as you swim
@@ -2516,7 +2526,7 @@ function updateFFUnderwater(dt, play) {
 
     if (play) {
       // Player tries to swim away, but the horizontal maelstrom suction steadily overpowers them
-      const fwd = (keysDown.arrowup || keysDown.w ? 1 : 0) - (keysDown.arrowdown || keysDown.s ? 1 : 0);
+      const fwd = (ffSwimForwardHeld() ? 1 : 0) - (keysDown.arrowdown || keysDown.s ? 1 : 0);
       const lr = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
       const fx = -Math.sin(FF.surfSwimYaw), fz = -Math.cos(FF.surfSwimYaw);
       const rx = Math.cos(FF.surfSwimYaw), rz = -Math.sin(FF.surfSwimYaw);
