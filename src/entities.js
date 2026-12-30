@@ -2078,6 +2078,53 @@ function mkSnake(seg, s, tx) {
   });
 }
 
+// If a download outlasts the opening wait (or fails), retain a readable
+// threat. All apparitions share the same folded coat, limbs and mask.
+let shadowCoat;
+function encounterShadow(g,kind){
+  if(!shadowCoat){
+    const profile=[[.40,.58],[.32,.89],[.27,1.15],[.36,1.48],[.39,1.57],[.19,1.68],[.09,1.72]];
+    shadowCoat=new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),18);
+    const a=shadowCoat.attributes.position;
+    for(let i=0;i<a.count;i++){
+      const w=Math.atan2(a.getX(i),a.getZ(i)),k=1+.077*Math.sin(w*7);
+      a.setXYZ(i,a.getX(i)*k,a.getY(i)+(i%profile.length?0:Math.sin(w*5)*.095),a.getZ(i)*k*.66);
+    }
+    shadowCoat.computeVertexNormals();protectTrackResources(shadowCoat);
+  }
+  const clinical=['doc','tentdoc','nurse','infirmier'].includes(kind);
+  const coat=new THREE.Mesh(shadowCoat,kind==='bully'?mBully:kind==='infirmier'?mScrub:clinical?mCoat:mBlack);
+  g.add(coat);
+  const part=(parent,mat,x,y,z,w,h,d)=>{
+    const m=new THREE.Mesh(gSph,mat);m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;
+  };
+  const head=new THREE.Group();head.position.set(0,1.83,.075);g.add(head);
+  part(head,mBlack,0,0,0,.218,.286,.211);
+  if(clinical)part(head,mBone,0,-.072,.139,.172,.141,.103);
+  const legs=[],arms=[];
+  for(const side of [-1,1]){
+    part(head,mEye,.087*side,.035,.201,.037,.014,.024);
+    const leg=new THREE.Group();leg.position.set(.159*side,.77,0);g.add(leg);legs.push(leg);
+    part(leg,mBlack,0,-.34,0,.107,.397,.12);
+    part(leg,mBlack,0,-.69,.065,.115,.088,.179);
+    const arm=new THREE.Group();arm.position.set(side*.33,1.53,.015);
+    arm.rotation.set(side<0?-.82:-1.18,0,.22*side);
+    g.add(arm);arms.push(arm);
+    part(arm,coat.material,0,-.30,0,.114,.39,.105);
+    part(arm,mBlack,0,-.67,0,.082,.153,.089);
+    if(kind==='monster'){
+      const spur=new THREE.Mesh(gTent,mBlack);
+      spur.position.set(side*.31,1.75,-.13);spur.scale.set(.21,.8,.21);
+      spur.rotation.z=-side*.54;g.add(spur);
+    }
+  }
+  if(clinical){
+    part(arms[1],mMetal,0,-.81,.14,.025,.036,.33);
+    part(g,mBlood,.073,1.42,.219,.088,.173,.028);
+  }
+  return {hd:head,armR:arms[1],legL:legs[0],legR:legs[1]};
+}
+
 // Madhouse & Courtyard Staff (uses monster_nurse, surgeon, and mad doctor GLBs)
 function mkStaff(seg, s, tx, kind = 'doc') {
   const isDoc = kind === 'doc' || kind === 'tentdoc', isTent = kind === 'tentdoc', isNurse = kind === 'nurse';
@@ -2091,30 +2138,7 @@ function mkStaff(seg, s, tx, kind = 'doc') {
   if (docModel) {
     g.add(docModel);
   } else {
-    const mat = isNurse ? mNurse : isDoc ? mCoat : mScrub;
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(isNurse ? .55 : .65, .95, isNurse ? .3 : .36), mat);
-    torso.position.y = 1.15; g.add(torso);
-    if (isDoc || isNurse) {
-      const apron = new THREE.Mesh(new THREE.BoxGeometry(.48, .68, .38), mBlood); apron.position.y = 1.02; g.add(apron);
-    }
-    hd = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBone); hd.position.y = 1.82; g.add(hd);
-    for (const ex of [-.08, .08]) {
-      const e = new THREE.Mesh(gEye, mEye); e.position.set(ex, 1.84, .19); e.scale.setScalar(.75); g.add(e);
-    }
-    if (isDoc) {
-      const ref = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .04, 8), mMetal);
-      ref.rotation.x = Math.PI / 2; ref.position.set(0, 1.94, .2); g.add(ref);
-    }
-    if (isNurse) {
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(.34, .14, .18), mCoat); cap.position.set(0, 2.04, -.02); g.add(cap);
-    }
-    const armL = new THREE.Mesh(new THREE.BoxGeometry(.15, .68, .15), mat); armL.position.set(-.4, 1.25, .15); armL.rotation.x = -.9;
-    armR = new THREE.Mesh(new THREE.BoxGeometry(.15, .68, .15), mat); armR.position.set(.4, 1.25, .25); armR.rotation.x = -1.2;
-    const tool = new THREE.Mesh(new THREE.BoxGeometry(.05, .08, isDoc ? .68 : .48), mMetal); tool.position.set(0, -.35, .32); armR.add(tool);
-    g.add(armL, armR);
-    legL = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legL.position.set(-.16, .32, 0);
-    legR = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legR.position.set(.16, .32, 0);
-    g.add(legL, legR);
+    ({hd,armR,legL,legR}=encounterShadow(g,kind));
   }
   const pending = docModel ? null : pendingEnemy(g,
     isDoc ? ['mad_doctor_v2','mad_doctor','mad_doctor_2','mad_doctor_heavy'] : [isNurse?'monster_nurse':'surgeon'],
@@ -2374,16 +2398,7 @@ function mkBully(seg, s, tx, forceClassic = false) {
   if (teenModel) {
     g.add(teenModel);
   } else {
-    const tr = new THREE.Mesh(new THREE.BoxGeometry(.65, .95, .36), mBully); tr.position.y = 1.15;
-    const hd = new THREE.Mesh(new THREE.SphereGeometry(.21, 8, 6), mBlack); hd.position.y = 1.82;
-    const bat = new THREE.Mesh(new THREE.CylinderGeometry(.035, .055, .9, 5), mBark);
-    bat.position.set(.42, 1.15, .2); bat.rotation.x = .9;
-    for (const ex of [-.07, .07]) {
-      const e = new THREE.Mesh(gEye, mEye); e.position.set(ex, 1.84, .18); e.scale.setScalar(.65); g.add(e);
-    }
-    legL = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legL.position.set(-.16, .32, 0);
-    legR = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legR.position.set(.16, .32, 0);
-    g.add(tr, hd, bat, legL, legR);
+    ({legL,legR}=encounterShadow(g,'bully'));
   }
   const ph = rnd() * 6.28, startX = rnd() < .5 ? -3.8 : 3.8;
   addObs(g, seg, s, startX, {
@@ -2561,8 +2576,7 @@ function mkMonster(seg, s, tx) {
   if (monModel) {
     g.add(monModel);
   } else {
-    const bd = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.5, .7), mBlack); bd.position.y = 1.05;
-    g.add(bd);
+    encounterShadow(g,'monster');
     eyes(g, 3, .6, 1.3, 1.7);
   }
   const ph = rnd() * 6.28, startX = rnd() < .5 ? -4.0 : 4.0;

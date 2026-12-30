@@ -56,8 +56,12 @@ module.exports=async function compareShutter(page,dir,saveImage){
     if(!first.pendingEnemy)throw Error('Expected a cold surgeon fixture');
     assetFullPreload=false;
     if(!waitingForOpeningEnemies(0))throw Error('First enemy was not prioritized');
+    if(waitingForOpeningEnemies(3501))throw Error('Opening timed out but simulation is still waiting');
+    if(!root.children.some(c=>c.geometry===shadowCoat))throw Error('Missing slow-network silhouette');
+    first.upd(first,.016,14);
+    const firstX=first.x;
     if(await assetQueue.request('surgeon')!=='ready')throw Error('Surgeon unavailable');
-    if(waitingForOpeningEnemies(100)||first.pendingEnemy||first.m!==root||
+    if(waitingForOpeningEnemies(100)||first.pendingEnemy||first.m!==root||first.x!==firstX||!first.go||
         !root.children.some(c=>c.userData.assetKey==='surgeon'))throw Error('Unresolved first enemy');
     first.upd(first,.016,12);
     assetFullPreload=true;

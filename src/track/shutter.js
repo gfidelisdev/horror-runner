@@ -14,9 +14,10 @@ function shutterPlan(seg, profile) {
     lampSide:Math.floor(start/24)%2===0?-1:1};
 }
 
-let shutterRoadMaterial,shutterHaloMaterial,shutterSky;
-function shutterRoad(){
-  if(shutterRoadMaterial)return shutterRoadMaterial;
+let shutterRoadMaterial,shutterCoastRoad,shutterHaloMaterial,shutterSky;
+function shutterRoad(coastal=false){
+  const cached=coastal?shutterCoastRoad:shutterRoadMaterial;
+  if(cached)return cached;
   // Salt-stained setts, twin drains and a broken sheen in the wheel ruts.
   const cv=document.createElement('canvas'),w=512,h=1024;
   cv.width=w;cv.height=h;
@@ -32,15 +33,19 @@ function shutterRoad(){
     }
   }
   const img=ctx.getImageData(0,0,w,h),p=img.data;
+  const ripple=coastal?Float32Array.from({length:h},()=>r()):null;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const i=(y*w+x)*4,u=x/w,v=y/h*Math.PI*2,edge=Math.abs(u-.5);
     const swell=Math.sin(u*31+Math.sin(v*2)*1.5)+Math.cos(v*3+Math.sin(u*48))+.45*Math.sin(v*13+u*29);
     const wet=dreamSmooth(.35,1.25,swell+(r()-.5)*.55);
-    const shade=.76-.42*dreamSmooth(.27,.5,edge),grain=(r()-.5)*33;
-    // Break the lamplight into short wet glints and long, uneven seams.
-    const reflection=wet*Math.pow(.5+.5*Math.cos(v*48+Math.sin(x*.08)*4),4);
-    const lamp=reflection*dreamSmooth(.14,.44,edge);
-    p[i]+=lamp*125;p[i+1]+=lamp*69;p[i+2]+=reflection*27;
+    const shade=coastal?.76-.42*dreamSmooth(.27,.5,edge):1-.46*dreamSmooth(.32,.5,edge),grain=(r()-.5)*(coastal?33:29);
+    if(coastal){
+      // Break the lamplight into short wet glints and long, uneven seams.
+      const scatter=ripple[(y+Math.round(3*Math.sin(x*.044+v*6))+h)%h];
+      const reflection=wet*scatter*scatter*dreamSmooth(.46,.97,swell);
+      const lamp=reflection*dreamSmooth(.14,.44,edge);
+      p[i]+=lamp*69;p[i+1]+=lamp*43;p[i+2]+=reflection*9;
+    }
     for(let c=0;c<3;c++)p[i+c]=(p[i+c]+grain)*shade*(1-.24*wet)+wet*(22+c*15);
   }
   ctx.putImageData(img,0,0);
@@ -50,8 +55,9 @@ function shutterRoad(){
     ctx.fillStyle='#a0a5a0';ctx.fillRect(x-2,0,2,h);
   }
   const map=new THREE.CanvasTexture(cv);map.wrapT=THREE.RepeatWrapping;map.anisotropy=4;
-  shutterRoadMaterial=new THREE.MeshStandardMaterial({map,bumpMap:map,bumpScale:.055,roughness:.46,metalness:.09});
-  protectTrackResources(shutterRoadMaterial);return shutterRoadMaterial;
+  const mat=new THREE.MeshStandardMaterial({map,bumpMap:map,bumpScale:.055,roughness:.46,metalness:.09});
+  if(coastal)shutterCoastRoad=mat;else shutterRoadMaterial=mat;
+  protectTrackResources(mat);return mat;
 }
 function shutterGlow(g,pos,size,opacity){
   if(!shutterHaloMaterial){
@@ -65,7 +71,7 @@ function shutterGlow(g,pos,size,opacity){
   const halo=new THREE.Sprite(shutterHaloMaterial);
   halo.name='shutter-lantern-halo';halo.position.copy(pos);halo.scale.setScalar(size*opacity);g.add(halo);
 }
-function shutterLantern(batch,g,frame,lit=true){
+function shutterLantern(batch,g,frame,lit=true,glow=3.8){
   const add=(...a)=>batch.shape(frame,...a);
   add('stoneRough',0,.34,0,.45,.68,.45,0x484a46);
   add('metal',0,1.94,0,.13,3.66,.13,0x293336,{cylinder:true});
@@ -75,7 +81,7 @@ function shutterLantern(batch,g,frame,lit=true){
   add(lit?'lightPanel':'glass',0,3.21,.74,.32,.48,.32,lit?0xffb557:0xb6c2c1);
   for(const dx of [-.17,.17])for(const dz of [-.17,.17])add('metal',dx,3.21,.74+dz,.035,.53,.035,0x362e28);
   add('metal',0,2.95,.74,.47,.08,.47,0x332d28);
-  if(lit)shutterGlow(g,urbanLocalPoint(frame,0,3.22,.78),6.2,1);
+  if(lit)shutterGlow(g,urbanLocalPoint(frame,0,3.22,.78),glow,1);
 }
 // CPU-only templates. EnvironmentBatch copies them into the existing material
 // batches. Leave the backs of flush panes and the buried grass bases out.
@@ -129,7 +135,7 @@ function shutterWing(batch,frame,site,plan,r){
   add('brick',w*.26,h+1.25,-1.52,.72,3.1,.72,0x6f5145);
   add('saltStone',w*.26,h+2.8,-1.52,.91,.22,.91,0x98836c);
 }
-function shutterGallery(batch,seg,s,plan){
+function shutterGallery(batch,seg,s,plan,coastal=false){
   const add=(...a)=>batch.shape(urbanFrameAt(seg.sample(s)),...a);
   // Raised glazed passage. Even the underside of the arch is above the jump.
   for(const side of [-1,1]){
@@ -145,13 +151,18 @@ function shutterGallery(batch,seg,s,plan){
   add('roof',0,9.30,0,15,.28,2.92,0x3c494d);
   add('saltStone',0,6.5,0,15,.23,2.88,0x998d77);
   for(let i=-6;i<=6;i++){
-    const watch=plan.last?Math.abs(i)===2:i===0||i===-4;
-    const color=plan.last?(watch?0xf79b71:0x375570):plan.ward?0xa2e7d8:0xeec382;
-    add(watch?'observationSign':'wardSign',i,7.85,1.22,.86,1.87,.12,color,shutterTemplates().pane);
-    if(plan.last&&i%3===0)add('plank',i,7.75,1.46,.2,2.2,.12,0x654936,{rz:.47});
+    if(!coastal){
+      add(i%4===0&&!plan.last?'lightPanel':'glass',i,7.85,1.22,.81,1.87,.12,plan.last?0x30434a:0xc39e6c);
+    }else{
+      const watch=plan.last?Math.abs(i)===2:i===0||i===-4;
+      const color=plan.last?(watch?0xf79b71:0x375570):plan.ward?0xa2e7d8:0xeec382;
+      add(watch?'observationSign':'wardSign',i,7.85,1.22,.86,1.87,.12,color,shutterTemplates().pane);
+      if(plan.last&&i%3===0)add('plank',i,7.75,1.46,.2,2.2,.12,0x654936,{rz:.47});
+    }
     add('metal',i,8.15,1.34,.84,.07,.10,0x30393a);
     add('metal',i,7.85,1.34,.056,1.86,.10,0x30393a);
   }
+  if(!coastal)return;
   // Ward clock above the span. In the last sector its hands have fallen.
   add('metal',0,7.87,1.55,2.48,.24,2.48,0x40352d,{cylinder:true,rx:Math.PI/2});
   add('lightPanel',0,7.87,1.69,2.19,.09,2.19,plan.last?0xff8554:0xffd79c,{cylinder:true,rx:Math.PI/2});
@@ -190,9 +201,19 @@ function shutterPine(batch,f,r){
   add('plank',-.46,h*.43,0,.28,h*.91,.29,0x3d332b,{rz:.12});
   // Wind shears the crowns away from the water.
   for(let i=0;i<7;i++){
-    const radius=(1-i*.088)*(2.6+r()*.48);
-    add('foliage',-.43-i*.15,h*(.34+i*.087),r()*.23,radius,h*.32,radius*.86,
-      [0x273b37,0x35473d,0x243938][i%3],{cone:true,rz:.13+r()*.24});
+    const radius=(1-i*.095)*(1+r()*.48);
+    add('foliage',-.43-i*.15,h*(.34+i*.087),r()*.23,radius,h*.15,radius*.86,
+      [0x273b37,0x35473d,0x243938][i%3],{crown:true,rz:.13+r()*.32});
+  }
+}
+function shutterCoastalFir(batch,f,r){
+  const add=(...a)=>batch.shape(f,...a),h=5.5+4.2*r();
+  add('plank',-.46,h*.43,0,.28,h*.91,.29,0x3d332b,{rz:.12});
+  const angle=r()*Math.PI;
+  for(let i=0;i<3;i++){
+    const w=h*(.39+r()*.13);
+    add('serviceSign',-.52,h*.54,0,w,h*.96,.01,i===1?0x879491:0xcdd9dc,
+      {...shutterTemplates().pane,ry:angle+i*Math.PI/3,rz:.08});
   }
 }
 function shutterRail(batch,seg,site,open,r){
@@ -234,7 +255,7 @@ function buildShutterCoast(seg,g,sp,trunkSp,layout){
   if(road){
     const uv=road.geometry.attributes.uv;
     for(let i=0;i<uv.count;i++)uv.setXY(i,i%2,uv.getY(i)*URBAN_SURFACES.paving.size/12);
-    road.material=shutterRoad();
+    road.material=shutterRoad(true);
   }
   // Continuous shoreline, including on slopes. Keep the original verge and
   // branch aprons. Shallow water reaches the foot of the basalt retaining wall.
@@ -262,10 +283,10 @@ function buildShutterCoast(seg,g,sp,trunkSp,layout){
     if(wing)shutterWing(b,frame,site,plan,r);
     else if(open){
       if(plan.flat)shutterSeaStacks(b,seg,site,r);
-      if(plan.last&&r()<.51)shutterPine(b,frame,r);
+      if(plan.last&&r()<.51)shutterCoastalFir(b,frame,r);
     }else{
-      shutterPine(b,frame,r);
-      if(plan.flat)shutterPine(b,urbanFrame(seg,s+1,side,10+r()*2),r);
+      shutterCoastalFir(b,frame,r);
+      if(plan.flat)shutterCoastalFir(b,urbanFrame(seg,s+1,side,10+r()*2),r);
       if(approach)for(let i=0;i<3;i++){
         const x=(i-1)*1.8,h=1+r()*.71;
         b.shape(frame,'saltStone',x,h*.5,-1,.76,h,.27,0x898d80,{rz:(r()-.5)*.24});
@@ -276,9 +297,9 @@ function buildShutterCoast(seg,g,sp,trunkSp,layout){
     }
     shutterRail(b,seg,site,open,r);
     if(s===sites.find(a=>a.side===side)?.s&&(!plan.last||side===plan.lampSide))
-      shutterLantern(b,g,urbanFrame(seg,s,side,4.67));
+      shutterLantern(b,g,urbanFrame(seg,s,side,4.67),true,6.2);
   }
-  if(plan.gallery)shutterGallery(b,seg,seg.len*.68,plan);
+  if(plan.gallery)shutterGallery(b,seg,seg.len*.68,plan,true);
   if(plan.beacon)shutterBeacon(b,g,urbanFrame(seg,seg.len*.96,1,14.8),environmentRandom(environmentSeed('phare',seg.trackStart)));
   if(plan.tower){
     const f=urbanFrame(seg,seg.len*.52,-1,11.9),add=(...a)=>b.shape(f,...a);
@@ -343,7 +364,7 @@ function syncShutterSky(show=!usesClassicArt()&&state!=='title'&&curCfg().biome=
 }
 
 // Pane UVs must span one whole print, regardless of the size of the frame.
-// These two sign slots already have unit UVs in EnvironmentBatch. They are
+// These sign slots already have unit UVs in EnvironmentBatch. They are
 // remapped only in the local batch; the urban palette is never modified.
 const shutterPaneCache=new Map();
 function shutterPaneMaterial(watcher){
@@ -385,6 +406,10 @@ function shutterPaneMaterial(watcher){
 function finishShutterBatch(batch,group,name){
   const root=batch.finish(group,name);
   for(const mesh of root.children){
+    if(mesh.name==='urban-surface-serviceSign'){
+      mesh.material=shutterFirMaterial();
+      mesh.name='shutter-fir';
+    }
     if(mesh.name==='urban-surface-wardSign'||mesh.name==='urban-surface-observationSign'){
       const watcher=mesh.name.endsWith('observationSign');
       mesh.material=shutterPaneMaterial(watcher);
@@ -499,4 +524,39 @@ function shutterLightBeam(group,frame){
   const beam=new THREE.Mesh(geo,shutterBeamMaterial);
   beam.name='shutter-beacon-sweep';beam.rotation.y=frame.yaw;
   beam.position.copy(urbanLocalPoint(frame,0,13.45,0));group.add(beam);
+}
+
+// Sparse coastal firs. Crossed cutouts give branches depth from the side
+// as the runner passes. Alpha testing keeps them in the opaque pass.
+let shutterFir;
+function shutterFirMaterial(){
+  if(shutterFir)return shutterFir;
+  const cv=document.createElement('canvas');cv.width=256;cv.height=512;
+  const ctx=cv.getContext('2d'),r=environmentRandom(1815);
+  ctx.lineCap='round';
+  function line(x,y,u,v,w,color){
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.lineWidth=w;
+    ctx.strokeStyle=color;ctx.stroke();
+  }
+  line(129,496,127,7,5,'#453d35');
+  for(let k=0;k<80;k++){
+    const y=415-k*5+r()*4,side=k%2?1:-1;
+    const span=(.50+.49*r())*(12+y*.237),slope=.28+r()*.36;
+    const col=['#192c2c','#233a34','#2f4b43','#152b28'][k%4];
+    const tip=128+side*span;
+    line(128,y,tip,y+span*slope,2.3,col);
+    for(let i=0;i<34;i++){
+      const t=r(),x=128+side*span*t,h=y+(x-128)*side*slope;
+      const dx=(.03+r()*.13)*span*side,dy=(.1+r()*.29)*span*(r()<.25?-1:1);
+      line(x,h,x+dx,h+dy,2.6,col);
+      for(let j=0;j<8;j++){
+        const f=r(),u=x+dx*f,v=h+dy*f;
+        line(u,v,u+side*(2+r()*5),v+dy*.19+r()*8-4,1.9,j%4?col:'#496053');
+      }
+    }
+  }
+  const map=new THREE.CanvasTexture(cv);
+  shutterFir=new THREE.MeshBasicMaterial({map,alphaTest:.35,side:THREE.DoubleSide,vertexColors:true});
+  protectTrackResources(shutterFir);
+  return shutterFir;
 }
