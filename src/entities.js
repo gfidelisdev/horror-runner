@@ -1831,6 +1831,7 @@ const _mCherubMembrane = new THREE.MeshStandardMaterial({ color: 0x26090e, emiss
 const _mCherubEye = new THREE.MeshBasicMaterial({ color: 0x161418 });
 
 function mkCherub() {
+  if (flightArtEnabled()) return flightActor(new THREE.Group(), false);
   const g = new THREE.Group();
   const sp = typeof getFlightSprites === 'function' ? getFlightSprites() : null;
   if (sp && sp.cherub && typeof curCfg === 'function' && curCfg().flight) {
@@ -2733,6 +2734,7 @@ function mkFloatingBed(seg, s, x, y) {
   const sheet = new THREE.Mesh(new THREE.BoxGeometry(1.5, .85, .06), _mStrapCloth);
   sheet.position.set(.2, -.35, -.64);
   g.add(frame, matt, head, foot, sheet);
+  if (flightArtEnabled()) flightBedTrim(g);
   g.position.y = y;
   const ph = rnd() * 6.28;
   addObs(g, seg, s, x, {
@@ -2936,7 +2938,10 @@ function mkImp(seg, s, tx, ty) {
   const g = new THREE.Group();
   const sp = typeof getFlightSprites === 'function' ? getFlightSprites() : null;
   let wL = null, wR = null, impSpr = null;
-  if (sp && sp.imp && typeof curCfg === 'function' && curCfg().flight) {
+  if (flightArtEnabled()) {
+    flightActor(g, true);
+    [wL, wR] = g.userData.wings;
+  } else if (sp && sp.imp && typeof curCfg === 'function' && curCfg().flight) {
     const sMat = new THREE.SpriteMaterial({ map: sp.imp, transparent: true, fog: true });
     impSpr = new THREE.Sprite(sMat);
     impSpr.scale.set(1.55, 1.55, 1);
