@@ -1,5 +1,5 @@
 // Per-biome and editor segment mesh builders
-function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false } = {}) {
+function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false, shutterBaseline = false } = {}) {
   if (curCfg().customMapUrl) return;
   if (curCfg().editorLevel) {
     const rawBiome = seg.edgeBiome || curCfg().biome, sp = seg.samples;
@@ -207,7 +207,9 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   } else if (wilderness) {
     buildWildernessEnvironment(seg,g,sp,trunkSp,curCfg());
   } else if (dream) {
-    buildDreamEnvironment(seg,g,sp,trunkSp,biome);
+    if (biome === 'dream_shutter' && !shutterBaseline) {
+      buildShutterCoast(seg,g,sp,trunkSp,dreamSites(seg,biome,GOAL));
+    } else buildDreamEnvironment(seg,g,sp,trunkSp,biome);
   } else if (biome === 'woods') {
     const tr = new THREE.Mesh(ribbonGeo(trunkSp, 5.2, .025), mTrail); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.15), mSide); g.add(sd);
