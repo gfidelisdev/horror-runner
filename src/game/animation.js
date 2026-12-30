@@ -316,3 +316,68 @@ function sagittalDuckKnee(forward,up,upper,lower) {
   const kf=f*along-u*bend,ku=u*along+f*bend;
   return {upperF:kf,upperU:ku,lowerF:f*d-kf,lowerU:u*d-ku};
 }
+
+// Skeletal lateral lane-change (sidestep) and side-jump kinematics.
+// Strictly inert when |pxVel| < 0.12 so straight-line gaits and jump tests remain untouched.
+function playerLateralDodgeKinematics(lateralVel, airborne=false) {
+  const v = actorNumber(lateralVel);
+  if (Math.abs(v) < .12) {
+    return {active:false,blend:0,spineRoll:0,headRoll:0,headYaw:0,leadSide:'Right',leadAbduct:0,trailAbduct:0,armOut:0};
+  }
+  const blend = Math.max(-1, Math.min(1, v / 10.5));
+  const air = !!airborne;
+  const leadSide = blend >= 0 ? 'Right' : 'Left';
+  return {
+    active: true,
+    blend,
+    spineRoll: blend * (air ? 15 : 10),
+    headRoll: -blend * (air ? 7 : 4.5),
+    headYaw: -blend * (air ? 12 : 8.5),
+    leadSide,
+    leadAbduct: -blend * (air ? 19 : 13),
+    trailAbduct: -blend * (air ? 8 : -5),
+    armOut: Math.abs(blend) * (air ? 20 : 12)
+  };
+}
+
+// Smooth cornering, fork-branching and free-roam turning anticipation.
+function playerTurnKinematics(yawDelta, dt, prevBlend=0) {
+  let dYaw = actorNumber(yawDelta);
+  const safeDt = Math.max(0, Math.min(.1, actorNumber(dt)));
+  let blend = Math.max(-1, Math.min(1, actorNumber(prevBlend)));
+  while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+  while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+  const rate = safeDt > 1e-4 ? Math.max(-6, Math.min(6, dYaw / safeDt)) : 0;
+  const target = Math.max(-1, Math.min(1, rate / 2.4));
+  blend += (target - blend) * Math.min(1, safeDt * 11);
+  if (Math.abs(blend) < .015) return {active:false,blend:Math.abs(blend)<1e-4?0:blend,headYaw:0,neckYaw:0,spineYaw:0,spineRoll:0};
+  return {
+    active: true,
+    blend,
+    headYaw: blend * 18,
+    neckYaw: blend * 10,
+    spineYaw: blend * 12,
+    spineRoll: -blend * 6.5
+  };
+}
+
+// Three-stage skeletal kinematics for 180-degree emergency brake, recoil crouch & turn-around (skid_turn).
+function playerSkidTurnKinematics(skidTime) {
+  const bt = Math.max(0, actorNumber(skidTime));
+  const smooth = (a, b, x) => {
+    const t = Math.max(0, Math.min(1, (x - a) / Math.max(1e-6, b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  if (bt < .85) {
+    const p = smooth(0, .55, bt);
+    return {phase:'brake',duck:.62*p,torsoBack:14*p,twistYaw:0,armSpread:34*p,headPitch:-8*p};
+  }
+  if (bt < 1.65) {
+    const p = smooth(.85, 1.18, bt);
+    return {phase:'recoil',duck:.62+.28*p,torsoBack:14*(1-p),twistYaw:12*p,armSpread:34-12*p,headPitch:-8+22*p};
+  }
+  const p = smooth(1.65, 2.45, bt);
+  const whip = Math.sin(Math.min(1, (bt - 1.65) / .65) * Math.PI);
+  return {phase:'pivot',duck:.90*(1-p*.82),torsoBack:0,twistYaw:12*(1-p)+26*whip,armSpread:22*(1-p),headPitch:14*(1-p)};
+}
+
