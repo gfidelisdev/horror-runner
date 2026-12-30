@@ -49,8 +49,8 @@ module.exports=async function(page,saveImage){
     paused=true;update(.05);paused=false;
     if(cloudDrift!==clock)throw Error('Wind running while paused');
     for(let i=0;i<60;i++)advanceCloudDrift(1/30,'ch2_to_school',false);
-    syncCallingSky(true);const after=skyPixels();
-    const changed=before.filter((c,i)=>Math.abs(c-after[i])>8).length;
+    syncCallingSky(true);const movedSky=skyPixels();
+    const changed=before.filter((c,i)=>Math.abs(c-movedSky[i])>8).length;
     if(changed<80)throw Error('Still sky '+changed);
     console.log('[smoke] Sky changed samples',changed);
     start(6,false,'ch3_police_escape');update(.016);renderMainFrame();
