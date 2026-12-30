@@ -5,14 +5,17 @@ module.exports=async function(page,saveImage){
   const errors=[];
   page.on('console',m=>{if(m.type()==='error'&&/shader|WebGLProgram/i.test(m.text()))errors.push(m.text());});
   await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
-  const shots=await page.evaluate(async()=>{
+  // Settle async loads before capturing large frame buffers synchronously.
+  await page.evaluate(async()=>{
     R.setPixelRatio(1);R.setSize(960,540,false);
+    for(const k of ['mc_boy','mc_hat'])await assetQueue.request(k,0,true);
+  });
+  const shots=await page.evaluate(()=>{
     const shots=[];
     const save=label=>{
       R.info.reset();renderMainFrame();
       shots.push({label,calls:R.info.render.calls,triangles:R.info.render.triangles,picture:R.domElement.toDataURL('image/jpeg',.94)});
     };
-    for(const k of ['mc_boy','mc_hat'])await assetQueue.request(k,0,true);
     const far=cam.far;
     start(14,false,'act2_0_freefall');immortal=true;FF.spawnTimer=100;
     const bank=FF.clouds[0],from=bank.position.clone();

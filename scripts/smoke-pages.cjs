@@ -883,9 +883,11 @@ const { chromium } = require('playwright');
     console.log('Smoke suite: actors');
     await fresh();
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
-    const actors = await page.evaluate(async () => {
+    const actorLoads = await page.evaluate(() => {
       const keys = ['mc_boy','mc_adult','mc_hat','mc_straitjacket','old_one_vortex'];
-      const loads = await Promise.all(keys.map(k=>assetQueue.request(k,0,true)));
+      return Promise.all(keys.map(k=>assetQueue.request(k,0,true)));
+    });
+    const actors = await page.evaluate(loads => {
       const before = actorAnimationStats();
       const results = [];
       // Pose contact sheet from the real skinned protagonist, not a mock rig.
@@ -1004,7 +1006,7 @@ const { chromium } = require('playwright');
       FP = oldFP;
       exitToMenu();
       return {loads,before,results,poseSignatures,sheet:sheet.toDataURL('image/png')};
-    });
+    },actorLoads);
     saveImage('protagonist-poses.png',actors.sheet);delete actors.sheet;
     console.log('Actor animation smoke:', JSON.stringify(actors));
     assert.equal(new Set(actors.poseSignatures).size,6,'All captured poses must be visually distinct');
