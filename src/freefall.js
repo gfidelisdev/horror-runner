@@ -422,6 +422,7 @@ function buildFFScene() {
     side: THREE.DoubleSide, extensions:{derivatives:true},
     uniforms: {
       uField: {value:field},
+      uStrokePlane: {value:new THREE.Vector3()},
       uWakes: {value:[new THREE.Vector3(0,0,-1),new THREE.Vector3(0,0,-1)]},
       uCoast: {value:new THREE.Vector3()},
       uFlow: {value:0},
@@ -443,6 +444,7 @@ function buildFFScene() {
       uniform float uVortexRad;
       uniform float uFunnelDepth;
       uniform float uWaveAmp;
+      uniform vec3 uStrokePlane;
       varying vec3 vWorldPos;
       varying float vWaveH;
 
@@ -465,6 +467,12 @@ function buildFFScene() {
         float swirlWave = sin(r * 0.35 - t * 4.2) * exp(-rn * rn * 2.4) * 0.85;
         float disp = w + uVortex * (-uFunnelDepth * funnel + uFunnelDepth * rim + swirlWave);
 
+        // The eye, fingers and nearest triangles use the exact same
+        // tangent plane, including on the steep side of a crest.
+        if(uStrokePlane.z>0.){
+          float localY=cameraPosition.y-uStrokePlane.z+dot(position.xz,uStrokePlane.xy);
+          disp=mix(localY,disp,smoothstep(2.,6.,length(position.xz)));
+        }
         wp.y += disp;
         vWorldPos = wp.xyz;
         vWaveH = w;
@@ -749,9 +757,9 @@ function buildFFScene() {
     new THREE.PointsMaterial({
       color: 0xf0fcff,
       map: bubbleTex,
-      size: 0.44,
+      size: .116,
       transparent: true,
-      opacity: 0.95,
+      opacity: .63,
       alphaTest: 0.04,
       depthWrite: false
     })
@@ -1370,6 +1378,7 @@ function initFreefall() {
   FF.uwZ = 0;
   FF.air = 1.0;
   FF.swimKickT = 0;
+  FF.trailBudget = 0;
   FF.bedInjected = false;
 
   FF.root.visible = true;
@@ -1477,7 +1486,7 @@ function updateFreefall(dt) {
   P.visible = false;
   D.visible = false;
 
-  if (FF.subPhase !== 'surface_swim') hideSurfaceSwimArms();
+  if (FF.subPhase !== 'surface_swim' && !(FF.subPhase==='surface_vortex' && FF.orbit?.calm)) hideSurfaceSwimArms();
   if (FF.subPhase === 'fall') {
     updateFFFall(dt, play);
   } else {
@@ -1910,6 +1919,7 @@ function enterUnderwater() {
   FF.deepWater.root.visible=true;
   FF.islandGroup.scale.setScalar(1);
   FF.orbit=null;
+  FF.uwBubbles.frustumCulled=FF.uwBigBubbles.frustumCulled=false;
   FF.uwBubbles.material.size=.135;
   FF.uwBigBubbles.material.size=.33;
   FF.uwBigBubbles.material.opacity=.58;
@@ -2118,7 +2128,7 @@ function updateFFUnderwater(dt, play) {
       if (FF.uwY >= -0.3) {
         FF.subPhase = 'surface_swim';
         FF.subT = 0;
-        FF.uwY = 0.78;
+        FF.uwY = 0.31;
         FF.surfSwimYaw = 0;
         FF.maelstromAmt = 0;
         FF.islandX = FF.uwX;
@@ -2140,12 +2150,17 @@ function updateFFUnderwater(dt, play) {
         if ($('swimDir')) { $('swimDir').textContent = ''; $('swimDir').className = ''; }
         playFFSplash();
         if ($('uwTint')) $('uwTint').style.opacity = '0';
+        // Establish a waterline camera on this frame as well.
+        FF.oceanMat.uniforms.uWaveAmp.value=.48;
+        FF.oceanMat.uniforms.uVortex.value=0;
+        FF.oceanMat.uniforms.uTime.value=t;
+        surfaceStrokeCamera(0,.48);
         return;
       }
     }
 
     // Immediate visual feedback: swimmer tilts sharply upward & kicks with bubble trail when holding UP, relaxes & sinks when released
-    const targetUwPitch = up ? 0.62 : -0.22;
+    const targetUwPitch = up ? 1.39 : .14;
     FF.uwPitch += (targetUwPitch - FF.uwPitch) * Math.min(1, dt * 7.5);
     const swimZ = FF.uwZ - 2.1;
     if (FF.fallBody) {
@@ -2173,11 +2188,13 @@ function updateFFUnderwater(dt, play) {
 
     // Emit continuous rising bubble stream from the swimmer when holding UP
     if (FF.uwTrailBubbles && FF.uwTrailPos) {
-      const emitN = up ? 3 : 0;
+      FF.trailBudget+=up?dt*52:0;
+      const emitN=Math.floor(FF.trailBudget);
+      FF.trailBudget-=emitN;
       for (let e = 0; e < emitN; e++) {
         const idx = FF.uwTrailIdx;
         FF.uwTrailIdx = (FF.uwTrailIdx + 1) % FF.uwTrailVel.length;
-        FF.uwTrailPos[idx * 3] = FF.uwX + (rnd() - 0.5) * 0.95;
+        FF.uwTrailPos[idx * 3] = FF.uwX + (idx%2?-.46:.46) + (rnd()-.5)*.29;
         FF.uwTrailPos[idx * 3 + 1] = FF.uwY - 0.35 + (rnd() - 0.5) * 0.6;
         FF.uwTrailPos[idx * 3 + 2] = swimZ + (rnd() - 0.5) * 0.7;
         FF.uwTrailVel[idx].vx = (rnd() - 0.5) * 0.7;
@@ -2203,7 +2220,7 @@ function updateFFUnderwater(dt, play) {
 
     // Camera: smooth 3rd-person framing keeping the swimmer centered & well-proportioned while showing the sunlit surface above
     const strokeBob = Math.sin(FF.swimKickT) * (up ? 0.12 : 0.04);
-    const targetCamY = FF.uwY - 2.25;
+    const targetCamY = FF.uwY - 1.74;
     FF.uwCamY += (targetCamY - FF.uwCamY) * Math.min(1, dt * 6.5);
     if (FP) {
       cam.position.set(FF.uwX, FF.uwY + strokeBob, FF.uwZ);

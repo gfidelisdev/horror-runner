@@ -92,6 +92,12 @@ module.exports=async function(page,saveImage){
     const beacon=new THREE.Vector3(4,35.9,2).applyMatrix4(FF.islandGroup.matrixWorld).project(cam);
     if(![beacon.x,beacon.y,beacon.z].every(x=>Math.abs(x)<1))throw Error('Beacon not in view');
     FF.uwZ=FF.islandZ+95;updateFreefall(0);save('island');
+    // Check the lower portion of the frame for uncovered sky below the sea.
+    const frame=document.createElement('canvas');frame.width=96;frame.height=54;
+    const painter=frame.getContext('2d');painter.drawImage(R.domElement,0,0,96,54);
+    const floor=painter.getImageData(0,41,96,13).data,colorsUnder=new Set();
+    for(let i=0;i<floor.length;i+=4)colorsUnder.add((floor[i]<<16)|(floor[i+1]<<8)|floor[i+2]);
+    if(colorsUnder.size<45)throw Error('Missing foreground waves');
     FF.uwZ=FF.islandZ+41.9;updateFreefall(.016);
     if(FF.subPhase!=='surface_vortex')throw Error('Missing vortex');
     for(let i=1;i<=482;i++){
@@ -120,6 +126,13 @@ module.exports=async function(page,saveImage){
     if(FF.uwBiteHead.userData.jaws[0].rotation.x>=open-.4)throw Error('Jaw stationary');
     for(let i=0;i<60;i++)updateFreefall(1/30);
     if(FF.uwY>-10)throw Error('No descent after bite');
+    for(const preview of ['ff_swim','ff_island','ff_vortex','ff_bite']){
+      runDebugCutscene3D(preview);
+      for(let i=0;i<4;i++)updateFreefall(1/30);
+      if(![...cam.position.toArray(),...cam.quaternion.toArray(),FF.uwY].every(Number.isFinite))
+        throw Error('Invalid preview '+preview);
+      if(preview==='ff_vortex'&&!FF.orbit)throw Error('No preview orbit');
+    }
     exitToMenu();renderMainFrame();
     if(cam.far!==far||callingSky.visible)throw Error('Leaked horizon');
     start(5,false,'ch2_to_school');immortal=true;

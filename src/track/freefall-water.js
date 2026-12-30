@@ -49,7 +49,7 @@ function buildDrownedSchool(field){
         vec2 slope=wave*.72+ripples*.39;
         vec3 normal=normalize(vec3(slope.x,1.,slope.y));
         float mu=dot(normal,D);
-        float window=smoothstep(.62,.73,mu)*smoothstep(.18,.51,D.y);
+        float window=smoothstep(.62,.73,mu)*smoothstep(.26,.54,D.y);
         vec3 skyRay=refract(D,-normal,1.333);
         vec3 sun=normalize(vec3(.43,.24,-1.));
         float shine=max(dot(skyRay,sun),0.);
@@ -67,9 +67,9 @@ function buildDrownedSchool(field){
         vec2 radial=normalize(vec2(delta.x+.4*delta.z,delta.y+.96*delta.z)+.0001);
         float beam=f(radial*.34+wind*.38);
         float falloff=exp(-2.15*length(delta));
-        water+=vec3(.72,1.,.96)*transmission*falloff*(.5+1.4*smoothstep(.36,.76,beam));
+        water+=vec3(.72,1.,.96)*transmission*falloff*(.37+.87*smoothstep(.4,.83,beam));
         float churn=f(D.xy*.47+wind*5.+wave*.12);
-        water+=vec3(.33,.64,.72)*plunge*smoothstep(.33,.71,churn);
+        water+=vec3(.33,.64,.72)*plunge*smoothstep(.33,.71,churn)*smoothstep(.08,.32,D.y);
         gl_FragColor=vec4(water,1.);
       }`
   });
@@ -156,6 +156,7 @@ function makeStrokeWater(){
 function clearStrokeWater(){
   if(!FF.strokeWater)return;
   const {hands,drops}=FF.strokeWater;
+  FF.oceanMat.uniforms.uStrokePlane.value.set(0,0,0);
   drops.count=0;drops.visible=false;
   for(const hand of hands){
     hand.armed=false;hand.wake.z=-1;hand.entries=0;
@@ -178,16 +179,19 @@ function playStrokeSplash(pool){
   noise.connect(filter);filter.connect(gain);gain.connect(AC.destination);
   noise.start();
 }
+function ffContactHeight(x,z){
+  const plane=FF.oceanMat.uniforms.uStrokePlane.value;
+  return cam.position.y-plane.z+(x-cam.position.x)*plane.x+(z-cam.position.z)*plane.y;
+}
 function updateStrokeWater(dt){
   const pool=FF.strokeWater,{drops,hands,pose,jets}=pool;
-  const amp=FF.oceanMat.uniforms.uWaveAmp.value;
   const rig=FF.surfArms;
   rig.root.updateMatrixWorld(true);
   let count=0;
   for(let i=0;i<hands.length;i++){
     const h=hands[i],arm=rig.arms[i],wake=h.wake;
     const tip=h.tip.set(0,.158,0).applyMatrix4(arm.hand.matrixWorld);
-    const gap=tip.y-amp*ffWave(tip.x,tip.z,t);
+    const gap=tip.y-ffContactHeight(tip.x,tip.z);
     if(wake.z>=0)wake.z+=dt;
     if(gap>.044)h.armed=true;
     if(h.armed&&gap<=0&&dt>0){
@@ -204,7 +208,7 @@ function updateStrokeWater(dt){
       const height=(vy-4.91*age)*age;
       if(height<=0)continue;
       const x=wake.x+age*vx,z=wake.y+age*vz;
-      pose.position.set(x-FF.uwX,amp*ffWave(x,z,t)+height,z-FF.uwZ);
+      pose.position.set(x-FF.uwX,ffContactHeight(x,z)+height,z-FF.uwZ);
       pose.scale.set(w,w*(1.1+Math.abs(vy-9.82*age)),w);
       pose.rotation.set(vz*.47,0,-vx*.47);
       pose.updateMatrix();
@@ -217,7 +221,11 @@ function updateStrokeWater(dt){
 function surfaceStrokeCamera(dt,amp){
   const wave=amp*ffWave(FF.uwX,FF.uwZ,t);
   const bob=reduceMotion?0:Math.sin(FF.swimKickT*2)*.025;
-  const eye=wave+.31+bob;
+  const clearance=.315+bob;
+  const eye=wave+clearance;
+  const plane=FF.oceanMat.uniforms.uStrokePlane.value;
+  const slope=(dx,dz)=>amp*(ffWave(FF.uwX+dx,FF.uwZ+dz,t)-ffWave(FF.uwX-dx,FF.uwZ-dz,t));
+  plane.set(slope(.5,0),slope(0,.5),clearance);
   FF.uwY=eye;
   cam.position.set(FF.uwX,eye,FF.uwZ);
   cam.rotation.set(-.068,FF.surfSwimYaw,reduceMotion?0:.032*Math.cos(FF.swimKickT),'YXZ');
@@ -322,7 +330,7 @@ function updateFFWhirlpool(dt,play){
     cam.position.set(FF.uwX,FF.uwY,FF.uwZ);
     const startDelta=Math.atan2(Math.sin(orbit.initial-orbit.base),Math.cos(orbit.initial-orbit.base));
     const lookYaw=yaw+startDelta*(1-dreamSmooth(0,1.5,time))-.24*Math.sin(Math.PI*s.swallow);
-    const pitch=-.068+amount*(.14*(1-s.swallow)-.69*dreamSmooth(4.2,8.8,time));
+    const pitch=-.068+amount*(.34*(1-s.swallow)-.62*dreamSmooth(4.2,8.8,time));
     cam.rotation.set(pitch,lookYaw,reduceMotion?0:amount*(.08+.045*Math.sin(time*2)),'YXZ');
     if(s.calm){
       orbit.calm=true;
@@ -362,6 +370,18 @@ function beginFFAmbush(){
   hideSurfaceSwimArms();clearStrokeWater();
   FF.subPhase='bite';FF.subT=0;
   FF.strikeY=FF.uwY;
+  FF.deepWater.root.visible=false;
+  FF.uwBubbles.material.size=.28;
+  FF.uwBigBubbles.material.size=.85;
+  FF.uwBigBubbles.material.opacity=.92;
+  // The attack can happen hundreds of metres from the original bubble plume.
+  for(const positions of [FF.uwBubblePos,FF.uwBigBubblePos]){
+    for(let i=0;i<positions.length;i+=3){
+      positions[i]=FF.uwX+Math.sin(i*3.29)*(2+i%6);
+      positions[i+1]=-1-(i*.618)%14;
+      positions[i+2]=FF.uwZ+Math.cos(i*3.29)*(2+i%6);
+    }
+  }
   FF.oceanGroup.visible=false;FF.uwGroup.visible=true;
   FF.uwLegsGroup.visible=FF.uwBiteGroup.visible=true;
   FF.uwLegsGroup.position.set(FF.uwX,FF.uwY,FF.uwZ-.65);
