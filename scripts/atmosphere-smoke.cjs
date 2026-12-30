@@ -62,8 +62,31 @@ module.exports=async function(page,saveImage){
     reduceMotion=previousMotion;
     enterUnderwater();
     if(FF.flipped||FF.rollProgress||FF.invertT)throw Error('Roll leaked underwater');
-    FF.subPhase='swim';FF.uwY=-.2;FF.uwVy=3.8;updateFreefall(.016);
-    FF.subT=1;updateFreefall(0);save('beacon');
+    // Play the sink and climb in real time instead of teleporting past them.
+    immortal=false;
+    for(let i=0;i<90;i++){
+      updateFreefall(1/30);
+      if(i===30)save('plunge');
+      if(i===85)save('drowned-school');
+    }
+    if(FF.subPhase!=='swim'||!FF.deepWater.root.visible)throw Error('Missing ascent');
+    keysDown.w=true;
+    for(let i=0;i<300&&FF.subPhase==='swim';i++){
+      updateFreefall(1/30);
+      if(i===58)save('ascent');
+      if(i===138)save('shallows');
+    }
+    if(FF.subPhase!=='surface_swim'||FF.air>=1||FF.air<=0||FF.deepWater.root.visible)throw Error('Invalid ascent or air');
+    let splash=false;
+    for(let i=0;i<170;i++){
+      updateFreefall(1/60);
+      if(!splash&&FF.strokeWater.drops.count>4&&FF.strokeWater.hands.some(h=>h.wake.z>.08&&h.wake.z<.14)){
+        save('splash-entry');splash=true;
+      }
+    }
+    if(!splash||FF.strokeWater.hands.some(h=>h.entries<2))throw Error('Missing splashes '+FF.strokeWater.hands.map(h=>h.entries));
+    delete keysDown.w;
+    save('beacon');
     if(cam.far<338||!FF.surfArms.root.visible||!FF.islandGroup.getObjectByName('freefall-beacon')||
       !callingSky.visible||callingSky.material.uniforms.coast.value!==1)throw Error('Surface horizon');
     const beacon=new THREE.Vector3(4,35.9,2).applyMatrix4(FF.islandGroup.matrixWorld).project(cam);
@@ -71,18 +94,32 @@ module.exports=async function(page,saveImage){
     FF.uwZ=FF.islandZ+95;updateFreefall(0);save('island');
     FF.uwZ=FF.islandZ+41.9;updateFreefall(.016);
     if(FF.subPhase!=='surface_vortex')throw Error('Missing vortex');
-    for(let i=1;i<=302;i++){
+    for(let i=1;i<=482;i++){
+      if(i===402)keysDown.w=true;
       updateFreefall(1/30);
       if(i===59)save('lip');
-      if(i===145)save('undertow');
-      if(i===248)save('eye');
+      if(i===122)save('undertow');
+      if(i===166)save('lantern');
+      if(i===255)save('eye');
+      if(i===344)save('ebb');
+      if(i===427){
+        save('reprieve');
+        if(FF.subPhase!=='surface_vortex'||FF.maelstromAmt||FF.uwBiteGroup.visible||!FF.surfArms.root.visible||
+           FF.islandGroup.visible||FF.uwY<-.6||FF.uwY>.9)throw Error('No surface reprieve');
+      }
       if(![...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite))throw Error('Bad funnel view');
     }
+    delete keysDown.w;
     if(FF.subPhase!=='bite'||FF.uwBiteHead.userData.jaws.length!==4)throw Error('Missing jaws');
-    FF.subT=.91;updateFreefall(0);save('lunge');
+    for(let i=0;i<25;i++)updateFreefall(1/30);
+    save('lunge');
     const open=FF.uwBiteHead.userData.jaws[0].rotation.x;
-    FF.subT=1.35;updateFreefall(0);save('grip');
+    if(FF.uwY<-1.1)throw Error('Dragged before bite');
+    for(let i=0;i<16;i++)updateFreefall(1/30);
+    save('grip');
     if(FF.uwBiteHead.userData.jaws[0].rotation.x>=open-.4)throw Error('Jaw stationary');
+    for(let i=0;i<60;i++)updateFreefall(1/30);
+    if(FF.uwY>-10)throw Error('No descent after bite');
     exitToMenu();renderMainFrame();
     if(cam.far!==far||callingSky.visible)throw Error('Leaked horizon');
     start(5,false,'ch2_to_school');immortal=true;
@@ -154,7 +191,7 @@ module.exports=async function(page,saveImage){
   });
   for(const s of shots){saveImage('art-'+s.label+'.jpg',s.picture);delete s.picture;}
   console.log('Atmosphere checks',JSON.stringify(shots));
-  assert.equal(shots.length,21);
+  assert.equal(shots.length,29);
   assert.ok(shots.find(s=>s.label==='afternoon').colors>60,'Blank street after leaving the sea');
   assert.ok(shots.find(s=>s.label==='wind-2s').changed>500,'No visible cloud movement');assert.deepEqual(errors,[]);
 };

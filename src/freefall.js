@@ -85,8 +85,9 @@ const FF = {
   windLines: null,
   windPos: null,
   uwGroup: null,
-  uwSurfMat: null,
-  uwShafts: [],
+  deepWater: null,
+  strokeWater: null,
+  orbit: null,
   uwMemItems: [],
   uwBubbles: null,
   uwBubblePos: null,
@@ -256,22 +257,6 @@ function buildFFWeapon() {
   return g;
 }
 
-function buildFFCityChunk() {
-  const g = new THREE.Group();
-  const brickMat = typeof mBrickWall !== 'undefined' ? mBrickWall : mBrick;
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.2, 2.2), brickMat);
-  g.add(wall);
-  for (const wx of [-0.95, 0.95]) {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.12), mBlack);
-    win.position.set(wx, 0.25, 1.12);
-    g.add(win);
-  }
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.35, 2.8), mStone);
-  slab.position.y = -1.6;
-  g.add(slab);
-  return g;
-}
-
 function buildFFFallBody() {
   // Articulated falling boy (belly-down, semi-open flailing arms trying uselessly to slow the fall)
   const g = new THREE.Group();
@@ -437,6 +422,7 @@ function buildFFScene() {
     side: THREE.DoubleSide, extensions:{derivatives:true},
     uniforms: {
       uField: {value:field},
+      uWakes: {value:[new THREE.Vector3(0,0,-1),new THREE.Vector3(0,0,-1)]},
       uCoast: {value:new THREE.Vector3()},
       uFlow: {value:0},
       uTime: { value: 0 },
@@ -467,10 +453,7 @@ function buildFFScene() {
 
         // Multi-directional deep-ocean chop
         float w = 0.0;
-        w += sin(p.x * 0.14 + p.y * 0.09 + t * 1.65) * 0.52;
-        w += sin(p.x * -0.11 + p.y * 0.18 - t * 1.35) * 0.42;
-        w += cos(p.x * 0.27 - p.y * 0.23 + t * 2.25) * 0.24;
-        w += sin((p.x + p.y) * 0.43 - t * 2.9) * 0.11;
+        ${ffWaveGLSL()}
         w *= uWaveAmp;
 
         // Physical 3D maelstrom funnel depression + churning rim swell
@@ -501,6 +484,7 @@ function buildFFScene() {
       varying float vWaveH;
 
       uniform sampler2D uField;
+      uniform vec3 uWakes[2];
       uniform vec3 uCoast;
       uniform float uFlow;
       float field(vec2 p){return texture2D(uField,p).r;}
@@ -575,6 +559,25 @@ function buildFFScene() {
           float veins=1.-smoothstep(.01,.095,abs(rn-.18+.09*streak+.07*(c-.5)));
           waterCol+=vec3(.66,.14,.47)*uEldritch*veins*(.5+.7*lace);
         }
+        // A spreading sheet of foam stays where the fingertips broke the
+        // surface. The camera and arm continue moving past it.
+        if(dist<3.0){
+          for(int i=0;i<2;i++){
+            vec3 contact=uWakes[i];
+            float age=contact.z;
+            if(age>=0. && age<.74){
+              vec2 local=world-contact.xy;
+              float rough=field(local*.38+vec2(.16,-.18)*age);
+              float r=length(local)+.075*(rough-.5);
+              float ring=r-.075-age*.62;
+              float fade=1.-smoothstep(.09,.74,age);
+              float sheet=1.-smoothstep(.04,.21+age*.07,r);
+              float edge=1.-smoothstep(.004,.069,abs(ring));
+              waterCol+=vec3(.19,.43,.46)*fade*edge;
+              foam+=fade*(sheet+edge)*smoothstep(.18,.63,rough);
+            }
+          }
+        }
         waterCol=mix(waterCol,vec3(.83,.95,.94),clamp(foam,0.,.94));
         float fogDist=dist*uFogDensity;
         waterCol=mix(uFogColor,waterCol,exp(-fogDist*fogDist));
@@ -613,6 +616,7 @@ function buildFFScene() {
   FF.oceanGroup.add(FF.surfSpray);
 
   FF.root.add(FF.oceanGroup);
+  makeStrokeWater();
 
   // Distant Safe-Space Island (visible during horizontal surface swim, creating an illusion of rescue)
   FF.islandGroup = new THREE.Group();
@@ -660,95 +664,6 @@ function buildFFScene() {
   FF.uwGroup = new THREE.Group();
   FF.uwGroup.visible = false;
   FF.root.add(FF.uwGroup);
-
-  // Rippling Snell's Window water surface ceiling at y = 0 (looking up from underwater toward sunlit surface)
-  FF.uwSurfMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uCenter: { value: new THREE.Vector2(0, -3.5) }
-    },
-    vertexShader: `
-      uniform float uTime;
-      varying vec2 vXZ;
-      void main() {
-        vec3 p = position;
-        float w = sin(p.x * 0.22 + uTime * 1.9) * cos(p.y * 0.19 - uTime * 1.4) * 0.45
-                + sin((p.x + p.y) * 0.42 - uTime * 2.6) * 0.18;
-        p.z += w;
-        vec4 wp = modelMatrix * vec4(p, 1.0);
-        vXZ = wp.xz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime;
-      uniform vec2 uCenter;
-      varying vec2 vXZ;
-      float wave(vec2 p, float t) {
-        float w = 0.0;
-        w += sin(p.x * 0.55 + t * 2.1 + cos(p.y * 0.42 - t * 1.3));
-        w += sin(p.y * 0.68 - t * 1.7 + sin(p.x * 0.35 + t * 1.6)) * 0.85;
-        w += sin((p.x * 0.8 - p.y * 0.65) + t * 2.8) * 0.55;
-        w += cos((p.x * 1.35 + p.y * 1.15) - t * 3.4) * 0.35;
-        return w / 2.75;
-      }
-      void main() {
-        vec2 d = vXZ - uCenter;
-        float r = length(d);
-        float w1 = wave(vXZ * 0.72, uTime);
-        float w2 = wave(vXZ * 1.55 + vec2(w1 * 1.4, -w1 * 1.2), uTime * 1.25);
-        float ripple = 0.5 + 0.5 * (w1 * 0.6 + w2 * 0.4);
-        float distR = r + w1 * 3.2 + w2 * 1.6;
-
-        // Snell's window radial falloff: deep abyssal blue edges -> turquoise ripples -> bright sunlit core
-        float windowMask = exp(-distR * distR / 620.0);
-        float innerSky = exp(-distR * distR / 185.0);
-        float sunCore = exp(-distR * distR / 26.0);
-        float caustic = pow(max(0.0, ripple), 4.0) * (0.28 + 0.85 * windowMask);
-
-        vec3 deepCol = vec3(0.012, 0.11, 0.22);
-        vec3 midCol = vec3(0.06, 0.36, 0.56);
-        vec3 skyCol = vec3(0.36, 0.76, 0.90);
-        vec3 sunCol = vec3(0.96, 0.99, 1.0);
-
-        vec3 col = mix(deepCol, midCol, clamp(windowMask * 1.25 + ripple * 0.22, 0.0, 1.0));
-        col = mix(col, skyCol, clamp(innerSky * (0.72 + ripple * 0.38), 0.0, 1.0));
-        col += vec3(0.45, 0.78, 0.92) * caustic * 0.55;
-        col = mix(col, sunCol, clamp(sunCore * (0.85 + ripple * 0.35), 0.0, 1.0));
-        gl_FragColor = vec4(col, 0.94);
-      }
-    `,
-    side: THREE.DoubleSide,
-    transparent: true,
-    depthWrite: false
-  });
-  const surfPlane = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 56, 56), FF.uwSurfMat);
-  surfPlane.rotation.x = Math.PI / 2;
-  surfPlane.position.y = 0;
-  FF.uwGroup.add(surfPlane);
-
-  // Volumetric additive sunbeams / god rays converging down from the Snell's window overhead
-  FF.uwShafts = [];
-  const shaftMat = new THREE.MeshBasicMaterial({
-    color: 0x74d4ee,
-    transparent: true,
-    opacity: 0.075,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  for (let i = 0; i < 8; i++) {
-    const ang = (i / 8) * Math.PI * 2;
-    const shaft = new THREE.Mesh(new THREE.ConeGeometry(3.2 + (i % 3) * 1.4, 42, 10, 1, true), shaftMat);
-    const ox = Math.cos(ang) * (1.8 + (i % 2) * 2.4);
-    const oz = Math.sin(ang) * (1.8 + (i % 3) * 2.0);
-    shaft.userData = { ox, oz, ph: i * 1.1 };
-    shaft.position.set(ox, -19, oz - 3.5);
-    shaft.rotation.z = -ox * 0.035;
-    shaft.rotation.x = oz * 0.035;
-    FF.uwGroup.add(shaft);
-    FF.uwShafts.push(shaft);
-  }
 
   // Glossy circular bubble sprite texture (transparent ring + bright specular highlight)
   const bCv = document.createElement('canvas');
@@ -813,6 +728,7 @@ function buildFFScene() {
     })
   );
   FF.uwGroup.add(FF.uwBigBubbles);
+  buildDrownedSchool(field);
 
   // Layer 3: dedicated underwater player illumination + active swim-up bubble trail
   FF.uwPlayerLight = new THREE.PointLight(0xa8eeff, 2.8, 12);
@@ -1175,9 +1091,9 @@ function populateUnderwaterMemories() {
     });
   };
 
-  // City fragments floating underwater
-  addMem(buildFFCityChunk(), -7.5, -16, -6.5, 0.25, 0.5, -0.18);
-  addMem(buildFFCityChunk(), 8.2, -23, -7.8, -0.2, -0.7, 0.28);
+  // Smaller pieces of the submerged school continue drifting past the diver.
+  addMem(fallProp('gate'),-7.5,-16,-6.5,.25,.5,-.18);
+  addMem(fallProp('clock'),8.2,-23,-7.8,-.2,-.7,.28);
   if (typeof ASSETS !== 'undefined' && ASSETS.lamp_real) {
     const lp = cloneAsset('lamp_real', 1.1);
     if (lp) addMem(lp, -4.8, -11, -5.5, 0.45, 0.3, 0.65);
@@ -1388,7 +1304,7 @@ function initFreefall() {
   if(curCfg().id==='act2_0_freefall'&&!curCfg().editorLevel){
     ensureFreefallDreamVista();resetFreefallDreamVista();
   }else if(FF.dreamVista)FF.dreamVista.root.visible=false;
-  ensureSurfaceSwimArms();hideSurfaceSwimArms();
+  ensureSurfaceSwimArms();hideSurfaceSwimArms();clearStrokeWater();
   attachFFModels();
   clearFFObstacles();
   clearFFMemories();
@@ -1501,6 +1417,7 @@ function initFreefall() {
 }
 
 function cleanupFreefall() {
+  clearStrokeWater();
   resetFFRoll();
   setFallHorizon(false);
   hideSurfaceSwimArms();
@@ -1990,6 +1907,12 @@ function enterUnderwater() {
   populateUnderwaterMemories();
   attachFFModels();
   FF.subPhase = 'sink';
+  FF.deepWater.root.visible=true;
+  FF.islandGroup.scale.setScalar(1);
+  FF.orbit=null;
+  FF.uwBubbles.material.size=.135;
+  FF.uwBigBubbles.material.size=.33;
+  FF.uwBigBubbles.material.opacity=.58;
   FF.subT = 0;
   FF.uwY = -0.5;
   FF.uwVy = -26.0;
@@ -2060,28 +1983,15 @@ function stepFFSurfaceSwim(dt) {
 }
 
 function updateFFUnderwater(dt, play) {
+  if(!play)return;
   FF.subT += dt;
+  updateDrownedSchool();
 
   // Drift floating memory items slowly in the underwater current
   for (const it of FF.uwMemItems) {
     it.mesh.position.y = it.baseY + Math.sin(t * 1.1 + it.ph) * 0.45;
     it.mesh.rotation.x += it.spinX * dt;
     it.mesh.rotation.y += it.spinY * dt;
-  }
-
-  // Animate rippling Snell's Window water surface & swaying volumetric sunbeams overhead
-  if (FF.uwSurfMat) {
-    FF.uwSurfMat.uniforms.uTime.value = t;
-    FF.uwSurfMat.uniforms.uCenter.value.set(FF.uwX, FF.uwZ - 3.5);
-  }
-  if (FF.uwShafts && FF.uwShafts.length) {
-    for (let i = 0; i < FF.uwShafts.length; i++) {
-      const sh = FF.uwShafts[i], d = sh.userData;
-      sh.visible = FF.subPhase === 'swim' || FF.subPhase === 'sink';
-      sh.position.x = FF.uwX + d.ox + Math.sin(t * 0.65 + d.ph) * 0.6;
-      sh.position.z = FF.uwZ - 3.5 + d.oz + Math.cos(t * 0.55 + d.ph) * 0.6;
-      sh.rotation.z = -d.ox * 0.035 + Math.sin(t * 0.8 + d.ph) * 0.03;
-    }
   }
 
   // Rising micro-bubbles & larger glossy wobbling air bubbles
@@ -2114,10 +2024,10 @@ function updateFFUnderwater(dt, play) {
     // Sink deeper into the memory-filled abyss so the climb to the surface lasts longer
     FF.uwVy += (0 - FF.uwVy) * Math.min(1, dt * 1.1);
     FF.uwY += FF.uwVy * dt;
-    const lookPitch = lerp(-0.35, 0.34, Math.min(1, FF.subT / 2.8));
+    const lookPitch = lerp(-.12,.86,dreamSmooth(0,2.9,FF.subT));
     cam.position.set(FF.uwX + Math.sin(t * 2) * 0.15, FF.uwY, FF.uwZ);
     cam.lookAt(FF.uwX + Math.sin(t * 0.9) * 1.4, FF.uwY + Math.sin(lookPitch) * 10, FF.uwZ - 10);
-    cam.rotateZ(Math.sin(t * 1.5) * 0.08);
+    if(!reduceMotion)cam.rotateZ(Math.sin(t * 1.5) * .066);
 
     $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudDepth') : 'Depth';
     $('dist').textContent = Math.abs(Math.floor(FF.uwY)) + ' m';
@@ -2128,6 +2038,7 @@ function updateFFUnderwater(dt, play) {
       FF.subPhase = 'swim';
       FF.subT = 0;
       FF.uwVy = 0;
+      FF.uwCamY=FF.uwY-2.25;
       if ($('airHud')) $('airHud').style.display = 'block';
     }
     return;
@@ -2215,6 +2126,8 @@ function updateFFUnderwater(dt, play) {
         setFallHorizon(true);
         if (FF.fallBody) FF.fallBody.visible = false;
         FF.uwGroup.visible = false;
+        FF.deepWater.root.visible=false;
+        clearFFMemories();
         FF.oceanGroup.visible = true;
         FF.oceanGroup.position.set(FF.uwX, 0, FF.uwZ);
         if (FF.islandGroup) {
@@ -2290,7 +2203,7 @@ function updateFFUnderwater(dt, play) {
 
     // Camera: smooth 3rd-person framing keeping the swimmer centered & well-proportioned while showing the sunlit surface above
     const strokeBob = Math.sin(FF.swimKickT) * (up ? 0.12 : 0.04);
-    const targetCamY = FF.uwY - 0.55;
+    const targetCamY = FF.uwY - 2.25;
     FF.uwCamY += (targetCamY - FF.uwCamY) * Math.min(1, dt * 6.5);
     if (FP) {
       cam.position.set(FF.uwX, FF.uwY + strokeBob, FF.uwZ);
@@ -2298,9 +2211,9 @@ function updateFFUnderwater(dt, play) {
     } else {
       const camBack = cam.aspect < 1 ? 1.45 : 1.05;
       cam.position.set(FF.uwX, FF.uwCamY + strokeBob * 0.5, FF.uwZ + camBack);
-      cam.lookAt(FF.uwX, FF.uwCamY + (up ? 1.45 : 0.85), swimZ - 1.2);
+      cam.lookAt(FF.uwX, FF.uwCamY + (up ? 4.92 : 3.48), swimZ - 1.2);
     }
-    cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * (up ? 0.04 : 0.012));
+    if(!reduceMotion)cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * (up ? 0.04 : 0.012));
 
     // HUD direction indicator (rising vs sinking) + crisp 0.1m depth readout
     const dirEl = $('swimDir');
@@ -2362,13 +2275,7 @@ function updateFFUnderwater(dt, play) {
       u.uFogDensity.value = scene.fog.density;
     }
 
-    const waveBob = Math.sin(t * 2.0) * 0.14 + Math.sin(FF.swimKickT) * 0.065;
-    const eyeY = lerp(0.35, 0.95, Math.min(1, FF.subT / 0.55)) + waveBob;
-    const fx = -Math.sin(FF.surfSwimYaw), fz = -Math.cos(FF.surfSwimYaw);
-    cam.position.set(FF.uwX, eyeY, FF.uwZ);
-    cam.lookAt(FF.uwX + fx * 30, eyeY - 0.35, FF.uwZ + fz * 30);
-    cam.rotateZ(Math.cos(FF.swimKickT * 0.5) * 0.03);
-    updateSurfaceSwimArms();
+    surfaceStrokeCamera(dt,FF.oceanMat.uniforms.uWaveAmp.value);
 
     setFFWind(0.07, 340);
     $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudIsland') : 'Island';
@@ -2378,167 +2285,13 @@ function updateFFUnderwater(dt, play) {
 
     // After ~2 minutes of swimming (or once the player gets tantalizingly close to the shore), the maelstrom restarts!
     if (FF.subT >= SWIM_DUR || distToIsland <= 42) {
-      FF.subPhase = 'surface_vortex';
-      hideSurfaceSwimArms();
-      FF.subT = 0;
-      // Spawn the restarting maelstrom horizontally right between the player and the island
-      const toIX = (FF.islandX - FF.uwX) / Math.max(1, distToIsland);
-      const toIZ = (FF.islandZ - FF.uwZ) / Math.max(1, distToIsland);
-      FF.vortexCenterX = FF.uwX + toIX * 26.0;
-      FF.vortexCenterZ = FF.uwZ + toIZ * 26.0;
-      if (FF.surfSpray) {
-        FF.surfSpray.visible = true;
-        FF.surfSpray.material.opacity = 0;
-      }
-      thump(0.85);
-      shake = 0.52;
+      startFFWhirlpool();
     }
     return;
   }
 
   if (FF.subPhase === 'surface_vortex') {
-    // 10 full seconds: maelstrom restarts horizontally, pulls player in, and sinks them deep into the spinning funnel BEFORE the creature grabs them!
-    const PULL_DUR = 10.0;
-    const vp = Math.min(1, FF.subT / PULL_DUR);
-    const s01 = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
-    const mAmt = s01(FF.subT / 2.2);
-    const sinkP = s01((FF.subT - 3.2) / 6.8); // 3.2s..10.0s: actively sinking down inside the vortex!
-    FF.maelstromAmt = mAmt;
-
-    const th = $('turnHint');
-    th.textContent = typeof tUI === 'function' ? tUI('hintVortexPull') : 'THE MAELSTROM IS PULLING YOU IN!';
-    th.classList.add('on');
-
-    const toVX = FF.vortexCenterX - FF.uwX;
-    const toVZ = FF.vortexCenterZ - FF.uwZ;
-    const dV = Math.max(0.001, Math.hypot(toVX, toVZ));
-    const dirX = toVX / dV, dirZ = toVZ / dV;
-    const tanX = -dirZ, tanZ = dirX;
-
-    if (play) {
-      // Player tries to swim away, but the horizontal maelstrom suction steadily overpowers them
-      const fwd = (ffSwimForwardHeld() ? 1 : 0) - (keysDown.arrowdown || keysDown.s ? 1 : 0);
-      const lr = (keysDown.arrowright || keysDown.d ? 1 : 0) - (keysDown.arrowleft || keysDown.a ? 1 : 0);
-      const fx = -Math.sin(FF.surfSwimYaw), fz = -Math.cos(FF.surfSwimYaw);
-      const rx = Math.cos(FF.surfSwimYaw), rz = -Math.sin(FF.surfSwimYaw);
-      const resistX = (fx * fwd + rx * lr) * 2.2 * (1 - vp * 0.72);
-      const resistZ = (fz * fwd + rz * lr) * 2.2 * (1 - vp * 0.72);
-
-      // Pull horizontally toward the funnel center, then spiral tightly as they sink inside it
-      const targetPull = dV > 4.2 ? lerp(2.0, 9.2, vp) : 0.4;
-      const swirlSpd = lerp(2.0, 5.4, mAmt);
-      FF.uwX += (dirX * targetPull + tanX * swirlSpd + resistX) * dt;
-      FF.uwZ += (dirZ * targetPull + tanZ * swirlSpd + resistZ) * dt;
-      FF.swimKickT += dt * (6.8 + vp * 4.5);
-      if (sinkP > 0.05) {
-        FF.air = Math.max(0.18, FF.air - dt * 0.095);
-        updateAirHud();
-      }
-    }
-
-    // Darken sky into deep storm / underwater twilight as the player sinks inside the maelstrom
-    const skyCol = new THREE.Color(0x7ca6c2)
-      .lerp(new THREE.Color(0x162b3d), mAmt * 0.85)
-      .lerp(new THREE.Color(0x051c2c), sinkP * 0.92);
-    scene.background.copy(skyCol);
-    scene.fog.color.copy(skyCol);
-    scene.fog.density = lerp(0.004, 0.028, sinkP * 0.75 + mAmt * 0.25);
-    hemi.intensity = lerp(1.25, 0.48, sinkP * 0.7 + mAmt * 0.3);
-
-    FF.oceanGroup.visible = true;
-    FF.oceanGroup.position.set(FF.uwX, 0, FF.uwZ);
-    const vRad = lerp(20.0, 44.0, mAmt);
-    const fDepth = lerp(3.0, 18.0, mAmt);
-    if (FF.oceanMat) {
-      const u = FF.oceanMat.uniforms;
-      u.uTime.value = t;
-      u.uVortex.value = mAmt;
-      u.uCoast.value.z = 1 - mAmt;
-      u.uFlow.value = FF.subT * (reduceMotion ? .25 : 1);
-      u.uVortexCenter.value.set(FF.vortexCenterX, FF.vortexCenterZ);
-      u.uVortexRad.value = vRad;
-      u.uVortexTwist.value = 6.6;
-      u.uFunnelDepth.value = fDepth;
-      u.uWaveAmp.value = 0.55 + mAmt * 0.6;
-      u.uEldritch.value = Math.max(0, (vp - 0.55) * 1.4);
-      u.uFogColor.value.copy(skyCol);
-      u.uFogDensity.value = scene.fog.density;
-    }
-
-    // Swirling sea-spray particles rising around the horizontal maelstrom rim
-    if (FF.surfSpray) {
-      FF.surfSpray.visible = true;
-      FF.surfSpray.position.set(FF.vortexCenterX - FF.uwX, 0.3, FF.vortexCenterZ - FF.uwZ);
-      fallSpindrift(FF.subT*(reduceMotion ? .25 : 1),mAmt,vRad,fDepth);
-      FF.surfSpray.material.opacity = mAmt * (1 - sinkP * 0.45) * 0.78;
-    }
-
-    // The restarting maelstrom literally engulfs & swallows the safe-space island into the abyss!
-    if (FF.islandGroup && FF.islandGroup.visible) {
-      const swallowP = s01((FF.subT-.6) / 5.6);
-      // Keep the cliff outside the swimmer's orbit until fully submerged.
-      const iy = -.4 - 57 * swallowP;
-      // The eye opens 26 m from the player, potentially just 16 m
-      // from the island centre. Leave room for both the cliff and the
-      // funnel wall without moving a distant island on the timeout path.
-      const clearance = 38 + vRad * .73;
-      const coastDist = Math.max(.01,Math.hypot(FF.islandX-FF.vortexCenterX,FF.islandZ-FF.vortexCenterZ));
-      const setback = mAmt * Math.max(0, clearance - coastDist);
-      FF.islandGroup.position.set(
-        FF.islandX + setback*(FF.islandX-FF.vortexCenterX)/coastDist, iy,
-        FF.islandZ + setback*(FF.islandZ-FF.vortexCenterZ)/coastDist);
-      FF.islandGroup.rotation.set(.17*swallowP, .52*swallowP, -.39*swallowP);
-      if (swallowP >= .99) FF.islandGroup.visible = false;
-    }
-
-    // Ride over the lip before looking down the eye. Match the vertex
-    // displacement so the camera cannot clip through the crest on approach.
-    const rn = dV / vRad;
-    const funnelDip = mAmt * fDepth * Math.exp(-rn * rn * 5.2);
-    const rim = mAmt * fDepth * .22 * Math.exp(-((rn-.58)**2)*12.96);
-    const waveBob = reduceMotion ? 0 : Math.sin(t * 4.8) * .13;
-    FF.uwY = .95 + mAmt * 2.4 + rim - funnelDip * sinkP + waveBob;
-    cam.position.set(FF.uwX, FF.uwY, FF.uwZ);
-    const lookY = lerp(-fDepth * mAmt * s01((FF.subT-.7)/3.5), FF.uwY - 2.1, sinkP);
-    cam.lookAt(FF.vortexCenterX, lookY, FF.vortexCenterZ);
-    if (!reduceMotion) cam.rotateZ(Math.sin(FF.subT * 2.1) * .13 * mAmt);
-
-    if ($('uwTint')) $('uwTint').style.opacity = (sinkP * 0.92).toFixed(3);
-
-    // Heartbeat & roaring water suction
-    setFFWind(0.10 + mAmt * 0.16, lerp(360, 175, sinkP));
-    hb -= dt;
-    if (hb <= 0) {
-      thump(0.32 + vp * 0.48);
-      hb = Math.max(0.36, 0.85 - vp * 0.45);
-    }
-
-    $('hudLabel').textContent = typeof tUI === 'function' ? tUI(sinkP > 0.25 ? 'hudDepth' : 'hudSurface') : (sinkP > 0.25 ? 'Depth' : 'Surface');
-    $('dist').textContent = (sinkP > 0.25 ? Math.max(1, Math.abs(Math.floor(FF.uwY))) : Math.max(0, Math.round(dV))) + ' m';
-    $('pbar').style.width = ((1 - vp) * 100).toFixed(1) + '%';
-    $('vig').style.opacity = (0.22 + vp * 0.50).toFixed(2);
-
-    // After ~10 seconds sinking inside the maelstrom, the Ancient One lunges out and clamps onto the player!
-    if (FF.subT >= PULL_DUR) {
-      setFallHorizon(false);
-      FF.subPhase = 'bite';
-      FF.subT = 0;
-      FF.uwY = Math.min(-10.0, FF.uwY);
-      FF.oceanGroup.visible = false;
-      if (FF.islandGroup) FF.islandGroup.visible = false;
-      if (FF.surfSpray) FF.surfSpray.visible = false;
-      FF.uwGroup.visible = true;
-      FF.uwLegsGroup.visible = true;
-      FF.uwBiteGroup.visible = true;
-      FF.uwLegsGroup.position.set(FF.uwX,FF.uwY,FF.uwZ-.65);
-      FF.uwBiteGroup.position.copy(FF.uwLegsGroup.position);
-      animateFallMaw(FF.uwBiteHead,0,0);
-      if ($('uwTint')) $('uwTint').style.opacity = '1';
-      if (!reduceFlashes) flash = 0.62;
-      if (screenShakeEnabled && !reduceMotion) shake = .68;
-      thump(0.95);
-      playFFSplash();
-    }
+    updateFFWhirlpool(dt,play);
     return;
   }
 
@@ -2547,7 +2300,7 @@ function updateFFUnderwater(dt, play) {
     const DRAG_DUR = 20.0;
     const p = Math.min(1, FF.subT / DRAG_DUR);
     const th = $('turnHint');
-    if (FF.subT < 14.5) {
+    if (FF.subT >= 1.04 && FF.subT < 14.5) {
       th.textContent = typeof tUI === 'function' ? tUI('hintStruggle') : 'STRUGGLE — WASD / SPACE';
       th.classList.add('on');
     } else {
@@ -2555,7 +2308,8 @@ function updateFFUnderwater(dt, play) {
     }
 
     // Rapid descent into the abyss
-    const dragSpd = 6.2 + p * 8.5;
+    const dragSpd = (6.2 + p * 8.5)*dreamSmooth(1.04,1.57,FF.subT);
+    if(FF.subT<1.04)FF.uwY=lerp(FF.strikeY,-.94,dreamSmooth(0,.63,FF.subT));
     FF.uwY -= dragSpd * dt;
     FF.air = Math.max(0, FF.air - dt * 0.28);
     updateAirHud();
@@ -2574,14 +2328,16 @@ function updateFFUnderwater(dt, play) {
     const fatigue = Math.max(0.15, 1 - p * 0.85);
     const thrash = Math.sin(FF.subT * 18) * 0.22 * activeStruggle * fatigue;
 
-    FF.uwLegsGroup.position.set(FF.uwX, FF.uwY, FF.uwZ - 0.65);
-    FF.uwLegsGroup.rotation.z = thrash * 0.5;
-    FF.uwBiteGroup.position.set(FF.uwX, FF.uwY, FF.uwZ - 0.65);
-    FF.uwBiteGroup.rotation.z = FF.uwLegsGroup.rotation.z;
+    // Stay in the swimmer's local heading, even after turning in the lull.
+    const sx=Math.sin(FF.surfSwimYaw),cz=Math.cos(FF.surfSwimYaw);
+    FF.uwLegsGroup.position.set(FF.uwX-sx*1.1,FF.uwY,FF.uwZ-cz*1.1);
+    FF.uwLegsGroup.rotation.set(0,FF.surfSwimYaw,thrash*.5,'YXZ');
+    FF.uwBiteGroup.position.copy(FF.uwLegsGroup.position);
+    FF.uwBiteGroup.quaternion.copy(FF.uwLegsGroup.quaternion);
     FF.uwLegsGroup.children[0].rotation.x = -.38 + .24 * Math.sin(FF.subT*8) * fatigue;
     FF.uwLegsGroup.children[0].rotation.z = -.36 + thrash;
     animateFallMaw(FF.uwBiteHead, FF.subT, thrash);
-    FF.uwPlayerLight.position.set(FF.uwX-.6,FF.uwY-.38,FF.uwZ+.4);
+    FF.uwPlayerLight.position.set(FF.uwX-.6*cz,FF.uwY-.38,FF.uwZ+.6*sx);
     FF.uwPlayerLight.intensity = .74 * fatigue;
     if (FF.subT >= 1.04 && FF.subT - dt < 1.04) {
       thump(.92);
@@ -2592,15 +2348,10 @@ function updateFFUnderwater(dt, play) {
     const turnP = Math.min(1, FF.subT / 0.7);
     const e = turnP * turnP * (3 - 2 * turnP);
     const jtr = screenShakeEnabled && !reduceMotion ? (.042 + shake*.24) * activeStruggle : 0;
-    cam.position.set(
-      FF.uwX + (rnd() - 0.5) * jtr,
-      FF.uwY + 0.35 + (rnd() - 0.5) * jtr,
-      FF.uwZ + 0.45
-    );
-    const lookY = lerp(FF.uwY - 1.38, FF.uwY - 1.71, e);
-    const lookZ = lerp(FF.uwZ - 1.18, FF.uwZ - .67, e);
-    cam.lookAt(FF.uwX + 0.18 + thrash * 0.45, lookY, lookZ);
-    if (!reduceMotion) cam.rotateZ(thrash * .69);
+    cam.position.set(FF.uwX+(rnd()-.5)*jtr,FF.uwY+.35*e+(rnd()-.5)*jtr,FF.uwZ);
+    const aim=.18+thrash*.45,forward=lerp(1.63,1.12,e);
+    cam.lookAt(FF.uwX+aim*cz-forward*sx,FF.uwY-lerp(.11,1.71,e),FF.uwZ-aim*sx-forward*cz);
+    if (!reduceMotion) cam.rotateZ(thrash*.69*e);
 
     // Progressive darkening into pitch-black abyssal depths
     const darkCol = new THREE.Color(0x062232).lerp(new THREE.Color(0x010204), Math.min(1, p * 1.25));
