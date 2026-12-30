@@ -35,8 +35,8 @@ module.exports=async function(page,saveImage){
     start(5,false,'ch2_to_school');immortal=true;
     for(let i=0;i<80;i++){
       update(.016);
-      if(![curYaw,camYaw,...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite))
-        {console.log('[smoke] heading',JSON.stringify({i,state,camYaw,curYaw,camB,px,py,segS,eyeY,shake,dt:.016,sm:curSeg.sample(segS),pos:cam.position.toArray(),rot:cam.quaternion.toArray(),up:cam.up.toArray(),right:rightVec(camYaw),front:fwdVec(camYaw)}));throw Error('Invalid view '+i+' yaw '+camYaw+' player '+curYaw+' xyz '+cam.position.toArray()+' quat '+cam.quaternion.toArray());}
+      if(![curYaw,...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite))
+        throw Error('Invalid view '+i+' camera '+camYaw+' player '+curYaw+' xyz '+cam.position.toArray()+' quat '+cam.quaternion.toArray());
     }
     save('afternoon');
     const street=document.createElement('canvas');street.width=80;street.height=45;

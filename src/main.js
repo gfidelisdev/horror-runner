@@ -362,8 +362,9 @@ function update(dt) {
   const sm = curSeg.sample(segS);
   // Recover immediately from an invalid heading on a chapter switch.
   // A non-finite prior angle otherwise poisons every later camera transform.
-  curYaw = followTrackHeading(curYaw,sm.yaw,curSeg.startYaw,dt,cfg.freeRoam);
-  camYaw = curYaw;
+  const heading = followTrackHeading(curYaw,sm.yaw,curSeg.startYaw,dt,cfg.freeRoam);
+  curYaw = heading;
+  camYaw = heading;
 
   if (play) {
     let bot = py, top = py + (slide > 0 ? .75 : 1.9);
@@ -909,7 +910,8 @@ function update(dt) {
     cam.position.y += (rnd() - .5) * effShake * .5;
     cam.lookAt(new THREE.Vector3().lerpVectors(lookTitle, lookPlay, e));
   } else {
-    const cf = fwdVec(camYaw), cr = rightVec(camYaw);
+    // Both ends of the camera blend use this frame's track heading.
+    const cf = fwdVec(heading), cr = rightVec(heading);
     const cxOff = cfg.flight ? (FP ? px : px * .8) : (FP ? px : px * .55);
     const cyOff = cfg.flight ? (FP ? py + .25 : py + 1.35) : (FP ? eyeY + py + (py < .01 && state === 'play' ? Math.sin(phase * 2) * .04 : 0) : 3.3 + py * .3);
     const czOff = cfg.flight ? (FP ? -.2 : 6.8) : (FP ? -.2 : 6.2);
