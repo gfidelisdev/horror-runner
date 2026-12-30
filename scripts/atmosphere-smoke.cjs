@@ -53,7 +53,16 @@ module.exports=async function(page,saveImage){
     window.dispatchEvent(new KeyboardEvent('keyup',{key:' ',code:'Space'}));
     for(let i=0;i<22;i++)updateFreefall(.033);
     if(FF.subPhase!=='fall'||FF.flipped||FF.rollProgress||cam.getWorldDirection(dir).y>-.92)throw Error('Cannot right the player');
-    enterUnderwater();FF.subPhase='swim';FF.uwY=-.2;FF.uwVy=3.8;updateFreefall(.016);
+    // Reduced-motion keeps the sea visible during the same gameplay state.
+    const previousMotion=reduceMotion;
+    reduceMotion=true;
+    registerFFImpact({hit:false});
+    for(let i=0;i<26;i++)updateFreefall(.033);
+    if(!FF.flipped||cam.getWorldDirection(dir).y>-.96)throw Error('Comfort camera flipped');
+    reduceMotion=previousMotion;
+    enterUnderwater();
+    if(FF.flipped||FF.rollProgress||FF.invertT)throw Error('Roll leaked underwater');
+    FF.subPhase='swim';FF.uwY=-.2;FF.uwVy=3.8;updateFreefall(.016);
     FF.subT=1;updateFreefall(0);save('beacon');
     if(cam.far<338||!FF.surfArms.root.visible||!FF.islandGroup.getObjectByName('freefall-beacon')||
       !callingSky.visible||callingSky.material.uniforms.coast.value!==1)throw Error('Surface horizon');

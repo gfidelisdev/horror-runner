@@ -348,7 +348,7 @@ function buildFFScene() {
 
   // Sun & sky glow overhead (+Y)
   FF.sunGroup = new THREE.Group();
-  FF.sunGroup.position.set(0, 145, 0);
+  FF.sunGroup.position.set(24, 145, -79);
   const sunCore = new THREE.Mesh(
     new THREE.SphereGeometry(14, 20, 14),
     new THREE.MeshBasicMaterial({ color: 0xfffbe6, fog: false })
@@ -516,7 +516,12 @@ function buildFFScene() {
         float angle=uVortexTwist*pull+uFlow*.84;
         mat2 spin=mat2(cos(angle),-sin(angle),sin(angle),cos(angle));
         vec2 eddy=spin*d;
-        vec2 p=mix(world,uVortexCenter+eddy,pull);
+        vec2 p=world;
+        if(pull>0.){
+          // Rotate in polar space to preserve detail even on opposite faces.
+          float shift=pull*(uVortexTwist+.72*sin(uFlow));
+          p=uVortexCenter+mat2(cos(shift),-sin(shift),sin(shift),cos(shift))*d;
+        }
         vec2 uv=p*.0039;
         float a=field(uv+vec2(.009,-.006)*t);
         float b=field(uv.yx*2.31+vec2(.013,.007)*t);
@@ -530,7 +535,10 @@ function buildFFScene() {
         if(face.y<0.)face=-face;
         vec3 V=normalize(cameraPosition-vWorldPos);
         float dist=length(cameraPosition-vWorldPos);
+        vec2 grain=vec2(field(world*.067+vec2(.04,-.022)*t),
+                        field(world.yx*.098-vec2(.023,.038)*t));
         vec2 ripples=(vec2(lace,curl)-.5)*(.65-.5*smoothstep(5.,85.,dist));
+        ripples+=(grain-.5)*.39*(1.-smoothstep(5.,52.,dist));
         vec3 N=normalize(face+vec3(chop.x*.46+ripples.x,0.,chop.y*.62+ripples.y));
         vec3 L=normalize(vec3(.43,.24,-1.));
         vec3 refl=reflect(-V,N);
@@ -556,7 +564,9 @@ function buildFFScene() {
           float streak=smoothstep(.23,.97,arms+.93*(curl-.5)+.52*(c-.5));
           float tip=(1.-smoothstep(.62,.98,rn))*smoothstep(.06,.24,rn);
           float rim=1.-smoothstep(.016,.12,abs(rn-.58+.12*(b-.5)));
-          float torrent=tip*streak*(.24+.58*lace)+rim*(.18+.86*froth);
+          float scud=smoothstep(.51,.8,.35*grain.x+.25*grain.y+.4*curl);
+          float torrent=tip*streak*(.17+.44*lace+scud)+rim*(.18+.86*froth);
+          foam+=scud*uVortex*tip*.72;
           waterCol*=1.-.58*pull;
           waterCol+=vec3(.01,.37,.41)*uVortex*torrent;
           foam+=uVortex*(torrent*(.51+froth)+tip*.36*froth);
@@ -835,13 +845,18 @@ function buildFFScene() {
 
   // Player legs visible when looking down during the Ancient One leg-bite
   FF.uwLegsGroup = new THREE.Group();
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x202630, roughness: 0.9, flatShading: true });
-  for (const sx of [-0.22, 0.22]) {
-    const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 1.35, 7), legMat);
-    lg.position.set(sx, -0.75, 0);
-    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.34), mBlack);
-    sh.position.set(sx, -1.45, -0.06);
-    FF.uwLegsGroup.add(lg, sh);
+  const legMat = new THREE.MeshStandardMaterial({color:0x253850,roughness:.87});
+  for (const sx of [-.22,.22]) {
+    const leg = new THREE.Group();
+    leg.position.x = sx;
+    const profile = [[.154,0],[.138,-.35],[.12,-.61],[.145,-.69],[.12,-.74],
+      [.131,-.81],[.12,-.95],[.087,-1.23],[.104,-1.28],[.109,-1.34],[0,-1.34]];
+    const fabric = new THREE.LatheGeometry(profile.reverse().map(([r,y])=>new THREE.Vector2(r,y)),16);
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(1,16,10),mBlack);
+    shoe.scale.set(.128,.118,.241);
+    shoe.position.set(0,-1.42,-.073);
+    leg.add(new THREE.Mesh(fabric,legMat),shoe);
+    FF.uwLegsGroup.add(leg);
   }
   FF.uwLegsGroup.visible = false;
   FF.uwGroup.add(FF.uwLegsGroup);
@@ -1456,6 +1471,7 @@ function initFreefall() {
   FF.oceanGroup.position.set(0, -185, 0);
   if (FF.surfSpray) FF.surfSpray.visible = false;
   if (FF.oceanMat) {
+    FF.oceanMat.uniforms.uCoast.value.z = 0;
     FF.oceanMat.uniforms.uVortex.value = 0;
     FF.oceanMat.uniforms.uVortexCenter.value.set(0, 0);
     FF.oceanMat.uniforms.uVortexRad.value = 72.0;
@@ -1787,7 +1803,7 @@ function updateFFFall(dt, play) {
   FF.fallBody.visible = !FP;
   FF.fallBody.position.set(FF.px, 0, FF.pz);
   const roll = FF.rollSign * Math.PI * s01(FF.rollProgress);
-  const panic = (reduceMotion ? .4 : 1) * (.35 + .25 * p + .40 * Math.min(1, FF.tumbleRecoverT + FF.rollProgress));
+  const panic = (reduceMotion ? .4 : 1) * (.62 + .14 * p + .24 * Math.min(1, FF.tumbleRecoverT + FF.rollProgress));
   const reach = Math.sin(t * 5.7 + .84 * Math.sin(t * 3.1));
   const kick = Math.sin(t * 8.3 + 1.12 * Math.cos(t * 2.6));
   FF.fallBody.rotation.order = 'YXZ';
@@ -1863,11 +1879,17 @@ function updateFFFall(dt, play) {
       const tuck = panic * (.5 + .5 * side * kick);
       if (arm) {
         arm.bone.rotation.x -= .67 * grasp;
-        arm.bone.rotation.z += side * panic * (.35 * reach * side + .15 * kick);
+        arm.bone.rotation.z += panic * (.57 * reach + side * .19 * kick);
       }
-      if (elbow) elbow.bone.rotation.x -= .83 * grasp;
-      if (thigh) thigh.bone.rotation.x -= .7 * tuck;
-      if (knee) knee.bone.rotation.x += 1.07 * tuck;
+      if (elbow) {
+        elbow.bone.rotation.x -= .83 * grasp;
+        elbow.bone.rotation.z -= side * .67 * grasp;
+      }
+      if (thigh) {
+        thigh.bone.rotation.x -= .98 * tuck;
+        thigh.bone.rotation.z -= side * .32 * tuck;
+      }
+      if (knee) knee.bone.rotation.x += 1.36 * tuck;
     }
     if (b.Head) b.Head.bone.rotation.y = b.Head.base.y + panic * .35 * Math.sin(3.9*t);
   } else {
@@ -1919,9 +1941,9 @@ function updateFFFall(dt, play) {
   if (typeof vortexFx !== 'undefined') {
     if (sunDot > 0.18 && FF.alt > 20) {
       vortexFx.useWorld = true;
-      vortexFx.worldPos.set(0, 145, 0);
+      vortexFx.worldPos.copy(FF.sunGroup.position);
       vortexFx.amt = Math.min(0.65, (sunDot - 0.18) * 0.95);
-      vortexFx.scale = 0.62;
+      vortexFx.scale = 0.43;
       vortexFx.time = t;
       vortexFx.dread = dread;
     } else {
@@ -1933,7 +1955,7 @@ function updateFFFall(dt, play) {
   // Ancient One silhouette in front of the sun
   if (FF.sunEntityT > 0) {
     FF.sunEntityT = Math.max(0, FF.sunEntityT - dt);
-    const vis = Math.sin((FF.sunEntityT / 1.25) * Math.PI) * 0.27;
+    const vis = Math.sin((FF.sunEntityT / 1.25) * Math.PI) * 0.49;
     FF.sunEntity.visible = vis > 0.01;
     FF.sunEntity.userData.mat.opacity = vis;
     FF.sunEntity.rotation.y += dt * 0.5;
@@ -1943,7 +1965,7 @@ function updateFFFall(dt, play) {
 
   // Dynamic fog & sky luminosity (bright blinding sky when looking up, deeper ocean-mist below)
   const fogBase = new THREE.Color(0x6d8aa6).lerp(new THREE.Color(0x0f2d46), Math.max(0, (p - 0.25) * 0.95));
-  if (glare > 0.05) fogBase.lerp(new THREE.Color(0xfff5dc), glare * 0.85);
+  if (glare > 0.05) fogBase.lerp(new THREE.Color(0xfff5dc), glare * 0.24);
   if (!reduceFlashes && eldritchPulse > 0.1) fogBase.lerp(new THREE.Color(0x3a0b16), eldritchPulse * 0.45);
   scene.background.copy(fogBase);
   scene.fog.color.copy(fogBase);
@@ -2055,6 +2077,7 @@ function updateFFUnderwater(dt, play) {
   if (FF.uwShafts && FF.uwShafts.length) {
     for (let i = 0; i < FF.uwShafts.length; i++) {
       const sh = FF.uwShafts[i], d = sh.userData;
+      sh.visible = FF.subPhase === 'swim' || FF.subPhase === 'sink';
       sh.position.x = FF.uwX + d.ox + Math.sin(t * 0.65 + d.ph) * 0.6;
       sh.position.z = FF.uwZ - 3.5 + d.oz + Math.cos(t * 0.55 + d.ph) * 0.6;
       sh.rotation.z = -d.ox * 0.035 + Math.sin(t * 0.8 + d.ph) * 0.03;
@@ -2455,7 +2478,11 @@ function updateFFUnderwater(dt, play) {
       const swallowP = s01((FF.subT-.6) / 5.6);
       // Keep the cliff outside the swimmer's orbit until fully submerged.
       const iy = -.4 - 57 * swallowP;
-      FF.islandGroup.position.set(FF.islandX, iy, FF.islandZ);
+      const setback = 24 * mAmt;
+      const coastDist = Math.max(.01,Math.hypot(FF.islandX-FF.vortexCenterX,FF.islandZ-FF.vortexCenterZ));
+      FF.islandGroup.position.set(
+        FF.islandX + setback*(FF.islandX-FF.vortexCenterX)/coastDist, iy,
+        FF.islandZ + setback*(FF.islandZ-FF.vortexCenterZ)/coastDist);
       FF.islandGroup.rotation.set(.17*swallowP, .52*swallowP, -.39*swallowP);
       if (swallowP >= .99) FF.islandGroup.visible = false;
     }
@@ -2468,7 +2495,7 @@ function updateFFUnderwater(dt, play) {
     const waveBob = reduceMotion ? 0 : Math.sin(t * 4.8) * .13;
     FF.uwY = .95 + mAmt * 2.4 + rim - funnelDip * sinkP + waveBob;
     cam.position.set(FF.uwX, FF.uwY, FF.uwZ);
-    const lookY = lerp(-fDepth * mAmt * .69, FF.uwY - 2.1, sinkP);
+    const lookY = lerp(-fDepth * mAmt * s01(FF.subT/4.2), FF.uwY - 2.1, sinkP);
     cam.lookAt(FF.vortexCenterX, lookY, FF.vortexCenterZ);
     if (!reduceMotion) cam.rotateZ(Math.sin(FF.subT * 2.1) * .13 * mAmt);
 
@@ -2547,9 +2574,11 @@ function updateFFUnderwater(dt, play) {
     FF.uwLegsGroup.rotation.z = thrash * 0.5;
     FF.uwBiteGroup.position.set(FF.uwX, FF.uwY, FF.uwZ - 0.65);
     FF.uwBiteGroup.rotation.z = FF.uwLegsGroup.rotation.z;
+    FF.uwLegsGroup.children[0].rotation.x = -.38 + .24 * Math.sin(FF.subT*8) * fatigue;
+    FF.uwLegsGroup.children[0].rotation.z = -.36 + thrash;
     animateFallMaw(FF.uwBiteHead, FF.subT, thrash);
     FF.uwPlayerLight.position.set(FF.uwX-.6,FF.uwY-.38,FF.uwZ+.4);
-    FF.uwPlayerLight.intensity = 1.25 * fatigue;
+    FF.uwPlayerLight.intensity = .74 * fatigue;
     if (FF.subT >= 1.04 && FF.subT - dt < 1.04) {
       thump(.92);
       if (screenShakeEnabled && !reduceMotion) shake = .7;
@@ -2564,8 +2593,8 @@ function updateFFUnderwater(dt, play) {
       FF.uwY + 0.35 + (rnd() - 0.5) * jtr,
       FF.uwZ + 0.45
     );
-    const lookY = lerp(FF.uwY - .96, FF.uwY - 1.52, e);
-    const lookZ = lerp(FF.uwZ - 2.1, FF.uwZ - .72, e);
+    const lookY = lerp(FF.uwY - 1.38, FF.uwY - 1.71, e);
+    const lookZ = lerp(FF.uwZ - 1.18, FF.uwZ - .67, e);
     cam.lookAt(FF.uwX + 0.18 + thrash * 0.45, lookY, lookZ);
     if (!reduceMotion) cam.rotateZ(thrash * .69);
 
@@ -2574,7 +2603,7 @@ function updateFFUnderwater(dt, play) {
     scene.background.copy(darkCol);
     scene.fog.color.copy(darkCol);
     scene.fog.density = lerp(0.044, 0.115, p);
-    hemi.intensity = lerp(0.85, 0.12, p);
+    hemi.intensity = lerp(.48, .09, p);
 
     // Crushing pressure: as depth grows, blood floods across the eyes until total crimson blackout
     const bp = $('bloodPressure');

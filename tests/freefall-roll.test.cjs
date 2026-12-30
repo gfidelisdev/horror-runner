@@ -46,3 +46,19 @@ test('Recovery accepts early input, survives repeated hits, and resets at water 
     assert.match(source.slice(start,source.indexOf('\n}',start)),/resetFFRoll\(\)/);
   }
 });
+
+test('Gamepad A must be pressed after impact and still acts as a hold for swimming',()=>{
+  const input=fs.readFileSync(__dirname+'/../src/game/input.js','utf8');
+  const button={pressed:true},pad={connected:true,buttons:[button],axes:[0,0]};
+  const ctx=vm.createContext({navigator:{getGamepads:()=>[pad]},keysDown:{},FF:{flipped:false},
+    curCfg:()=>({freefall:true}),state:'play',paused:false});
+  vm.runInContext(input.slice(input.indexOf('const _gpPrev'),input.indexOf('const runnerSprintButton')),ctx);
+  ctx.pollGamepad();
+  ctx.FF.flipped=true;
+  ctx.pollGamepad();
+  assert.ok(!ctx.FF.recoverQueued);
+  button.pressed=false;ctx.pollGamepad();
+  button.pressed=true;ctx.pollGamepad();
+  assert.equal(ctx.FF.recoverQueued,true);
+  assert.equal(ctx.keysDown[' '],true);
+});

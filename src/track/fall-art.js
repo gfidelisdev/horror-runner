@@ -193,11 +193,20 @@ function fallLanding(b,r){
   }
   add('brick',-12.5,25,4.5,1.18,4,1.26,0x813f30);
   add('timber',-10,20.4,9.04,1.35,3.54,.28,0x594236);
-  for(let j=0;j<27;j++){
-    const z=32-j*.94,x=-6+Math.sin(j*.25)*2;
-    const y=Math.max(2.5,4.72+17.28*Math.sqrt(Math.max(0,1-((x+4)/32.4)**2-((z+4)/25.2)**2)));
-    add('plank',x,y,z,3.43,.34,1.05,0x987455);
-    if(j%3===0)for(const side of [-1,1])add('plank',x+side*1.52,y-.23,z,.22,3.46,.24,0x504038);
+  // Risers and stone supports follow the steps all the way to the door.
+  for(let j=0;j<40;j++){
+    const u=j/39,z=32-22.7*u,x=-6-4*u;
+    const y=Math.max(2.7+u*19,4.86+17.28*Math.sqrt(Math.max(0,1-((x+4)/32.4)**2-((z+4)/25.2)**2)));
+    add('saltStone',x,y/2-.4,z,3.18,y+.48,.73,0x706656);
+    add('plank',x,y,z,3.43,.24,.74,0xb58d66);
+    if(j%4===0)for(const side of [-1,1])add('plank',x+side*1.52,y-.23,z,.22,3.46,.24,0x504038);
+  }
+  for(let j=0;j<86;j++){
+    const a=r()*Math.PI*2,dist=.45+.54*r(),x=-4+32.4*dist*Math.cos(a),z=-4+25.2*dist*Math.sin(a);
+    if(z>6 && Math.abs(x+10-(z-9)*.18)<3.9)continue;
+    const y=4.5+17.28*Math.sqrt(1-dist*dist);
+    add('stoneRough',x,y-.68,z,2+r()*3,1.65+r()*2,2+r()*2,
+      [0x33493c,0x465843,0x536248,0x424a46][j%4],{crown:true,rz:r()*.5});
   }
   for(let j=0;j<41;j++){
     const a=j*2.4,h=2+r()*6;
@@ -244,11 +253,12 @@ function fallSpindrift(time,amount,radius,depth){
 // Four hinged plates around a lamprey throat share the same geometry.
 function buildFallMaw(){
   const head=new THREE.Group(), jaws=[], tendrils=[];
-  const skin=new THREE.MeshStandardMaterial({color:0x233345,roughness:.27,metalness:.17});
-  const gum=new THREE.MeshStandardMaterial({color:0x782a44,roughness:.32,emissive:0x250712});
-  const iris=new THREE.MeshBasicMaterial({color:0xffce71});
+  const pores=FF.oceanMat.uniforms.uField.value;
+  const skin=new THREE.MeshStandardMaterial({color:0x192431,map:pores,bumpMap:pores,bumpScale:.044,roughness:.37,metalness:.19});
+  const gum=new THREE.MeshStandardMaterial({color:0x54182c,map:pores,bumpMap:pores,bumpScale:.024,roughness:.42,emissive:0x100414});
+  const iris=new THREE.MeshBasicMaterial({color:0xd7d978});
   const pupil=new THREE.MeshBasicMaterial({color:0x130b19});
-  const orb=new THREE.SphereGeometry(1,18,12);
+  const orb=new THREE.SphereGeometry(1,22,16);
   function bulb(group,mat,x,y,z,w,h,d){
     const m=new THREE.Mesh(orb,mat);
     m.position.set(x,y,z);m.scale.set(w,h,d);group.add(m);
@@ -269,21 +279,28 @@ function buildFallMaw(){
   bulb(plate,gum,0,.34,-.14,.385,.399,.16);
   // Two irregular rows of curved, inward-pointing hooks in one batch.
   const b=new EnvironmentBatch(), f={origin:new THREE.Vector3(),yaw:0};
-  const tooth=new THREE.ConeGeometry(.5,1,8);
+  const tooth=new THREE.ConeGeometry(.5,1,8,4);
   const pos=tooth.attributes.position;
   for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)-1.22*(.5+pos.getY(i))**2);
   tooth.computeVertexNormals();
   for(let i=-4;i<=4;i++){
-    const h=i%2===0?.27:.18;
-    b.shape(f,'saltStone',i*.074,.75-.014*i*i,-.17,.109,h,.108,0xffe7bc,
+    const h=i%2===0?.375:.24;
+    b.shape(f,'saltStone',i*.074,.75-.014*i*i,-.17,.109,h,.108,0xbeab89,
       {geometry:tooth,rx:-.54,rz:i*.075});
     b.shape(f,'saltStone',i*.068,.52-.011*i*i,-.28,.065,h*.62,.063,0xe9be93,
       {geometry:tooth,rx:-.75,rz:i*.075});
   }
   b.finish(plate,'barbs');tooth.dispose();
-  const eye=bulb(plate,iris,0,.47,.18,.16,.084,.073);
-  eye.rotation.x=-.42;
-  bulb(plate,pupil,0,.485,.24,.033,.072,.018);
+  // Rows of small recessed photophores break up the ridged shell.
+  for(const side of [-1,1]){
+    for(let i=0;i<3;i++){
+      const x=side*(.092+i*.073), y=.49-i*.061;
+      const ridge=bulb(plate,skin,x,y-.122,.147,.073,.267,.083);
+      ridge.rotation.z=side*.29;
+      bulb(plate,pupil,x,y,.206,.065,.071,.042);
+      bulb(plate,iris,x,y+.008,.239,.021,.046,.012).rotation.z=side*.41;
+    }
+  }
   for(let j=0;j<4;j++){
     const mount=new THREE.Group(),jaw=plate.clone();
     mount.rotation.y=j*Math.PI*.5+.18;
@@ -317,7 +334,7 @@ function buildFallMaw(){
     }
     head.add(root);tendrils.push(root);
   }
-  const lure=new THREE.PointLight(0x5fe2de,1.6,4);
+  const lure=new THREE.PointLight(0x42ced1,1.32,4);
   lure.position.set(.85,.86,-.6);head.add(lure);
   head.userData={jaws,tendrils};
   return head;
@@ -330,7 +347,7 @@ function animateFallMaw(head,seconds,thrash){
   for(let i=0;i<4;i++)jaws[i].rotation.x=.51-.91*grip+.065*Math.sin(5*seconds+i)+thrash*.15;
   for(let i=0;i<tendrils.length;i++){
     const arm=tendrils[i];
-    arm.rotation.x=.27*Math.sin(seconds*2.9+i*1.41)-.18*grip;
+    arm.rotation.x=.27*Math.sin(seconds*2.9+i*1.41)-.31*grip;
     arm.rotation.z=.28*Math.cos(seconds*2.3+i*2.2);
   }
 }
