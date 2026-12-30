@@ -867,6 +867,8 @@ function update(dt) {
     applyWoodlandFringeAtmosphere(cfg,pathDistance);
     applyWildernessAtmosphere(cfg,pathDistance);
     applyDreamAtmosphere(cfg,pathDistance);
+    if(!usesClassicArt()&&cfg.id==='ch2_to_school'&&supportsActOneArt(cfg))applySchoolAfternoon();
+    if(finaleArtEnabled(cfg))applyFinaleLight(pathDistance);
   }
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
@@ -1190,7 +1192,9 @@ function renderMainFrame() {
   const actOne=state!=='title'&&!usesClassicArt()&&supportsActOneArt(curCfg());
   syncUrbanSky(actOne?false:undefined);
   syncShutterSky(madhouseYardSky()||undefined);
-  syncCallingSky(actOne?true:undefined);
+  const coast=FF.active&&(FF.subPhase==='surface_swim'||FF.subPhase==='surface_vortex');
+  const extraSky=state!=='title'&&(finaleArtEnabled(curCfg())||coast);
+  syncCallingSky(actOne||extraSky?true:undefined);
   const calling=callingVortexFrame(cam);
   const fx=calling||vortexFx;
   if (fx.amt > 0.005) {

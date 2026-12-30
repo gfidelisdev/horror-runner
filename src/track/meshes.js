@@ -560,6 +560,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     mk.position.copy(sm.pos).add(new THREE.Vector3(0, 2.8, 0)); mk.rotation.y = sm.yaw; g.add(mk);
   }
 
+  if(wilderness&&finaleArtEnabled(curCfg()))buildFinaleDetails(seg,g);
   if(actOne)buildActOneDetails(seg,g);
   if (callingArt) buildCallingDetails(seg,g);
 

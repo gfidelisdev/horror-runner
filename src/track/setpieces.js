@@ -158,6 +158,7 @@ function buildHavenArch(seg, biome, rawBiome, urban = false, wilderness = false,
     const top = new THREE.Mesh(new THREE.BoxGeometry(10.0, 1.0, 1.2), mStone); top.position.set(0, 6.2, 0); arch.add(top);
     if(wilderness)buildWildernessGateBackdrop(arch,seg);
     else { const bld = new THREE.Mesh(new THREE.BoxGeometry(18, 10, 4), mWall); bld.position.set(0, 5, -7); arch.add(bld); }
+    if(wilderness&&finaleArtEnabled(curCfg()))buildFinaleTowers(arch);
     const gateL = new THREE.PointLight(0xe8b460, 3.6, 30); gateL.position.set(0, 4.5, 2); arch.add(gateL);
   } else if (rawBiome === 'city_to_woods') {
     // Forest clearing ringed by dense trees & police cruisers (Chapter 3 arrest)

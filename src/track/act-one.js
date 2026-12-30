@@ -211,3 +211,14 @@ function buildActOneDetails(seg,g){
   }
   const root=b.finish(g,'act1-details');root.userData.district=plan.district;
 }
+
+// Start with the chapter's lighting on each frame. The following chase owns
+// the warmer sunset and the storm, even when retrying via the chapter menu.
+function applySchoolAfternoon(){
+  scene.background.setHex(0xafd3ec);
+  scene.fog.density*=.79;
+  hemi.intensity*=1.22;
+  hemi.color.setHex(0xfff7e6);
+  hemi.groundColor.setHex(0x796d57);
+  moonL.color.setHex(0xfff0cd);
+}

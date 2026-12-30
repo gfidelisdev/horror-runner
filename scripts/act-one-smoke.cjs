@@ -77,6 +77,7 @@ exports.scenes=async function(page,saveImage){
         if(!details)throw Error('Art missing '+label);
         scene.background.setHex(cfg.bg);scene.fog.density=cfg.fog;hemi.intensity=cfg.hemi[2];moonL.intensity=.75;
         applyWoodlandFringeAtmosphere(cfg,d);applyWildernessAtmosphere(cfg,d);
+        if(n===5)applySchoolAfternoon();
         scene.fog.color.copy(scene.background);
         cam.position.set(0,3.02,.3);cam.lookAt(0,1.72,-19);cam.fov=67;cam.updateProjectionMatrix();
         P.position.set(0,0,-6.3);P.rotation.set(0,0,0);P.visible=true;D.visible=false;

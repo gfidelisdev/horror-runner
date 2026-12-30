@@ -243,14 +243,14 @@ function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCalling
     field.wrapS=field.wrapT=THREE.RepeatWrapping;
     field.magFilter=field.minFilter=THREE.LinearFilter;field.needsUpdate=true;
     const mat=new THREE.ShaderMaterial({
-      uniforms:{field:{value:field},haze:{value:new THREE.Color()},dusk:{value:0},sunset:{value:0},rain:{value:0}},
+      uniforms:{field:{value:field},haze:{value:new THREE.Color()},dusk:{value:0},sunset:{value:0},rain:{value:0},afternoon:{value:0},night:{value:0},eclipse:{value:0},coast:{value:0}},
       side:THREE.BackSide,depthWrite:false,toneMapped:false,
       vertexShader:`varying vec3 ray;
         void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`varying vec3 ray;
         uniform sampler2D field;
         uniform vec3 haze;
-        uniform float dusk, sunset, rain;
+        uniform float dusk, sunset, rain, afternoon, night, eclipse, coast;
         void main(){
           vec3 d=normalize(ray);
           vec2 uv=d.xz*vec2(.039,.076)/(max(0.,d.y)+.27);
@@ -265,13 +265,33 @@ function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCalling
           float cloud=smoothstep(.22,.78,n+.07*dusk+.10*rain);
           vec3 sky=mix(light,dark,cloud);
           vec3 sun=normalize(vec3(-.34,.32,-1.));
+          if(afternoon+coast>0.){
+            // Higher sun, blue zenith and separated banks of bright cumulus.
+            float h=smoothstep(0.,.75,d.y);
+            vec3 blue=mix(vec3(.75,.86,.94),vec3(.14,.45,.75),sqrt(h));
+            float mass=smoothstep(.48,.67,n);
+            sky=mix(blue,mix(vec3(1.,.985,.93),vec3(.65,.74,.82),smoothstep(.60,.86,n)),mass);
+            sun=normalize(mix(vec3(-.24,.68,-1.),vec3(.43,.24,-1.),coast));
+            if(coast>0.)sky=mix(sky,vec3(1.,.72,.42),.56*exp(-4.*max(d.y,0.)));
+          }
           float radius=length(d-sun);
           float disk=1.-smoothstep(.053,.056,radius);
           float cover=1.-smoothstep(.045,.048,length(d-sun+vec3(.13*(1.-dusk),0.,0.)));
           vec3 glow=mix(vec3(1.,.73,.34),vec3(.42,.95,.81),dusk);
           sky+=glow*(.50*exp(-9.*radius)+disk*(1.-cover))*(1.-.7*cloud)*(1.-rain);
           sky=mix(sky,dark*.48,disk*cover*.93);
-          gl_FragColor=vec4(mix(haze,sky,smoothstep(.0,.225,d.y)),1.);
+          if(night>0.){
+            vec3 moon=normalize(vec3(.16,.30,-1.));
+            float m=length(d-moon);
+            vec3 halo=mix(vec3(.42,.76,.84),vec3(1.,.39,.19),eclipse);
+            float edge=1.-smoothstep(.084,.087,m);
+            float shadow=1.-smoothstep(.076,.079,length(d-moon+vec3(.19*(1.-eclipse),0.,0.)));
+            sky=mix(vec3(.026,.051,.103),halo*.52,smoothstep(.32,.82,n));
+            sky+=halo*(.64*exp(-6.*m)+.32*exp(-56.*abs(m-.087)));
+            sky=mix(sky,mix(halo*1.38,vec3(.044,.023,.06),shadow),edge);
+            sky*=1.-.66*smoothstep(.53,.79,n);
+          }
+          gl_FragColor=vec4(mix(haze,sky,smoothstep(.0,mix(.225,.085,coast),d.y)),1.);
         }`
     });
     callingSky=new THREE.Mesh(new THREE.SphereGeometry(180,24,12),mat);
@@ -283,6 +303,10 @@ function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCalling
   u.haze.value.copy(scene.fog.color);
   const d=distance??(curSeg?curSeg.trackStart+segS:dist),id=curCfg().id;
   u.dusk.value=id==='act3_1_calling'?wildSmooth(650,2200,d):0;
-  u.rain.value=id==='ch3_police_escape'?wildSmooth(1460,2190,d):id==='ch2_to_school'?.38:0;
+  u.afternoon.value=id==='ch2_to_school'?1:0;
+  u.coast.value=id==='act2_0_freefall'?1:0;
+  u.night.value=id==='act4_finale'?1:0;
+  u.eclipse.value=u.night.value?finaleEclipse(d):0;
+  u.rain.value=id==='ch3_police_escape'?wildSmooth(1460,2190,d):0;
   u.sunset.value=id==='ch3_police_escape'?1-u.rain.value:0;
 }
