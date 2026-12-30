@@ -281,8 +281,10 @@ const { chromium } = require('playwright');
     // Sprint 10: real renderer evidence on the same route, camera and lighting.
     // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
     await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
-    const madhouse=await page.evaluate(async()=>{
+    await page.evaluate(async()=>{
       for(const form of ['straitjacket','boy','adult'])await assetQueue.request('mc_'+form,0,true);
+    });
+    const madhouse=await page.evaluate(()=>{
       const cases=[
         {n:1,chapter:'act4_1_ward',label:'ward',d:120,root:'madhouse-interior'},
         {n:1,chapter:'act4_1_ward',label:'ward-observation',d:936,root:'madhouse-interior'},
@@ -406,8 +408,10 @@ const { chromium } = require('playwright');
     // including the continuous biome boundary and unchanged story setpieces.
     // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
     await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
-    const wilderness=await page.evaluate(async()=>{
+    await page.evaluate(async()=>{
       for(const f of ['hat','boy','adult'])await assetQueue.request('mc_'+f,0,true);
+    });
+    const wilderness=await page.evaluate(()=>{
       const cases=[
         {n:6,chapter:'ch3_police_escape',label:'rainwood',d:2520},
         {n:11,chapter:'act3_1_calling',label:'drowned-forest',d:1968},
@@ -563,8 +567,10 @@ const { chromium } = require('playwright');
     // clearances and a full freefall lifecycle (including existing hit regression).
     // These are manually stepped visual fixtures; avoid concurrent RAF work during asset preload.
     await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
-    const dreams=await page.evaluate(async()=>{
+    await page.evaluate(async()=>{
       await assetQueue.request('mc_boy',0,true);
+    });
+    const dreams=await page.evaluate(()=>{
       const cases=[
         {n:7,chapter:'act2_1_jacob',label:'jacob-intake',d:120},
         {n:7,chapter:'act2_1_jacob',label:'jacob-inversion',d:1752},
