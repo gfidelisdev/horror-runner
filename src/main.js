@@ -363,8 +363,7 @@ function update(dt) {
   // Recover immediately from an invalid heading on a chapter switch.
   // A non-finite prior angle otherwise poisons every later camera transform.
   const heading = followTrackHeading(curYaw,sm.yaw,curSeg.startYaw,dt,cfg.freeRoam);
-  curYaw = heading;
-  camYaw = heading;
+  setTrackYaw(heading);
 
   if (play) {
     let bot = py, top = py + (slide > 0 ? .75 : 1.9);
@@ -1025,10 +1024,6 @@ function update(dt) {
   $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : Math.min(1,.15 + dread * .85 + horror.vignette)).toFixed(2);
   $('hit').style.opacity = flash.toFixed(2);
   if(guardMotion)recoverRunnerMotion();
-  // Keep the persistent values used by the next frame aligned with the
-  // actual transforms, even if a presentation update invalidated one.
-  if(!Number.isFinite(curYaw))curYaw=heading;
-  if(!Number.isFinite(camYaw))camYaw=heading;
 }
 
 // Procedural screen-space gravitational vortex & space-distortion post-processing pass

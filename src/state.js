@@ -36,7 +36,16 @@ const keysDown = {};
 //   pullStrength: gravitational inward lensing strength (min 0.08 .. max 0.45)
 const VORTEX_CFG = { coreRadius: 0.31, distortRadius: 0.4, twistStrength: 3.5, pullStrength: 0.32 };
 const vortexFx = { amt: 0, x: 0.5, y: 1.18, time: 0, dread: 0, scale: 1.0, useWorld: false, worldPos: new THREE.Vector3() };
-let curSeg = null, segS = 0, nextSegDist = 0, havenSpawned = false, segId = 0, curYaw = 0, camYaw = 0;
+let curSeg = null, segS = 0, nextSegDist = 0, havenSpawned = false, segId = 0;
+// Track, camera and actor scripts share one heading. The camera follows the
+// track exactly, including when debug tools reposition the current segment.
+let trackYaw = 0;
+function setTrackYaw(value){
+  if(Number.isFinite(value))trackYaw=value;
+}
+for(const name of ['curYaw','camYaw']){
+  Object.defineProperty(window,name,{get:()=>trackYaw,set:setTrackYaw,configurable:true});
+}
 
 // Three.js core
 const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
