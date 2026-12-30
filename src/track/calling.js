@@ -1,6 +1,4 @@
 // The Calling — a station clock, its abandoned markers and the drowned dial.
-// The opt-out reconstructs the pre-experiment chapter from this same build.
-const callingOriginal=typeof location!=='undefined' && new URLSearchParams(location.search).get('calling')==='original';
 function supportsCallingArt(cfg){
   return cfg?.id==='act3_1_calling' && cfg.biome==='act3_calling' &&
     !cfg.editorLevel&&!cfg.customMapUrl&&!cfg.graphMap&&!cfg.freeRoam;
@@ -234,7 +232,7 @@ function buildCallingDetails(seg,g){
 // A fixed celestial direction, so a turn reveals a different part of the sky.
 // Cloud strata descend and the sun is gradually occulted as the forest floods.
 let callingSky;
-function syncCallingSky(show=!callingOriginal&&state!=='title'&&supportsCallingArt(curCfg()),distance){
+function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCallingArt(curCfg()),distance){
   if(!show){if(callingSky)callingSky.visible=false;return;}
   if(!callingSky){
     const r=environmentRandom(31147),bytes=new Uint8Array(128*128*4);
@@ -245,14 +243,14 @@ function syncCallingSky(show=!callingOriginal&&state!=='title'&&supportsCallingA
     field.wrapS=field.wrapT=THREE.RepeatWrapping;
     field.magFilter=field.minFilter=THREE.LinearFilter;field.needsUpdate=true;
     const mat=new THREE.ShaderMaterial({
-      uniforms:{field:{value:field},haze:{value:new THREE.Color()},dusk:{value:0}},
+      uniforms:{field:{value:field},haze:{value:new THREE.Color()},dusk:{value:0},sunset:{value:0},rain:{value:0}},
       side:THREE.BackSide,depthWrite:false,toneMapped:false,
       vertexShader:`varying vec3 ray;
         void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`varying vec3 ray;
         uniform sampler2D field;
         uniform vec3 haze;
-        uniform float dusk;
+        uniform float dusk, sunset, rain;
         void main(){
           vec3 d=normalize(ray);
           vec2 uv=d.xz*vec2(.039,.076)/(max(0.,d.y)+.27);
@@ -260,14 +258,18 @@ function syncCallingSky(show=!callingOriginal&&state!=='title'&&supportsCallingA
                   .14*texture2D(field,uv*4.21).r+.06*texture2D(field,uv*8.74).r;
           vec3 light=mix(vec3(.99,.90,.74),vec3(.25,.37,.37),dusk);
           vec3 dark=mix(vec3(.22,.34,.44),vec3(.026,.04,.074),dusk);
-          float cloud=smoothstep(.22,.78,n+.07*dusk);
+          light=mix(light,vec3(1.,.56,.28),sunset);
+          dark=mix(dark,vec3(.22,.14,.22),sunset);
+          light=mix(light,vec3(.45,.55,.60),rain);
+          dark=mix(dark,vec3(.07,.13,.17),rain);
+          float cloud=smoothstep(.22,.78,n+.07*dusk+.10*rain);
           vec3 sky=mix(light,dark,cloud);
           vec3 sun=normalize(vec3(-.34,.32,-1.));
           float radius=length(d-sun);
           float disk=1.-smoothstep(.053,.056,radius);
           float cover=1.-smoothstep(.045,.048,length(d-sun+vec3(.13*(1.-dusk),0.,0.)));
           vec3 glow=mix(vec3(1.,.73,.34),vec3(.42,.95,.81),dusk);
-          sky+=glow*(.50*exp(-9.*radius)+disk*(1.-cover))*(1.-.7*cloud);
+          sky+=glow*(.50*exp(-9.*radius)+disk*(1.-cover))*(1.-.7*cloud)*(1.-rain);
           sky=mix(sky,dark*.48,disk*cover*.93);
           gl_FragColor=vec4(mix(haze,sky,smoothstep(.0,.225,d.y)),1.);
         }`
@@ -279,5 +281,8 @@ function syncCallingSky(show=!callingOriginal&&state!=='title'&&supportsCallingA
   callingSky.visible=true;callingSky.position.copy(cam.position);
   const u=callingSky.material.uniforms;
   u.haze.value.copy(scene.fog.color);
-  u.dusk.value=wildSmooth(650,2200,distance??(curSeg?curSeg.trackStart+segS:dist));
+  const d=distance??(curSeg?curSeg.trackStart+segS:dist),id=curCfg().id;
+  u.dusk.value=id==='act3_1_calling'?wildSmooth(650,2200,d):0;
+  u.rain.value=id==='ch3_police_escape'?wildSmooth(1460,2190,d):id==='ch2_to_school'?.38:0;
+  u.sunset.value=id==='ch3_police_escape'?1-u.rain.value:0;
 }

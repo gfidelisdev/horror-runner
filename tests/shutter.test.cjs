@@ -19,9 +19,9 @@ test('Shutter keeps raised galleries, sea stacks and landmark towers off interse
   }
 });
 
-test('only the explicit Sprint 12 URL opts out of the experiment',()=>{
-  const code=fs.readFileSync(path.join(__dirname,'../src/track/shutter.js'),'utf8');
-  for(const search of ['', '?shutter=125', '?shutter=12.5','?foo=1&shutter=12']){
-    assert.equal(vm.runInNewContext(code+'\nshutterUseBaseline',{URLSearchParams,location:{search}}),search.endsWith('=12'));
-  }
+test('Shutter leaves the original sky in standalone mode',()=>{
+  const scope=vm.createContext({usesClassicArt:()=>true});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/track/shutter.js'),'utf8'),scope);
+  vm.runInContext('shutterSky={visible:true};syncShutterSky()',scope);
+  assert.equal(vm.runInContext('shutterSky.visible',scope),false);
 });

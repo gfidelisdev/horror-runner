@@ -1,5 +1,4 @@
 // Act IV — the same institution, seen from intake, the inverted ward and outside.
-const madhouseOriginal=typeof location!=='undefined'&&new URLSearchParams(location.search).get('madhouse')==='original';
 function madhouseArtPlan(seg,biome,sector){
   const d=seg.trackStart||0;
   const span=seg.type==='straight'&&!seg.isBranchStart&&!seg.special&&seg.len>=20;
@@ -11,7 +10,7 @@ function madhouseArtPlan(seg,biome,sector){
     tower:span&&yard&&sector==='perimeter'&&crosses(13,96)};
 }
 function madhouseYardSky(){
-  return !madhouseOriginal&&state!=='title'&&curCfg().biome==='courtyard'&&supportsMadhouseEnvironment(curCfg());
+  return !usesClassicArt()&&state!=='title'&&curCfg().biome==='courtyard'&&supportsMadhouseEnvironment(curCfg());
 }
 
 // The ceramic floor carries the pools of fluorescent light and the shadow of

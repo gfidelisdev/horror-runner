@@ -129,6 +129,13 @@ function beginRunSession() {
 
 let _dieTimer = null;
 let activeStoryChapterId = null;
+// Menu bindings, personal records and retries all use the existing level IDs.
+// A standalone start deliberately clears the narrative ID before track creation.
+const CLASSIC_RUNS = Object.freeze({
+  go:0, goClassicCh1:4, goClassicCh2:5, goClassicCh3:6,
+  goClassicShutter:8, goClassicCalling:11, go2:1, go3:2, go4:3
+});
+function usesClassicArt(){return activeStoryChapterId===null;}
 let _checkpointLv = -1;
 let _checkpointDist = 0;
 let checkpointSnapshot = null;
@@ -555,9 +562,7 @@ function safeStorageSet(k, v) { try { localStorage.setItem(k, String(v)); } catc
 function safeStorageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
 function syncMenuRecords() {
-  const classicMap = [
-    ['go', 0], ['go2', 1], ['go3', 2], ['go4', 3]
-  ];
+  const classicMap = Object.entries(CLASSIC_RUNS);
   const loc = typeof getLang === 'function' ? getLang() : 'pt-BR';
   for (const [btnId, lvIdx] of classicMap) {
     const b = $(btnId);
@@ -1072,6 +1077,16 @@ function die(reason, cause = 'dread_max') {
   }, 1500);
 }
 
+function finishClassicRun(){
+  const c=curCfg();
+  state='win';
+  showGameOverScreen({
+    title:typeof tLevel==='function'?tLevel(c,'winTtl'):c.winTtl,
+    sub:typeof tLevel==='function'?tLevel(c,'winSub'):c.winSub,
+    distM:GOAL,bestM:best,retryLv:LV
+  });
+}
+
 function win() {
   best = GOAL;
   try { localStorage.setItem('oldone-best' + LV, GOAL); } catch (e) {}
@@ -1088,7 +1103,7 @@ function win() {
     thump(.75);
     return;
   }
-  if (c.staticOnWin) {
+  if (c.staticOnWin && activeStoryChapterId) {
     speed = 0;
     py = 0;
     vy = 0;

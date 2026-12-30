@@ -4,14 +4,15 @@ const source=fs.readFileSync(path.join(__dirname,'../src/track/calling.js'),'utf
 const ctx=vm.createContext({});
 vm.runInContext(source+'\nMath.random=()=>{throw Error("Gameplay random stream touched")}',ctx);
 const plan=(trackStart,opts={})=>ctx.callingPlan({type:'straight',trackStart,len:24,...opts});
-test('Calling art is restricted to the campaign, with a local opt-out',()=>{
+test('Calling art is restricted to the campaign, with the original sky in standalone mode',()=>{
   const cfg={id:'act3_1_calling',biome:'act3_calling'};
   assert.ok(ctx.supportsCallingArt(cfg));
   for(const key of ['editorLevel','customMapUrl','graphMap','freeRoam'])assert.ok(!ctx.supportsCallingArt({...cfg,[key]:true}));
   assert.ok(!ctx.supportsCallingArt({...cfg,id:'act2_2_shutter'}));
-  for(const search of ['','?shutter=12','?calling=new','?x=1&calling=original']){
-    assert.equal(vm.runInNewContext(source+'\ncallingOriginal',{URLSearchParams,location:{search}}),search.endsWith('original'));
-  }
+  const scope=vm.createContext({usesClassicArt:()=>true});
+  vm.runInContext(source,scope);
+  vm.runInContext('callingSky={visible:true};syncCallingSky()',scope);
+  assert.equal(vm.runInContext('callingSky.visible',scope),false);
 });
 test('Stations, markers and ruins follow physical progress and avoid branch mouths',()=>{
   const runs=Array.from({length:125},(_,i)=>plan(i*24));

@@ -1,8 +1,6 @@
 // Frosted Glass — an island sanatorium at the last change of watch.
 // Distances refer to physical track metres. The route, triggers and lighting
 // remain shared with Sprint 12, including its alternate branch surfaces.
-// The URL switch also selects the sky, so both builds can be played locally.
-const shutterUseBaseline=typeof location!=='undefined' && new URLSearchParams(location.search).get('shutter')==='12';
 function shutterPlan(seg, profile) {
   const start=seg.trackStart, sector=profile.sector;
   const flat=seg.type==='straight' && !seg.isBranchStart && seg.len>=22;
@@ -266,7 +264,7 @@ function buildShutterCoast(seg,g,sp,trunkSp,layout){
 
 // One world-oriented cloud deck, shared across retries. Horizon fades to the
 // precise live fog colour so the sight distance and silhouette contrast match.
-function syncShutterSky(show=!shutterUseBaseline&&state!=='title'&&curCfg().biome==='dream_shutter'&&supportsDreamEnvironment(curCfg())){
+function syncShutterSky(show=!usesClassicArt()&&state!=='title'&&curCfg().biome==='dream_shutter'&&supportsDreamEnvironment(curCfg())){
   if(!show){if(shutterSky)shutterSky.visible=false;return;}
   if(!shutterSky){
     const r=environmentRandom(12503),n=128,data=new Uint8Array(n*n*4);
