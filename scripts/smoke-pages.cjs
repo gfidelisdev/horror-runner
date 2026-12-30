@@ -618,9 +618,22 @@ const { chromium } = require('playwright');
         start(c.n,false,c.chapter);immortal=true;
         refreshEntityModels();updatePlayerAppearance('boy');
         for(let i=0;i<20;i++)animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
-        const before=fixture(c,true),after=fixture(c,false);
+        const chapter=activeStoryChapterId;
+        if(c.flight!==undefined)activeStoryChapterId=null;
+        const before=fixture(c,true);
+        activeStoryChapterId=chapter;
+        const after=fixture(c,false);
+        if(c.flight!==undefined){
+          if(!flightSky?.visible || !flightVapor)throw Error('Flight art missing');
+          const angel=ownTrackRoot(mkCherub()),imp=ownTrackRoot(flightActor(new THREE.Group(),true));
+          if(!angel.userData.haloMat || !angel.userData.darkWings || !imp.userData.wings)throw Error('Missing flight rig');
+          releaseTrackRoot(angel);releaseTrackRoot(imp);
+        }
         pairs.push(compare(c.label,before,after,after.roots,c.flight!==undefined));
-        if(c.flight!==undefined)resetFlightPresentation();
+        if(c.flight!==undefined){
+          resetFlightPresentation();
+          if(flightSky.visible)throw Error('Flight sky leaked after reset');
+        }
       }
       const fixtures=[
         [7,'act2_1_jacob',[[120,'straight'],[620,'curve',{len:30,dYaw:Math.PI/2}],[1180,'stairs',{dy:-4.5}],[1850,'straight'],[2050,'yfork'],[2080,'straight',{isBranchStart:true}]]],

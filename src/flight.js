@@ -429,6 +429,8 @@ function getFlightCloudMaterials() {
 const _clDummy = new THREE.Object3D();
 function buildFlightCloudSegment(seg, g) {
   const cm = getFlightCloudMaterials();
+  const art = flightArtEnabled();
+  if (art) { ensureFlightArt(); buildFlightLandmark(seg,g); }
   const topMats = [];
   const bellyMats = [];
 
@@ -470,7 +472,7 @@ function buildFlightCloudSegment(seg, g) {
       sp.position.set(cx + (rnd() - 0.5) * 2.0, cy + 0.55, cz + (rnd() - 0.5) * 1.5);
       const sw = 7.5 + rnd() * 5.0;
       sp.scale.set(sw, sw * 0.58, 1);
-      g.add(sp);
+      if (!art || i % 9 === 0) g.add(sp);
     }
   }
 
@@ -507,7 +509,7 @@ function buildFlightCloudSegment(seg, g) {
       sp.position.set(cx, sm.pos.y + cy + 0.3, cz);
       const sw = 8.0 + rnd() * 4.5;
       sp.scale.set(sw, sw * 0.62, 1);
-      g.add(sp);
+      if (!art || i === 0) g.add(sp);
     }
   }
 
@@ -533,12 +535,12 @@ function buildFlightCloudSegment(seg, g) {
   }
 
   // Pack into 2 InstancedMeshes (top lit + belly shadowed)
-  const imTop = new THREE.InstancedMesh(cm.geo, cm.top, topMats.length);
+  const imTop = new THREE.InstancedMesh(cm.geo, art ? flightVapor : cm.top, topMats.length);
   for (let i = 0; i < topMats.length; i++) imTop.setMatrixAt(i, topMats[i]);
   imTop.instanceMatrix.needsUpdate = true;
   g.add(imTop);
 
-  const imBelly = new THREE.InstancedMesh(cm.geo, cm.belly, bellyMats.length);
+  const imBelly = new THREE.InstancedMesh(cm.geo, art ? flightVapor : cm.belly, bellyMats.length);
   for (let i = 0; i < bellyMats.length; i++) imBelly.setMatrixAt(i, bellyMats[i]);
   imBelly.instanceMatrix.needsUpdate = true;
   g.add(imBelly);
@@ -673,6 +675,7 @@ function updateHeavenHellAtmosphere(dt, sm) {
   FLIGHT_FX.impNearFrame = 0;
   FLIGHT_FX.impContam += (targetContam - FLIGHT_FX.impContam) * Math.min(1, safeDt * 3.8);
   const hCloud = Math.min(1, h + FLIGHT_FX.impContam);
+  syncFlightArt(hCloud, dist, t);
   const cm = FLIGHT_FX.cloudMats;
   if (cm) {
     _lerp3Color(0xfcf8ef, 0x9b9da6, 0x3b2427, hCloud, cm.top.color);
@@ -1348,7 +1351,7 @@ function triggerFlightHitJolt() {
 
 function _clearFlightSetpieces() {
   for (const sp of FLIGHT_FX.setpieces) {
-    if (sp.mesh && sp.mesh.parent) sp.mesh.parent.remove(sp.mesh);
+    releaseTrackRoot(sp.mesh);
   }
   FLIGHT_FX.setpieces.length = 0;
   FLIGHT_FX.sp600Done = false;
@@ -1367,6 +1370,7 @@ function _spawnSetpiece600(sm) {
   const head = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.0, 1.35), typeof _mAsylumIron !== 'undefined' ? _mAsylumIron : mStone); head.position.set(-1.35, .45, 0);
   const foot = new THREE.Mesh(new THREE.BoxGeometry(.14, .75, 1.35), typeof _mAsylumIron !== 'undefined' ? _mAsylumIron : mStone); foot.position.set(1.35, .32, 0);
   g.add(frame, matt, head, foot);
+  if (flightArtEnabled()) flightBedTrim(g);
   const bearers = [];
   if (typeof mkCherub === 'function') {
     for (const [cx, cz] of [[-1.35, -.75], [1.35, -.75], [-1.35, .75], [1.35, .75]]) {
@@ -1379,7 +1383,7 @@ function _spawnSetpiece600(sm) {
   const basePos = sm.pos.clone().addScaledVector(f, 34);
   g.position.copy(basePos).addScaledVector(r, -10).add(new THREE.Vector3(0, 4.7, 0));
   g.rotation.y = curYaw;
-  FLIGHT_FX.group.add(g);
+  FLIGHT_FX.group.add(ownTrackRoot(g));
   FLIGHT_FX.setpieces.push({
     kind: 'sp600',
     mesh: g,
@@ -1428,6 +1432,7 @@ function _spawnSetpiece1200(sm) {
   const corrR = new THREE.Mesh(new THREE.PlaneGeometry(34, 8.0), corrWallMat);
   corrR.rotation.y = -Math.PI / 2; corrR.position.set(4.1, 4.25, -17.5);
   g.add(corrFloor, corrCeil, corrL, corrR);
+  if (flightArtEnabled()) flightWardTrim(g, -.6);
 
   const flLights = [];
   const flMat = new THREE.MeshBasicMaterial({ color: 0xd8f0e8 });
@@ -1440,7 +1445,7 @@ function _spawnSetpiece1200(sm) {
 
   g.position.copy(sm.pos).addScaledVector(f, 44);
   g.rotation.y = curYaw;
-  FLIGHT_FX.group.add(g);
+  FLIGHT_FX.group.add(ownTrackRoot(g));
   FLIGHT_FX.setpieces.push({
     kind: 'sp1200',
     mesh: g,
@@ -1496,10 +1501,11 @@ function _spawnSetpiece1850(sm) {
   const wardBack = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 8.6), ironMat);
   wardBack.position.set(0, 4.5, gateZ - 26);
   g.add(wardFloor, wardL, wardR, wardBack);
+  if (flightArtEnabled()) flightWardTrim(g, gateZ);
 
   g.position.copy(sm.pos).addScaledVector(f, 38);
   g.rotation.y = curYaw;
-  FLIGHT_FX.group.add(g);
+  FLIGHT_FX.group.add(ownTrackRoot(g));
   FLIGHT_FX.setpieces.push({
     kind: 'sp1850',
     mesh: g,
@@ -1555,13 +1561,14 @@ function updateFlightSetpieces(dt, sm) {
       }
     }
     if (sp.life <= 0) {
-      if (sp.mesh && sp.mesh.parent) sp.mesh.parent.remove(sp.mesh);
+      releaseTrackRoot(sp.mesh);
       FLIGHT_FX.setpieces.splice(i, 1);
     }
   }
 }
 
 function resetFlightPresentation() {
+  if (flightSky) flightSky.visible = false;
   _restoreFlightMaterials();
   stopFlightAudio();
   _clearFlightSetpieces();
