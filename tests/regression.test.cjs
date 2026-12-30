@@ -145,7 +145,7 @@ function touchContext() {
     state: 'play', paused: false, LV: 0, cfg: {}, curCfg: () => c.cfg,
     getActiveMods: () => c.mods || {}, keysDown: {}, touchSens: 1,
     jump: () => actions.push('jump'), duck: () => actions.push('duck'), dodge: d => actions.push(d),
-    px: 0, py: 3, FF: { subPhase: 'swim', uwX: 0, vx: 0, vz: 0 }
+    px: 0, py: 3, FF: { subPhase: 'swim', uwX: 0, uwZ: 0, vx: 0, vz: 0, surfSwimYaw: 0, swimKickT: 0, air: 1 }
   });
   const source = read('src/game/input.js');
   vm.runInContext(source.slice(source.indexOf('let touchGesture = null;'), source.indexOf('function resize()')), c);
@@ -181,9 +181,93 @@ test('continuous flight uses incremental deltas and canceled swimming releases i
   assert.ok(Math.abs(c.px - 1.12) < 1e-8);
   assert.ok(Math.abs(c.py - 2.44) < 1e-8);
   c.cfg = { freefall: true };
-  e('touchstart', 2, 0, 0); assert.equal(c.keysDown[' '], true);
-  e('touchcancel', 2, 0, 0); assert.equal(c.keysDown[' '], false);
+  e('touchstart', 2, 0, 0); assert.equal(vm.runInContext('isFreefallSwimTouchHeld()', c), true);
+  e('touchcancel', 2, 0, 0); assert.equal(vm.runInContext('isFreefallSwimTouchHeld()', c), false);
   assert.deepEqual(actions, []);
+});
+
+function surfaceSwimContext() {
+  const fixture = touchContext();
+  const { c } = fixture;
+  const source = read('src/freefall.js');
+  vm.runInContext(source.slice(source.indexOf('function ffSwimForwardHeld()'), source.indexOf('function updateFFUnderwater(')), c);
+  c.cfg = { freefall: true };
+  return { ...fixture, run: code => vm.runInContext(code, c) };
+}
+
+test('holding a touch across freefall phases swims up and toward the island without lifting the finger', () => {
+  const { event: e, c, run } = surfaceSwimContext();
+  c.FF.subPhase = 'fall';
+  e('touchstart', 1, 50, 70);
+  assert.equal(run('ffSwimForwardHeld()'), false);
+  c.FF.subPhase = 'sink';
+  assert.equal(run('ffSwimForwardHeld()'), false);
+  c.FF.subPhase = 'swim';
+  assert.equal(run('ffSwimForwardHeld()'), true);
+  c.FF.subPhase = 'surface_swim';
+  assert.equal(run('ffSwimForwardHeld()'), true);
+  run('stepFFSurfaceSwim(1)');
+  assert.ok(Math.abs(c.FF.uwZ + 2.15 * 1.15) < 1e-9);
+  assert.equal(c.FF.uwX, 0);
+  e('touchmove', 1, 90, 70);
+  assert.ok(Math.abs(c.FF.surfSwimYaw + 40 * .006) < 1e-9);
+  run('stepFFSurfaceSwim(1)');
+  assert.ok(c.FF.uwX > 0);
+  c.FF.subPhase = 'surface_vortex';
+  assert.equal(run('ffSwimForwardHeld()'), true);
+  e('touchend', 1, 90, 70);
+  const x = c.FF.uwX, z = c.FF.uwZ;
+  c.FF.subPhase = 'surface_swim';
+  run('stepFFSurfaceSwim(1)');
+  assert.equal(c.FF.uwX, x);
+  assert.equal(c.FF.uwZ, z);
+  assert.equal(run('ffSwimForwardHeld()'), false);
+});
+
+test('surface swim hold respects controls, pause, level changes, blur and physical keyboard input', () => {
+  const { event: e, c, run } = surfaceSwimContext();
+  c.FF.subPhase = 'surface_swim';
+  e('touchstart', 1, 0, 0, true);
+  assert.equal(run('ffSwimForwardHeld()'), false);
+  e('touchstart', 2, 0, 0);
+  e('touchend', 99, 0, 0);
+  assert.equal(run('ffSwimForwardHeld()'), true);
+  c.paused = true;
+  assert.equal(run('ffSwimForwardHeld()'), false);
+  c.paused = false;
+  c.LV++;
+  assert.equal(run('ffSwimForwardHeld()'), false);
+  run('clearTouchGesture()');
+  e('touchstart', 3, 0, 0);
+  c.keysDown[' '] = true;
+  e('touchcancel', 3, 0, 0);
+  // Releasing touch must not release a separately held keyboard/gamepad key.
+  assert.equal(c.keysDown[' '], true);
+  assert.equal(run('ffSwimForwardHeld()'), true);
+  c.keysDown[' '] = false;
+  assert.equal(run('ffSwimForwardHeld()'), false);
+  e('touchstart', 4, 0, 0);
+  assert.equal(run('ffSwimForwardHeld()'), true);
+  e('blur', 4, 0, 0);
+  assert.equal(run('ffSwimForwardHeld()'), false);
+});
+
+test('keyboard surface swimming is also 15 percent faster; idle position remains unchanged', () => {
+  const { c, run } = surfaceSwimContext();
+  c.FF.subPhase = 'surface_swim';
+  run('stepFFSurfaceSwim(1)');
+  assert.equal(c.FF.uwZ, 0);
+  c.keysDown.w = true;
+  run('stepFFSurfaceSwim(1)');
+  assert.ok(Math.abs(c.FF.uwZ + 2.15 * 1.15) < 1e-9);
+  c.keysDown.w = false;
+  c.keysDown.s = true;
+  run('stepFFSurfaceSwim(1)');
+  assert.ok(Math.abs(c.FF.uwZ) < 1e-9);
+  c.keysDown.s = false;
+  c.keysDown.d = true;
+  run('stepFFSurfaceSwim(1)');
+  assert.ok(Math.abs(Math.hypot(c.FF.uwX, c.FF.uwZ) - 1.45 * 1.15) < 1e-9);
 });
 
 async function boot(failure) {
