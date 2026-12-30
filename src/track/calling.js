@@ -27,8 +27,8 @@ function callingDial(add,x,y,z,r,tint,broken=false){
     add(broken?'stoneRough':'metal',x+r*k*c,y+r*k*s,z,r*(broken?.17:.27),r*.135,r*.285,
       broken?(i%3?0x514956:0x716366):0x37383a,{rz:a+Math.PI/2});
     if(i%2===0||broken){
-      add('lightPanel',x+r*.91*c,y+r*.91*s,z+r*.15,r*(i%3===0?.175:.065),r*.034,r*.036,
-        tint,{rz:a});
+      add(broken?'lightPanel':'metal',x+r*.86*c,y+r*.86*s,z+r*.15,r*(i%3===0?.175:.085),r*.040,r*.036,
+        broken?tint:0x322a23,{rz:a});
     }
   }
   if(!broken){
@@ -107,7 +107,7 @@ function callingMarker(b,f,r,d,sunken){
     add('stoneRough',side*.46,h*.5,0,.17,h*.91,1.09,0x6b6660);
     add('lightPanel',side*.48,h-.34,0,.055,.12,1.12,light);
   }
-  // A split hour mark carved into both faces of the roadside milestone.
+  // A split hour mark faces the approach.
   for(const a of [0,Math.PI*.5,Math.PI,Math.PI*1.5]){
     const x=.21*Math.cos(a),y=h-.88+.33*Math.sin(a);
     add('lightPanel',x,y,.478,.047,.46,.036,light,{rz:Math.atan2(-x,.33*Math.sin(a))});
@@ -141,6 +141,43 @@ function callingRuin(b,seg,s,finale){
   }
 }
 
+// A few pale, split trunks and long curtains of moss connect the open fringe
+// to the flooded forest. The crowns can overhang the road above the runner.
+function callingGrove(b,f,r,wet){
+  const add=(...args)=>b.shape(f,...args),h=6.4+r()*2.6;
+  const bark=wet?0x574e46:0x948675,leaf=wet?0x334a3d:0x354e40;
+  const lean=.43+r()*.67;
+  wildLimb(add,'forestBark',[0,-.28,0],[.24,h*.48,lean],.33,bark);
+  wildLimb(add,'forestBark',[.24,h*.46,lean],[-.32,h,lean+.54],.22,bark);
+  for(let i=0;i<5;i++){
+    const a=i*1.257;
+    wildLimb(add,'forestBark',[0,.61,0],[Math.cos(a)*1.42,-.23,Math.sin(a)*1.2],.17,0x493f38);
+  }
+  for(let j=0;j<3;j++){
+    const x=j===0?-2.1:j===1?1.88:.22,y=h*(.75+.11*j),z=1.45+r()*1.8;
+    wildLimb(add,'forestBark',[0,y-1.8,lean+.15],[x,y,z],.135,bark);
+    add('forestLeaf',x,y+.42,z,1.87,.78+r()*.56,1.8,leaf,{crown:true,ry:r()*6});
+    add('forestLeaf',x*.86,y+.78,z-.97,1.57,1.13,1.65,0x496247,{crown:true});
+    for(let k=0;k<6;k++){
+      const length=.48+r()*(wet?2.62:1.54);
+      add('forestLeaf',x+(k-2.5)*.36,y-length*.5+.10,z+.24+r()*.63,.05+r()*.14,length,.10,
+        k%2?leaf:0x526341,{rz:(r()-.5)*.17});
+    }
+  }
+}
+function callingBank(b,f,r,wet){
+  for(let i=0;i<11;i++){
+    const x=(i-5)*.84+(r()-.5)*.44,z=r()*.98;
+    for(let j=0;j<5;j++){
+      const a=j*1.25,h=.33+r()*(wet?.94:.59);
+      b.shape(f,'forestLeaf',x+.18*Math.cos(a),h*.26,z+.21*Math.sin(a),.13,h,.065,
+        [0x526340,0x677646,0x334e39,0x887243,0x445b3f][j],
+        {geometry:shutterTemplates().grass.geometry,ry:a,rz:.26+.8*r()});
+    }
+    if(i%3===1)b.shape(f,'stoneRough',x,.05,z,.63,.21+r()*.38,.59,0x635f4f,{crown:true,ry:r()*5});
+  }
+}
+
 function buildCallingDetails(seg,g){
   const plan=callingPlan(seg);
   if(!plan.open&&!plan.haven)return;
@@ -153,10 +190,23 @@ function buildCallingDetails(seg,g){
   if(plan.haven)callingRuin(b,seg,seg.len*.72,true);
   if(!plan.haven)for(const side of [-1,1]){
     const s=seg.len*(side===plan.side?.28:.52);
+    if(d>=810){
+      const flora=environmentRandom(environmentSeed('calling-grove',d,side));
+      const groveS=seg.len*(side===plan.side?.46:.75);
+      if(wildSiteClear(seg,groveS,side,7.65,3.92)&&(!wet||side===plan.side&&flora()<.68)){
+        callingGrove(b,urbanFrame(seg,groveS,side,7.65),flora,wet);
+      }
+      for(const t of [.26,.74]){
+        const bankS=seg.len*t;
+        if(wildSiteClear(seg,bankS,side,5.31,1.76)){
+          callingBank(b,urbanFrame(seg,bankS,side,5.31),flora,wet);
+        }
+      }
+    }
     if(plan.lanterns&&(d<690||side===plan.side)&&wildSiteClear(seg,s,side,4.93,1.14)){
       shutterLantern(b,g,urbanFrame(seg,s,side,4.93));
     }
-    if((plan.mark&&side!==plan.side||wet)&&wildSiteClear(seg,seg.len*.21,side,5.45,1.62)){
+    if((plan.mark&&side!==plan.side||wet&&(plan.gate||side===plan.side))&&wildSiteClear(seg,seg.len*.21,side,5.45,1.62)){
       const f=urbanFrame(seg,seg.len*.21,side,5.45);
       f.yaw+=side*.72;
       callingMarker(b,f,r,d,wet);
