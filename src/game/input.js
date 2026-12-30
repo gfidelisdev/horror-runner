@@ -343,6 +343,7 @@ addEventListener('keydown', e => {
   keysDown[k.toLowerCase()] = true;
   if (curCfg().flight || curCfg().freefall) {
     if (k.startsWith('Arrow') || k === ' ') e.preventDefault();
+    if (curCfg().freefall && k === ' ' && !e.repeat && FF.flipped) FF.recoverQueued = true;
     return;
   }
   if (curCfg().freeRoam) {
@@ -423,6 +424,7 @@ function pollGamepad() {
       keysDown.control = bBtn;
       if (edge('a', aBtn) && py < .01) { vy = 9.4; crouching = false; slide = 0; }
     } else if (curCfg().freefall) {
+      if (edge('a', aBtn) && FF.flipped) FF.recoverQueued = true;
       keysDown[' '] = aBtn;
     }
     return;
@@ -514,6 +516,13 @@ addEventListener('touchmove', e => {
     py = Math.max(.9, Math.min(7.4, py - dy * .028));
   } else if (curCfg().freefall && typeof FF !== 'undefined') {
     if (FF.subPhase === 'fall') {
+      // Reserve a deliberate downward swipe only while facing the sky.
+      if (FF.flipped && c.clientY - touchGesture.startY >= 42 &&
+          c.clientY - touchGesture.startY > Math.abs(c.clientX - touchGesture.startX)) {
+        FF.recoverQueued = true;
+        clearTouchGesture();
+        return;
+      }
       FF.vx += dx * .16;
       FF.vz += dy * .16;
     } else if (FF.subPhase === 'swim') {

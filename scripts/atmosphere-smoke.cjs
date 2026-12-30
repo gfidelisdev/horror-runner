@@ -26,13 +26,63 @@ module.exports=async function(page,saveImage){
     }
     if(bank.position.x===from.x||bank.position.y===from.y)throw Error('Stationary clouds');
     if(FF.obs.length)throw Error('Unexpected fall obstacles');
-    enterUnderwater();FF.subPhase='swim';FF.uwY=-.2;FF.uwVy=3.8;updateFreefall(.016);
+    // Start a separate run with enough altitude to wait past the inversion timer.
+    start(14,false,'act2_0_freefall');FF.spawnTimer=100;FF.alt=1800;
+    for(let i=0;i<30;i++)updateFreefall(.016);
+    const debris=FF_DEBRIS.map(([kind,scale,radius])=>{
+      const obj=fallProp(kind);
+      obj.scale.setScalar(scale);
+      const box=new THREE.Box3().setFromObject(obj);
+      if(box.getCenter(new THREE.Vector3()).length()>.01||box.isEmpty())throw Error('Off-centre '+kind);
+      return obj;
+    });
+    const display=new THREE.Group();
+    debris.forEach((o,i)=>{
+      o.rotation.set(-1.08,.28,-.18);
+      o.position.set((i%3-1)*5+(i>2?2.5:0),-4,i<3?-3.2:3.2);
+      display.add(o);
+    });
+    display.position.set(FF.px,0,FF.pz);FF.fallGroup.add(display);
+    save('debris');FF.fallGroup.remove(display);
+    registerFFImpact({hit:false});
+    for(let i=0;i<80;i++)updateFreefall(.033);
+    const dir=new THREE.Vector3();
+    if(!FF.flipped||FF.invertT||cam.getWorldDirection(dir).y<.92)throw Error('Auto recovery');
+    save('skyward');
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:' ',code:'Space'}));
+    window.dispatchEvent(new KeyboardEvent('keyup',{key:' ',code:'Space'}));
+    for(let i=0;i<22;i++)updateFreefall(.033);
+    if(FF.subPhase!=='fall'||FF.flipped||FF.rollProgress||cam.getWorldDirection(dir).y>-.92)throw Error('Cannot right the player');
+    // Reduced-motion keeps the sea visible during the same gameplay state.
+    const previousMotion=reduceMotion;
+    reduceMotion=true;
+    registerFFImpact({hit:false});
+    for(let i=0;i<26;i++)updateFreefall(.033);
+    if(!FF.flipped||cam.getWorldDirection(dir).y>-.96)throw Error('Comfort camera flipped');
+    reduceMotion=previousMotion;
+    enterUnderwater();
+    if(FF.flipped||FF.rollProgress||FF.invertT)throw Error('Roll leaked underwater');
+    FF.subPhase='swim';FF.uwY=-.2;FF.uwVy=3.8;updateFreefall(.016);
     FF.subT=1;updateFreefall(0);save('beacon');
     if(cam.far<338||!FF.surfArms.root.visible||!FF.islandGroup.getObjectByName('freefall-beacon')||
       !callingSky.visible||callingSky.material.uniforms.coast.value!==1)throw Error('Surface horizon');
     const beacon=new THREE.Vector3(4,35.9,2).applyMatrix4(FF.islandGroup.matrixWorld).project(cam);
     if(![beacon.x,beacon.y,beacon.z].every(x=>Math.abs(x)<1))throw Error('Beacon not in view');
     FF.uwZ=FF.islandZ+95;updateFreefall(0);save('island');
+    FF.uwZ=FF.islandZ+41.9;updateFreefall(.016);
+    if(FF.subPhase!=='surface_vortex')throw Error('Missing vortex');
+    for(let i=1;i<=302;i++){
+      updateFreefall(1/30);
+      if(i===59)save('lip');
+      if(i===145)save('undertow');
+      if(i===248)save('eye');
+      if(![...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite))throw Error('Bad funnel view');
+    }
+    if(FF.subPhase!=='bite'||FF.uwBiteHead.userData.jaws.length!==4)throw Error('Missing jaws');
+    FF.subT=.91;updateFreefall(0);save('lunge');
+    const open=FF.uwBiteHead.userData.jaws[0].rotation.x;
+    FF.subT=1.35;updateFreefall(0);save('grip');
+    if(FF.uwBiteHead.userData.jaws[0].rotation.x>=open-.4)throw Error('Jaw stationary');
     exitToMenu();renderMainFrame();
     if(cam.far!==far||callingSky.visible)throw Error('Leaked horizon');
     start(5,false,'ch2_to_school');immortal=true;
@@ -104,7 +154,7 @@ module.exports=async function(page,saveImage){
   });
   for(const s of shots){saveImage('art-'+s.label+'.jpg',s.picture);delete s.picture;}
   console.log('Atmosphere checks',JSON.stringify(shots));
-  assert.equal(shots.length,14);
+  assert.equal(shots.length,21);
   assert.ok(shots.find(s=>s.label==='afternoon').colors>60,'Blank street after leaving the sea');
   assert.ok(shots.find(s=>s.label==='wind-2s').changed>500,'No visible cloud movement');assert.deepEqual(errors,[]);
 };
