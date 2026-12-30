@@ -151,7 +151,7 @@ function makeStrokeWater(){
   const hands=FF.oceanMat.uniforms.uWakes.value.map(wake=>({
     wake,tip:new THREE.Vector3(),armed:false,entries:0
   }));
-  FF.strokeWater={drops,jets,hands,pose:new THREE.Object3D(),sample:null};
+  FF.strokeWater={drops,jets,hands,pose:new THREE.Object3D(),turn:new THREE.Quaternion(),sample:null};
 }
 function clearStrokeWater(){
   if(!FF.strokeWater)return;
@@ -232,10 +232,21 @@ function surfaceStrokeCamera(dt,amp){
   updateSurfaceSwimArms();
   // Lead with the fingers on entry. Rotate the palm into the catch and
   // release by the hip, keeping the existing two-bone solve intact.
-  for(const a of FF.surfArms.arms){
+  const rig=FF.surfArms,turn=FF.strokeWater.turn;
+  const narrow=1-dreamSmooth(.46,.89,cam.aspect);
+  for(const a of rig.arms){
+    // Bring the reach toward the centre line in portrait. Pivot both
+    // segments around the shoulder so the elbow and wrist remain connected.
+    if(narrow>0){
+      turn.setFromAxisAngle(rig.up,a.side*.34*narrow);
+      a.upper.quaternion.premultiply(turn);
+      a.fore.quaternion.premultiply(turn);
+      for(const joint of [a.fore,a.hand])
+        joint.position.sub(a.upper.position).applyQuaternion(turn).add(a.upper.position);
+    }
     const phase=(FF.swimKickT/(2*Math.PI)+(a.side===1?.5:0))%1;
     const pull=dreamSmooth(.07,.46,phase)*(1-dreamSmooth(.5,.83,phase));
-    a.hand.rotation.set(-1.84-1.35*pull,a.side*(.08+.34*pull),a.side*.16,'YXZ');
+    a.hand.rotation.set(-1.84-1.35*pull,a.side*(.08+.34*pull+.21*narrow),a.side*.16,'YXZ');
   }
   updateStrokeWater(dt);
 }
@@ -371,6 +382,7 @@ function beginFFAmbush(){
   FF.subPhase='bite';FF.subT=0;
   FF.strikeY=FF.uwY;
   FF.deepWater.root.visible=false;
+  clearFFMemories();
   FF.uwBubbles.material.size=.28;
   FF.uwBigBubbles.material.size=.85;
   FF.uwBigBubbles.material.opacity=.92;

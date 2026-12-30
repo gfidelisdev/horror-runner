@@ -691,12 +691,6 @@ function buildFFScene() {
   // Layer 1: 480 sparkling micro-bubbles concentrated in billowing rising plumes toward the sun core
   const bCount = 480;
   FF.uwBubblePos = new Float32Array(bCount * 3);
-  for (let i = 0; i < bCount; i++) {
-    const spread = i < 300 ? 7.5 : 22;
-    FF.uwBubblePos[i * 3] = (rnd() - 0.5) * spread;
-    FF.uwBubblePos[i * 3 + 1] = -42 + rnd() * 42;
-    FF.uwBubblePos[i * 3 + 2] = -2.5 + (rnd() - 0.5) * spread;
-  }
   const bGeo = new THREE.BufferGeometry();
   bGeo.setAttribute('position', new THREE.BufferAttribute(FF.uwBubblePos, 3));
   FF.uwBubbles = new THREE.Points(
@@ -716,11 +710,6 @@ function buildFFScene() {
   // Layer 2: 65 larger glossy air bubbles floating up past the camera into the sunlit surface
   const bigCount = 65;
   FF.uwBigBubblePos = new Float32Array(bigCount * 3);
-  for (let i = 0; i < bigCount; i++) {
-    FF.uwBigBubblePos[i * 3] = (rnd() - 0.5) * 8.5;
-    FF.uwBigBubblePos[i * 3 + 1] = -36 + rnd() * 36;
-    FF.uwBigBubblePos[i * 3 + 2] = -3.0 + (rnd() - 0.5) * 8.5;
-  }
   const bigGeo = new THREE.BufferGeometry();
   bigGeo.setAttribute('position', new THREE.BufferAttribute(FF.uwBigBubblePos, 3));
   FF.uwBigBubbles = new THREE.Points(
@@ -1919,6 +1908,16 @@ function enterUnderwater() {
   FF.deepWater.root.visible=true;
   FF.islandGroup.scale.setScalar(1);
   FF.orbit=null;
+  // A previous drag may have taken the plume hundreds of metres offshore.
+  for(const positions of [FF.uwBubblePos,FF.uwBigBubblePos]){
+    const rand=environmentRandom(685+positions.length);
+    for(let i=0;i<positions.length;i+=3){
+      const width=i<900?8:22;
+      positions[i]=(rand()-.5)*width;
+      positions[i+1]=-42*rand();
+      positions[i+2]=-2.5+(rand()-.5)*width;
+    }
+  }
   FF.uwBubbles.frustumCulled=FF.uwBigBubbles.frustumCulled=false;
   FF.uwBubbles.material.size=.135;
   FF.uwBigBubbles.material.size=.33;
@@ -2173,8 +2172,20 @@ function updateFFUnderwater(dt, play) {
       if (FF.boyBones) {
         const b = FF.boyBones;
         const amp = up ? 1.0 : 0.18;
-        if (b.LeftArm) b.LeftArm.bone.rotation.set(b.LeftArm.base.x - (up ? 0.85 : 0.2) + stroke * 0.52 * amp, b.LeftArm.base.y - 0.2, b.LeftArm.base.z + 0.35 + Math.cos(FF.swimKickT) * 0.32 * amp);
-        if (b.RightArm) b.RightArm.bone.rotation.set(b.RightArm.base.x - (up ? 0.85 : 0.2) - stroke * 0.52 * amp, b.RightArm.base.y + 0.2, b.RightArm.base.z - 0.35 - Math.cos(FF.swimKickT) * 0.32 * amp);
+        // Reach above the head, then pull toward the ribs with the elbow
+        // flexed. The opposite arm starts its catch half a cycle later.
+        for(const side of [-1,1]){
+          const arm=side<0?b.LeftArm:b.RightArm;
+          const fore=side<0?b.LeftForeArm:b.RightForeArm;
+          const pull=Math.max(0,side*Math.cos(FF.swimKickT));
+          if(arm)arm.bone.rotation.set(
+            arm.base.x-.28-.45*amp*pull,arm.base.y+side*.15,
+            arm.base.z-side*.14+stroke*amp*1.12
+          );
+          if(fore)fore.bone.rotation.set(
+            fore.base.x-.22-.85*pull*amp,fore.base.y,fore.base.z-side*(.18+.26*pull*amp)
+          );
+        }
         if (b.LeftUpLeg) b.LeftUpLeg.bone.rotation.set(b.LeftUpLeg.base.x + kick * 0.42 * amp, b.LeftUpLeg.base.y, b.LeftUpLeg.base.z + 0.08);
         if (b.RightUpLeg) b.RightUpLeg.bone.rotation.set(b.RightUpLeg.base.x - kick * 0.42 * amp, b.RightUpLeg.base.y, b.RightUpLeg.base.z - 0.08);
         if (b.LeftLeg) b.LeftLeg.bone.rotation.set(b.LeftLeg.base.x + 0.25 + Math.abs(kick) * 0.22 * amp, b.LeftLeg.base.y, b.LeftLeg.base.z);

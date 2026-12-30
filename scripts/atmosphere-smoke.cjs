@@ -98,6 +98,26 @@ module.exports=async function(page,saveImage){
     const floor=painter.getImageData(0,41,96,13).data,colorsUnder=new Set();
     for(let i=0;i<floor.length;i+=4)colorsUnder.add((floor[i]<<16)|(floor[i+1]<<8)|floor[i+2]);
     if(colorsUnder.size<45)throw Error('Missing foreground waves');
+    const wide=cam.aspect;
+    cam.aspect=9/16;cam.fov=84;cam.updateProjectionMatrix();R.setSize(450,800,false);
+    keysDown.w=true;
+    const hands=FF.strokeWater.hands,entries=hands.map(h=>h.entries);
+    let portrait=0;
+    for(let i=0;i<90;i++){
+      updateFreefall(1/60);
+      hands.forEach((hand,j)=>{
+        if(hand.entries===entries[j])return;
+        entries[j]=hand.entries;
+        cam.updateMatrixWorld();
+        const pt=hand.tip.clone().project(cam);
+        if(Math.abs(pt.x)>.93||Math.abs(pt.y)>.94)throw Error('Offscreen hand '+pt.toArray());
+        if(!(portrait&(1<<j)))save('portrait-'+j);
+        portrait|=1<<j;
+      });
+    }
+    if(portrait!==3)throw Error('Missing portrait contact');
+    delete keysDown.w;
+    cam.aspect=wide;cam.fov=68;cam.updateProjectionMatrix();R.setSize(960,540,false);
     FF.uwZ=FF.islandZ+41.9;updateFreefall(.016);
     if(FF.subPhase!=='surface_vortex')throw Error('Missing vortex');
     for(let i=1;i<=482;i++){
@@ -204,7 +224,7 @@ module.exports=async function(page,saveImage){
   });
   for(const s of shots){saveImage('art-'+s.label+'.jpg',s.picture);delete s.picture;}
   console.log('Atmosphere checks',JSON.stringify(shots));
-  assert.equal(shots.length,29);
+  assert.equal(shots.length,31);
   assert.ok(shots.find(s=>s.label==='afternoon').colors>60,'Blank street after leaving the sea');
   assert.ok(shots.find(s=>s.label==='wind-2s').changed>500,'No visible cloud movement');assert.deepEqual(errors,[]);
 };
