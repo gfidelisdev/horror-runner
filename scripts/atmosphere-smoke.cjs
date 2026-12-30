@@ -26,6 +26,9 @@ module.exports=async function(page,saveImage){
     }
     if(bank.position.x===from.x||bank.position.y===from.y)throw Error('Stationary clouds');
     if(FF.obs.length)throw Error('Unexpected fall obstacles');
+    // Start a separate run with enough altitude to wait past the inversion timer.
+    start(14,false,'act2_0_freefall');FF.spawnTimer=100;FF.alt=1800;
+    for(let i=0;i<30;i++)updateFreefall(.016);
     const debris=FF_DEBRIS.map(([kind,scale,radius])=>{
       const obj=fallProp(kind);
       obj.scale.setScalar(scale);
@@ -49,7 +52,7 @@ module.exports=async function(page,saveImage){
     window.dispatchEvent(new KeyboardEvent('keydown',{key:' ',code:'Space'}));
     window.dispatchEvent(new KeyboardEvent('keyup',{key:' ',code:'Space'}));
     for(let i=0;i<22;i++)updateFreefall(.033);
-    if(FF.flipped||FF.rollProgress||cam.getWorldDirection(dir).y>-.92)throw Error('Cannot right the player');
+    if(FF.subPhase!=='fall'||FF.flipped||FF.rollProgress||cam.getWorldDirection(dir).y>-.92)throw Error('Cannot right the player');
     enterUnderwater();FF.subPhase='swim';FF.uwY=-.2;FF.uwVy=3.8;updateFreefall(.016);
     FF.subT=1;updateFreefall(0);save('beacon');
     if(cam.far<338||!FF.surfArms.root.visible||!FF.islandGroup.getObjectByName('freefall-beacon')||
