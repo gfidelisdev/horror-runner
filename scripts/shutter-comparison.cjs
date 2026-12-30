@@ -1,0 +1,68 @@
+// Paired Sprint 12 / 12.5 renders. Deliberately bypass legacyDream, which
+// points to the much older pre-Sprint-12 route.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+module.exports=async function compareShutter(page,dir,saveImage){
+  const errors=[];
+  page.on('console',msg=>{if(msg.type()==='error'&&/shader|WebGLProgram/i.test(msg.text()))errors.push(msg.text());});
+  const result=await page.evaluate(async()=>{
+    window.requestAnimationFrame=()=>0;
+    assetFullPreload=true;
+    if(await assetQueue.request('mc_boy',0,true)!=='ready')throw Error('Protagonist unavailable');
+    start(8,false,'act2_2_shutter');immortal=true;
+    refreshEntityModels();updatePlayerAppearance('boy');
+    for(let i=0;i<18;i++)update(.016);
+    renderMainFrame();
+    const liveSky=shutterSky?.visible;
+    clearTrack();syncUrbanSky(false);
+    const cfg=curCfg(),initial=trackResourceStats(),pairs=[];
+    P.position.set(0,0,-6.2);P.rotation.set(0,0,0);P.visible=true;D.visible=false;
+    cam.position.set(0,3.3,0);cam.lookAt(0,1.4,-15.2);cam.fov=68;cam.updateProjectionMatrix();
+    function frame(d,baseline){
+      clearTrack();window.__pacingSetSeed(12500+d);
+      let parent=null;
+      for(let i=0;i<3;i++){
+        const seg=makeSeg('straight',new THREE.Vector3(0,0,-i*TL),0,{noMesh:true,trackStart:d+i*TL,parent});
+        buildSegMesh(seg,{shutterBaseline:baseline});scene.add(ownTrackRoot(seg.group));
+        if(parent)parent.next=seg;
+        parent=seg;
+      }
+      scene.background.setHex(cfg.bg);scene.fog.density=cfg.fog;hemi.intensity=cfg.hemi[2];moonL.intensity=.75;
+      applyDreamAtmosphere(cfg,d);scene.fog.color.copy(scene.background);
+      syncShutterSky(!baseline);
+      R.info.reset();R.render(scene,cam);
+      const cv=document.createElement('canvas');cv.width=64;cv.height=36;
+      const ctx=cv.getContext('2d');ctx.drawImage(R.domElement,0,0,64,36);
+      const metrics={calls:R.info.render.calls,triangles:R.info.render.triangles};
+      const picture=R.domElement.toDataURL('image/png');
+      const plans=segs.map(s=>s.group.getObjectByName('dream-environment').userData.shutter||null);
+      return {picture,pixels:ctx.getImageData(0,0,64,36).data,metrics,plans};
+    }
+    for(const [label,d] of [['arrival',144],['infirmary',672],['cliffwalk',1200],['fogbound',1920]]){
+      const a=frame(d,true),b=frame(d,false);
+      let changed=0;
+      for(let i=0;i<a.pixels.length;i+=4){
+        if(Math.abs(a.pixels[i]-b.pixels[i])+Math.abs(a.pixels[i+1]-b.pixels[i+1])+Math.abs(a.pixels[i+2]-b.pixels[i+2])>24)changed++;
+      }
+      pairs.push({label,d,changed,before:a.picture,after:b.picture,base:a.metrics,experiment:b.metrics,
+        switched:a.plans.every(p=>!p)&&b.plans.every(Boolean),gallery:b.plans.some(p=>p.gallery),beacon:b.plans.some(p=>p.beacon)});
+    }
+    clearTrack();const after=trackResourceStats();
+    exitToMenu();syncShutterSky();
+    return {pairs,initial,after,liveSky,hidden:!shutterSky.visible};
+  });
+  for(const p of result.pairs){
+    saveImage('shutter-'+p.label+'-12.png',p.before);
+    saveImage('shutter-'+p.label+'-125.png',p.after);
+    delete p.before;delete p.after;
+  }
+  fs.writeFileSync(path.join(dir,'shutter-metrics.json'),JSON.stringify(result,null,2)+'\n');
+  console.log('Shutter A/B',JSON.stringify(result));
+  assert.deepEqual(errors,[]);
+  assert.equal(result.initial.roots,result.after.roots);
+  assert.equal(result.initial.disposableResources,result.after.disposableResources);
+  assert.ok(result.liveSky&&result.hidden);
+  for(const p of result.pairs){
+    assert.ok(p.switched&&p.changed>350&&p.experiment.calls<85&&p.experiment.triangles<45000,JSON.stringify(p));
+  }
+  assert.ok(result.pairs[1].gallery&&result.pairs[2].beacon);
+};

@@ -29,6 +29,8 @@ jobs:
             suites: startup alley actors calling pacing
           - group: environments
             suites: urban madhouse wilderness
+          - group: shutter
+            suites: shutter
           - group: dreams
             suites: dreams
     steps:
