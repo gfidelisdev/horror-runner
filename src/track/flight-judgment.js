@@ -240,6 +240,13 @@ function buildJudgmentGate(arch,seg){
       }
       add(rock,0,10.39,1,2.76,3.48,1.16,stone,{cone:true,rz:Math.PI});
     }
+    // Steps beyond the threshold lead up into the light or down into the pit.
+    for(let i=0;i<15;i++){
+      const y=-.38+(hell?-.19:.29)*i;
+      const w=11.6-i*.68,z=-.65-i*.88;
+      add(rock,0,y,z,w,.48,.91,stone);
+      add('lightPanel',0,y+.18,z+.46,w,.055,.05,fire);
+    }
     finishFlightStone(batch,variant,'judgment-frame');
     const doors=variant.userData.doors=[];
     for(const s of [-1,1]){
@@ -254,18 +261,47 @@ function buildJudgmentGate(arch,seg){
       const leaf=finishFlightStone(b,variant,'judgment-door');
       leaf.position.x=s*6.9;leaf.userData.side=s;doors.push(leaf);
     }
-    const cv=document.createElement('canvas');cv.width=cv.height=256;
-    const ctx=cv.getContext('2d'),grad=ctx.createRadialGradient(128,139,3,128,139,178);
-    const colors=hell?['#180915','#641422','#fc4111','#ffcd67']:['#ffffff','#fff9cd','#f8c576','#7096c8'];
-    colors.forEach((c,i)=>grad.addColorStop(i/3,c));ctx.fillStyle=grad;ctx.fillRect(0,0,256,256);
-    const rng=environmentRandom(hell?741:276);
-    for(let i=0;i<130;i++){
-      ctx.fillStyle=hell?'rgba(255,150,46,.65)':'rgba(255,255,255,.6)';
-      ctx.fillRect(256*rng(),256*rng(),.6+1.4*rng(),1+rng()*(hell?12:3));
-    }
-    const light=new THREE.Mesh(new THREE.PlaneGeometry(14.3,9.6),
-      new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
-    light.position.set(0,4.27,-.58);variant.add(light);
+    variant.add(flightPassage(hell));
   }
   syncJudgmentGate(seg,dread,Infinity);
+}
+
+// A recessed, feathered opening gives the steps and doors real parallax.
+// A single textured mesh per destination, with no postprocessing pass.
+function flightPassage(hell){
+  const cv=document.createElement('canvas');cv.width=cv.height=512;
+  const ctx=cv.getContext('2d'),rng=environmentRandom(hell?741:276);
+  const grad=ctx.createRadialGradient(0,0,0,0,0,256);
+  const colors=hell?['#080312','#1d0310','#8d1011','#ff4811','#771718']:
+    ['#ffffff','#fffef1','#ffea9b','#ffc074','#a9ddff'];
+  colors.forEach((c,i)=>grad.addColorStop(i/4,c));
+  ctx.translate(256,256);ctx.fillStyle=grad;ctx.fillRect(-256,-256,512,512);
+  ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<560;i++){
+    ctx.rotate(rng()*Math.PI*2);
+    const r=55+rng()*170,span=18+rng()*122;
+    ctx.strokeStyle=hell?'#ff5012':'#fffada';
+    ctx.globalAlpha=.04+rng()*.29;
+    ctx.lineWidth=.6+Math.pow(rng(),5)*11;
+    ctx.beginPath();ctx.moveTo(r,0);
+    if(hell)ctx.quadraticCurveTo(r+span*.7,span*.12,r+span*.76,span*.77);
+    else ctx.lineTo(r+span,0);
+    ctx.stroke();
+    ctx.fillStyle=hell?'#ffac35':'#ffffff';ctx.globalAlpha=.85;
+    ctx.fillRect(r,0,1+rng()*4,1+rng()*2);
+  }
+  ctx.globalCompositeOperation='destination-in';ctx.globalAlpha=1;
+  const fade=ctx.createRadialGradient(0,0,155,0,0,255);
+  fade.addColorStop(0,'#fff');fade.addColorStop(1,'transparent');
+  ctx.fillStyle=fade;ctx.fillRect(-256,-256,512,512);
+  const geo=new THREE.RingGeometry(0,8.6,48,10),a=geo.attributes.position;
+  for(let i=0;i<a.count;i++){
+    const r=Math.hypot(a.getX(i),a.getY(i))/8.6;
+    a.setZ(i,-2-14*(1-r*r));
+  }
+  const passage=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
+    map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,fog:false
+  }));
+  passage.position.y=hell?3.1:5.2;
+  return passage;
 }
