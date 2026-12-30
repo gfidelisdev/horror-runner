@@ -22,6 +22,16 @@ function buildActOneStreet(seg,g,sp,trunkSp){
   buildUrbanGround(seg,g,trunkSp,false,6.4,12.5);
   if(!layout.junction)for(const lot of layout.lots){
     if(!wildSiteClear(seg,lot.s,lot.side,lot.setback+1.9,3.95))continue;
+    // Reserve an entire plot instead of planting a tree through a storefront.
+    if(plan.open&&plan.school&&lot.side===plan.side&&Math.abs(lot.s-seg.len/2)<lot.width/2){
+      const frame=urbanFrame(seg,lot.s,lot.side,8.65),r=environmentRandom(lot.seed);
+      b.shape(frame,'foliage',0,-.07,0,lot.width,.13,8.9,0x697852);
+      b.shape(frame,'brick',0,.28,2.96,lot.width,.58,.38,0x864a37);
+      b.shape(frame,'saltStone',0,.61,2.96,lot.width+.05,.12,.43,0xbca888);
+      callingGrove(b,frame,r,false);
+      for(const offset of [-2.1,2.1])wildShrub(b,urbanFrame(seg,lot.s+offset,lot.side,6.94),r);
+      continue;
+    }
     buildUrbanLot(b,seg,lot,plan.district);
     patches.push({s:lot.s,side:lot.side,lat:lot.setback-.38,width:lot.width+.5,depth:2.83});
     if(!plan.open||lot.type==='garden')continue;
@@ -48,9 +58,9 @@ function buildActOneStreet(seg,g,sp,trunkSp){
 
 function actOneTank(b,f){
   const add=(...args)=>b.shape(f,...args);
-  for(const x of [-1.5,1.5]){
-    add('metal',x,5,0,.23,10,.23,0x312d2c);
-    add('metal',0,7.9,0,.15,4.8,.17,0x413731,{rz:x*.45});
+  for(const z of [-1.5,1.5])for(const x of [-1.5,1.5]){
+    add('metal',x,4.9,z,.23,10.2,.23,0x312d2c);
+    add('metal',0,7.9,z,.15,5,.17,0x413731,{rz:Math.sign(x)*Math.atan2(3,4)});
   }
   add('metal',0,10,0,4.66,.26,4.66,0x352e2c);
   add('timber',0,12.12,0,3.95,4.15,3.95,0x704b39,{cylinder:true});
@@ -60,9 +70,23 @@ function actOneTank(b,f){
 
 // Sagged wires with a few faded sheets. Leave the lower half of even the
 // narrowest section of the alley clear for the chase and its final camera.
-function actOneLine(b,seg,s,half,r,laundry){
+function actOneLine(b,seg,s,half,r,laundry,funnel=false){
   const f=urbanFrameAt(seg.sample(s)),add=(...a)=>b.shape(f,...a);
   const sag=.41+r()*.67,y=6.27+r()*.55;
+  for(const side of [-1,1]){
+    const x=side*half;
+    if(funnel){
+      // Anchor just below the shortest garage roof.
+      add('metal',x,(y+4)/2,0,.10,y-3.84,.10,0x343334);
+      add('metal',x,4.02,0,.42,.17,.30,0x504e4b);
+    }else{
+      add('timber',x,y/2,0,.19,y+.36,.20,0x524237);
+      for(const h of [y-.62,y]){
+        add('timber',x,h,0,1.58,.14,.15,0x574331);
+        for(const dx of [-.65,.65])add('glass',x+dx,h+.15,0,.13,.23,.13,0x6c8b8b,{cylinder:true});
+      }
+    }
+  }
   const at=x=>y-sag*(1-x*x/(half*half));
   for(let i=0;i<12;i++){
     const x=half*((i+.5)/6-1),angle=Math.atan(2*sag*x/(half*half));
@@ -72,8 +96,25 @@ function actOneLine(b,seg,s,half,r,laundry){
     const tint=[0xc6bba2,0x754034,0x7f9893,0x39475b];
     for(let j=0;j<5;j++){
       const x=half*(j-2)*.26,h=.58+r()*.76,a=Math.atan(2*sag*x/(half*half));
-      add('plaster',x,at(x)-h*.48,0,.58+r()*.45,h,.045,tint[Math.floor(r()*4)],{rz:a,rx:r()*.29});
+      // Rotate around the hem on the line, never around the sheet's centre.
+      const w=Math.min(half*.225,.58+r()*.45),color=tint[Math.floor(r()*4)],tilt=r()*.29;
+      const drop=h*.5*Math.cos(a);
+      add('plaster',x+h*.5*Math.sin(a),at(x)-drop*Math.cos(tilt),-drop*Math.sin(tilt),
+        w,h,.045,color,{rz:a,rx:tilt});
     }
+  }
+}
+function actOneRiverBank(b,seg,side){
+  const r=environmentRandom(environmentSeed('bank',seg.trackStart,side));
+  const mid=urbanFrame(seg,seg.len/2,side,13.5);
+  b.shape(mid,'water',0,-3.20,0,seg.len,.09,24,0x30444b);
+  for(let i=0;i<4;i++){
+    const s=seg.len*(i+.5)/4,lat=17+3*r();
+    if(!wildSiteClear(seg,s,side,lat,6))continue;
+    const f=urbanFrame(seg,s,side,lat);
+    b.shape(f,'stoneRough',0,-2.54,0,4.5,3.1,4.85,0x393e39,{crown:true});
+    if(r()<.82)shutterPine(b,f,r);
+    b.shape(f,'stoneRough',1,-3.1,4,2.1,1.12,1.74,0x484c47,{crown:true});
   }
 }
 function actOneBridge(b,seg){
@@ -81,11 +122,16 @@ function actOneBridge(b,seg){
     const f=urbanFrameAt(seg.sample(seg.len*i/3)),add=(...a)=>b.shape(f,...a);
     for(const side of [-1,1]){
       add('rustedMetal',side*4.17,3.29,0,.48,6.7,.42,0x684339);
-      add('metal',side*3.34,5.63,0,.21,2.58,.33,0x573c36,{rz:-side*.79});
+      add('metal',side*3.27,5.60,0,.22,2.62,.33,0x573c36,{rz:side*Math.PI/4});
       add('lightPanel',side*3.87,3.67,0,.26,.54,.3,0xffad60);
     }
     add('rustedMetal',0,6.55,0,8.71,.56,.46,0x6e493c);
     for(let x=-3;x<=3;x++)add('metal',x,6.55,.24,.12,.12,.06,0x372c2b,{cylinder:true,rx:Math.PI/2});
+  }
+  for(const side of [-1,1]){
+    actOneRiverBank(b,seg,side);
+    const mid=urbanFrame(seg,seg.len/2,side,4.17);
+    for(const h of [1.39,6.33])b.shape(mid,'rustedMetal',0,h,0,seg.len,.32,.38,0x5a3833);
   }
   for(const side of [-1,1])for(let j=0;j<3;j++){
     const f=urbanFrame(seg,seg.len*(j+.5)/3,side,4.18);
@@ -127,7 +173,8 @@ function buildActOneDetails(seg,g){
   if(campus)actOneCampus(b,seg,g);
   else if(seg.special==='bridge')actOneBridge(b,seg);
   else if(funnel){
-    for(const t of [.29,.77])actOneLine(b,seg,seg.len*t,alleyWallHalfWidth(seg,t)+.08,r,t<.5);
+    const t=.46+.14*r();
+    actOneLine(b,seg,seg.len*t,alleyWallHalfWidth(seg,t)-.04,r,true,true);
   }else if(plan.green){
     for(const side of [-1,1]){
       const s=seg.len*(side===plan.side?.31:.72);
@@ -136,8 +183,8 @@ function buildActOneDetails(seg,g){
       if(wildSiteClear(seg,seg.len*.5,side,5.51,1.91))callingBank(b,urbanFrame(seg,seg.len*.5,side,5.51),r,plan.wood);
     }
   }else{
-    if(plan.tank&&wildSiteClear(seg,seg.len*.53,plan.side,11.5,3.1)){
-      actOneTank(b,urbanFrame(seg,seg.len*.53,plan.side,11.5));
+    if(plan.tank&&wildSiteClear(seg,seg.len*.53,plan.side,17.4,3.1)){
+      actOneTank(b,urbanFrame(seg,seg.len*.53,plan.side,17.4));
     }
     for(const side of [-1,1]){
       const s=seg.len*(side===plan.side?.27:.76);
@@ -149,21 +196,18 @@ function buildActOneDetails(seg,g){
         add('metal',0,1.56,0,.14,1.23,.14,0x3b3832);
         add('lightPanel',0,2.21,0,.41,.48,.41,0xffcd80);
         add('roof',0,2.59,0,.76,.32,.76,0x2b3f45,{cone:true});
-        if(wildSiteClear(seg,s,side,8.6,4.65))callingGrove(b,urbanFrame(seg,s,side,8.6),r,false);
-      }else{
-        add('timber',0,3.43,0,.19,6.94,.20,0x524237);
-        for(const y of [5.94,6.49]){
-          add('timber',0,y,0,.13,.14,2.05,0x574331);
-          for(const z of [-.83,.83])add('glass',0,y+.15,z,.13,.23,.13,0x6c8b8b,{cylinder:true});
-        }
-        if(plan.chase)shutterLantern(b,g,urbanFrame(seg,s+1.31,side,4.86));
-      }
+      }else if(plan.chase)shutterLantern(b,g,urbanFrame(seg,s,side,4.86));
     }
     if(plan.crossing){
       const f=urbanFrameAt(seg.sample(seg.len*.45));
       for(let i=-5;i<=5;i++)b.shape(f,'concrete',i*.56,.031,0,.31,.007,2.75,0xc9c5a8);
     }
-    if(!plan.school)actOneLine(b,seg,seg.len*.5,6.6,r,plan.alley&&r()<.57);
+    if(!plan.school){
+      const s=seg.len*(.43+.14*r());
+      if([-1,1].every(side=>wildSiteClear(seg,s,side,5.07,1.42))){
+        actOneLine(b,seg,s,5.07,r,plan.alley&&r()<.57);
+      }
+    }
   }
   const root=b.finish(g,'act1-details');root.userData.district=plan.district;
 }
