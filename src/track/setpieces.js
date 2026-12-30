@@ -99,7 +99,9 @@ function buildPoliceCruiser() {
 function buildHavenArch(seg, biome, rawBiome, urban = false, wilderness = false, dream = false) {
   const sm = seg.sample(seg.len * .72);
   const arch = new THREE.Group(); arch.position.copy(sm.pos); arch.rotation.y = sm.yaw;
-  if (biome === 'alley' && urban && isAlleyFinale(seg)) {
+  if (biome === 'dream_clouds' && supportsDreamFlight(curCfg())) {
+    buildJudgmentGate(arch,seg);
+  } else if (biome === 'alley' && urban && isAlleyFinale(seg)) {
     buildUrbanDeadEnd(arch,seg);
   } else if (biome === 'alley') {
     // Dead-end textured brick wall at the end of the 1-lane alley (Chapter 1 trap)

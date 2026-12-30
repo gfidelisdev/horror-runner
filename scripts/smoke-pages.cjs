@@ -663,6 +663,42 @@ const { chromium } = require('playwright');
           if(flightSky.visible || FLIGHT_FX.sedatedT || FLIGHT_FX.blurT)throw Error('Flight state leaked after reset');
         }
       }
+      const judgment=[];
+      {
+        clearTrack();state='title';dist=2000;
+        const before=trackResourceStats();
+        const seg=install('haven',new THREE.Vector3(),{trackStart:GOAL});
+        curSeg=seg;segS=0;
+        P.visible=false;D.visible=false;
+        cam.position.set(0,4.5,6);cam.lookAt(0,6.3,-17);
+        for(const [value,label] of [[.5,'heaven'],[.501,'hell'],[.3,'heaven'],[.91,'hell']]){
+          dread=value;
+          for(let k=0;k<32;k++)updateHeavenHellAtmosphere(.05,seg.sample(0));
+          if(!seg.flightGate[label].visible || seg.flightGate.hell.visible===seg.flightGate.heaven.visible)throw Error('Wrong gate');
+          if(value===.3||value===.91)judgment.push({label,...render()});
+        }
+        clearTrack();resetFlightPresentation();dist=1200;dread=.57;
+        const entry=install('straight',new THREE.Vector3(),{trackStart:1140});
+        entry.next=install('curve',new THREE.Vector3(0,0,-24),{trackStart:1164,len:30,dYaw:.65,parent:entry});
+        curSeg=entry;segS=0;
+        ensureFlightVisuals();FLIGHT_FX.group.visible=true;
+        buildFlightTunnel(10,34,true);
+        const tunnel=FLIGHT_FX.setpieces.find(sp=>sp.path);
+        if(!tunnel||tunnel.path.length!==35||tunnel.path.at(-1).yaw<.3)throw Error('Detached corridor');
+        for(const side of [-1,1]){
+          px=side*5.4;flyVx=side*9;segS=16;
+          constrainFlightWalls();
+          if(Math.abs(px)>4.1||flyVx!==0)throw Error('Wall penetration');
+        }
+        px=0;segS=0;
+        cam.position.set(0,4.5,-11);cam.lookAt(0,4.5,-28);
+        updateHeavenHellAtmosphere(.016,entry.sample(0));
+        judgment.push({label:'tunnel',...render()});
+        clearTrack();resetFlightPresentation();
+        const after=trackResourceStats();
+        if(after.roots!==before.roots||after.disposableResources!==before.disposableResources)throw Error('Leaked gate or tunnel');
+        P.visible=true;
+      }
       const fixtures=[
         [7,'act2_1_jacob',[[120,'straight'],[620,'curve',{len:30,dYaw:Math.PI/2}],[1180,'stairs',{dy:-4.5}],[1850,'straight'],[2050,'yfork'],[2080,'straight',{isBranchStart:true}]]],
         [8,'act2_2_shutter',[[132,'straight'],[804,'curve',{len:30,dYaw:-Math.PI/2}],[1200,'straight'],[1500,'hill',{hillH:3.5}],[1800,'sideexit',{sideDir:1}]]],
@@ -690,7 +726,8 @@ const { chromium } = require('playwright');
           let localNear=0,localClearance=Infinity;
           if(flight){
             const passage=seg.group.children.find(o=>o.name.startsWith('flight-passage-'));
-            if(!passage || passage.userData.batches>2)throw Error('Missing or costly passage');
+            // Two solid finishes (masonry and metal), plus emissive accents.
+            if(!passage || passage.userData.batches>3 || passage.userData.triangles>3000)throw Error('Missing or costly passage');
             passage.traverse(o=>{
               if(!o.isMesh)return;
               const pos=o.geometry.attributes.position;
@@ -769,8 +806,13 @@ const { chromium } = require('playwright');
       const reused=FF.dreamVista===vista&&vista.entries.length===entries&&vista.entries.every(a=>a.mesh.position.y===a.y);
       const armsReused=FF.surfArms===rig&&!rig.root.visible;
       exitToMenu();D.visible=true;immortal=false;syncUrbanSky();
-      return {pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,matchingShirt,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
+      return {judgment,pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,matchingShirt,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
     });
+    for(const shot of dreams.judgment){
+      saveImage('flight-'+shot.label+'.png',shot.picture);
+      assert.ok(new Set(shot.pixels).size>40 && shot.stats.calls<200);
+      delete shot.picture;delete shot.pixels;
+    }
     for(const p of dreams.pairs){
       saveImage('s12-'+p.label+'-before.png',p.before);saveImage('s12-'+p.label+'-after.png',p.after);delete p.before;delete p.after;
     }

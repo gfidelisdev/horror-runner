@@ -88,7 +88,8 @@ function ensureFlightArt(){
       void main(){
         vec4 p=instanceMatrix*vec4(position,1.);
         world=p.xyz;
-        light=dot(normalize(position),normalize(vec3(-.36,.82,-.44)))*.5+.5;
+        vec3 N=normalize(mat3(instanceMatrix)*position);
+        light=dot(N,normalize(vec3(-.36,.82,-.44)))*.5+.5;
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader:`varying vec3 world;
@@ -99,11 +100,13 @@ function ensureFlightArt(){
       void main(){
         vec2 uv=(world.xz+world.y*vec2(.41,.78))*.036+vec2(clock*.002,0.);
         float n=texture2D(field,uv).r;
-        float l=smoothstep(.14,.97,light+.62*(n-.50));
+        float ridges=texture2D(field,uv*3.23+vec2(0.,clock*.003)).r;
+        float l=smoothstep(.14,.97,light+.78*(n-.50)+.37*(ridges-.5));
         vec3 pearl=mix(vec3(.39,.51,.70),vec3(1.,.954,.82),l);
         vec3 ash=mix(vec3(.51,.072,.037),vec3(.104,.065,.119),l);
         ash+=vec3(.45,.09,.03)*smoothstep(.53,.73,n)*(1.-l);
         vec3 col=mix(pearl,ash,storm);
+        col+=vec3(.22,.14,.085)*smoothstep(.55,.76,n)*smoothstep(.41,.73,ridges);
         float fog=length(cameraPosition-world)*(.015+.014*storm);
         gl_FragColor=vec4(mix(mist,mix(col,vec3(.88,.95,1.),dawn*.5),exp(-fog*fog)),1.);
       }`
@@ -119,7 +122,7 @@ function syncFlightArt(h,distance,time){
   flightSky.visible=true;
   const u=flightSky.material.uniforms,p=flightSkyState(distance);
   u.mist.value.copy(scene.background);u.clock.value=time;
-  u.dawn.value=p.fade;u.visitor.value=p.visitor;u.storm.value=h;
+  u.dawn.value=p.fade*(1-dreamSmooth(.2,.52,h));u.visitor.value=Math.max(p.visitor*.35,dreamSmooth(.72,.98,h));u.storm.value=h;
 }
 
 // The nearest stonework is outboard of x=7.3. Spans and ornaments
@@ -183,7 +186,10 @@ function buildFlightLandmark(seg,g){
   const stone=p.red?0x584350:p.ward?0x84928a:p.broken?0xb6a497:0xffedcc;
   const trim=p.red?0x281c29:p.ward?0x263640:0x926332;
   const glow=p.red?0xff5424:p.ward?0xbef3e8:p.sector==='false-dawn'?0xf4ffff:0xffd878;
-  const paint=f=>(key,...args)=>b.shape(f,key==='lit'?'lightPanel':p.ward||p.red?'saltStone':'marble',...args);
+  const paint=f=>(key,...args)=>{
+    const material=args[6]===trim?(p.ward||p.red?'rustedMetal':'metal'):p.ward?'saltStone':p.red?'stoneRough':'marble';
+    b.shape(f,key==='lit'?'lightPanel':material,...args);
+  };
   const front=paint(urbanFrameAt(seg.sample(seg.len*.52)));
   if(p.span)flightSpan(front,p,stone,trim,glow);
   for(const side of p.span?[-1,1]:[p.side]){
@@ -233,7 +239,7 @@ function buildFlightLandmark(seg,g){
     }
     if(p.broken||p.red)flightRose(f,0,9,1.82,4.4,trim,glow);
   }
-  return b.finish(g,'flight-passage-'+p.sector);
+  return finishFlightStone(b,g,'flight-passage-'+p.sector);
 }
 
 // Bake rigid parts once per pose joint, sharing the buffers between actors.
@@ -312,21 +318,6 @@ function flightBedTrim(g){
     add(-.87,.42,0,.34,.094,.46,0xebe4d2,{foliage:true});
   }));
 }
-function flightWardTrim(g,z){
-  const block=flightPart('ward',add=>{
-    for(const s of [-1,1]){
-      add(s*3.96,1.3,-12,.13,.16,24,0x426461);
-      for(let i=0;i<4;i++){
-        const at=-3-i*6;
-        add(s*3.99,3.4,at,.12,3,2.7,0x739492);
-        for(let j=-2;j<=2;j++)add(s*3.88,3.4,at+j*.49,.11,3.15,.08,0x182a2b);
-        add(s*3.93,4.95,at,.2,.18,3,0xa5a092);
-      }
-    }
-  });
-  block.position.z=z;g.add(block);
-}
-
 // Reuse the same two colored meshes for the entire moving swarm.
 function medicationSwarm(){
   const capsule=flightPart('capsule',add=>{
