@@ -36,7 +36,7 @@ module.exports=async function(page,saveImage){
     for(let i=0;i<80;i++){
       update(.016);
       if(![curYaw,camYaw,...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite))
-        throw Error('Invalid camera at frame '+i+' yaw '+curYaw+' sampled '+curSeg.sample(segS).yaw);
+        {console.log('[smoke] heading',JSON.stringify({i,state,camYaw,curYaw,camB,px,py,segS,eyeY,shake,dt:.016,sm:curSeg.sample(segS),pos:cam.position.toArray(),rot:cam.quaternion.toArray(),up:cam.up.toArray(),right:rightVec(camYaw),front:fwdVec(camYaw)}));throw Error('Invalid view '+i+' yaw '+camYaw+' player '+curYaw+' xyz '+cam.position.toArray()+' quat '+cam.quaternion.toArray());}
     }
     save('afternoon');
     const street=document.createElement('canvas');street.width=80;street.height=45;
