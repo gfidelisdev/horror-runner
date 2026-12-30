@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 (async () => {
   const suite=process.argv[2]||'all';
-  const suites=['startup','act-one','classics','madhouse-art','calling-art','shutter','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing'];
+  const suites=['startup','atmosphere','act-one','classics','madhouse-art','calling-art','shutter','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing'];
   assert.ok(suite==='all'||suites.includes(suite),'Unknown smoke suite: '+suite);
   const enabled=name=>suite==='all'||suite===name;
   const root = path.resolve(__dirname, '../dist');
@@ -528,6 +528,10 @@ const { chromium } = require('playwright');
     for(const r of wilderness.resources){
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
+    }
+    if(enabled('atmosphere')){
+      await fresh(6119);
+      await require('./atmosphere-smoke.cjs')(page,saveImage);
     }
     if(enabled('act-one')){
       await fresh(5101);

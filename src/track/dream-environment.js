@@ -365,16 +365,10 @@ function ensureFreefallDreamVista(){
   }
   for(let i=0;i<9;i++){
     const r=environmentRandom(environmentSeed('fall-memory',i)),angle=i*Math.PI*2/9+r()*.27,rad=28+r()*20,y=-91+r()*123;
-    const g=new THREE.Group(),b=new EnvironmentBatch(),f={origin:new THREE.Vector3(),yaw:0},add=(...a)=>b.shape(f,...a);
-    // Oversized echo of a school/asylum fragment, distinct from actual obstacles.
-    const w=3.8+r()*2.3,h=4.8+r()*2.2;
-    add('saltStone',0,h*.27,-.40,w,h*.54,.55,0x7e8890);
-    for(const x of [-w*.44,w*.44])add('concrete',x,h*.54,0,.58,h,.54,0x8d9799);
-    add('concrete',0,h*.99,0,w+.48,.45,.73,0x8c979b);
-    add('glass',0,h*.54,.10,w*.50,h*.31,.07,0x465562);
-    for(let j=-1;j<=1;j++)add('metal',j*w*.15,h*.55,.20,.065,h*.32,.11,0x63717b);
+    const g=new THREE.Group(),b=new EnvironmentBatch(),f={origin:new THREE.Vector3(),yaw:0};
+    fallMemory(b,f,i);
     b.finish(g,'freefall-memory-fragment');
-    g.rotation.set((r()-.5)*.9,r()*6.28,(r()-.5)*.9);
+    g.rotation.set(-1.13+(r()-.5)*.52,r()*.65,(r()-.5)*1.7);
     root.add(g);entries.push({mesh:g,angle,rad,y,rate:.53+r()*.15,memory:true,rx:g.rotation.x,ry:g.rotation.y,rz:g.rotation.z});
   }
   FF.dreamVista={root,entries,mistMat};resetFreefallDreamVista();return FF.dreamVista;

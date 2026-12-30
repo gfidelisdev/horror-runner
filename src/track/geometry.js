@@ -2,6 +2,13 @@
 function fwdVec(y) { return new THREE.Vector3(-Math.sin(y), 0, -Math.cos(y)); }
 function rightVec(y) { return new THREE.Vector3(Math.cos(y), 0, -Math.sin(y)); }
 
+function followTrackHeading(previous,sampled,start,dt,freeRoam){
+  const target=Number.isFinite(sampled)?sampled:Number.isFinite(start)?start:0;
+  if(!Number.isFinite(previous))return target;
+  const delta=normYaw(target-previous);
+  return previous+delta*Math.min(1,dt*(freeRoam?7.5:10.5));
+}
+
 function normYaw(y) {
   while (y > Math.PI) y -= Math.PI * 2;
   while (y < -Math.PI) y += Math.PI * 2;

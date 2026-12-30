@@ -16,7 +16,7 @@ function callingPlan(seg){
 
 // One batch per material, even for the masonry and ticks on the dial.
 // All the objects in the ring lie in a plane facing the approach.
-function callingDial(add,x,y,z,r,tint,broken=false){
+function callingDial(add,x,y,z,r,tint,broken=false,hands=[.88,2.93]){
   const n=broken?36:24;
   for(let i=0;i<n;i++){
     if(broken&&[2,3,12,19,20,21,27,28,33].includes(i))continue;
@@ -31,8 +31,8 @@ function callingDial(add,x,y,z,r,tint,broken=false){
   }
   if(!broken){
     add('lightPanel',x,y,z,r*1.92,r*.12,r*1.92,tint,{cylinder:true,rx:Math.PI/2});
-    for(const a of [.88,2.93]){
-      const l=r*(a<1?.81:.6);
+    for(const [i,a] of hands.entries()){
+      const l=r*(i===0?.81:.6);
       add('metal',x+Math.cos(a)*l*.5,y+Math.sin(a)*l*.5,z+r*.12,l,r*.072,r*.06,0x2d2422,{rz:a});
     }
   }
@@ -232,6 +232,13 @@ function buildCallingDetails(seg,g){
 // A fixed celestial direction, so a turn reveals a different part of the sky.
 // Cloud strata descend and the sun is gradually occulted as the forest floods.
 let callingSky;
+// Integrate rather than multiplying elapsed time by a changing speed. Pausing
+// or toggling reduced motion never causes the cloud layer to jump.
+let cloudDrift=0;
+function advanceCloudDrift(dt,chapter,reduced){
+  const speed=chapter==='act4_finale'?.0028:chapter==='act2_0_freefall'?.0021:.00145;
+  cloudDrift+=dt*speed*(reduced?.16:1);
+}
 function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCallingArt(curCfg()),distance){
   if(!show){if(callingSky)callingSky.visible=false;return;}
   if(!callingSky){
@@ -243,19 +250,23 @@ function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCalling
     field.wrapS=field.wrapT=THREE.RepeatWrapping;
     field.magFilter=field.minFilter=THREE.LinearFilter;field.needsUpdate=true;
     const mat=new THREE.ShaderMaterial({
-      uniforms:{field:{value:field},haze:{value:new THREE.Color()},dusk:{value:0},sunset:{value:0},rain:{value:0}},
+      uniforms:{field:{value:field},drift:{value:0},haze:{value:new THREE.Color()},dusk:{value:0},sunset:{value:0},rain:{value:0},afternoon:{value:0},night:{value:0},eclipse:{value:0},coast:{value:0}},
       side:THREE.BackSide,depthWrite:false,toneMapped:false,
       vertexShader:`varying vec3 ray;
         void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`varying vec3 ray;
         uniform sampler2D field;
         uniform vec3 haze;
-        uniform float dusk, sunset, rain;
+        uniform float drift, dusk, sunset, rain, afternoon, night, eclipse, coast;
         void main(){
           vec3 d=normalize(ray);
           vec2 uv=d.xz*vec2(.039,.076)/(max(0.,d.y)+.27);
-          float n=.52*texture2D(field,uv).r+.28*texture2D(field,uv*2.09).r+
-                  .14*texture2D(field,uv*4.21).r+.06*texture2D(field,uv*8.74).r;
+          // Separate wind shear for high cloud and the lower shreds. The
+          // celestial disc and the atmospheric horizon remain world-fixed.
+          vec2 wind=vec2(-1.,.29)*drift;
+          vec2 high=uv+wind,low=uv+vec2(-1.61,.12)*drift;
+          float n=.52*texture2D(field,high).r+.28*texture2D(field,high*2.09).r+
+                  .14*texture2D(field,low*4.21).r+.06*texture2D(field,low*8.74).r;
           vec3 light=mix(vec3(.99,.90,.74),vec3(.25,.37,.37),dusk);
           vec3 dark=mix(vec3(.22,.34,.44),vec3(.026,.04,.074),dusk);
           light=mix(light,vec3(1.,.56,.28),sunset);
@@ -265,13 +276,33 @@ function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCalling
           float cloud=smoothstep(.22,.78,n+.07*dusk+.10*rain);
           vec3 sky=mix(light,dark,cloud);
           vec3 sun=normalize(vec3(-.34,.32,-1.));
+          if(afternoon+coast>0.){
+            // Higher sun, blue zenith and separated banks of bright cumulus.
+            float h=smoothstep(0.,.75,d.y);
+            vec3 blue=mix(vec3(.75,.86,.94),vec3(.14,.45,.75),sqrt(h));
+            float mass=smoothstep(.48,.67,n);
+            sky=mix(blue,mix(vec3(1.,.985,.93),vec3(.65,.74,.82),smoothstep(.60,.86,n)),mass);
+            sun=normalize(mix(vec3(-.24,.68,-1.),vec3(.43,.24,-1.),coast));
+            if(coast>0.)sky=mix(sky,vec3(1.,.72,.42),.56*exp(-4.*max(d.y,0.)));
+          }
           float radius=length(d-sun);
           float disk=1.-smoothstep(.053,.056,radius);
           float cover=1.-smoothstep(.045,.048,length(d-sun+vec3(.13*(1.-dusk),0.,0.)));
           vec3 glow=mix(vec3(1.,.73,.34),vec3(.42,.95,.81),dusk);
           sky+=glow*(.50*exp(-9.*radius)+disk*(1.-cover))*(1.-.7*cloud)*(1.-rain);
           sky=mix(sky,dark*.48,disk*cover*.93);
-          gl_FragColor=vec4(mix(haze,sky,smoothstep(.0,.225,d.y)),1.);
+          if(night>0.){
+            vec3 moon=normalize(vec3(.16,.30,-1.));
+            float m=length(d-moon);
+            vec3 halo=mix(vec3(.42,.76,.84),vec3(1.,.39,.19),eclipse);
+            float edge=1.-smoothstep(.084,.087,m);
+            float shadow=1.-smoothstep(.076,.079,length(d-moon+vec3(.19*(1.-eclipse),0.,0.)));
+            sky=mix(vec3(.026,.051,.103),halo*.52,smoothstep(.32,.82,n));
+            sky+=halo*(.64*exp(-6.*m)+.32*exp(-56.*abs(m-.087)));
+            sky=mix(sky,mix(halo*1.38,vec3(.044,.023,.06),shadow),edge);
+            sky*=1.-.66*smoothstep(.53,.79,n);
+          }
+          gl_FragColor=vec4(mix(haze,sky,smoothstep(.0,mix(.225,.085,coast),d.y)),1.);
         }`
     });
     callingSky=new THREE.Mesh(new THREE.SphereGeometry(180,24,12),mat);
@@ -281,8 +312,13 @@ function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCalling
   callingSky.visible=true;callingSky.position.copy(cam.position);
   const u=callingSky.material.uniforms;
   u.haze.value.copy(scene.fog.color);
+  u.drift.value=cloudDrift;
   const d=distance??(curSeg?curSeg.trackStart+segS:dist),id=curCfg().id;
   u.dusk.value=id==='act3_1_calling'?wildSmooth(650,2200,d):0;
-  u.rain.value=id==='ch3_police_escape'?wildSmooth(1460,2190,d):id==='ch2_to_school'?.38:0;
+  u.afternoon.value=id==='ch2_to_school'?1:0;
+  u.coast.value=id==='act2_0_freefall'?1:0;
+  u.night.value=id==='act4_finale'?1:0;
+  u.eclipse.value=u.night.value?finaleEclipse(d):0;
+  u.rain.value=id==='ch3_police_escape'?wildSmooth(1460,2190,d):0;
   u.sunset.value=id==='ch3_police_escape'?1-u.rain.value:0;
 }

@@ -45,6 +45,7 @@ function update(dt) {
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     return;
   }
+  if(state==='play')advanceCloudDrift(dt,curCfg().id,reduceMotion);
   if (curCfg().freefall && typeof updateFreefall === 'function') {
     syncHorrorCue(null);
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
@@ -359,12 +360,10 @@ function update(dt) {
   pruneTrackSegments(maxSegsKeep);
 
   const sm = curSeg.sample(segS);
-  let dyaw = sm.yaw - curYaw;
-  while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-  while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-  // Keep player & camera yaw locked together so curving never feels laggy or out of control
-  curYaw += dyaw * Math.min(1, dt * (cfg.freeRoam ? 7.5 : 10.5));
-  camYaw = curYaw;
+  // Recover immediately from an invalid heading on a chapter switch.
+  // A non-finite prior angle otherwise poisons every later camera transform.
+  const heading = followTrackHeading(curYaw,sm.yaw,curSeg.startYaw,dt,cfg.freeRoam);
+  setTrackYaw(heading);
 
   if (play) {
     let bot = py, top = py + (slide > 0 ? .75 : 1.9);
@@ -619,14 +618,14 @@ function update(dt) {
       // Brake hard -> slip & fall -> scramble up and turn 180 deg away from the Old One
       P.position.set(pWorld.x, pWorld.y, pWorld.z);
       if (beatT < .85) {
-        P.rotation.y = curYaw;
+        P.rotation.y = heading;
         P.rotation.x += (-.55 - P.rotation.x) * Math.min(1, dt * 10);
       } else if (beatT < 1.65) {
-        P.rotation.y = curYaw;
+        P.rotation.y = heading;
         P.rotation.x += (-1.45 - P.rotation.x) * Math.min(1, dt * 10);
       } else {
         const turnP = Math.min(1, (beatT - 1.65) / .65);
-        P.rotation.y = curYaw + Math.PI * turnP;
+        P.rotation.y = heading + Math.PI * turnP;
         P.rotation.x += (0 - P.rotation.x) * Math.min(1, dt * 8);
       }
       legs[0].rotation.x = 0; legs[1].rotation.x = 0;
@@ -654,7 +653,7 @@ function update(dt) {
       const stepLift = py < .01 && !fallen ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
       const runBob = py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .065 : 0;
       P.position.set(pWorld.x, pWorld.y + py + stepLift + runBob, pWorld.z);
-      P.rotation.y = curYaw + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
+      P.rotation.y = heading + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.18, Math.min(0.18, -pxVel * 0.026)) + stumRoll;
       // Subtle forward lean while sprinting, forward duck for primitive fallback (never lying flat!)
       const targetRx = fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel ? (0.35 * crouchBlend + (speed > 2 && crouchBlend < .2 ? 0.08 : 0)) : 0);
@@ -867,6 +866,8 @@ function update(dt) {
     applyWoodlandFringeAtmosphere(cfg,pathDistance);
     applyWildernessAtmosphere(cfg,pathDistance);
     applyDreamAtmosphere(cfg,pathDistance);
+    if(!usesClassicArt()&&cfg.id==='ch2_to_school'&&supportsActOneArt(cfg))applySchoolAfternoon();
+    if(finaleArtEnabled(cfg))applyFinaleLight(pathDistance);
   }
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
@@ -900,15 +901,16 @@ function update(dt) {
       sm.pos.y + (FP ? eyeY + py - Math.sin(frCamPitch - .2) * 3 : 1.55 + py * .5),
       frZ + cf.z * (FP ? 10 : 4.5)
     );
-    const camTitlePos = sm.pos.clone().addScaledVector(rightVec(curYaw), 2.5).addScaledVector(fwdVec(curYaw), 6.5).add(new THREE.Vector3(0, 2.3, 0));
-    const lookTitle = sm.pos.clone().addScaledVector(fwdVec(curYaw), -10).add(new THREE.Vector3(0, 4.2, 0));
+    const camTitlePos = sm.pos.clone().addScaledVector(rightVec(heading), 2.5).addScaledVector(fwdVec(heading), 6.5).add(new THREE.Vector3(0, 2.3, 0));
+    const lookTitle = sm.pos.clone().addScaledVector(fwdVec(heading), -10).add(new THREE.Vector3(0, 4.2, 0));
     const effShake = ((typeof screenShakeEnabled === 'undefined' || screenShakeEnabled) && !(typeof reduceMotion !== 'undefined' && reduceMotion)) ? shake : 0;
     cam.position.lerpVectors(camTitlePos, camPlayPos, e);
     cam.position.x += (rnd() - .5) * effShake * .5;
     cam.position.y += (rnd() - .5) * effShake * .5;
     cam.lookAt(new THREE.Vector3().lerpVectors(lookTitle, lookPlay, e));
   } else {
-    const cf = fwdVec(camYaw), cr = rightVec(camYaw);
+    // Both ends of the camera blend use this frame's track heading.
+    const cf = fwdVec(heading), cr = rightVec(heading);
     const cxOff = cfg.flight ? (FP ? px : px * .8) : (FP ? px : px * .55);
     const cyOff = cfg.flight ? (FP ? py + .25 : py + 1.35) : (FP ? eyeY + py + (py < .01 && state === 'play' ? Math.sin(phase * 2) * .04 : 0) : 3.3 + py * .3);
     const czOff = cfg.flight ? (FP ? -.2 : 6.8) : (FP ? -.2 : 6.2);
@@ -1190,7 +1192,9 @@ function renderMainFrame() {
   const actOne=state!=='title'&&!usesClassicArt()&&supportsActOneArt(curCfg());
   syncUrbanSky(actOne?false:undefined);
   syncShutterSky(madhouseYardSky()||undefined);
-  syncCallingSky(actOne?true:undefined);
+  const coast=FF.active&&(FF.subPhase==='surface_swim'||FF.subPhase==='surface_vortex');
+  const extraSky=state!=='title'&&(finaleArtEnabled(curCfg())||coast);
+  syncCallingSky(actOne||extraSky?true:undefined);
   const calling=callingVortexFrame(cam);
   const fx=calling||vortexFx;
   if (fx.amt > 0.005) {

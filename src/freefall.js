@@ -479,17 +479,22 @@ function buildFFScene() {
   FF.fallGroup.add(FF.windLines);
 
   // Cloud wisps rushing upward around the perimeter
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xdbe7f2, transparent: true, opacity: 0.34 });
+  const cloudMat = new THREE.SpriteMaterial({map:fallCloudTexture(),transparent:true,opacity:.76,depthWrite:false});
+  FF.cloudMat=cloudMat;
   for (let i = 0; i < 24; i++) {
     const cg = new THREE.Group();
     for (let j = 0; j < 3; j++) {
-      const puff = new THREE.Mesh(gSph, cloudMat);
+      const puff = new THREE.Sprite(cloudMat);
       puff.position.set((j - 1) * 3.5, (rnd() - 0.5) * 1.6, (rnd() - 0.5) * 2.5);
-      puff.scale.set(4.5 + rnd() * 3.5, 1.8 + rnd() * 1.4, 3.8 + rnd() * 2.5);
+      const width=14+rnd()*10,height=10+rnd()*8,drift=rnd()-.5;
+      puff.scale.set(width,height,1);
+      puff.position.z+=drift*4;
       cg.add(puff);
     }
     const ang = rnd() * Math.PI * 2, rad = 14 + rnd() * 28;
     cg.position.set(Math.cos(ang) * rad, -80 + rnd() * 160, Math.sin(ang) * rad);
+    cg.userData.wind=.75+.55*(i%5);
+    cg.userData.phase=i*2.39996;
     FF.fallGroup.add(cg);
     FF.clouds.push(cg);
   }
@@ -540,7 +545,7 @@ function buildFFScene() {
         float r = length(d);
         float rn = r / max(1.0, uVortexRad);
         float funnel = exp(-rn * rn * 5.2);
-        float rim = exp(-pow((rn - 0.58) * 3.6, 2.0)) * 0.22;
+        float rim = exp(-pow(abs(rn - 0.58) * 3.6, 2.0)) * 0.22;
         float swirlWave = sin(r * 0.35 - t * 4.2) * exp(-rn * rn * 2.4) * 0.85;
         float disp = w + uVortex * (-uFunnelDepth * funnel + uFunnelDepth * rim + swirlWave);
 
@@ -606,7 +611,7 @@ function buildFFScene() {
         vec2 sampleXZ = vWorldPos.xz;
         float vFall = 0.0;
         float vCore = 0.0;
-        float vSpiralFoam = 0.0;
+        float vSpiralFoam = 0.0, current = 0.0;
         if (uVortex > 0.001 && rn < 1.0) {
           vFall = pow(1.0 - rn, 1.45);
           float ang = uVortex * (uVortexTwist * vFall + 0.9 * t * pow(1.0 - rn, 0.7));
@@ -620,7 +625,12 @@ function buildFFScene() {
           float spNoise2 = fbm(rd * 0.22 + vec2(t * 0.8, t * 0.45));
           float ringBand = smoothstep(0.10, 0.32, rn) * (1.0 - smoothstep(0.55, 0.98, rn));
           vSpiralFoam = smoothstep(0.42, 0.78, spNoise * 0.65 + spNoise2 * 0.55) * ringBand * uVortex;
-          vCore = smoothstep(0.36, 0.03, rn) * uVortex;
+          // Rotate a three-armed rip current without a polar angle seam.
+          vec2 unit=rd/max(r,.001);
+          float arms=unit.x*(unit.x*unit.x-3.*unit.y*unit.y);
+          current=smoothstep(.26,.94,arms+.65*(spNoise2-.5))*ringBand*uVortex;
+          vSpiralFoam=max(vSpiralFoam*.68,current*smoothstep(.38,.64,spNoise));
+          vCore=(1.-smoothstep(0.03,0.4,rn))*uVortex;
         }
 
         // Finite-difference micro-normal from warped ocean heightfield
@@ -657,6 +667,8 @@ function buildFFScene() {
         float sparkleMask = smoothstep(0.45, 0.85, noise(sampleXZ * 0.75 + t * 1.4));
         waterCol += vec3(0.92, 0.97, 1.0) * (specBroad + specSparkle * (0.55 + 0.85 * sparkleMask));
 
+        waterCol=mix(waterCol,vec3(.009,.095,.15),.34*uVortex);
+        waterCol+=current*vec3(.035,.46,.43);
         // Lacy white sea-foam veins along chop ridges + intensified spiral maelstrom foam
         float foamWeb = smoothstep(0.67, 0.86, hC) * smoothstep(0.38, 0.74, noise(sampleXZ * 0.68 - t * 0.55));
         float foamFine = smoothstep(0.73, 0.90, fbm(sampleXZ * 0.48 + vec2(t * 0.35, -t * 0.25)));
@@ -756,22 +768,23 @@ function buildFFScene() {
 
   // Warm inviting lighthouse / cabin beacon on the crest (safe-space focal point)
   const lhTower = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.4, 2.1, 11.5, 10),
+    new THREE.CylinderGeometry(1.58, 2.7, 19, 12),
     new THREE.MeshStandardMaterial({ color: 0xeae4d6, roughness: 0.85 })
   );
-  lhTower.position.set(4, 15.5, 2);
+  lhTower.position.set(4, 24.5, 2);
   const lhRoof = new THREE.Mesh(
-    new THREE.ConeGeometry(2.1, 2.6, 10),
+    new THREE.ConeGeometry(3, 3.1, 12),
     new THREE.MeshStandardMaterial({ color: 0x8b2e28, roughness: 0.8 })
   );
-  lhRoof.position.set(4, 22.4, 2);
+  lhRoof.position.set(4, 39, 2);
   const lhLantern = new THREE.Mesh(
     new THREE.SphereGeometry(1.35, 10, 8),
     new THREE.MeshBasicMaterial({ color: 0xffe9a3, fog: false })
   );
-  lhLantern.position.set(4, 20.6, 2);
+  lhLantern.position.set(4, 35.9, 2);
   const lhGlow = new THREE.PointLight(0xffd98a, 4.5, 110);
-  lhGlow.position.set(4, 21.0, 4);
+  lhGlow.position.set(4, 35.9, 4);
+  buildFallCoast(FF.islandGroup);
   FF.islandGroup.add(lhTower, lhRoof, lhLantern, lhGlow);
 
   FF.islandGroup.visible = false;
@@ -1547,6 +1560,7 @@ function triggerFFTumble(fromHit = true) {
 }
 
 function initFreefall() {
+  setFallHorizon(false);
   buildFFScene();
   if(curCfg().id==='act2_0_freefall'&&!curCfg().editorLevel){
     ensureFreefallDreamVista();resetFreefallDreamVista();
@@ -1663,6 +1677,7 @@ function initFreefall() {
 }
 
 function cleanupFreefall() {
+  setFallHorizon(false);
   hideSurfaceSwimArms();
   FF.active = false;
   if (typeof vortexFx !== 'undefined') {
@@ -1891,9 +1906,18 @@ function updateFFFall(dt, play) {
     FF.windLines.material.opacity = lerp(0.32, 0.78, p);
   }
 
+  FF.cloudMat.opacity=fallCloudOpacity(p);
   // Animate clouds rushing upward
   for (const cg of FF.clouds) {
-    cg.position.y += (play ? FF.fallSpeed * 0.62 : 12) * dt;
+    const windStep=play?dt*(reduceMotion?.22:1):0;
+    cg.position.y += (play ? FF.fallSpeed * .62 : 12)*dt*(reduceMotion?.55:1);
+    cg.position.x+=cg.userData.wind*windStep;
+    cg.position.z+=.54*cg.userData.wind*windStep;
+    cg.userData.phase+=windStep*.41;
+    cg.rotation.y=cg.userData.phase;
+    // Keep billows out of the near-camera volume during lateral evasions.
+    const clearance=Math.hypot(cg.position.x-FF.px,cg.position.z-FF.pz);
+    cg.scale.setScalar(dreamSmooth(6,17,clearance)*dreamSmooth(3,18,Math.abs(cg.position.y-5)));
     if (cg.position.y > 70) {
       cg.position.y = -110 - rnd() * 30;
       const ang = rnd() * Math.PI * 2, rad = 14 + rnd() * 28;
@@ -2086,7 +2110,7 @@ function updateFFFall(dt, play) {
   scene.fog.density = lerp(0.0115, 0.0036, Math.pow(p, 0.85)) * (1 - glare * 0.55);
   if (FF.oceanMat) {
     FF.oceanMat.uniforms.uFogColor.value.copy(fogBase);
-    FF.oceanMat.uniforms.uFogDensity.value = scene.fog.density;
+    FF.oceanMat.uniforms.uFogDensity.value = scene.fog.density*(.62+.38*s01(p/.53));
   }
   hemi.intensity = 1.05 + glare * 1.45;
 
@@ -2323,6 +2347,7 @@ function updateFFUnderwater(dt, play) {
         FF.maelstromAmt = 0;
         FF.islandX = FF.uwX;
         FF.islandZ = FF.uwZ - 290;
+        setFallHorizon(true);
         if (FF.fallBody) FF.fallBody.visible = false;
         FF.uwGroup.visible = false;
         FF.oceanGroup.visible = true;
@@ -2621,6 +2646,7 @@ function updateFFUnderwater(dt, play) {
 
     // After ~10 seconds sinking inside the maelstrom, the Ancient One lunges out and clamps onto the player!
     if (FF.subT >= PULL_DUR) {
+      setFallHorizon(false);
       FF.subPhase = 'bite';
       FF.subT = 0;
       FF.uwY = Math.min(-10.0, FF.uwY);
