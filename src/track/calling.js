@@ -16,7 +16,7 @@ function callingPlan(seg){
 
 // One batch per material, even for the masonry and ticks on the dial.
 // All the objects in the ring lie in a plane facing the approach.
-function callingDial(add,x,y,z,r,tint,broken=false){
+function callingDial(add,x,y,z,r,tint,broken=false,hands=[.88,2.93]){
   const n=broken?36:24;
   for(let i=0;i<n;i++){
     if(broken&&[2,3,12,19,20,21,27,28,33].includes(i))continue;
@@ -31,8 +31,8 @@ function callingDial(add,x,y,z,r,tint,broken=false){
   }
   if(!broken){
     add('lightPanel',x,y,z,r*1.92,r*.12,r*1.92,tint,{cylinder:true,rx:Math.PI/2});
-    for(const a of [.88,2.93]){
-      const l=r*(a<1?.81:.6);
+    for(const [i,a] of hands.entries()){
+      const l=r*(i===0?.81:.6);
       add('metal',x+Math.cos(a)*l*.5,y+Math.sin(a)*l*.5,z+r*.12,l,r*.072,r*.06,0x2d2422,{rz:a});
     }
   }
@@ -232,6 +232,13 @@ function buildCallingDetails(seg,g){
 // A fixed celestial direction, so a turn reveals a different part of the sky.
 // Cloud strata descend and the sun is gradually occulted as the forest floods.
 let callingSky;
+// Integrate rather than multiplying elapsed time by a changing speed. Pausing
+// or toggling reduced motion never causes the cloud layer to jump.
+let cloudDrift=0;
+function advanceCloudDrift(dt,chapter,reduced){
+  const speed=chapter==='act4_finale'?.0028:chapter==='act2_0_freefall'?.0021:.00145;
+  cloudDrift+=dt*speed*(reduced?.16:1);
+}
 function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCallingArt(curCfg()),distance){
   if(!show){if(callingSky)callingSky.visible=false;return;}
   if(!callingSky){
@@ -243,19 +250,23 @@ function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCalling
     field.wrapS=field.wrapT=THREE.RepeatWrapping;
     field.magFilter=field.minFilter=THREE.LinearFilter;field.needsUpdate=true;
     const mat=new THREE.ShaderMaterial({
-      uniforms:{field:{value:field},haze:{value:new THREE.Color()},dusk:{value:0},sunset:{value:0},rain:{value:0},afternoon:{value:0},night:{value:0},eclipse:{value:0},coast:{value:0}},
+      uniforms:{field:{value:field},drift:{value:0},haze:{value:new THREE.Color()},dusk:{value:0},sunset:{value:0},rain:{value:0},afternoon:{value:0},night:{value:0},eclipse:{value:0},coast:{value:0}},
       side:THREE.BackSide,depthWrite:false,toneMapped:false,
       vertexShader:`varying vec3 ray;
         void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`varying vec3 ray;
         uniform sampler2D field;
         uniform vec3 haze;
-        uniform float dusk, sunset, rain, afternoon, night, eclipse, coast;
+        uniform float drift, dusk, sunset, rain, afternoon, night, eclipse, coast;
         void main(){
           vec3 d=normalize(ray);
           vec2 uv=d.xz*vec2(.039,.076)/(max(0.,d.y)+.27);
-          float n=.52*texture2D(field,uv).r+.28*texture2D(field,uv*2.09).r+
-                  .14*texture2D(field,uv*4.21).r+.06*texture2D(field,uv*8.74).r;
+          // Separate wind shear for high cloud and the lower shreds. The
+          // celestial disc and the atmospheric horizon remain world-fixed.
+          vec2 wind=vec2(-1.,.29)*drift;
+          vec2 high=uv+wind,low=uv+vec2(-1.61,.12)*drift;
+          float n=.52*texture2D(field,high).r+.28*texture2D(field,high*2.09).r+
+                  .14*texture2D(field,low*4.21).r+.06*texture2D(field,low*8.74).r;
           vec3 light=mix(vec3(.99,.90,.74),vec3(.25,.37,.37),dusk);
           vec3 dark=mix(vec3(.22,.34,.44),vec3(.026,.04,.074),dusk);
           light=mix(light,vec3(1.,.56,.28),sunset);
@@ -301,6 +312,7 @@ function syncCallingSky(show=!usesClassicArt()&&state!=='title'&&supportsCalling
   callingSky.visible=true;callingSky.position.copy(cam.position);
   const u=callingSky.material.uniforms;
   u.haze.value.copy(scene.fog.color);
+  u.drift.value=cloudDrift;
   const d=distance??(curSeg?curSeg.trackStart+segS:dist),id=curCfg().id;
   u.dusk.value=id==='act3_1_calling'?wildSmooth(650,2200,d):0;
   u.afternoon.value=id==='ch2_to_school'?1:0;

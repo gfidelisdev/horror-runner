@@ -45,6 +45,7 @@ function update(dt) {
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     return;
   }
+  if(state==='play')advanceCloudDrift(dt,curCfg().id,reduceMotion);
   if (curCfg().freefall && typeof updateFreefall === 'function') {
     syncHorrorCue(null);
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);

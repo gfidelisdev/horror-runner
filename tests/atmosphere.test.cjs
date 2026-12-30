@@ -28,3 +28,30 @@ test('Cloud veil thins before splashdown and the long horizon is reversible',()=
     ctx.setFallHorizon(false);ctx.setFallHorizon(false);assert.equal(ctx.cam.far,far);
   }
 });
+test('The school clock reads 15:30, with unlit glass lamps',()=>{
+  const lamps=[],parts=[];
+  const art=vm.createContext({urbanFrameAt:()=>({}),urbanFrame:()=>({}),
+    shutterPine:()=>{},wildShrub:()=>{},curCfg:()=>({id:'ch2_to_school'}),
+    shutterLantern:(b,g,f,lit)=>lamps.push(lit)});
+  for(const name of ['environment','calling','act-one'])
+    vm.runInContext(fs.readFileSync(__dirname+'/../src/track/'+name+'.js','utf8'),art);
+  art.urbanFrameAt=art.urbanFrame=()=>({});
+  art.actOneCampus({shape:(f,key,x,y,z,w,h,d,tint,rot)=>{if(tint===0x2d2422)parts.push({w,angle:rot.rz});}},
+    {len:24,trackStart:1944,special:'school_gate',sample:()=>({})},{});
+  assert.deepEqual(lamps,[false,false]);
+  assert.ok(parts[0].w>parts[1].w);
+  assert.deepEqual(parts.map(p=>p.angle),[-Math.PI/2,-Math.PI/12]);
+});
+test('Wind integrates consistently at 30/60 FPS and slows without jumps',()=>{
+  const run=(id,steps,reduced)=>{
+    const art=vm.createContext({});
+    vm.runInContext(fs.readFileSync(__dirname+'/../src/track/calling.js','utf8'),art);
+    for(let n=0;n<steps;n++)art.advanceCloudDrift(1/steps,id,reduced);
+    return vm.runInContext('cloudDrift',art);
+  };
+  for(const id of ['ch2_to_school','act2_0_freefall','act4_finale']){
+    const speed=run(id,60,false);
+    assert.ok(speed>0&&Math.abs(speed-run(id,30,false))<1e-10);
+    assert.ok(Math.abs(run(id,60,true)/speed-.16)<1e-9);
+  }
+});

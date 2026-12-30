@@ -50,6 +50,14 @@ function buildFallCoast(group){
     add('metal',2.2*Math.cos(a),35.8,2.2*Math.sin(a),.16,3.45,.16,0x282b2f);
   }
   shutterGlow(group,new THREE.Vector3(4,35.9,4.45),23,1);
+  // Break up the old spherical hillside with a wooded rim and basalt.
+  for(let i=0;i<21;i++){
+    const a=i*2.4,x=Math.cos(a)*23-4,z=Math.sin(a)*15-4;
+    const y=4.5+17.28*Math.sqrt(Math.max(0,1-((x+4)/32.4)**2-((z+4)/25.2)**2));
+    const frame={origin:new THREE.Vector3(x,y-2.8,z),yaw:a};
+    b.shape(frame,'stoneRough',0,-1,0,6+r()*2,4+r()*1.4,5,0x475648,{crown:true});
+    if(i%4!==0)shutterPine(b,frame,r);
+  }
   buildFallRocks(b,r);
   b.finish(group,'freefall-beacon');
 }

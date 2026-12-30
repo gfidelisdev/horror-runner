@@ -144,7 +144,8 @@ function actOneCampus(b,seg,g){
     const f=urbanFrameAt(seg.sample(seg.len*.52)),add=(...a)=>b.shape(f,...a);
     add('brick',0,5.43,0,4.21,1.83,.84,0x784939);
     add('saltStone',0,6.33,0,4.65,.28,1.07,0xbaab90);
-    callingDial(add,0,5.48,.53,.79,0xffdd9f);
+    // 15:30, with the hour hand halfway from three to four.
+    callingDial(add,0,5.48,.53,.79,0xfff2d7,false,[-Math.PI/2,-Math.PI/12]);
   }
   for(const side of [-1,1]){
     for(const t of [.19,.73]){
@@ -152,7 +153,7 @@ function actOneCampus(b,seg,g){
       const r=environmentRandom(environmentSeed('school-green',seg.trackStart,t,side));
       shutterPine(b,f,r);wildShrub(b,f,r);
     }
-    shutterLantern(b,g,urbanFrame(seg,seg.len*.33,side,5.45));
+    shutterLantern(b,g,urbanFrame(seg,seg.len*.33,side,5.45),curCfg().id!=='ch2_to_school');
     if(seg.special==='school_courtyard'){
       const f=urbanFrame(seg,seg.len*.5,side,10.54);
       const add=(...a)=>b.shape(f,...a);
@@ -194,7 +195,7 @@ function buildActOneDetails(seg,g){
         add('brick',0,.42,0,.65,.87,.65,0x815543);
         add('saltStone',0,.92,0,.79,.19,.79,0xb3a993);
         add('metal',0,1.56,0,.14,1.23,.14,0x3b3832);
-        add('lightPanel',0,2.21,0,.41,.48,.41,0xffcd80);
+        add('glass',0,2.21,0,.41,.48,.41,0xa2b5b9);
         add('roof',0,2.59,0,.76,.32,.76,0x2b3f45,{cone:true});
       }else if(plan.chase)shutterLantern(b,g,urbanFrame(seg,s,side,4.86));
     }

@@ -486,13 +486,15 @@ function buildFFScene() {
     for (let j = 0; j < 3; j++) {
       const puff = new THREE.Sprite(cloudMat);
       puff.position.set((j - 1) * 3.5, (rnd() - 0.5) * 1.6, (rnd() - 0.5) * 2.5);
-      const width=9+rnd()*7,height=7+rnd()*5,drift=rnd()-.5;
+      const width=14+rnd()*10,height=10+rnd()*8,drift=rnd()-.5;
       puff.scale.set(width,height,1);
       puff.position.z+=drift*4;
       cg.add(puff);
     }
     const ang = rnd() * Math.PI * 2, rad = 14 + rnd() * 28;
     cg.position.set(Math.cos(ang) * rad, -80 + rnd() * 160, Math.sin(ang) * rad);
+    cg.userData.wind=.75+.55*(i%5);
+    cg.userData.phase=i*2.39996;
     FF.fallGroup.add(cg);
     FF.clouds.push(cg);
   }
@@ -1907,7 +1909,12 @@ function updateFFFall(dt, play) {
   FF.cloudMat.opacity=fallCloudOpacity(p);
   // Animate clouds rushing upward
   for (const cg of FF.clouds) {
-    cg.position.y += (play ? FF.fallSpeed * 0.62 : 12) * dt;
+    const windStep=play?dt*(reduceMotion?.22:1):0;
+    cg.position.y += (play ? FF.fallSpeed * .62 : 12)*dt*(reduceMotion?.55:1);
+    cg.position.x+=cg.userData.wind*windStep;
+    cg.position.z+=.54*cg.userData.wind*windStep;
+    cg.userData.phase+=windStep*.41;
+    cg.rotation.y=cg.userData.phase;
     // Keep billows out of the near-camera volume during lateral evasions.
     const clearance=Math.hypot(cg.position.x-FF.px,cg.position.z-FF.pz);
     cg.scale.setScalar(dreamSmooth(6,17,clearance)*dreamSmooth(3,18,Math.abs(cg.position.y-5)));
@@ -2103,7 +2110,7 @@ function updateFFFall(dt, play) {
   scene.fog.density = lerp(0.0115, 0.0036, Math.pow(p, 0.85)) * (1 - glare * 0.55);
   if (FF.oceanMat) {
     FF.oceanMat.uniforms.uFogColor.value.copy(fogBase);
-    FF.oceanMat.uniforms.uFogDensity.value = scene.fog.density;
+    FF.oceanMat.uniforms.uFogDensity.value = scene.fog.density*(.62+.38*s01(p/.53));
   }
   hemi.intensity = 1.05 + glare * 1.45;
 

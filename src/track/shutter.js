@@ -61,17 +61,17 @@ function shutterGlow(g,pos,size,opacity){
   const halo=new THREE.Sprite(shutterHaloMaterial);
   halo.name='shutter-lantern-halo';halo.position.copy(pos);halo.scale.setScalar(size*opacity);g.add(halo);
 }
-function shutterLantern(batch,g,frame){
+function shutterLantern(batch,g,frame,lit=true){
   const add=(...a)=>batch.shape(frame,...a);
   add('stoneRough',0,.34,0,.45,.68,.45,0x484a46);
   add('metal',0,1.94,0,.13,3.66,.13,0x293336,{cylinder:true});
   add('metal',0,3.67,.35,.10,.10,.87,0x333d3e);
   add('metal',0,3.41,.28,.07,.75,.07,0x333d3e,{rx:.87});
   add('roof',0,3.57,.74,.64,.26,.64,0x303834,{cone:true});
-  add('lightPanel',0,3.21,.74,.32,.48,.32,0xffb557);
+  add(lit?'lightPanel':'glass',0,3.21,.74,.32,.48,.32,lit?0xffb557:0xb6c2c1);
   for(const dx of [-.17,.17])for(const dz of [-.17,.17])add('metal',dx,3.21,.74+dz,.035,.53,.035,0x362e28);
   add('metal',0,2.95,.74,.47,.08,.47,0x332d28);
-  shutterGlow(g,urbanLocalPoint(frame,0,3.22,.78),3.8,1);
+  if(lit)shutterGlow(g,urbanLocalPoint(frame,0,3.22,.78),3.8,1);
 }
 // CPU-only templates. EnvironmentBatch copies them into the existing material
 // batches. Leave the backs of flush panes and the buried grass bases out.
@@ -273,7 +273,7 @@ function syncShutterSky(show=!usesClassicArt()&&state!=='title'&&curCfg().biome=
     noise.wrapS=noise.wrapT=THREE.RepeatWrapping;
     noise.minFilter=noise.magFilter=THREE.LinearFilter;noise.needsUpdate=true;
     const mat=new THREE.ShaderMaterial({
-      uniforms:{haze:{value:new THREE.Color()},noiseTile:{value:noise}},
+      uniforms:{haze:{value:new THREE.Color()},noiseTile:{value:noise},drift:{value:0}},
       side:THREE.BackSide,depthWrite:false,toneMapped:false,
       vertexShader:`
         varying vec3 dir;
@@ -283,9 +283,11 @@ function syncShutterSky(show=!usesClassicArt()&&state!=='title'&&curCfg().biome=
         varying vec3 dir;
         uniform vec3 haze;
         uniform sampler2D noiseTile;
+        uniform float drift;
         float cloud(vec2 uv){
-          return texture2D(noiseTile,uv).r*.49+texture2D(noiseTile,uv*2.13).r*.27+
-            texture2D(noiseTile,uv*4.07).r*.16+texture2D(noiseTile,uv*8.31).r*.08;
+          vec2 high=uv+vec2(-1.,.29)*drift,low=uv+vec2(-1.61,.12)*drift;
+          return texture2D(noiseTile,high).r*.49+texture2D(noiseTile,high*2.13).r*.27+
+            texture2D(noiseTile,low*4.07).r*.16+texture2D(noiseTile,low*8.31).r*.08;
         }
         void main(){
           vec3 d=normalize(dir);
@@ -304,4 +306,5 @@ function syncShutterSky(show=!usesClassicArt()&&state!=='title'&&curCfg().biome=
   }
   shutterSky.visible=true;shutterSky.position.copy(cam.position);
   shutterSky.material.uniforms.haze.value.copy(scene.fog.color);
+  shutterSky.material.uniforms.drift.value=cloudDrift;
 }
