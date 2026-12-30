@@ -61,7 +61,80 @@ test('freefall completion is recorded and invalid/duplicate IDs cannot corrupt p
   const c = storyContext();
   c.run("LVC[14].id = 'act2_0_freefall'; startAct2(0); completeActiveStoryChapter(); markChapterCompleted('act2_0_freefall'); markChapterCompleted('ward')");
   assert.deepEqual(plain(c.run('getStoryProgress()')), ['act2_0_freefall']);
-  assert.match(read('src/freefall.js'), /completeActiveStoryChapter\(\);\s*cleanupFreefall\(\);\s*startAct2\(1\)/);
+});
+
+function freefallVideoContext(preview = false) {
+  const c = storyContext();
+  const source = read('src/freefall.js');
+  // Execute the real entry point and completion callback alongside the real video player.
+  c.run(source.slice(source.indexOf('function enterBedCutscene()'), source.indexOf('function updateFFBedCutscene(')));
+  c.run(source.slice(source.indexOf('function finishFreefallBedCutscene()'), source.indexOf('// Free-fall furniture palette')));
+  c.run(`
+    var ffVideo = { readyState: 4, pause() {}, load() {}, play() { return Promise.resolve(); },
+      removeAttribute(name) { delete this[name]; } };
+    var ffOverlay = { classList: { add() {}, remove() {} }, setAttribute() {} };
+    var ffSkip = {};
+    var ffTimers = new Map(), ffTimerId = 0, ffCleanupCount = 0;
+    var ffHandlers = {};
+    window = {
+      addEventListener(name, handler) { ffHandlers[name] = handler; },
+      removeEventListener(name) { delete ffHandlers[name]; }
+    };
+    performance = { now: () => 1000 };
+    setTimeout = fn => { ffTimers.set(++ffTimerId, fn); return ffTimerId; };
+    clearTimeout = id => ffTimers.delete(id);
+    console = { warn() {} };
+    $ = id => ({ videoCutsceneOv: ffOverlay, cutsceneVid: ffVideo, vidSkipBtn: ffSkip }[id] || null);
+    cleanupFreefall = () => { ffCleanupCount++; };
+    LVC[14].id = 'act2_0_freefall';
+    LVC[7].id = 'act2_1_jacob';
+    startAct2(0);
+    if (${preview}) prepareStoryRun(null);
+    muted = true;
+  `);
+  return c;
+}
+
+for (const [label, action] of [
+  ['natural end', 'ffVideo.onended()'],
+  ['skip button', 'ffSkip.onclick({ preventDefault() {}, stopPropagation() {} })'],
+  ['media error', 'ffVideo.onerror()'],
+  ['load timeout', 'ffVideo.readyState = 1; [...ffTimers.values()][0]()']
+]) test('freefall video preserves chapter progression on ' + label, () => {
+  const c = freefallVideoContext();
+  c.run('enterBedCutscene(); var ffStaleEnd = ffVideo.onended;');
+  assert.equal(c.run('state'), 'video_cutscene');
+  assert.equal(c.run('ffVideo.src'), 'assets/videos/freefall-hospital.mp4');
+  assert.equal(c.run('ffVideo.muted'), true);
+  assert.equal(c.run('ffCleanupCount'), 1);
+  assert.deepEqual(plain(c.run('getStoryProgress()')), []);
+  c.run(action);
+  // A late duplicate browser event must not run the transition again.
+  c.run('ffStaleEnd()');
+  assert.deepEqual(plain(c.run('getStoryProgress()')), ['act2_0_freefall']);
+  assert.equal(c.run('LV'), 7);
+  assert.equal(c.run('activeStoryChapterId'), 'act2_1_jacob');
+  assert.equal(c.run('state'), 'play');
+  assert.equal(c.run('ffCleanupCount'), 1);
+});
+
+test('canceling the freefall video does not complete the chapter', () => {
+  const c = freefallVideoContext();
+  c.run('enterBedCutscene(); var ffStaleEnd = ffVideo.onended; stopVideoCutscene(false); ffStaleEnd();');
+  assert.deepEqual(plain(c.run('getStoryProgress()')), []);
+  assert.equal(c.run('LV'), 14);
+});
+
+test('F9 freefall preview uses the same video without recording freefall progress', () => {
+  const c = freefallVideoContext(true);
+  assert.match(read('src/debug.js'), /kind === 'ff_bed'[\s\S]*?enterBedCutscene\(\)/);
+  c.run('enterBedCutscene(); ffVideo.onended();');
+  assert.deepEqual(plain(c.run('getStoryProgress()')), []);
+  assert.equal(c.run('LV'), 7);
+});
+
+test('freefall cinematic asset is present', () => {
+  assert.ok(fs.statSync(path.join(root, 'assets/videos/freefall-hospital.mp4')).size > 0);
 });
 
 function touchContext() {

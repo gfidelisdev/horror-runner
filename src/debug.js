@@ -172,7 +172,7 @@ function populateDebugMenu() {
     ['ff_island', pt ? 'Free Fall · Nado p/ Ilha' : 'Free Fall · Island Swim'],
     ['ff_vortex', pt ? 'Free Fall · Vórtice Horizontal (10s)' : 'Free Fall · Horizontal Vortex (10s)'],
     ['ff_bite', pt ? 'Free Fall · Abismo + Sangue' : 'Free Fall · Abyssal Drag & Blood'],
-    ['ff_bed', pt ? 'Free Fall · Maca / Hospital + Seringa' : 'Free Fall · Hospital Bed & Syringe'],
+    ['ff_bed', pt ? 'Free Fall · Maca / Hospital + Seringa (Vídeo)' : 'Free Fall · Hospital Bed & Syringe (Video)'],
     ['absorbed', pt ? 'Final · Absorção (Ancient One)' : 'Finale · Ancient One Absorption'],
     ['ending_video', pt ? 'Final · Vídeo Manicômio (Vitória)' : 'Finale · Madhouse Video (Win)'],
     ['finale_capture', pt ? 'Final (Procedural) · 3 Enfermeiros + Sequência Final' : 'Finale (Procedural) · 3 Nurses + Full Ending'],

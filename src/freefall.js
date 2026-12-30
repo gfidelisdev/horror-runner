@@ -2751,6 +2751,15 @@ function updateAirHud() {
 }
 
 function enterBedCutscene() {
+  // Use the cinematic video in both the story and the F9 preview.
+  // The shared player handles mute, skip, load errors and autoplay.
+  if (typeof playVideoCutscene === 'function' && $('videoCutsceneOv') && $('cutsceneVid')) {
+    cleanupFreefall();
+    playVideoCutscene('assets/videos/freefall-hospital.mp4', finishFreefallBedCutscene);
+    return;
+  }
+
+  // Keep the procedural cutscene as a fallback for builds without the video player.
   FF.subPhase = 'bed';
   FF.subT = 0;
   FF.bedInjected = false;
@@ -2914,10 +2923,14 @@ function updateFFBedCutscene(dt) {
 
   // Transition directly into Heavy Sedation!
   if (bt >= 13.8) {
-    completeActiveStoryChapter();
     cleanupFreefall();
-    startAct2(1);
+    finishFreefallBedCutscene();
   }
+}
+
+function finishFreefallBedCutscene() {
+  completeActiveStoryChapter();
+  startAct2(1);
 }
 
 
