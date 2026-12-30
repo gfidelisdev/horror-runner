@@ -213,6 +213,7 @@ function readCatalogAsset(key) {
         if (typeof protectTrackResources === 'function') protectTrackResources(wrap);
         ASSETS[key] = wrap;
         ASSET_ANIMS[key] = gltf.animations || [];
+        refreshTrackEnemies(key);
         if (/^(mc_|compact_rifle|old_one_vortex|tentacle_head|delinquent_teen|mad_doctor|surgeon|monster_nurse)/.test(key)) {
           if (typeof refreshEntityModels === 'function') refreshEntityModels();
           if (typeof FF !== 'undefined' && FF.active && typeof attachFFModels === 'function') attachFFModels();
@@ -291,4 +292,66 @@ function pickAsset(keys, scaleMult = 1) {
 
 function assetLoadingStats() {
   return { catalog: Object.keys(ASSET_DEFS).length, ...assetQueue.stats() };
+}
+
+// A track can already exist when the first GLBs decode. Replace only the
+// temporary body, never the obstacle, hitbox, tentacles or current attack.
+// The root retains ownership of its original geometry until normal pruning.
+// Cloned GLB geometry and materials belong to the protected asset cache.
+function pendingEnemy(group, keys, attach, clip=null) {
+  const body=group.children.slice();
+  return {keys, upgrade(key){
+    const model=cloneAsset(key,1,clip);
+    if(!model)return false;
+    for(const child of body)group.remove(child);
+    group.add(model);
+    attach(model);
+    return true;
+  }};
+}
+function refreshTrackEnemies(key){
+  if(typeof obs==='undefined')return;
+  for(const o of obs){
+    const pending=o.pendingEnemy;
+    if(pending && pending.keys.includes(key) && pending.upgrade(key))o.pendingEnemy=null;
+  }
+}
+
+// Only the first frame of a new track may wait. A failed request, leaving
+// play or the deadline releases the overlay. Late upgrades still work.
+let openingEpoch=-1, openingPack=null;
+function waitingForOpeningEnemies(now){
+  const active=state==='play' && assetLoadingStarted && !assetFullPreload;
+  if(openingPack && (!active || openingEpoch!==trackEpoch)){
+    openingPack=null;
+    setLoadingProgress(100);
+  }
+  if(!active)return false;
+  if(openingEpoch!==trackEpoch){
+    openingEpoch=trackEpoch;
+    const keys=new Set();
+    if(curCfg().pursuer==='gang')keys.add('delinquent_teen');
+    if(curCfg().pursuer==='eldritch')keys.add('old_one_vortex');
+    for(const o of obs){
+      if(!o.pendingEnemy)continue;
+      const key=o.pendingEnemy.keys.find(k=>assetQueue.entries.get(k)?.status!=='failed');
+      if(key)keys.add(key);
+    }
+    const missing=[...keys].filter(k=>ASSET_DEFS[k]&&!ASSETS[k]);
+    if(missing.length){
+      for(const k of missing)assetQueue.request(k,-1);
+      openingPack={missing,until:now+3500};
+    }
+  }
+  if(!openingPack)return false;
+  const {missing,until}=openingPack;
+  const waiting=missing.filter(k=>['loading','queued'].includes(assetQueue.entries.get(k)?.status));
+  if(!waiting.length || now>=until){
+    openingPack=null;
+    setLoadingProgress(100);
+    return false;
+  }
+  setLoadingProgress(10+85*(1-waiting.length/missing.length),
+    getLang()==='pt-BR'?'Preparando personagens…':'Loading characters…',true);
+  return true;
 }
