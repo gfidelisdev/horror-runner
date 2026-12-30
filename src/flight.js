@@ -52,6 +52,7 @@ const FLIGHT_FX = {
   impNearFrame: 0,
   impContam: 0,
   sedatedT: 0,
+  blurT: 0,
   audio: null,
   nextChimeT: 2.0,
   nextWhisperT: 3.5,
@@ -481,7 +482,7 @@ function buildFlightCloudSegment(seg, g) {
     const s = rnd() * seg.len;
     const sm = seg.sample(s);
     const sd = (i % 2 === 0 ? -1 : 1);
-    const lat = sd * (9.5 + rnd() * 11.5);
+    const lat = sd * ((art ? 16.5 : 9.5) + rnd() * 11.5);
     const cy = 0.8 + rnd() * 7.8;
     const cx = sm.pos.x + sm.right.x * lat;
     const cz = sm.pos.z + sm.right.z * lat;
@@ -518,7 +519,7 @@ function buildFlightCloudSegment(seg, g) {
     const s = ((i + 0.3) / 3) * seg.len;
     const sm = seg.sample(Math.min(seg.len, s));
     const lat = (rnd() - 0.5) * 20;
-    const cy = 11.8 + rnd() * 4.4;
+    const cy = (art ? 21 : 11.8) + rnd() * 4.4;
     const cx = sm.pos.x + sm.right.x * lat;
     const cz = sm.pos.z + sm.right.z * lat;
 
@@ -1028,7 +1029,10 @@ function playFlightObsSfx(kind) {
   } catch (e) {}
 }
 
-function triggerFlightSedation(dur = 2.6) {
+// Independent timers keep the longer visual aftereffect from slowing steering.
+const FLIGHT_MED = Object.freeze({hw:2.45, halfHeight:1.55, hd:2.6, guide:3.82, blurSeconds:4.2});
+function triggerFlightSedation(dur = 2.6, blurSeconds = dur) {
+  FLIGHT_FX.blurT = Math.max(FLIGHT_FX.blurT, blurSeconds);
   FLIGHT_FX.sedatedT = Math.max(FLIGHT_FX.sedatedT, dur);
   playFlightObsSfx('med');
 }
@@ -1581,6 +1585,7 @@ function resetFlightPresentation() {
   FLIGHT_FX.impNearFrame = 0;
   FLIGHT_FX.impContam = 0;
   FLIGHT_FX.sedatedT = 0;
+  FLIGHT_FX.blurT = 0;
   const cv = typeof $ === 'function' ? $('c') : null;
   if (cv && cv.style.filter) cv.style.filter = '';
   FLIGHT_FX.active = false;
@@ -1775,7 +1780,7 @@ function resolveFlightCameraCollision(camPos, playerPos) {
   const margin = 0.95;
   for (let i = 0; i < obs.length; i++) {
     const o = obs[i];
-    if (!o || !o.seg || o.kind === 'imp') continue;
+    if (!o || !o.seg || o.kind === 'imp' || (o.kind === 'med_cloud' && o.blurSeconds)) continue;
     if (o.seg !== curSeg && o.seg !== curSeg.next && o.seg !== curSeg.parent) continue;
     const smO = o.seg.sample(o.s);
     const dx = camPos.x - smO.pos.x;
@@ -1825,6 +1830,7 @@ function updateFlightPresentation(dt, sm, pWorld, fallen) {
   FLIGHT_FX.hitJoltT = Math.max(0, FLIGHT_FX.hitJoltT - safeDt);
   FLIGHT_FX.impClingT = Math.max(0, FLIGHT_FX.impClingT - safeDt);
   FLIGHT_FX.sedatedT = Math.max(0, FLIGHT_FX.sedatedT - safeDt);
+  FLIGHT_FX.blurT = Math.max(0, FLIGHT_FX.blurT - safeDt);
   // Dichotomy post-processing: Paradise warm glow -> Transition desaturation before reddening -> Hell contrast
   const cv = typeof $ === 'function' ? $('c') : null;
   if (cv) {
@@ -1835,7 +1841,8 @@ function updateFlightPresentation(dt, sm, pWorld, fallen) {
         ? lerp(0.92, 0.56, (h - 0.35) / 0.33) // loses saturation before turning crimson!
         : lerp(0.56, 1.12, (h - 0.68) / 0.32);
     const bri = h < 0.35 ? lerp(1.05, 0.98, h / 0.35) : lerp(0.98, 0.92, (h - 0.35) / 0.65);
-    const blurPart = FLIGHT_FX.sedatedT > 0.02 ? `blur(${Math.min(2.4, FLIGHT_FX.sedatedT * 1.15).toFixed(1)}px) ` : '';
+    const blur = Math.min(2.4, FLIGHT_FX.blurT * (flightArtEnabled() ? .84 : 1.15));
+    const blurPart = blur > .02 ? `blur(${blur.toFixed(1)}px) ` : '';
     cv.style.filter = `${blurPart}saturate(${sat.toFixed(2)}) brightness(${bri.toFixed(2)})`;
   }
 
