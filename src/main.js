@@ -1186,6 +1186,7 @@ const _vortexClearCol = new THREE.Color();
 function renderMainFrame() {
   syncUrbanSky();
   syncShutterSky();
+  syncCallingSky();
   const calling=callingVortexFrame(cam);
   const fx=calling||vortexFx;
   if (fx.amt > 0.005) {
