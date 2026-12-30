@@ -200,3 +200,20 @@ test('all game scripts parse and share a compatible global scope', () => {
   for (const script of [...scripts,'src/bootstrap.js']) assert.doesNotThrow(() => new vm.Script(read(script), {filename:script}));
   assert.doesNotThrow(() => new vm.Script(scripts.map(read).join('\n;\n')));
 });
+
+test('classic menu entries select standalone scenery and never write story progress',()=>{
+  const c=storyContext(),html=read('index.html');
+  const map=plain(c.run('CLASSIC_RUNS'));
+  assert.deepEqual(Object.values(map).sort((a,b)=>a-b),[0,1,2,3,4,5,6,8,11]);
+  for(const [id,index] of Object.entries(map)){
+    assert.equal(html.split('id="'+id+'"').length,2);
+    c.run('start('+index+',false,"story");');
+    assert.equal(c.run('usesClassicArt()'),false);
+    c.run('start('+index+'); retryRun(); completeActiveStoryChapter()');
+    assert.equal(c.run('usesClassicArt()'),true);
+    assert.equal(c.run('LV'),index);
+    assert.deepEqual(plain(c.run('getStoryProgress()')),[]);
+  }
+  c.run('startChapter3()');
+  assert.equal(c.run('usesClassicArt()'),false);
+});

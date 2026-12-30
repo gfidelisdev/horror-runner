@@ -88,10 +88,9 @@ $('goA4_1').onclick = () => startAct4(1);
 $('goA4_2').onclick = () => startAct4(2);
 $('goA4_3').onclick = () => startAct4(3);
 $('goA4_F').onclick = () => startAct4(4);
-$('go').onclick = () => start(0);
-$('go2').onclick = () => start(1);
-$('go3').onclick = () => start(2);
-$('go4').onclick = () => start(3);
+for(const [id,level] of Object.entries(CLASSIC_RUNS)){
+  $(id).onclick=()=>start(level);
+}
 if ($('goCh3Alt')) $('goCh3Alt').onclick = () => startCh3FreeRoam();
 if ($('goContinueStory')) $('goContinueStory').onclick = () => { if (typeof continueStory === 'function') continueStory(); };
 const _htpDlg = $('howToPlayOv');

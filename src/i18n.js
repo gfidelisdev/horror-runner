@@ -30,6 +30,11 @@ const I18N_UI = {
     btnA4_2: 'IV.2: Ala Distorcida (3,5 km)',
     btnA4_3: 'IV.3: Pátio (4 km)',
     btnA4_F: 'IV.4: Final — Ermo Sem Fim (5 km)',
+    btnClassicCh1: 'Os Valentões (1,8 km)',
+    btnClassicCh2: 'Rumo à Escola (2 km)',
+    btnClassicCh3: 'Sirenes (3 km)',
+    btnClassicShutter: 'Vidro Fosco (2,2 km)',
+    btnClassicCalling: 'O Chamado (3 km)',
     btnWoods: 'Ermo (3 km)',
     btnMadhouse: 'Hospício I (3 km)',
     btnTwisted: 'Ala Distorcida (3,5 km)',
@@ -178,6 +183,11 @@ const I18N_UI = {
     btnA4_2: 'IV.2: Twisted Wing (3.5 km)',
     btnA4_3: 'IV.3: Courtyard (4 km)',
     btnA4_F: 'IV.4: Finale — Wilderness (5 km)',
+    btnClassicCh1: 'The Bullies (1.8 km)',
+    btnClassicCh2: 'To School (2 km)',
+    btnClassicCh3: 'Sirens (3 km)',
+    btnClassicShutter: 'Frosted Glass (2.2 km)',
+    btnClassicCalling: 'The Calling (3 km)',
     btnWoods: 'Wilderness (3 km)',
     btnMadhouse: 'Madhouse I (3 km)',
     btnTwisted: 'Twisted Wing (3.5 km)',
@@ -712,6 +722,7 @@ function applyI18nUI() {
   setTxt('goA4_3', 'btnA4_3');
   setTxt('goA4_F', 'btnA4_F');
   setTxt('go', 'btnWoods');
+  for(const id of ['Ch1','Ch2','Ch3','Shutter','Calling'])setTxt('goClassic'+id,'btnClassic'+id);
   setTxt('go2', 'btnMadhouse');
   setTxt('go3', 'btnTwisted');
   setTxt('go4', 'btnCourtyard');

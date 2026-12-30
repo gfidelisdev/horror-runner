@@ -17,10 +17,10 @@ test('Madhouse landmarks distinguish sectors and use track distance',()=>{
   assert.ok(!at(3360,'courtyard','garden').tower);
 });
 test('Courtyard sky is scoped and the original setting disables it',()=>{
-  for(const search of ['','?madhouse=original','?shutter=12']){
-    const cfg={biome:'courtyard'},scope=vm.createContext({URLSearchParams,location:{search},curCfg:()=>cfg,state:'play',supportsMadhouseEnvironment:()=>true});
+  for(const classic of [true,false]){
+    const cfg={biome:'courtyard'},scope=vm.createContext({usesClassicArt:()=>classic,curCfg:()=>cfg,state:'play',supportsMadhouseEnvironment:()=>true});
     vm.runInContext(source,scope);
-    assert.equal(scope.madhouseYardSky(),search!=='?madhouse=original');
+    assert.equal(scope.madhouseYardSky(),!classic);
     scope.state='title';assert.ok(!scope.madhouseYardSky());
     scope.state='play';cfg.biome='twisted';assert.ok(!scope.madhouseYardSky());
   }

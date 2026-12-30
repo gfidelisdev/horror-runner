@@ -1,5 +1,5 @@
 // Per-biome and editor segment mesh builders
-function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false, shutterBaseline = shutterUseBaseline, callingBaseline = callingOriginal, madhouseBaseline = madhouseOriginal } = {}) {
+function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false, shutterBaseline = usesClassicArt(), callingBaseline = usesClassicArt(), madhouseBaseline = usesClassicArt() } = {}) {
   if (curCfg().customMapUrl) return;
   if (curCfg().editorLevel) {
     const rawBiome = seg.edgeBiome || curCfg().biome, sp = seg.samples;
@@ -48,6 +48,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     }
     return;
   }
+  const actOne=!usesClassicArt()&&!legacyUrban&&!legacyTransition&&!legacyWilderness&&supportsActOneArt(curCfg());
   const rawBiome = curCfg().biome;
   const biome = resolveBiome(rawBiome, seg.trackStart ?? nextSegDist);
   const g = seg.group, sp = seg.samples;
@@ -98,6 +99,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     river.rotation.z = smMid.yaw;
     river.position.copy(smMid.pos).add(new THREE.Vector3(0, -3.2, 0));
     g.add(river);
+    if(actOne)buildActOneDetails(seg,g);
     return;
   }
 
@@ -180,12 +182,13 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
         g.add(sch);
       }
     }
+    if(actOne)buildActOneDetails(seg,g);
     if (seg.type === 'haven') buildHavenArch(seg, biome, rawBiome);
     return;
   }
 
   const callingArt=!callingBaseline&&!legacyTransition&&!legacyWilderness&&supportsCallingArt(curCfg());
-  const callingCity=callingArt&&biome==='street'&&!isWoodlandFringe(curCfg(),seg);
+  const composedStreet=(callingArt||actOne)&&biome==='street'&&!isWoodlandFringe(curCfg(),seg);
   const funnel=biome==='alley'&&isAlleyFinale(seg);
   const urban = !legacyUrban && biome === 'alley' && supportsUrbanEnvironment(curCfg());
   const hospital = !legacyMadhouse && supportsMadhouseEnvironment(curCfg()) && ['ward','twisted','courtyard'].includes(biome);
@@ -194,14 +197,15 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   const dream = !legacyDream && supportsDreamEnvironment(curCfg());
   const flW = funnel ? (_,u)=>2*(alleyWallHalfWidth(seg,u)-.35) : seg.type === 'plaza' ? 20 : (biome === 'alley' && lanes < 3 ? laneWalkW : 8);
   const trunkSp = seg.type === 'yfork' ? sp.slice(0, 4) : sp;
-  if (!callingCity && !urban && !hospital && !fringe && !wilderness && !dream && biome !== 'dream_clouds') {
+  if (!composedStreet && !urban && !hospital && !fringe && !wilderness && !dream && biome !== 'dream_clouds') {
     const flMat = (biome === 'alley' || biome === 'street') ? mSidewalk : mGround;
     const fl = new THREE.Mesh(ribbonGeo(trunkSp, flW, 0), flMat);
     g.add(fl);
   }
 
-  if (callingCity) {
-    callingStreet(seg,g,sp,trunkSp);
+  if (composedStreet) {
+    if(actOne)buildActOneStreet(seg,g,sp,trunkSp);
+    else callingStreet(seg,g,sp,trunkSp);
   } else if (fringe) {
     buildWoodlandFringe(seg,g,sp,trunkSp,curCfg());
   } else if (hospital && biome === 'courtyard') {
@@ -556,6 +560,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     mk.position.copy(sm.pos).add(new THREE.Vector3(0, 2.8, 0)); mk.rotation.y = sm.yaw; g.add(mk);
   }
 
+  if(actOne)buildActOneDetails(seg,g);
   if (callingArt) buildCallingDetails(seg,g);
 
   if (!hospital && !fringe && !wilderness && isJunc && (biome === 'woods' || biome === 'courtyard' || biome === 'alley' || biome === 'street')) {

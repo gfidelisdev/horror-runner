@@ -497,7 +497,8 @@ function update(dt) {
     }
     if (beatT >= 2.75) {
       state = 'win';
-      playCutscene('act3_1_end', () => startAct3(2));
+      if(usesClassicArt())finishClassicRun();
+      else playCutscene('act3_1_end', () => startAct3(2));
     }
   } else if (state === 'absorbed') {
     beatT += dt;
@@ -587,7 +588,8 @@ function update(dt) {
           });
         }
       } else {
-        playCutscene('ch3_end', () => startAct2(0));
+        if(usesClassicArt())finishClassicRun();
+        else playCutscene('ch3_end', () => startAct2(0));
       }
     }
   } else if (state === 'beatdown') {
@@ -600,7 +602,8 @@ function update(dt) {
     }
     if (beatT >= 3.4) {
       state = 'win';
-      playCutscene('ch1_end', () => startChapter2());
+      if(usesClassicArt())finishClassicRun();
+      else playCutscene('ch1_end', () => startChapter2());
     }
   }
 
@@ -1184,9 +1187,10 @@ function ensureVortexPost() {
 const _vortexProj = new THREE.Vector3();
 const _vortexClearCol = new THREE.Color();
 function renderMainFrame() {
-  syncUrbanSky();
+  const actOne=state!=='title'&&!usesClassicArt()&&supportsActOneArt(curCfg());
+  syncUrbanSky(actOne?false:undefined);
   syncShutterSky(madhouseYardSky()||undefined);
-  syncCallingSky();
+  syncCallingSky(actOne?true:undefined);
   const calling=callingVortexFrame(cam);
   const fx=calling||vortexFx;
   if (fx.amt > 0.005) {
