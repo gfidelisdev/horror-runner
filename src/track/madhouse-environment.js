@@ -211,7 +211,9 @@ function buildHospitalInterior(seg,g,biome,sp) {
   }
   for(const bay of layout.bays)hospitalBay(batch,seg,bay,layout,biome);
   buildHospitalLights(batch,seg,twist,layout.sector);
+  if(art)wardDetails(batch,seg,g,layout,madhouseArtPlan(seg,biome,layout.sector));
   const root=batch.finish(g,'madhouse-interior');
+  root.userData.art=art;
   root.userData.sector=layout.sector;root.userData.distortion=twist;root.userData.bays=layout.bays;
   return root;
 }
@@ -266,14 +268,14 @@ function courtyardBay(batch,seg,bay,sector){
     rail('concrete',x,2.45,0,.50,.16,.49,0x96988d);
   }
 }
-function buildMadhouseCourtyard(seg,g,sp,trunkSp){
+function buildMadhouseCourtyard(seg,g,sp,trunkSp,art=false){
   const layout=planMadhouseBays(seg,'courtyard',GOAL),batch=new EnvironmentBatch();
   g.add(urbanStrip(seg,trunkSp,0,5.4,.025,'paving',0x687273,'madhouse-courtyard-path'));
   g.add(urbanStrip(seg,trunkSp,0,10.3,.007,'terrazzo',0x777f77,'madhouse-courtyard-walk'));
   g.add(urbanStrip(seg,sp,0,86,-.14,'soil',0x3d4c40,'madhouse-courtyard-ground'));
   for(const bay of layout.bays)courtyardBay(batch,seg,bay,layout.sector);
-  // Warm, widely spaced lamps contrast the cold institutional wings.
-  if(!seg.isBranchStart&&!['fork','turn','sideexit','yfork','plaza'].includes(seg.type)){
+  if(art)yardDetails(batch,seg,g,layout,madhouseArtPlan(seg,'courtyard',layout.sector));
+  else if(!seg.isBranchStart&&!['fork','turn','sideexit','yfork','plaza'].includes(seg.type)){
     for(const side of [-1,1]){
       const f=urbanFrameAt(seg.sample(seg.len*(side<0?.25:.75))),x=side*4.88,add=(...args)=>batch.shape(f,...args);
       add('metal',x,2.28,0,.12,4.50,.12,0x4d5752);
@@ -283,6 +285,7 @@ function buildMadhouseCourtyard(seg,g,sp,trunkSp){
     }
   }
   const root=batch.finish(g,'madhouse-courtyard');
+  root.userData.art=art;
   root.userData.sector=layout.sector;root.userData.bays=layout.bays;
   return root;
 }
