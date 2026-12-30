@@ -1,6 +1,8 @@
 // Frosted Glass — an island sanatorium at the last change of watch.
 // Distances refer to physical track metres. The route, triggers and lighting
 // remain shared with Sprint 12, including its alternate branch surfaces.
+// The URL switch also selects the sky, so both builds can be played locally.
+const shutterUseBaseline=typeof location!=='undefined' && new URLSearchParams(location.search).get('shutter')==='12';
 function shutterPlan(seg, profile) {
   const start=seg.trackStart, sector=profile.sector;
   const flat=seg.type==='straight' && !seg.isBranchStart && seg.len>=22;
@@ -73,11 +75,23 @@ function shutterLantern(batch,g,frame){
   add('metal',0,2.95,.74,.47,.08,.47,0x332d28);
   shutterGlow(g,urbanLocalPoint(frame,0,3.22,.78),3.8,1);
 }
+// CPU-only templates. EnvironmentBatch copies them into the existing material
+// batches. Leave the backs of flush panes and the buried grass bases out.
+let shutterDetails;
+function shutterTemplates(){
+  if(!shutterDetails)shutterDetails={
+    pane:{geometry:new THREE.PlaneGeometry(1,1).translate(0,0,.5)},
+    grass:{geometry:new THREE.ConeGeometry(.5,1,4,1,true)},
+    foam:{geometry:new THREE.IcosahedronGeometry(1,0)}
+  };
+  return shutterDetails;
+}
 function shutterWindow(add,x,y,w,h,lit,r){
+  const {pane}=shutterTemplates();
   add('stoneRough',x,y,.08,w+.28,h+.32,.19,0x454741);
-  add(lit?'lightPanel':'glass',x,y,.20,w,h,.08,lit?(r()<.5?0xa67d4c:0xd3b57b):0x192b35);
-  for(const k of [-.30,0,.30])add('metal',x+k*w,y,.27,.045,h+.06,.07,0x293135);
-  add('metal',x,y+.19*h,.28,w,.055,.07,0x222c2c);
+  add(lit?'lightPanel':'glass',x,y,.20,w,h,.08,lit?(r()<.5?0xa67d4c:0xd3b57b):0x192b35,pane);
+  for(const k of [-.30,0,.30])add('metal',x+k*w,y,.24,.063,h+.06,.04,0x293135,pane);
+  add('metal',x,y+.19*h,.25,w,.065,.052,0x222c2c,pane);
   add('saltStone',x,y-h/2-.08,.25,w+.42,.15,.44,0x99938a);
   add('saltStone',x,y+h/2+.11,.16,w+.34,.21,.27,0xa69f91);
   if(!lit&&r()<.27)for(const sign of [-1,1])add('plank',x,y+sign*.28,.35,w+.09,.19,.10,0x77614a,{rz:sign*.19});
@@ -92,7 +106,7 @@ function shutterWing(batch,frame,site,plan,r){
   add('stoneRough',0,.48,.08,w+.12,.96,.32,0x504f47);
   for(const side of [-1,1]){
     add('saltStone',side*(w*.5-.18),h*.5,.10,.39,h,.36,0x9d9280);
-    add('rustedMetal',side*(w*.5-.48),h*.5,.18,.09,h,.16,0x59473c);
+    add('metal',side*(w*.5-.48),h*.5,.18,.09,h,.16,0x59473c);
   }
   const entrance=site.width>6&&r()<.32;
   for(let level=0;level<rows;level++){
@@ -171,7 +185,7 @@ function shutterRail(batch,seg,site,open,r){
   const h=open?1.12:1.57;
   for(let i=0;i<4;i++){
     const x=w*(i/4-.5);
-    add('rustedMetal',x,h*.5,0,.12,h+.19,.14,0x473e34);
+    add('metal',x,h*.5,0,.12,h+.19,.14,0x473e34);
     if(!i){
       add('saltStone',x,h*.44,0,.46,h*.88,.53,0x858779);
       add('stoneRough',x,h*.86,0,.62,.18,.65,0x545449);
@@ -181,7 +195,7 @@ function shutterRail(batch,seg,site,open,r){
   if(!open)for(let i=0;i<16;i++)add('metal',w*(i/16-.5),.99,0,.042,1.21,.06,0x354041);
   for(let i=0;i<10;i++){
     const x=(r()-.5)*w;
-    add('foliage',x,.12,.34+r()*.16,.13+r()*.28,.13+r()*.38,.17,0x596045,{cone:true,rz:.2+r()*.5});
+    add('foliage',x,.12,.34+r()*.16,.13+r()*.28,.13+r()*.38,.17,0x45523a,{...shutterTemplates().grass,rz:.2+r()*.5});
   }
 }
 function shutterSeaStacks(batch,seg,site,r){
@@ -189,7 +203,7 @@ function shutterSeaStacks(batch,seg,site,r){
   for(let i=0;i<4;i++){
     const x=(r()-.5)*5,z=-r()*4;
     batch.shape(f,'stoneRough',x,-1.61,z,1.1+r()*1.35,.73+r()*1.36,1.64,0x424d50,{crown:true,ry:r()*5});
-    batch.shape(f,'water',x,-1.79,z,2.69,.08,2.40,0xc4d8d4,{foliage:true});
+    batch.shape(f,'water',x,-1.79,z,2.69,.08,2.40,0xc4d8d4,shutterTemplates().foam);
   }
   if(r()<.47)for(let i=0;i<4;i++){
     const h=2+r()*4;
@@ -252,7 +266,7 @@ function buildShutterCoast(seg,g,sp,trunkSp,layout){
 
 // One world-oriented cloud deck, shared across retries. Horizon fades to the
 // precise live fog colour so the sight distance and silhouette contrast match.
-function syncShutterSky(show=state!=='title'&&curCfg().biome==='dream_shutter'&&supportsDreamEnvironment(curCfg())){
+function syncShutterSky(show=!shutterUseBaseline&&state!=='title'&&curCfg().biome==='dream_shutter'&&supportsDreamEnvironment(curCfg())){
   if(!show){if(shutterSky)shutterSky.visible=false;return;}
   if(!shutterSky){
     const r=environmentRandom(12503),n=128,data=new Uint8Array(n*n*4);
@@ -277,10 +291,10 @@ function syncShutterSky(show=state!=='title'&&curCfg().biome==='dream_shutter'&&
         }
         void main(){
           vec3 d=normalize(dir);
-          vec2 st=d.xz*vec2(.059,.12)/(max(d.y,0.)+.24);
-          float density=smoothstep(.27,.72,cloud(st));
+          vec2 st=d.xz*vec2(.033,.062)/(max(d.y,0.)+.24);
+          float density=smoothstep(.18,.77,cloud(st));
           float radius=length(d-normalize(vec3(.49,.32,-1.)));
-          vec3 sky=mix(vec3(.40,.52,.59),vec3(.075,.125,.18),density);
+          vec3 sky=mix(vec3(.33,.43,.50),vec3(.075,.125,.18),density);
           sky+=vec3(.63,.66,.61)*(.22*exp(-6.*radius)+.7*(1.-smoothstep(.044,.051,radius)))*(1.-.85*density);
           gl_FragColor=vec4(mix(haze,sky,smoothstep(.0,.21,d.y)),1.);
         }

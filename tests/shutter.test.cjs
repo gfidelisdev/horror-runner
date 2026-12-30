@@ -18,3 +18,10 @@ test('Shutter keeps raised galleries, sea stacks and landmark towers off interse
     assert.ok(!p.flat&&!p.beacon&&!p.gallery&&!p.tower);
   }
 });
+
+test('only the explicit Sprint 12 URL opts out of the experiment',()=>{
+  const code=fs.readFileSync(path.join(__dirname,'../src/track/shutter.js'),'utf8');
+  for(const search of ['', '?shutter=125', '?shutter=12.5','?foo=1&shutter=12']){
+    assert.equal(vm.runInNewContext(code+'\nshutterUseBaseline',{URLSearchParams,location:{search}}),search.endsWith('=12'));
+  }
+});

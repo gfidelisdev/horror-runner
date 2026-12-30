@@ -11,6 +11,8 @@ module.exports=async function compareShutter(page,dir,saveImage){
     start(8,false,'act2_2_shutter');immortal=true;
     refreshEntityModels();updatePlayerAppearance('boy');
     for(let i=0;i<18;i++)update(.016);
+    renderMainFrame();
+    const liveSky=shutterSky?.visible;
     clearTrack();syncUrbanSky(false);
     const cfg=curCfg(),initial=trackResourceStats(),pairs=[];
     P.position.set(0,0,-6.2);P.rotation.set(0,0,0);P.visible=true;D.visible=false;
@@ -46,7 +48,7 @@ module.exports=async function compareShutter(page,dir,saveImage){
     }
     clearTrack();const after=trackResourceStats();
     exitToMenu();syncShutterSky();
-    return {pairs,initial,after,hidden:!shutterSky.visible};
+    return {pairs,initial,after,liveSky,hidden:!shutterSky.visible};
   });
   for(const p of result.pairs){
     saveImage('shutter-'+p.label+'-12.png',p.before);
@@ -58,9 +60,9 @@ module.exports=async function compareShutter(page,dir,saveImage){
   assert.deepEqual(errors,[]);
   assert.equal(result.initial.roots,result.after.roots);
   assert.equal(result.initial.disposableResources,result.after.disposableResources);
-  assert.ok(result.hidden);
+  assert.ok(result.liveSky&&result.hidden);
   for(const p of result.pairs){
-    assert.ok(p.switched&&p.changed>350&&p.experiment.calls<110&&p.experiment.triangles<100000,JSON.stringify(p));
+    assert.ok(p.switched&&p.changed>350&&p.experiment.calls<85&&p.experiment.triangles<45000,JSON.stringify(p));
   }
   assert.ok(result.pairs[1].gallery&&result.pairs[2].beacon);
 };
