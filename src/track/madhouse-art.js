@@ -85,6 +85,20 @@ function wardDetails(b,seg,g,layout,plan){
   const {sector,distortion:t}=layout;
   const floor=g.getObjectByName('madhouse-floor');
   if(floor)hospitalRetile(floor,wardFloor(plan.twisted),12);
+  // Bake soft bands between light fixtures into each section's own vertices.
+  // The palette is shared by the whole game and must stay untouched.
+  for(const wall of g.children||[]){
+    if(!wall.name.startsWith('madhouse-wall-'))continue;
+    const {color,uv}=wall.geometry.attributes;
+    const scale=URBAN_SURFACES[wall.name.slice('madhouse-wall-'.length)].size;
+    for(let i=0;i<color.count;i++){
+      const u=uv.getX(i)*scale,y=uv.getY(i)*scale;
+      const falloff=.72-.17*Math.cos(u*Math.PI/3)-.12*Math.cos(u*Math.PI/6);
+      const shade=falloff*(y>5?.74:y<.3?.77:1);
+      color.setXYZ(i,color.getX(i)*shade,color.getY(i)*shade*(t?1-.19*t:1),
+        color.getZ(i)*shade*(t?1-.23*t:1.04));
+    }
+  }
   if(!plan.span)return;
   const r=environmentRandom(environmentSeed('intake',seg.trackStart,sector));
   for(let i=0;i<2;i++)wardArch(b,seg,seg.len*(i?.98:.49),plan,t,i);
@@ -129,6 +143,9 @@ function wardDetails(b,seg,g,layout,plan){
     }
     if(t>.38){
       // Hanging cable loops sag toward opposite walls as distortion grows.
+      for(const side of [-1,1])for(const end of [-1,1]){
+        add('metal',side*2.34+end*1.52,6.13,.58,.1,.74,.1,0x281e1d);
+      }
       for(const side of [-1,1])for(let j=0;j<12;j++){
         const a=(j+.5)*Math.PI/12;
         const depth=(side===plan.side?1.61:1.11)*t;
@@ -158,10 +175,12 @@ function yardDetails(b,seg,g,layout,plan){
       add('brick',4,7,-5.75,1.81,14,1.81,0x794834,{cylinder:true});
       add('concrete',4,14,-5.75,2.02,.42,2.02,0xa39176,{cylinder:true});
     }else{
-      const n=plan.sector==='garden'?4:2;
+      const n=plan.sector==='garden'?3:2;
       for(let i=0;i<n;i++){
-        const f=urbanFrame(seg,seg.len*(i+.42+r()*.17)/n,side,6.86);
-        if(plan.sector==='garden'&&i===2)callingGrove(b,f,r,false);
+        // Hanging moss reaches farther toward the trail than cypress crowns.
+        const grove=plan.sector==='garden'&&i===1;
+        const f=urbanFrame(seg,seg.len*(i+.42+r()*.17)/n,side,grove?7.7:6.86);
+        if(grove)callingGrove(b,f,r,false);
         else shutterPine(b,f,r);
         wildShrub(b,f,r);
       }

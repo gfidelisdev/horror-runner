@@ -218,14 +218,14 @@ function buildHospitalInterior(seg,g,biome,sp,art=false) {
   return root;
 }
 
-function courtyardBay(batch,seg,bay,sector){
+function courtyardBay(batch,seg,bay,sector,art=false){
   const r=environmentRandom(bay.seed),s=bay.s,side=bay.side,w=Math.min(bay.width,seg.type==='curve'?5.3:7.9);
   if(w<1.4)return;
   const frame=urbanFrame(seg,s,side,8.15),add=(...args)=>batch.shape(frame,...args);
   if(bay.mode==='garden'){
     add('foliage',0,.22,-1.05,w,.44,2.2,0x374637);
     const h=5.1+r()*1.1;
-    for(const x of [-w*.27,w*.22]){
+    if(!art)for(const x of [-w*.27,w*.22]){
       add('timber',x,h*.38,-1,.23,h*.76,.25,0x51483f,{cylinder:true});
       add('foliage',x,h*.80,-1,.77,h*.55,.85,0x3d5246,{foliage:true});
     }
@@ -273,7 +273,7 @@ function buildMadhouseCourtyard(seg,g,sp,trunkSp,art=false){
   g.add(urbanStrip(seg,trunkSp,0,5.4,.025,'paving',0x687273,'madhouse-courtyard-path'));
   g.add(urbanStrip(seg,trunkSp,0,10.3,.007,'terrazzo',0x777f77,'madhouse-courtyard-walk'));
   g.add(urbanStrip(seg,sp,0,86,-.14,'soil',0x3d4c40,'madhouse-courtyard-ground'));
-  for(const bay of layout.bays)courtyardBay(batch,seg,bay,layout.sector);
+  for(const bay of layout.bays)courtyardBay(batch,seg,bay,layout.sector,art);
   if(art)yardDetails(batch,seg,g,layout,madhouseArtPlan(seg,'courtyard',layout.sector));
   else if(!seg.isBranchStart&&!['fork','turn','sideexit','yfork','plaza'].includes(seg.type)){
     for(const side of [-1,1]){

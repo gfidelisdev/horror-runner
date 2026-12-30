@@ -40,3 +40,23 @@ test('ward and twisted interiors both propagate the comparison flag to decoratio
     assert.equal(decorated,active);
   }
 });
+test('the hanging garden keeps low foliage clear across differently aligned starts',()=>{
+  const garden=vm.createContext({});
+  for(const name of ['environment','wilderness-environment','shutter','calling','madhouse-art']){
+    vm.runInContext(fs.readFileSync(__dirname+'/../src/track/'+name+'.js','utf8'),garden);
+  }
+  Object.assign(garden,{urbanFrame:(seg,s,side,lat)=>({lat}),shutterLantern(){},shutterRoad:()=>({})});
+  let leaves=0;
+  const b={shape(f,key,x,y,z,w,h,d,tint,rot={}){
+    if(key!=="forestLeaf"||y-h>3.25)return;
+    // The strands rotate around Z only, leaving their depth unchanged.
+    const reach=rot.crown?1.32*Math.max(w,h,d):d/2;
+    assert.ok(f.lat-z-reach>=3.25);
+    leaves++;
+  }};
+  for(let d=1000;d<1960;d+=4){
+    const seg={trackStart:d,type:'straight',len:24};
+    garden.yardDetails(b,seg,{getObjectByName:()=>null},{},garden.madhouseArtPlan(seg,'courtyard','garden'));
+  }
+  assert.ok(leaves>0);
+});
