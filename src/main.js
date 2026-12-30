@@ -360,11 +360,9 @@ function update(dt) {
   pruneTrackSegments(maxSegsKeep);
 
   const sm = curSeg.sample(segS);
-  let dyaw = sm.yaw - curYaw;
-  while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-  while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-  // Keep player & camera yaw locked together so curving never feels laggy or out of control
-  curYaw += dyaw * Math.min(1, dt * (cfg.freeRoam ? 7.5 : 10.5));
+  // Recover immediately from an invalid heading on a chapter switch.
+  // A non-finite prior angle otherwise poisons every later camera transform.
+  curYaw = followTrackHeading(curYaw,sm.yaw,curSeg.startYaw,dt,cfg.freeRoam);
   camYaw = curYaw;
 
   if (play) {

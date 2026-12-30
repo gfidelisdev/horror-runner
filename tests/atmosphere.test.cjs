@@ -55,3 +55,13 @@ test('Wind integrates consistently at 30/60 FPS and slows without jumps',()=>{
     assert.ok(Math.abs(run(id,60,true)/speed-.16)<1e-9);
   }
 });
+test('A bad previous camera heading cannot blank the next street or reverse a turn',()=>{
+  const track=vm.createContext({});
+  vm.runInContext(fs.readFileSync(__dirname+'/../src/track/geometry.js','utf8'),track);
+  const follow=track.followTrackHeading;
+  assert.equal(follow(NaN,.6,0,.016,false),.6);
+  assert.equal(follow(NaN,NaN,.3,.016,false),.3);
+  assert.equal(follow(0,0,0,.016,false),0);
+  assert.ok(follow(Math.PI-.03,-Math.PI+.04,0,.016,false)>Math.PI-.03);
+  assert.equal(follow(0,1,0,.05,false),.525);
+});

@@ -10,7 +10,7 @@ module.exports=async function(page,saveImage){
     const shots=[];
     const save=label=>{
       R.info.reset();renderMainFrame();
-      shots.push({label,calls:R.info.render.calls,triangles:R.info.render.triangles,picture:R.domElement.toDataURL('image/png')});
+      shots.push({label,calls:R.info.render.calls,triangles:R.info.render.triangles,picture:R.domElement.toDataURL('image/jpeg',.94)});
     };
     for(const k of ['mc_boy','mc_hat'])await assetQueue.request(k,0,true);
     const far=cam.far;
@@ -35,11 +35,8 @@ module.exports=async function(page,saveImage){
     start(5,false,'ch2_to_school');immortal=true;
     for(let i=0;i<80;i++){
       update(.016);
-      if(i===0||i===15||i===35||i===79){
-        console.log('[smoke] street',JSON.stringify({i,state,speed,dist,px,py,segS,camB,camYaw,eyeY,shake,
-          position:cam.position.toArray(),quaternion:cam.quaternion.toArray(),target:P.position.toArray(),
-          far:cam.far,fov:cam.fov,aspect:cam.aspect,fog:scene.fog.density}));
-      }
+      if(![curYaw,camYaw,...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite))
+        throw Error('Invalid camera at frame '+i+' yaw '+curYaw+' sampled '+curSeg.sample(segS).yaw);
     }
     save('afternoon');
     const street=document.createElement('canvas');street.width=80;street.height=45;
@@ -102,7 +99,7 @@ module.exports=async function(page,saveImage){
     exitToMenu();renderMainFrame();if(callingSky.visible)throw Error('Menu sky');
     return shots;
   });
-  for(const s of shots){saveImage('art-'+s.label+'.png',s.picture);delete s.picture;}
+  for(const s of shots){saveImage('art-'+s.label+'.jpg',s.picture);delete s.picture;}
   console.log('Atmosphere checks',JSON.stringify(shots));
   assert.equal(shots.length,14);
   assert.ok(shots.find(s=>s.label==='afternoon').colors>60,'Blank street after leaving the sea');
