@@ -1,5 +1,5 @@
 // Per-biome and editor segment mesh builders
-function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false, shutterBaseline = shutterUseBaseline, callingBaseline = callingOriginal } = {}) {
+function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false, shutterBaseline = shutterUseBaseline, callingBaseline = callingOriginal, madhouseBaseline = madhouseOriginal } = {}) {
   if (curCfg().customMapUrl) return;
   if (curCfg().editorLevel) {
     const rawBiome = seg.edgeBiome || curCfg().biome, sp = seg.samples;
@@ -205,9 +205,9 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   } else if (fringe) {
     buildWoodlandFringe(seg,g,sp,trunkSp,curCfg());
   } else if (hospital && biome === 'courtyard') {
-    buildMadhouseCourtyard(seg,g,sp,trunkSp);
+    buildMadhouseCourtyard(seg,g,sp,trunkSp,!madhouseBaseline);
   } else if (hospital) {
-    buildHospitalInterior(seg,g,biome,sp);
+    buildHospitalInterior(seg,g,biome,sp,!madhouseBaseline);
   } else if (wilderness) {
     buildWildernessEnvironment(seg,g,sp,trunkSp,curCfg());
   } else if (dream) {
