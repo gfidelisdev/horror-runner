@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   console.log('Rig contracts:', JSON.stringify(rigs));
   const threeRoot = path.resolve(path.dirname(require.resolve('three')), '..');
   const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css',
-    '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' };
+    '.mp3':'audio/mpeg', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' };
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     const file = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
@@ -155,6 +155,32 @@ const { chromium } = require('playwright');
     assert.ok(impacts.remaining > 2);
     assert.ok(impacts.dread <= .95 && impacts.state === 'play');
     console.log('Consecutive freefall impacts:', impacts);
+    // Use the actual Pages URLs, MP3 decoder and Web Audio graph. No speaker required.
+    const sound = await page.evaluate(async () => {
+      window.requestAnimationFrame=()=>0;
+      const mix = new RunSoundscape(AC,_audioOut());
+      const p = {epoch:1,lang:'pt-BR',fear:.46,music:1,effects:1,phase:0};
+      const tick = (index,fall=null) => mix.update(.016,soundScene(LVC[index],0,fall),p);
+      const settle = async () => {
+        await Promise.all([...mix.buffers.values()].map(s=>s.ready));
+        for (const [name,s] of mix.buffers) {
+          if (!s.buffer?.duration) throw Error('Audio failed to decode: '+name);
+        }
+      };
+      tick(1);await settle();mix.untilEvent=0;tick(1);
+      const voices=[...mix.shots].length;
+      p.lang='en-US';tick(1);await settle();
+      const english=mix.lines.every(line=>line.startsWith('en'));
+      p.epoch++;const swim={subPhase:'surface_swim'};
+      tick(14,swim);await settle();tick(14,swim);
+      mix.variation('stroke',.25,-.35);
+      const hands=mix.shots.size;
+      const water=mix.loops.has('sea') && mix.loops.has('tide');
+      tick(10);
+      return {voices,english,hands,water,remaining:mix.loops.size+mix.buffers.size+mix.shots.size};
+    });
+    assert.deepEqual(sound,{voices:1,english:true,hands:1,water:true,remaining:0});
+    console.log('Localized Web Audio playback and cleanup:',sound);
     // Freefall and checkpoint stress tests have streamed many assets already.
     // Isolate the lane-runner fixture in a fresh software-renderer process.
     }

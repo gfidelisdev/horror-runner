@@ -120,48 +120,11 @@ const FF = {
   fallArmR: null,
   fallLegL: null,
   fallLegR: null,
-  // Procedural wind noise node
-  windGain: null,
-  windFilter: null,
   prevFP: false
 };
 
-// --- Procedural Audio Helpers for Freefall / Underwater ---
-function ensureFFWindAudio() {
-  if (!AC || FF.windGain) return;
-  try {
-    const len = AC.sampleRate * 2;
-    const buf = AC.createBuffer(1, len, AC.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    const src = AC.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    const flt = AC.createBiquadFilter();
-    flt.type = 'bandpass';
-    flt.frequency.value = 520;
-    flt.Q.value = 0.9;
-    const g = AC.createGain();
-    g.gain.value = 0;
-    src.connect(flt);
-    flt.connect(g);
-    g.connect(AC.destination);
-    src.start();
-    FF.windFilter = flt;
-    FF.windGain = g;
-  } catch (e) {}
-}
-
-function setFFWind(gain, freq = 520) {
-  if (!FF.windGain || !AC) return;
-  const volScale = typeof sfxVol === 'number' ? sfxVol : 1.0;
-  const g = muted ? 0 : gain * volScale;
-  FF.windGain.gain.setTargetAtTime(g, AC.currentTime, 0.08);
-  if (FF.windFilter) FF.windFilter.frequency.setTargetAtTime(freq, AC.currentTime, 0.08);
-}
-
 function playFFNearMissWhoosh() {
-  if (!AC || muted) return;
+  if (!AC || muted || sfxVol<=0) return;
   try {
     const n = AC.currentTime;
     const vol = 0.24 * (typeof sfxVol === 'number' ? sfxVol : 1.0);
@@ -184,13 +147,13 @@ function playFFNearMissWhoosh() {
     g.gain.exponentialRampToValueAtTime(0.001, n + 0.27);
     src.connect(flt);
     flt.connect(g);
-    g.connect(AC.destination);
+    g.connect(_audioOut());
     src.start(n);
   } catch (e) {}
 }
 
 function playFFInvertImpact() {
-  if (!AC || muted) return;
+  if (!AC || muted || sfxVol<=0) return;
   try {
     const n = AC.currentTime;
     const vol = 0.34 * (typeof sfxVol === 'number' ? sfxVol : 1.0);
@@ -207,34 +170,9 @@ function playFFInvertImpact() {
     g.gain.exponentialRampToValueAtTime(0.001, n + 0.38);
     osc.connect(flt);
     flt.connect(g);
-    g.connect(AC.destination);
+    g.connect(_audioOut());
     osc.start(n);
     osc.stop(n + 0.4);
-  } catch (e) {}
-}
-
-function playFFSplash() {
-  if (!AC || muted) return;
-  try {
-    const n = AC.currentTime;
-    const len = Math.floor(AC.sampleRate * 0.9);
-    const buf = AC.createBuffer(1, len, AC.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (AC.sampleRate * 0.28));
-    const src = AC.createBufferSource();
-    src.buffer = buf;
-    const flt = AC.createBiquadFilter();
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(1400, n);
-    flt.frequency.exponentialRampToValueAtTime(180, n + 0.75);
-    const g = AC.createGain();
-    g.gain.setValueAtTime(0.45, n);
-    g.gain.exponentialRampToValueAtTime(0.001, n + 0.85);
-    src.connect(flt);
-    flt.connect(g);
-    g.connect(AC.destination);
-    src.start(n);
-    thump(0.85);
   } catch (e) {}
 }
 
@@ -1185,7 +1123,7 @@ const FF_DEBRIS = [
 ];
 
 function playFFHitSfx() {
-  if (!AC || muted) return;
+  if (!AC || muted || sfxVol<=0) return;
   try {
     const n = AC.currentTime;
     const osc = AC.createOscillator();
@@ -1193,10 +1131,10 @@ function playFFHitSfx() {
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(165, n);
     osc.frequency.exponentialRampToValueAtTime(52, n + 0.16);
-    g.gain.setValueAtTime(0.28, n);
+    g.gain.setValueAtTime(.28*sfxVol, n);
     g.gain.exponentialRampToValueAtTime(0.001, n + 0.18);
     osc.connect(g);
-    g.connect(AC.destination);
+    g.connect(_audioOut());
     osc.start(n);
     osc.stop(n + 0.2);
   } catch (e) {}
@@ -1305,7 +1243,6 @@ function initFreefall() {
   attachFFModels();
   clearFFObstacles();
   clearFFMemories();
-  ensureFFWindAudio();
 
   // Ensure dread stays low/non-lethal during this narrative phase
   dread = 0.15;
@@ -1427,7 +1364,6 @@ function cleanupFreefall() {
   if (FF.root) FF.root.visible = false;
   clearFFObstacles();
   clearFFMemories();
-  setFFWind(0, 400);
   if ($('airHud')) {
     $('airHud').style.display = 'none';
     $('airHud').classList.remove('low');
@@ -1598,9 +1534,6 @@ function updateFFFall(dt, play) {
     // Gentle dread recovery when flying cleanly (slower so hits maintain real tension)
     dread = Math.max(0.18, dread - dt * 0.012);
 
-    // Wind audio intensity rises strongly as altitude drops
-    setFFWind(0.11 + Math.pow(p, 1.15) * 0.16, 420 + p * 540);
-
     // Inversion & near-miss feedback on HUD (clear recovery cue before normalizing)
     const thFall = $('turnHint');
     if (thFall) {
@@ -1626,8 +1559,6 @@ function updateFFFall(dt, play) {
       enterUnderwater();
       return;
     }
-  } else {
-    setFFWind(0, 400);
   }
 
   // Animate rushing wind lines (faster & longer as altitude drops)
@@ -1951,8 +1882,7 @@ function enterUnderwater() {
   if ($('solarGlare')) $('solarGlare').style.opacity = '0';
   if ($('uwTint')) $('uwTint').style.opacity = '1';
   if ($('bloodPressure')) $('bloodPressure').style.opacity = '0';
-  setFFWind(0.06, 170);
-  playFFSplash();
+  thump(.64);
   if (!reduceFlashes) flash = .85;
   if (screenShakeEnabled && !reduceMotion) shake = .95;
 
@@ -2110,13 +2040,6 @@ function updateFFUnderwater(dt, play) {
         }
       }
 
-      // Heartbeat & muffled underwater pressure accelerate as air runs low (synced with .low air bar)
-      if (FF.air < 0.35) {
-        const lowFrac = Math.max(0, Math.min(1, FF.air / 0.35));
-        setFFWind(0.09 + (1 - lowFrac) * 0.10, lerp(105, 195, lowFrac));
-      } else {
-        setFFWind(0.055, 220);
-      }
       hb -= dt;
       if (hb <= 0) {
         thump(0.20 + (1 - FF.air) * 0.48);
@@ -2147,7 +2070,6 @@ function updateFFUnderwater(dt, play) {
         th.classList.remove('on');
         if ($('airHud')) $('airHud').classList.remove('low');
         if ($('swimDir')) { $('swimDir').textContent = ''; $('swimDir').className = ''; }
-        playFFSplash();
         if ($('uwTint')) $('uwTint').style.opacity = '0';
         // Establish a waterline camera on this frame as well.
         FF.oceanMat.uniforms.uWaveAmp.value=.48;
@@ -2305,7 +2227,6 @@ function updateFFUnderwater(dt, play) {
 
     surfaceStrokeCamera(dt,FF.oceanMat.uniforms.uWaveAmp.value);
 
-    setFFWind(0.07, 340);
     $('hudLabel').textContent = typeof tUI === 'function' ? tUI('hudIsland') : 'Island';
     $('dist').textContent = Math.max(0, Math.round(distToIsland)) + ' m';
     $('pbar').style.width = (approach * 100).toFixed(1) + '%';
@@ -2368,7 +2289,8 @@ function updateFFUnderwater(dt, play) {
     FF.uwPlayerLight.position.set(FF.uwX-.6*cz,FF.uwY-.38,FF.uwZ+.6*sx);
     FF.uwPlayerLight.intensity = .74 * fatigue;
     if (FF.subT >= 1.04 && FF.subT - dt < 1.04) {
-      thump(.92);
+      runSound?.shot('bite',.61);
+      thump(.58);
       if (screenShakeEnabled && !reduceMotion) shake = .7;
     }
 
@@ -2422,7 +2344,6 @@ function updateFFUnderwater(dt, play) {
       if ($('airHud')) $('airHud').style.display = 'none';
       if ($('uwTint')) $('uwTint').style.opacity = '0';
       if ($('bloodPressure')) $('bloodPressure').style.opacity = '0';
-      setFFWind(0, 120);
     }
     return;
   }
@@ -2632,7 +2553,6 @@ function finishFreefallBedCutscene() {
   completeActiveStoryChapter();
   startAct2(1);
 }
-
 
 // Free-fall furniture palette is reused across obstacles and underwater memories.
 protectTrackResources([_ffWoodMat, _ffMetalMat]);
