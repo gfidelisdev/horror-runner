@@ -1,5 +1,16 @@
 // Optional short bursts for lane runners. Existing free-roam stamina is separate.
-const RUNNER_SPRINT = Object.freeze({duration:2.4,recovery:4.5,boost:.20,maxBonus:3.5,panicRate:.095,startLimit:.78,panicCap:.94});
+const RUNNER_SPRINT = Object.freeze({duration:2.4,recovery:4.5,boost:.55,maxBonus:12,panicRate:.095,startLimit:.78,panicCap:.94});
+// Rapid push-off, then ease back into the normal speed curve.
+function sprintResponse(dt,burst,cooldown){
+  if(burst>0)return 1-Math.exp(-12*dt);
+  if(cooldown>RUNNER_SPRINT.recovery-.42)return 1-Math.exp(-8*dt);
+  return Math.min(1,dt*2);
+}
+// When a low frame rate skips the entire collision interval, check the
+// crossed plane too. Keep the usual contact window everywhere else.
+function runnerContact(ds,halfDepth,travel){
+  return Math.abs(ds)<halfDepth || (ds<=-halfDepth && ds+travel>=halfDepth);
+}
 function sprintModeSupported(cfg) {
   return !!cfg&&!cfg.freeRoam&&!cfg.flight&&!cfg.freefall;
 }
@@ -27,7 +38,7 @@ class RunnerSprint {
     const bonus=Math.min(RUNNER_SPRINT.maxBonus,Math.max(0,Number.isFinite(base)?base:0)*RUNNER_SPRINT.boost);
     const panic=Math.max(0,Math.min(RUNNER_SPRINT.panicRate*activeDt,RUNNER_SPRINT.panicCap-(Number.isFinite(dread)?dread:1)));
     if(this.remaining<1e-8){this.cancel();this.cooldown=Math.max(0,this.cooldown-(dt-activeDt));}
-    return {bonus:dt>0?bonus*activeDt/dt:0,panic};
+    return {bonus:dt>0?bonus*(activeDt/dt):0,panic};
   }
   status({enabled=false,blocked=false,dread=1}={}){
     if(!enabled)return 'hidden';
