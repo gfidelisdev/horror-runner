@@ -108,6 +108,7 @@ function cracksLight(distance,pulse){
     const remaining=s.trackStart+s.len*.72-distance;
     const open=1-dreamSmooth(4,39,remaining);
     for(const leaf of s.releaseDoors)leaf.rotation.y=-leaf.userData.side*open*1.43;
+    if(s.dawn)s.dawn.material.opacity=dreamSmooth(0,.6,open);
     scene.background.lerp(_tmpColA.setHex(0xffd7a1),open*.78);
     break;
   }
@@ -249,7 +250,7 @@ function buildFracturedWard(seg,g,sp,trunkSp,layout){
   if(plan.clear){
     const mid=urbanFrameAt(seg.sample(seg.len*.5));
     const r=environmentRandom(environmentSeed('cracks-ribs',seg.trackStart));
-    for(const s of [4,seg.len*.65])cracksVault(b,urbanFrameAt(seg.sample(s)),plan,r);
+    for(const s of (plan.watch?[4]:[4,seg.len*.65]))cracksVault(b,urbanFrameAt(seg.sample(s)),plan,r);
     if(plan.watch)cracksWatch(b,urbanFrameAt(seg.sample(seg.len*.77)));
     for(const side of [-1,1]){
       // Edge inlay and handrails pull the eye along the playable strip.
@@ -315,6 +316,8 @@ function cracksExit(arch,seg){
   const frame={origin:new THREE.Vector3(),yaw:0};
   const b=new EnvironmentBatch(),add=(...a)=>b.shape(frame,...a);
   seg.releaseDoors=[];
+  seg.dawn=cracksDawn();
+  arch.add(seg.dawn);
   for(const side of [-1,1]){
     const x=side*3.68;
     add('crackedTile',x,3.67,0,1.26,7.4,1.6,0xe7d2ac);
@@ -337,8 +340,55 @@ function cracksExit(arch,seg){
       add('foliage',side*3.68,h,-4-i*3,1.69,2.46,1.71,i%2?0x6a6b49:0x86845b,{crown:true});
     }
   }
-  add('marble',0,-.12,-13,7,.26,26,0xffe2b0);
+  add('marble',0,-.12,-17,7,.26,34,0xffe2b0);
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      add('metal',side*3.2,.57,-2-i*5,.075,1.14,.08,0x463328);
+      add('lightPanel',side*3.2,1.15,-2-i*5,.18,.33,.18,0xffde8b);
+    }
+    add('metal',side*3.2,.91,-12,.08,.056,22,0x463328);
+  }
   add('marble',0,6.91,0,7.97,.68,1.26,0xd5c8a6);
   add('lightPanel',0,6.51,.13,5.92,.105,.44,0xffdb87);
   finishCracks(b,arch,'dream-haven',2);
+}
+
+// A curved skyline behind the 3D avenue, owned by the haven. The perimeter
+// dissolves into the fog, leaving no visible edge from either outside lane.
+function cracksDawn(){
+  const cv=cracksCanvas(768,384),ctx=cv.getContext('2d'),r=environmentRandom(2748);
+  const sky=ctx.createLinearGradient(0,0,0,384);
+  for(const [v,c] of [[0,'#352338'],[.34,'#8c6175'],[.55,'#f6a86a'],[.69,'#ffe3ae'],[1,'#402d36']])
+    sky.addColorStop(v,c);
+  ctx.fillStyle=sky;ctx.fillRect(0,0,768,384);
+  for(let i=0;i<640;i++){
+    ctx.fillStyle=i%3?'rgba(102,57,79,.08)':'rgba(254,210,159,.12)';
+    ctx.beginPath();ctx.ellipse(768*r(),55+r()*180,6+r()*72,1+r()*5,-.03,0,6.3);ctx.fill();
+  }
+  const glow=ctx.createRadialGradient(384,226,3,384,226,160);
+  glow.addColorStop(0,'#fffde4');glow.addColorStop(.12,'#fffbe5');
+  glow.addColorStop(.14,'#ffdc93');glow.addColorStop(1,'rgba(255,151,55,0)');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,768,384);
+  for(let i=0;i<4;i++){
+    ctx.fillStyle=['#d89b79','#ab7470','#795269','#4e354b'][i];
+    ctx.beginPath();ctx.moveTo(0,384);
+    for(let x=0;x<=768;x+=2){
+      const y=245+11*i+8*Math.cos(x*.032+3*i)+4*Math.sin(x*.063+i);
+      ctx.lineTo(x,y-r()*(2+i*3));
+    }
+    ctx.lineTo(768,384);ctx.fill();
+  }
+  ctx.globalCompositeOperation='destination-in';
+  const fade=ctx.createRadialGradient(384,220,80,384,220,190);
+  fade.addColorStop(0,'white');fade.addColorStop(1,'transparent');
+  ctx.fillStyle=fade;ctx.fillRect(0,0,768,384);
+  const geo=new THREE.PlaneGeometry(104,52,24,1),a=geo.attributes.position;
+  for(let i=0;i<a.count;i++){
+    const angle=a.getX(i)/42;
+    a.setXYZ(i,42*Math.sin(angle),a.getY(i)+9.2,-42*Math.cos(angle));
+  }
+  const skyMesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
+    map:new THREE.CanvasTexture(cv),transparent:true,opacity:0,depthWrite:false,fog:false
+  }));
+  skyMesh.name='cracks-dawn';return skyMesh;
 }
