@@ -106,14 +106,13 @@ module.exports=async function compareShutter(page,dir,saveImage){
     refreshEntityModels();setView(false);
     start(16,false,'act2_2_frost');
     immortal=true;
+    // RAF is suspended. Advance Three's skinning cache exactly as the
+    // normal multipass render loop does, including after a chapter reset.
+    function draw() { R.info.reset(); renderMainFrame(); }
     function capture(name) {
-      renderMainFrame();
+      draw();
       if(FP || !P.visible || !activePlayerModel?.visible || !P.parent ||
           !P.matrixWorld.elements.every(Number.isFinite)) throw Error('Invalid runner in '+name);
-      const box = new THREE.Box3().setFromObject(activePlayerModel);
-      const bones=activePlayerModel.userData.rigBones;
-      const hips=bones?.Hips?.bone?.getWorldPosition(new THREE.Vector3());
-      const head=bones?.Head?.bone?.getWorldPosition(new THREE.Vector3());
       const sample=()=> {
         const canvas=document.createElement('canvas');
         canvas.width=128;canvas.height=72;
@@ -123,11 +122,11 @@ module.exports=async function compareShutter(page,dir,saveImage){
       };
       if(name==='ward'||name==='school'||name==='cell'||name==='shore'){
         const a=sample();
-        P.visible=false;renderMainFrame();
+        activePlayerModel.visible=false;draw();
         const b=sample();
-        P.visible=true;renderMainFrame();
+        activePlayerModel.visible=true;draw();
         const delta=a.reduce((sum,v,i)=>sum+Math.abs(v-b[i]),0);
-        console.log('[smoke] Frost actor',name,JSON.stringify({delta,hips,head,player:P.position,camera:cam.position,min:box.min,max:box.max}));
+        if(delta<500)throw Error('Runner missing from '+name+' frame, delta '+delta);
       }
       frames[name]=R.domElement.toDataURL('image/jpeg',.92);
     }
@@ -139,7 +138,11 @@ module.exports=async function compareShutter(page,dir,saveImage){
       capture(name);
       if(name==='garden' && (!curSeg.group.getObjectByName('lawn') || !curSeg.group.getObjectByName('garden-path')))
         throw Error('Missing garden surfaces');
-      if(name==='school' && !segs.some(s=>s.memory?.person && s.memory.creature)) throw Error('Missing school memories');
+      if(name==='school' || name==='memory'){
+        const m=segs.find(s=>s.trackStart===1104)?.memory;
+        if(!m?.person || !m.creature || m.person.visible!==(name==='school') ||
+            m.creature.visible!==(name==='memory')) throw Error('Missing school transformation '+name);
+      }
     }
     const exit=curSeg.endPos.clone(),heading=curSeg.endYaw;
     let passed=false;
