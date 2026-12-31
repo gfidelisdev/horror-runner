@@ -1,29 +1,28 @@
-// Helper: project a 3D world position (x, z) onto the nearest track segment for GTA-style free roam
+// Project onto actual road spans. seg.sample uses a uniform distance per
+// subdivision, even when a generated sample has no distance metadata.
 function projectFreeRoamToTrack(wx, wz) {
-  let bestSeg = curSeg, bestS = segS, bestD2 = Infinity, bestSm = null;
-  for (let i = 0; i < segs.length; i++) {
-    const sg = segs[i];
-    if (sg.deadStub) continue;
-    const sp = sg.samples;
-    for (let j = 0; j < sp.length; j++) {
-      const dx = wx - sp[j].pos.x, dz = wz - sp[j].pos.z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        bestSeg = sg;
-        bestS = sp[j].s;
+  let bestSeg=null, bestS=0, bestD2=Infinity;
+  for(const sg of segs){
+    if(sg.deadStub)continue;
+    const sp=sg.samples, count=sp.length-1;
+    for(let j=0;j<count;j++){
+      const a=sp[j].pos,b=sp[j+1].pos;
+      const dx=b.x-a.x, dz=b.z-a.z, len2=dx*dx+dz*dz;
+      if(!(len2>0))continue;
+      const x=wx-a.x,z=wz-a.z;
+      const u=Math.max(0,Math.min(1,(x*dx+z*dz)/len2));
+      const rx=x-u*dx,rz=z-u*dz,d2=rx*rx+rz*rz;
+      if(d2<bestD2){
+        bestD2=d2;
+        bestSeg=sg;
+        bestS=sg.len*((j+u)/count);
       }
     }
   }
-  if (!bestSeg) return null;
-  // Refine s along the best segment locally
-  const smRough = bestSeg.sample(bestS);
-  const dx0 = wx - smRough.pos.x, dz0 = wz - smRough.pos.z;
-  const along = dx0 * smRough.fwd.x + dz0 * smRough.fwd.z;
-  bestS = Math.max(0, Math.min(bestSeg.len, bestS + along));
-  bestSm = bestSeg.sample(bestS);
-  const lat = (wx - bestSm.pos.x) * bestSm.right.x + (wz - bestSm.pos.z) * bestSm.right.z;
-  return { seg: bestSeg, s: bestS, lat, sm: bestSm };
+  if(!bestSeg||!Number.isFinite(bestS))return null;
+  const sm=bestSeg.sample(bestS);
+  const lat=(wx-sm.pos.x)*sm.right.x+(wz-sm.pos.z)*sm.right.z;
+  return {seg:bestSeg,s:bestS,lat,sm};
 }
 
 window.addEventListener('error', e => {

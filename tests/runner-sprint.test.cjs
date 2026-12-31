@@ -80,3 +80,16 @@ test('high speeds are capped and thin obstacles cannot be skipped in one frame',
   assert.equal(run('runnerContact(1.25,.8,2.75)'),false);
   assert.equal(run('runnerContact(.5,.8,0)'),true);
 });
+
+test('free-roam sprint follows road spans across subdivisions and stops at endpoints',()=>{
+  const main=read('src/main.js');
+  const seg={len:10,samples:[0,-5,-10].map(z=>({pos:{x:0,z}})),
+    sample:s=>({pos:{x:0,z:-s},right:{x:1,z:0}})};
+  const project=vm.runInNewContext(main.slice(0,main.indexOf('window.addEventListener'))+'projectFreeRoamToTrack',{segs:[seg]});
+  for(const d of [0,2.5,4.9,5,5.1,8.2,10,11]){
+    const p=project(1,-d);
+    assert.ok(Math.abs(p.s-Math.min(10,d))<1e-8);
+    assert.equal(p.lat,1);
+  }
+  assert.equal(project(0,NaN),null);
+});
