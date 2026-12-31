@@ -102,17 +102,24 @@ module.exports=async function compareShutter(page,dir,saveImage){
   // overlapping school/ward and a continuous traversal of the roundabout.
   const frames=await page.evaluate(async()=>{
     const frames={};
-    for(const id of ['delinquent_teen','monster_stalker','bully_malachai']) await assetQueue.request(id,0,true);
+    for(const id of ['delinquent_teen','monster_stalker','bully_malachai','mc_straitjacket']) await assetQueue.request(id,0,true);
+    refreshEntityModels();setView(false);
     start(16,false,'act2_2_frost');
     immortal=true;
     function capture(name) {
       renderMainFrame();
+      if(FP || !P.visible || !activePlayerModel?.visible || !P.parent ||
+          !P.matrixWorld.elements.every(Number.isFinite)) throw Error('Invalid runner in '+name);
+      const box = new THREE.Box3().setFromObject(activePlayerModel);
+      console.log('Frost frame',name,JSON.stringify([P.position,cam.position,box.min,box.max]));
       frames[name]=R.domElement.toDataURL('image/jpeg',.92);
     }
-    for(const [name,d] of [['ward',62],['garden',645],['gate',1061],['school',1140],['turn',1528]]){
+    for(const [name,d] of [['ward',62],['garden',645],['gate',1061],['school',1100],['turn',1528]]){
       reset(d);camB=1;state='play';immortal=true;
       update(.016);
       capture(name);
+      if(name==='garden' && (!curSeg.group.getObjectByName('lawn') || !curSeg.group.getObjectByName('garden-path')))
+        throw Error('Missing garden surfaces');
       if(name==='school' && !segs.some(s=>s.memory?.person && s.memory.creature)) throw Error('Missing school memories');
     }
     const exit=curSeg.endPos.clone(),heading=curSeg.endYaw;

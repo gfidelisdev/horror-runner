@@ -3519,7 +3519,7 @@ function spawnOnSeg(seg) {
   } else if (biome === 'dream_frost') {
     spawnFrostEncounter(seg, s, LANES[ls[0]], r);
   } else if (cfg.id === 'act4_4_shore' && center > 300 && r < .32) {
-    // Two low barriers share a jump window and leave one lane open.
+    // Two isolation doors block different lanes. The pacing planner checks the escape route.
     mkStone(seg, s, LANES[ls[0]]);
     mkStone(seg, s, LANES[ls[1]]);
   } else if (biome === 'dream_shutter') {

@@ -127,6 +127,15 @@ function frostHall(seg,batch,add,school,back) {
   const ivory=0xf0e7cf, brass=0xba985f;
   add('terrazzo',0,-.1,0,9,.2,24,school?0xc5b59d:0xe2dccc);
   add('plaster',0,5,0,9,.22,24,ivory);
+  // Small bays of waiting seats interrupt the regular rhythm of the ward.
+  if(!school && tile%3!==0) {
+    const k=back?1:-1;
+    for(const z of [-5.24,-4.13,-3.02]){
+      add('metal',k*3.63,.24,z,.42,.48,.54,0x50443c);
+      add('tile',k*3.66,.54,z,.82,.14,.96,0xb59758);
+      add('tile',k*4,.98,z,.12,.95,.96,0xb59758,{rz:-k*.13});
+    }
+  }
   for(const side of [-1,1]){
     const x=side*4.44;
     add('plaster',x,2.45,0,.19,4.98,24,school?0xe6cda6:ivory);
@@ -161,7 +170,7 @@ function frostHall(seg,batch,add,school,back) {
         add('glass',x-side*.5,2.39,z,.046,.72,1.17,0x294247);
         add('metal',x-side*.55,1.17,z+.7,.14,.09,.33,brass);
         add('metal',x-side*.45,.31,z,.035,.5,1.96,0x68706a);
-        if(!school) frostPlant(add,side*3.81,0,z+2.1,.72);
+        if(!school && (tile%3===0 || i!==2)) frostPlant(add,side*3.81,0,z+2.1,.72);
       }
     }
   }
@@ -170,12 +179,21 @@ function frostHall(seg,batch,add,school,back) {
     add('metal',0,4.68,z,1.2,.25,2.8,0x455658);
     add('lightPanel',0,4.515,z,1.05,.09,2.62,0xfffbe0);
   }
-  if(tile%3===0){
+  if(tile%3===0 && d!==FROST.loop-24){
     add('metal',0,4.54,0,.08,.8,.08,brass);
-    frostClock(add,3.99,0,.56);
+    frostClock(add,4.23,0,.49);
   }
-  if(tile%2===0 || school) frostPlane(add,Math.sin(tile*2)*2,3.05,5,1);
+  if(tile%2===0 || school) frostPlane(add,(tile%2?1:-1)*2.88,3.78,5,.81);
   if(school && tile%3===1) frostMemory(seg, tile%2?1:-1);
+  if(school && tile%3===2) {
+    // An overturned classroom on the ceiling. The desks stay clear of all lanes.
+    for(const k of [-1,1]) {
+      add('timber',k*2.45,3.87,-5,1.71,.2,1.02,0x995b39);
+      for(const dx of [-.69,.69]) for(const dz of [-.38,.38])
+        add('metal',k*2.45+dx,4.43,-5+dz,.08,1,.08,0x284745);
+      add('timber',k*2.45,4.06,-5,1.61,.22,.95,0x70452b);
+    }
+  }
   if(d===FROST.school) frostPortal(seg,batch,0,'school');
   if(d===FROST.back) frostPortal(seg,batch,0,'ward');
 }
@@ -226,16 +244,19 @@ function frostTree(add,x,z,r,rand) {
 }
 function frostGarden(seg,batch,add,rand) {
   const shadows=[];
-  urbanStrip(seg,seg.samples,0,64,-.04,'field',0x9ca66c,'lawn');
-  urbanStrip(seg,seg.samples,0,8,0,'paving',0xe7d6b3,'garden-path');
+  // Keep the path, lawns and edging attached to the streamed tile so
+  // their geometry retires with it and contact shadows have a receiver.
+  seg.group.add(urbanStrip(seg,seg.samples,0,64,-.04,'field',0x789458,'lawn'));
+  seg.group.add(urbanStrip(seg,seg.samples,0,8,0,'paving',0xceba93,'garden-path'));
   for(const k of [-1,1]){
-    urbanStrip(seg,seg.samples,k*3.94,.28,.013,'brick',0xb5855f,'edging');
+    seg.group.add(urbanStrip(seg,seg.samples,k*3.94,.28,.013,'brick',0xb5855f,'edging'));
     for(let i=0;i<3;i++) {
       const s=4+i*8, frame=urbanFrameAt(seg.sample(s));
       const local=(...args)=>batch.shape(frame,...args);
       const x=k*(6.8+rand()*3.8);
       if (i!==1) {
         frostTree(local,x,0,.7+.52*rand(),rand);
+        frostTree(local,k*(14+5*rand()),2.3,.64+.56*rand(),rand);
         shadows.push({s,side:k,lat:Math.abs(x),width:11,depth:9});
       } else {
         for(let n=0;n<5;n++) {
@@ -269,7 +290,7 @@ function frostGarden(seg,batch,add,rand) {
       }
     }
   }
-  if(seg.trackStart%72===24)frostPlane(add,-1,3.2,1,1.6);
+  if(seg.trackStart%72===24)frostPlane(add,-3.14,3.77,1,1.22);
   buildUrbanContactShadows(seg,seg.group,shadows);
 }
 function frostRoundabout(seg,add,rand) {
@@ -291,17 +312,13 @@ function frostRoundabout(seg,add,rand) {
       }
     }
     for(let i=0;i<15;i++) {
-      const a=(i-7)*.34;
+      const a=(i-7)*.34+Math.PI/2;
       frostTree(add,x+23*Math.cos(a),23*Math.sin(a),1.12+rand()*.5,rand);
     }
   }
-  if(index===0 || index===6) {
-    // Shared throat flares into the round plaza.
-    if(index===0) add('field',-14,-.26,-5,58,.38,35,0x98a36c);
-  }
-  urbanStrip(seg,seg.samples,0,8,index===6?.006:0,'paving',0xdecda9,'turn');
+  seg.group.add(urbanStrip(seg,seg.samples,0,8,index===6?.006:0,'paving',0xdecda9,'turn'));
   if(index>0&&index<6) {
-    urbanStrip(seg,seg.samples,3.89,.28,.014,'brick',0x975f46,'turn-edge');
+    seg.group.add(urbanStrip(seg,seg.samples,3.89,.28,.014,'brick',0x975f46,'turn-edge'));
     for (const z of [-4,0,4])frostPlant(add,4.62,0,z,1.52);
   }
 }

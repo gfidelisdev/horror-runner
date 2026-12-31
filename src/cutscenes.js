@@ -262,4 +262,3 @@ $('csBtn').onclick = () => {
   if (document.activeElement) document.activeElement.blur();
   advanceCutscene();
 };
-
