@@ -312,7 +312,9 @@ function frostRoundabout(seg,add,rand) {
       }
     }
     for(let i=0;i<15;i++) {
-      const a=(i-7)*.34+Math.PI/2;
+      // The entrance lies on the negative local X axis. Keep its full
+      // width free of trunks and overhanging crowns.
+      const a=(i-7)*.32;
       frostTree(add,x+23*Math.cos(a),23*Math.sin(a),1.12+rand()*.5,rand);
     }
   }

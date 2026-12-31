@@ -111,12 +111,31 @@ module.exports=async function compareShutter(page,dir,saveImage){
       if(FP || !P.visible || !activePlayerModel?.visible || !P.parent ||
           !P.matrixWorld.elements.every(Number.isFinite)) throw Error('Invalid runner in '+name);
       const box = new THREE.Box3().setFromObject(activePlayerModel);
-      console.log('Frost frame',name,JSON.stringify([P.position,cam.position,box.min,box.max]));
+      const bones=activePlayerModel.userData.rigBones;
+      const hips=bones?.Hips?.bone?.getWorldPosition(new THREE.Vector3());
+      const head=bones?.Head?.bone?.getWorldPosition(new THREE.Vector3());
+      const sample=()=> {
+        const canvas=document.createElement('canvas');
+        canvas.width=128;canvas.height=72;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(R.domElement,0,0,128,72);
+        return ctx.getImageData(48,24,32,48).data;
+      };
+      if(name==='ward'||name==='school'||name==='cell'||name==='shore'){
+        const a=sample();
+        P.visible=false;renderMainFrame();
+        const b=sample();
+        P.visible=true;renderMainFrame();
+        const delta=a.reduce((sum,v,i)=>sum+Math.abs(v-b[i]),0);
+        console.log('[smoke] Frost actor',name,JSON.stringify({delta,hips,head,player:P.position,camera:cam.position,min:box.min,max:box.max}));
+      }
       frames[name]=R.domElement.toDataURL('image/jpeg',.92);
     }
-    for(const [name,d] of [['ward',62],['garden',645],['gate',1061],['school',1100],['turn',1528]]){
+    for(let i=0;i<25;i++)update(.016);
+    camB=1;update(.016);capture('arrival');
+    for(const [name,d] of [['ward',62],['garden',645],['gate',1061],['school',1100],['memory',1110],['turn',1528]]){
       reset(d);camB=1;state='play';immortal=true;
-      update(.016);
+      for(let i=0;i<8;i++)update(.016);
       capture(name);
       if(name==='garden' && (!curSeg.group.getObjectByName('lawn') || !curSeg.group.getObjectByName('garden-path')))
         throw Error('Missing garden surfaces');
