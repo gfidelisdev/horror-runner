@@ -222,6 +222,7 @@ function dreamShard(add,x,y,z,w,h,d,tint,r){
   add('stoneRough',x,y,z,w,h,d,tint,{crown:true,rz:(r()-.5)*.9,ry:r()*6.28,rx:(r()-.5)*.8});
 }
 function buildCracksDream(seg,g,sp,trunkSp,layout){
+  if(cracksStory())return buildFracturedWard(seg,g,sp,trunkSp,layout);
   const {profile,sites}=layout,batch=new EnvironmentBatch(),q=profile.fracture;
   dreamGround(seg,g,sp,trunkSp,'dream_cracks',profile);
   for(const site of sites){
@@ -266,6 +267,7 @@ function buildDreamEnvironment(seg,g,sp,trunkSp,biome){
   root.userData.sector=l.profile.sector;root.userData.fracture=l.profile.fracture;root.userData.sites=l.sites.length;return root;
 }
 function buildDreamHaven(arch,seg,biome){
+  if(biome==='dream_cracks'&&cracksStory())return cracksExit(arch,seg);
   if(biome==='dream_shutter'&&shutterStory())return shutterHaven(arch);
   const b=new EnvironmentBatch(),f={origin:new THREE.Vector3(),yaw:0},add=(...a)=>b.shape(f,...a);
   const key=biome==='dream_jacob'?'rustedMetal':biome==='dream_shutter'?'saltStone':'crackedTile';
