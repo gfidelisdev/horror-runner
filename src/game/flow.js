@@ -1049,8 +1049,7 @@ function die(reason, cause = 'dread_max') {
   deathT = 0;
   syncHudVisibility();
   if ($('staminaHud')) $('staminaHud').style.display = 'none';
-  if (curCfg().freefall && typeof setFFWind === 'function') {
-    setFFWind(0, 300);
+  if (curCfg().freefall) {
     if ($('airHud')) $('airHud').style.display = 'none';
     $('turnHint').classList.remove('on');
   }

@@ -39,6 +39,7 @@ function update(dt) {
   if (typeof syncHudVisibility === 'function') syncHudVisibility();
   if (typeof updateTutorial === 'function') updateTutorial(dt);
   if (typeof updateForkStretch === 'function') updateForkStretch(dt);
+  updateRunSound(dt);
   if (paused || state === 'video_cutscene') {
     syncHorrorCue(null);
     if (typeof stopFlightAudio === 'function') stopFlightAudio();

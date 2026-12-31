@@ -151,7 +151,7 @@ function makeStrokeWater(){
   const hands=FF.oceanMat.uniforms.uWakes.value.map(wake=>({
     wake,tip:new THREE.Vector3(),armed:false,entries:0
   }));
-  FF.strokeWater={drops,jets,hands,pose:new THREE.Object3D(),turn:new THREE.Quaternion(),sample:null};
+  FF.strokeWater={drops,jets,hands,pose:new THREE.Object3D(),turn:new THREE.Quaternion()};
 }
 function clearStrokeWater(){
   if(!FF.strokeWater)return;
@@ -161,23 +161,6 @@ function clearStrokeWater(){
   for(const hand of hands){
     hand.armed=false;hand.wake.z=-1;hand.entries=0;
   }
-}
-function playStrokeSplash(pool){
-  if(!AC||muted||sfxVol<=0)return;
-  if(!pool.sample){
-    const sample=pool.sample=AC.createBuffer(1,Math.floor(AC.sampleRate*.29),AC.sampleRate);
-    const data=sample.getChannelData(0),r=environmentRandom(829);
-    for(let i=0;i<data.length;i++)data[i]=(r()*2-1)*Math.exp(-13*i/AC.sampleRate);
-  }
-  const noise=AC.createBufferSource(),filter=AC.createBiquadFilter(),gain=AC.createGain();
-  const now=AC.currentTime;
-  noise.buffer=pool.sample;noise.playbackRate.value=.94+.09*Math.sin(t*3);
-  filter.type='bandpass';filter.Q.value=.6;
-  filter.frequency.setValueAtTime(2650,now);
-  filter.frequency.exponentialRampToValueAtTime(430,now+.22);
-  gain.gain.value=.19*sfxVol;
-  noise.connect(filter);filter.connect(gain);gain.connect(AC.destination);
-  noise.start();
 }
 function ffContactHeight(x,z){
   const plane=FF.oceanMat.uniforms.uStrokePlane.value;
@@ -198,7 +181,7 @@ function updateStrokeWater(dt){
       h.armed=false;
       h.entries++;
       wake.set(tip.x,tip.z,0);
-      playStrokeSplash(pool);
+      runSound?.variation('stroke',.29,i===0 ? -.33 : .33);
     }
     const age=wake.z;
     if(age<0||age>.65)continue;
@@ -360,7 +343,6 @@ function updateFFWhirlpool(dt,play){
     fallSpindrift(u.uFlow.value,amount,42,s.depth);
     FF.surfSpray.material.opacity=amount*.79;
   }
-  setFFWind(.034+.23*amount,390-180*amount);
   if(!s.calm){
     hb-=dt;
     if(hb<=0){thump(.16+.53*amount);hb=.98-.57*amount;}
@@ -401,5 +383,4 @@ function beginFFAmbush(){
   animateFallMaw(FF.uwBiteHead,0,0);
   if($('uwTint'))$('uwTint').style.opacity='1';
   if(screenShakeEnabled&&!reduceMotion)shake=.58;
-  playFFSplash();
 }

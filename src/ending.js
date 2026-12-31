@@ -722,7 +722,7 @@ function updateEndingSequence(bt, dt) {
       flash = 0.9;
       shake = 0.75;
       thump(0.8);
-      if (typeof playFFSplash === 'function') playFFSplash();
+      runSound?.shot('plunge',.48);
     }
     END3D.iceGroup.visible = true;
     scene.background.setHex(0x162b36);
@@ -924,3 +924,4 @@ function updateEndingSequence(bt, dt) {
   if (typeof setEyelids === 'function') setEyelids(lids);
   $('vig').style.opacity = (bt >= 20.8 ? (0.12 + spiralAmt * 0.55) : 0.42).toFixed(2);
 }
+
