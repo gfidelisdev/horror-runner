@@ -28,11 +28,11 @@ test('preset spacing is differentiated and safety floor includes the burst and f
       assert.ok(a.desiredGap>b.desiredGap&&b.desiredGap>n.desiredGap);
       for(const s of [a,b,n])assert.ok(s.minGap>=s.recoveryGap+2&&s.recoverySeconds>=.82);
       const fast=api.physicalRunnerTargetSpeed(conf,d,conf.goal,p.nightmare.speedMult,1.16);
-      assert.ok(n.recoverySpeed>=fast+Math.min(3.5,fast*.2));
+      assert.ok(n.recoverySpeed>=fast+Math.min(12,fast*.55));
     }
   }
-  const finale=api.runnerPacingSpec(api.LVC[13],{distance:4900,preset:p.nightmare,currentSpeed:46.5,profile:{speedMult:1.16,spawnGapMult:.78}});
-  assert.ok(finale.recoveryGap>=46.5*.82);
+  const finale=api.runnerPacingSpec(api.LVC[13],{distance:4900,preset:p.nightmare,currentSpeed:55,profile:{speedMult:1.16,spawnGapMult:.78}});
+  assert.ok(finale.recoveryGap>=55*.82);
 });
 test('lane index is finite, discrete and bounded on every layout',()=>{
   for(const count of [1,2,3])for(const invalid of [NaN,Infinity,-Infinity,undefined,1.4,-20,20]){

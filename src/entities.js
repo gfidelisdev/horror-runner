@@ -50,6 +50,7 @@ const _poseInverse = new THREE.Matrix4(), _poseTurn = new THREE.Quaternion(), _p
 const _poseAxisLocal = new THREE.Vector3(), _poseParentQuat = new THREE.Quaternion(), _poseAxisQuat = new THREE.Quaternion();
 
 function resetActorAnimations() {
+  sprintCycle=sprintBlend=0;
   _prevPlayerPy = 0;
   _landComp = 0;
   _jumpLead = 'Left'; _wasJumping = false; _jumpActor = null;
@@ -170,6 +171,56 @@ function applyRunningDuckPose(amount) {
     }
   }
 }
+// The boy only has Walk. Drive all four rigs in player space so a faster
+// Walk or an already capped Run never substitutes for the active sprint.
+let sprintCycle=0,sprintBlend=0;
+function applyPlayerSprintPose(){
+  const b=activePlayerModel?.userData.rigBones;
+  const w=sprintBlend;
+  const left=sprintStride(sprintCycle),right=sprintStride(sprintCycle+.5);
+  if(!b){
+    for(const [i,k] of [left,right].entries()){
+      legs[i].rotation.x+=(k.thigh*Math.PI/180-legs[i].rotation.x)*w;
+      pArms[i].rotation.x+=(k.arm*Math.PI/180-pArms[i].rotation.x)*w;
+    }
+    return;
+  }
+  playerPoseAxes();
+  const lean=23+2*Math.cos(4*Math.PI*sprintCycle);
+  aimPlayerSegment(b,'Spine','Spine1',lean,true,w);
+  aimPlayerSegment(b,'Spine1','Spine2',lean+4,true,w);
+  aimPlayerSegment(b,'Spine2','Neck',lean,true,w);
+  aimPlayerSegment(b,'Neck','Head',6,true,w);
+  const pump=!weaponGroup.visible&&activePlayerForm!=='straitjacket';
+  for(const side of ['Left','Right']){
+    const k=side==='Left'?left:right,out=side==='Left'?-1:1;
+    aimPlayerSegment(b,side+'UpLeg',side+'Leg',k.thigh,false,w);
+    aimPlayerSegment(b,side+'Leg',side+'Foot',k.shin,false,w);
+    aimPlayerSegment(b,side+'Foot',side+'Toe',k.toe,false,w);
+    if(pump){
+      aimPlayerSegment(b,side+'Arm',side+'ForeArm',k.arm,false,w,out*10);
+      aimPlayerSegment(b,side+'ForeArm',side+'Hand',k.forearm,false,w,-out*6);
+    }
+  }
+  // Align the lower foot with the floor for stance, allowing both feet
+  // to leave it during the two flight intervals. Never move the hitbox.
+  const hip=b.Hips?.bone;
+  if(!hip?.parent||!b.LeftToe||!b.RightToe)return;
+  P.getWorldPosition(_poseFrom);
+  let clearance=Infinity;
+  for(const name of ['LeftToe','RightToe','LeftFoot','RightFoot']){
+    const bone=b[name]?.bone;
+    if(!bone)continue;
+    const height=bone.getWorldPosition(_poseTo).sub(_poseFrom).dot(_poseUp);
+    clearance=Math.min(clearance,height-(name.endsWith('Toe') ? .038 : .098));
+  }
+  const step=sprintCycle % .5;
+  const lift=step<.26?0:.10*Math.sin(Math.PI*(step-.26)/.24);
+  const adjust=Math.max(-.19,Math.min(.12,lift-clearance));
+  hip.getWorldPosition(_poseTo).addScaledVector(_poseUp,adjust*w);
+  hip.position.copy(hip.parent.worldToLocal(_poseTo));
+}
+
 function applyRunningJumpPose(height,velocity,landing=0) {
   const stride=runningJumpStride(velocity,height);
   const weight=landing||stride.weight;
@@ -295,6 +346,15 @@ function animatePlayerFrame(dt, amt, motion = {}) {
     stumble:frame.stumble,speed:frame.speed,landing:_landComp,
     sprint:!!(motion.sprint ?? (typeof runnerSprint!=='undefined' && runnerSprint.active))});
   const controller=activePlayerModel?.userData.actorAnimation;
+  const driving=desired==='sprint' && frame.state==='play';
+  if(driving && !sprintBlend){
+    // Start on whichever leg already leads instead of swapping feet.
+    sprintCycle=chooseJumpLead(controller?.pose.bones)==='Left' ? .76 : .26;
+  }
+  if(driving||desired==='run'||desired==='walk'){
+    sprintBlend=Math.max(0,Math.min(1,sprintBlend+(driving?8:-6)*dt));
+    if(sprintBlend)sprintCycle=(sprintCycle+dt*sprintCadence(frame.speed))%1;
+  }else sprintBlend=0;
   if (FP) return false;
   if (desired==='jump' && (!_wasJumping || _jumpActor!==activePlayerModel)) {
     _jumpLead=chooseJumpLead(activePlayerModel?.userData.rigBones);
@@ -311,6 +371,7 @@ function animatePlayerFrame(dt, amt, motion = {}) {
   if (desired==='jump' && !native) applyRunningJumpPose(height,velocity);
   else if (!['death','scripted'].includes(desired)) {
     if (!native) applyFallbackLocomotion(frame);
+    if (sprintBlend && !controller?.clips.sprint)applyPlayerSprintPose();
     if (desired==='duck') applyRunningDuckPose(amt);
     if (desired==='land' && !controller?.clips.land && activePlayerModel)
       applyRunningJumpPose(0,-9.2,_landComp*.65);

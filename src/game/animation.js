@@ -250,8 +250,8 @@ function selectPlayerAnimation({gameState,flight=false,py=0,vy=0,slide=0,stumble
   if (stumble > 3.1) return 'stumble';
   if (landing > .02) return 'land';
   if (speed < .45) return 'idle';
-  if (speed < 5.5) return 'walk';
-  return sprint || speed > 18 ? 'sprint' : 'run';
+  if (sprint) return 'sprint';
+  return speed < 5.5 ? 'walk' : 'run';
 }
 
 // For the procedural jump: distinct push-off, tuck near the apex, leg extension
@@ -290,6 +290,36 @@ function jumpAngleAt(keys,i,k,u) {
   const m0=h*tangent(before,sec),m1=h*tangent(sec,after),u2=u*u,u3=u2*u;
   return (2*u3-3*u2+1)*a[k]+(u3-2*u2+u)*m0+(-2*u3+3*u2)*b[k]+(u3-u2)*m1;
 }
+// One stride, from foot strike to the next strike of the same foot.
+// Columns: time, thigh, shin and toe in player space, upper arm, forearm.
+// The ground leg pushes back before heel recovery. The opposite knee and
+// elbow drive forward during flight. End tangents wrap at foot strike.
+const SPRINT_KEYS = [
+  [-.09, 51,  12, 74, -48,  35],
+  [0,    26,  -2, 71, -19,  62],
+  [.12,  16, -19, 70,  11,  99],
+  [.26, -15, -36, 38,  42, 137],
+  [.38, -30, -74,  6,  34, 120],
+  [.50,  -7,-105,-14,  13,  89],
+  [.62,  27, -89,  9, -20,  55],
+  [.76,  65, -33, 61, -61,  24],
+  [.91,  51,  12, 74, -48,  35],
+  [1,    26,  -2, 71, -19,  62],
+  [1.12, 16, -19, 70,  11,  99]
+];
+function sprintStride(cycle){
+  const t=actorNumber(cycle)-Math.floor(actorNumber(cycle));
+  let i=2;
+  while(t>SPRINT_KEYS[i][0])i++;
+  const start=SPRINT_KEYS[i-1][0],u=(t-start)/(SPRINT_KEYS[i][0]-start);
+  const angle=k=>jumpAngleAt(SPRINT_KEYS,i,k,u);
+  return {thigh:angle(1),shin:angle(2),toe:angle(3),arm:angle(4),forearm:angle(5)};
+}
+function sprintCadence(speed){
+  // Full left/right cycles per second. Limit cadence at finale speeds.
+  return Math.max(1.9,Math.min(2.65,1.76+.027*actorNumber(speed)));
+}
+
 function runningJumpStride(velocity,height) {
   const progress=Math.max(0,Math.min(1,(9.2-actorNumber(velocity))/18.4));
   let i=1;

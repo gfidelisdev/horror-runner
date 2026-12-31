@@ -206,7 +206,8 @@ function update(dt) {
     }
   } else {
     if (play && copGrabT > 0) copGrabT = Math.max(0, copGrabT - dt);
-    speed += (target - speed) * Math.min(1, dt * (frozen ? 5 : 2));
+    const response=guardMotion?sprintResponse(dt,burst.bonus,runnerSprint.cooldown):Math.min(1,dt*(frozen?5:2));
+    speed += (target - speed) * response;
     const v = copGrabT > 0 ? speed * .15 : speed * (slow > 0 ? .7 : 1);
     mv = v * dt;
     if (play) {
@@ -419,7 +420,7 @@ function update(dt) {
           if (inv <= 0) hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
         }
       } else {
-        if (!o.hit && Math.abs(ds) < o.hd + .35 && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
+        if (!o.hit && runnerContact(ds,o.hd+.35,guardMotion?mv:0) && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
           o.hit = true;
           if (cfg.flight && o.kind === 'imp' && typeof attachImpToPlayer === 'function') {
             obs.splice(i, 1);
@@ -457,7 +458,7 @@ function update(dt) {
       const sy = s.y != null ? s.y : 1.15;
       const hitSig = cfg.flight
         ? (Math.abs(ds) < 1.35 && Math.abs(s.x - px) < 1.35 && Math.abs(sy - py) < 1.35)
-        : (Math.abs(ds) < 1.1 && Math.abs(s.x - px) < .95 && py < 1.8 && top > .5);
+        : (runnerContact(ds,1.1,guardMotion?mv:0) && Math.abs(s.x - px) < .95 && py < 1.8 && top > .5);
       if (hitSig) {
         if (cfg.flight && typeof triggerFlightCherubPulse === 'function') {
           triggerFlightCherubPulse(s.m.position);
@@ -661,7 +662,7 @@ function update(dt) {
       crouchBlend += ((slide > 0 ? 1 : 0) - crouchBlend) * Math.min(1, dt * slideRate);
       P.scale.y += ((activePlayerModel ? 1.0 : 1.0 - crouchBlend * .26) - P.scale.y) * Math.min(1, dt * slideRate);
       const stepLift = py < .01 && !fallen ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
-      const runBob = py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .065 : 0;
+      const runBob = py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .065 * (1-sprintBlend) : 0;
       P.position.set(pWorld.x, pWorld.y + py + stepLift + runBob, pWorld.z);
       P.rotation.y = heading + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.18, Math.min(0.18, -pxVel * 0.026)) + stumRoll;
@@ -965,7 +966,7 @@ function update(dt) {
     if (Math.abs(spiralRoll) <= .001) spiralRoll = 0;
     else cam.rotateZ(spiralRoll);
   }
-  const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) : 0;
+  const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) + (guardMotion&&!reduceMotion?sprintBlend*5:0) : 0;
   const flightFovBoost = (cfg.flight && play && typeof FLIGHT_FX !== 'undefined') ? FLIGHT_FX.fovBoost : 0;
   const baseFov = (cam.aspect < 1 ? 84 : 68) + fpFovBoost + flightFovBoost + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
   // Subtle forward rim/track illumination in First Person so approaching obstacles read clearly without brightening the dark mood

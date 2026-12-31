@@ -12,7 +12,7 @@ test('runner sprint is a bounded intentional burst with panic and recovery',()=>
   const result=run(`globalThis.extra=0;globalThis.panic=0;
     for(let i=0;i<24;i++){const x=runnerSprint.step(.1,{enabled:true,base:18,dread:.35+panic});extra+=x.bonus*.1;panic+=x.panic;}
     ({extra,panic,active:runnerSprint.active,cooldown:runnerSprint.cooldown})`);
-  assert.ok(result.extra>8&&result.extra<8.5);
+  assert.ok(Math.abs(result.extra-23.76)<1e-8);
   assert.ok(result.panic>.22&&result.panic<.23);
   assert.equal(result.active,false);
   assert.ok(Math.abs(result.cooldown-4.5)<1e-8);
@@ -28,7 +28,7 @@ test('panic is bounded, no cost occurs at rest, and the burst cannot reduce exis
   assert.equal(run('runnerSprint.request({enabled:true,dread:.7})'),true);
   const x=run('runnerSprint.step(.1,{enabled:true,base:10,dread:.938})');
   assert.ok(x.panic>0&&x.panic<=.00200001);
-  assert.equal(x.bonus,2);
+  assert.equal(x.bonus,5.5);
   assert.equal(run('runnerSprint.step(.1,{enabled:true,base:11,dread:.99}).panic'),0);
   const blocked=run('runnerSprint.step(.1,{enabled:true,blocked:true,base:11,dread:.4})');
   assert.equal(blocked.bonus,0);assert.equal(blocked.panic,0);
@@ -51,4 +51,32 @@ test('special modes retain their own controls, disabled or paused bursts cancel 
   assert.equal(run('runnerSprint.status({enabled:true,dread:.9})'),'panic');
   assert.equal(run('runnerSprint.status({enabled:true,blocked:true,dread:.1})'),'blocked');
   assert.equal(run('runnerSprint.status({enabled:false,dread:.1})'),'hidden');
+});
+
+test('burst accelerates within 200 ms and recovers consistently at different frame rates',()=>{
+  for(const fps of [20,30,60,120]){
+    const run=setup();
+    const result=run(`const dt=1/${fps};
+      runnerSprint.request({enabled:true,dread:.2});
+      let speed=18,early,extra=0;
+      for(let i=1;i<=Math.round(2.9/dt);i++){
+        const {bonus}=runnerSprint.step(dt,{enabled:true,base:18,dread:.25});
+        speed+=(18+bonus-speed)*sprintResponse(dt,bonus,runnerSprint.cooldown);
+        if(i===Math.round(.2/dt))early=speed;
+        if(i<=Math.round(2.4/dt))extra+=(speed-18)*dt;
+      }
+      ({early,extra,speed})`);
+    assert.ok(Math.abs(result.early-27)<.02);
+    assert.ok(result.extra>22 && result.extra<23.76);
+    assert.ok(Math.abs(result.speed-18)<.45);
+  }
+});
+test('high speeds are capped and thin obstacles cannot be skipped in one frame',()=>{
+  const run=setup();
+  run('runnerSprint.request({enabled:true,dread:.2})');
+  assert.equal(run('runnerSprint.step(.05,{enabled:true,base:43,dread:.2}).bonus'),12);
+  assert.equal(run('runnerContact(-1.25,.8,2.75)'),true);
+  assert.equal(run('runnerContact(-1.25,.8,.1)'),false);
+  assert.equal(run('runnerContact(1.25,.8,2.75)'),false);
+  assert.equal(run('runnerContact(.5,.8,0)'),true);
 });
