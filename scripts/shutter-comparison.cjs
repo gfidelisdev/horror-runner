@@ -197,7 +197,7 @@ module.exports=async function compareShutter(page,dir,saveImage){
       if(!accelerated && contact-dist<30)accelerated=requestRunnerSprint();
       update(.04);
     }
-    if(!accelerated || !threat.hit || !(stumbleT>0 && inv>0 && $('frostNotice').dataset.kind==='hit')){
+    if(!accelerated || !threat.hit || !(stumbleT>0 && inv>0 && $('frostNotice').dataset.kind==='hit' && !$('frostNotice').hidden && $('frostNotice').textContent.includes('Impacto'))){
       throw Error('Opening contact '+JSON.stringify({contact,dist,state,accelerated,hit:threat.hit,
         actor:threat.x,px,inv,stumbleT,dread,speed,segS,notice:$('frostNotice').textContent}));
     }

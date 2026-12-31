@@ -237,7 +237,10 @@ function update(dt) {
       if (checkpointsEnabled && GOAL > 2000 && supportsCheckpoint(cfg) && _checkpointDist === 0 && dist >= GOAL * 0.5) {
         captureRunCheckpoint();
         const tb = $('tutBanner');
-        if (tb) {
+        if(cfg.biome==='dream_frost'){
+          const pt=getLang()==='pt-BR';
+          frostNotice={kind:'checkpoint',label:'Checkpoint · '+_checkpointDist.toLocaleString(pt?'pt-BR':'en-US')+' m',remaining:2.4};
+        }else if (tb) {
           const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
           tb.textContent = pt
             ? `✦ Checkpoint alcançado (${_checkpointDist.toLocaleString('pt-BR')} m)`
@@ -458,9 +461,7 @@ function update(dt) {
               if (dread >= 1) die(null,'dread_max');
             }
           } else if (inv <= 0) {
-            const beforeHit=dread;
             hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
-            if(cfg.biome==='dream_frost' && dread>beforeHit)showFrostNotice(beforeHit,dread,false);
           }
         }
       }
@@ -1035,7 +1036,7 @@ function update(dt) {
   $('bar').style.width = (dread * 100).toFixed(0) + '%';
   if(cfg.biome==='dream_frost'){
     $('dreadLabel').textContent=tUI('hudDread')+' · '+Math.round(dread*100)+'%';
-    if(t>=frostNoticeUntil && !$('frostNotice').hidden)clearFrostNotice();
+    updateFrostNotice(dt);
   }else if (cfg.flight) {
     const dl=$('dreadLabel');
     const pct=dread>.5 && dread<.505?'>50':Math.round(dread*100);

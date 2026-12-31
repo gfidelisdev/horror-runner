@@ -7,20 +7,26 @@ function frostAtExit(seg,s,goal){
   return seg?.type==='haven' && seg.trackStart===FROST.cell && seg.trackStart+s>=goal-1e-6;
 }
 function frostDreadFloor(d){return Math.min(.4,.1+d/8000);}
-let frostNoticeUntil=0;
+let frostNotice=null;
 function clearFrostNotice(){
-  frostNoticeUntil=0;
+  frostNotice=null;
   const notice=$('frostNotice');
-  if(notice){notice.hidden=true;notice.textContent='';}
+  if(notice){notice.hidden=true;notice.textContent='';delete notice.dataset.kind;}
 }
 function showFrostNotice(before,after,ring){
-  const notice=$('frostNotice');
   const delta=Math.round(after*100)-Math.round(before*100);
   const change=delta ? tUI('hudDread')+' '+(delta>0?'+':'−')+Math.abs(delta)+'%' : tUI('frostFloor');
-  notice.textContent=tUI(ring?'frostRing':'frostHit')+' · '+change;
-  notice.dataset.kind=ring?'ring':'hit';
-  notice.hidden=false;
-  frostNoticeUntil=t+1.45;
+  frostNotice={kind:ring?'ring':'hit',label:tUI(ring?'frostRing':'frostHit')+' · '+change,remaining:1.45};
+}
+function updateFrostNotice(dt){
+  if(!frostNotice)return;
+  const el=$('frostNotice');
+  if((frostNotice.remaining-=dt)<=0){clearFrostNotice();return;}
+  if(el.textContent!==frostNotice.label || el.hidden){
+    el.dataset.kind=frostNotice.kind;
+    el.textContent=frostNotice.label;
+    el.hidden=false;
+  }
 }
 function frostSector(d) {
   if (d < FROST.garden) return 'ward';

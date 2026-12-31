@@ -712,6 +712,9 @@ const TUT_COPY = {
 };
 
 function tTut(key, mode = 'kb') {
+  if(key==='ring' && typeof curCfg==='function' && curCfg()?.biome==='dream_frost'){
+    return LANG==='pt-BR'?'Anel · reduz até 20 pontos de pavor':'Ring · reduces dread by up to 20 points';
+  }
   const dict = TUT_COPY[LANG] || TUT_COPY['pt-BR'];
   const entry = dict[key] || TUT_COPY['en-US'][key];
   if (!entry) return '';
