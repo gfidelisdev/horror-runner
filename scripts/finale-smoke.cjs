@@ -55,7 +55,11 @@ module.exports=async function finaleSmoke(page,saveImage){
     }
     until(()=>state==='play');
     if(dist!==2340||curSeg.lastSection!=='beach'||FF.active)throw Error('Incorrect beach handoff');
-    update(.016);frame('11-beach');
+    update(.016);
+    // resumeFinalBeach grants .72 s of blinking invulnerability. Sample the
+    // next visible frame without forcing visibility or skipping model checks.
+    if(inv>0 && !P.visible)until(()=>P.visible,5);
+    frame('11-beach');
     at(2878);frame('12-bank');
     at(3134);frame('13-beacon');
     at(3375);frame('14-vault');

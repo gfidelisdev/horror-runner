@@ -71,7 +71,7 @@ const CUTSCENES = {
     act: 'ACT II — DEEP SEDATION',
     title: 'Dissolving',
     body: 'The door clicks behind you. A paper plane lies on your pillow in 4B. You unfold it. There is only sky inside.',
-    btn: 'Continue to Phase 3'
+    btn: 'Continue to II.4 · Cloud Walk'
   },
   act2_3_intro: {
     act: 'ACT II — THE CALM',

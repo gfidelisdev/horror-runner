@@ -74,6 +74,22 @@ function syncRunnerSprintHud(show=true){
   const seconds=Math.ceil(status==='active'?runnerSprint.remaining:runnerSprint.cooldown);
   const key={ready:'sprintReady',active:'sprintActive',recover:'sprintRecovery',panic:'sprintPanic',blocked:'sprintBlocked'}[status];
   const suffix=typeof lastInputMode!=='undefined'?(lastInputMode==='touch'?'':lastInputMode==='gp'?' · LT/L3':' · Shift'):' · Shift';
-  const label=tUI(key)+(status==='active'||status==='recover'?' · '+seconds+'s':status==='ready'?suffix:'');
+  let label=tUI(key)+(status==='active'||status==='recover'?' · '+seconds+'s':status==='ready'?suffix:'');
+  if(curCfg().biome==='dream_frost'){
+    const hurtTime=Math.max(stumbleT,slow,0);
+    if(status==='panic')label=tUI('frostPanic');
+    if(status==='blocked'){
+      if(hurtTime>0)label=tUI('frostHurt')+' · '+Math.ceil(hurtTime)+'s';
+      else if(slide>0)label=tUI('frostSlide');
+      else if(py>.05)label=tUI('frostAir');
+      else label=tUI('frostEnd');
+    }
+    const fraction=status==='recover'?1-runnerSprint.cooldown/RUNNER_SPRINT.recovery:
+      status==='active'?runnerSprint.remaining/RUNNER_SPRINT.duration:null;
+    if(fraction!==null){
+      const fill=Math.round(fraction*100)+'%';
+      if(el.style.getPropertyValue('--sprint-fill')!==fill)el.style.setProperty('--sprint-fill',fill);
+    }else if(el.style.getPropertyValue('--sprint-fill'))el.style.removeProperty('--sprint-fill');
+  }else if(el.style.getPropertyValue('--sprint-fill'))el.style.removeProperty('--sprint-fill');
   if(el.textContent!==label)el.textContent=label;
 }

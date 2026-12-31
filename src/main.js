@@ -230,12 +230,17 @@ function update(dt) {
         mv=finalMovement(dist,mv,dt);
         if(finalRun.scene){updateFinalScene(0);return;}
       }
-      t += dt; dist += mv;
+      t += dt;
+      // In II.3 the HUD and checkpoint follow the physical runner, including retries.
+      dist = cfg.biome==='dream_frost' ? frostDistance(curSeg,segS+mv,GOAL) : dist+mv;
       // Generous midpoint checkpoint on long stages (> 2,000 m), NEVER on IV.5 finale (5 km single run)
       if (checkpointsEnabled && GOAL > 2000 && supportsCheckpoint(cfg) && _checkpointDist === 0 && dist >= GOAL * 0.5) {
         captureRunCheckpoint();
         const tb = $('tutBanner');
-        if (tb) {
+        if(cfg.biome==='dream_frost'){
+          const pt=getLang()==='pt-BR';
+          frostNotice={kind:'checkpoint',label:'Checkpoint · '+_checkpointDist.toLocaleString(pt?'pt-BR':'en-US')+' m',remaining:2.4};
+        }else if (tb) {
           const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
           tb.textContent = pt
             ? `✦ Checkpoint alcançado (${_checkpointDist.toLocaleString('pt-BR')} m)`
@@ -431,7 +436,8 @@ function update(dt) {
         if (graph && o.seg !== curSeg) resetGraphSpawnIfEmpty(o.seg);
         continue;
       }
-      if (o.upd) o.upd(o, dt, ds);
+      if(o.frostTarget!==undefined)updateFrostEnemy(o,ds);
+      else if (o.upd) o.upd(o, dt, ds);
       if (cfg.freeRoam) {
         // Oriented bounding box (OBB) 3D collision in obstacle's segment frame so cars, crates, and crouch shortcuts work accurately
         const osm = o.seg.sample(o.s);
@@ -491,8 +497,14 @@ function update(dt) {
           releaseTrackRoot(s.m);
         }
         sigs.splice(i, 1);
-        dread = cfg.flight ? flightDreadChange(dread,-.055) : Math.max(0, dread - .2);
-        if (!finalRun && curCfg().biome !== 'dream_frost') dist = Math.min(GOAL, dist + 20);
+        if(cfg.biome==='dream_frost'){
+          const before=dread;
+          dread=Math.max(frostDreadFloor(dist),dread-.2);
+          showFrostNotice(before,dread,true);
+        }else{
+          dread = cfg.flight ? flightDreadChange(dread,-.055) : Math.max(0, dread - .2);
+          if (!finalRun) dist = Math.min(GOAL, dist + 20);
+        }
       }
     }
     if (cfg.flight) {
@@ -500,7 +512,7 @@ function update(dt) {
       constrainFlightWalls();
       if (state === 'play') dread = flightDreadChange(dread,-dt*.004);
     } else if (!cfg.freeRoam) {
-      const floor = Math.min(.4, .1 + dist / 8000);
+      const floor = cfg.biome==='dream_frost' ? frostDreadFloor(dist) : Math.min(.4, .1 + dist / 8000);
       dread = Math.max(floor, dread - dt * .03);
     }
     hb -= dt;
@@ -1022,7 +1034,10 @@ function update(dt) {
     }
   }
   $('bar').style.width = (dread * 100).toFixed(0) + '%';
-  if (cfg.flight) {
+  if(cfg.biome==='dream_frost'){
+    $('dreadLabel').textContent=tUI('hudDread')+' · '+Math.round(dread*100)+'%';
+    updateFrostNotice(dt);
+  }else if (cfg.flight) {
     const dl=$('dreadLabel');
     const pct=dread>.5 && dread<.505?'>50':Math.round(dread*100);
     if(dl)dl.textContent=tUI('hudDread')+' · '+pct+'%';

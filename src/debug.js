@@ -54,7 +54,7 @@ function runDebugCutscene3D(kind) {
     syncHudVisibility();
     return;
   }
-  const frostStarts = {frost_garden:398, frost_school:1028, frost_loop:1502, frost_cell:2135};
+  const frostStarts = {frost_garden:FROST.garden-34, frost_school:1028, frost_loop:1502, frost_cell:2135};
   if (Object.hasOwn(frostStarts,kind)) {
     debugPrepLevel('act2_2_frost', frostStarts[kind]);
     state = 'play';

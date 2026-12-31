@@ -162,6 +162,7 @@ function clearRunCheckpoint() {
 function reset(startDist = 0) {
   beginRunSession();
   if(typeof runnerSprint!=='undefined')runnerSprint.reset();
+  if(typeof clearFrostNotice==='function')clearFrostNotice();
   if (typeof resetWeaponRun === 'function') resetWeaponRun();
   if (typeof clearTouchGesture === 'function') clearTouchGesture();
   if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);
@@ -446,6 +447,7 @@ function hurt(source = 'obs_low') {
 
   // First collision: stumble! Light shake, monster steps closer (+dread), ~1.5s invulnerability to recover
   const dp = typeof getDifficultyPreset === 'function' ? getDifficultyPreset() : { dreadMult: 1.0 };
+  const beforeHit=dread;
   dread = curCfg().flight ? flightImpact(dread,'collision',dp.dreadMult) : dread + .28 * dp.dreadMult;
   if (dread >= 1) {
     if (screenShakeEnabled && !reduceMotion) shake = .85;
@@ -453,6 +455,7 @@ function hurt(source = 'obs_low') {
     die(null, 'dread_max');
     return;
   }
+  if(curCfg().biome==='dream_frost')showFrostNotice(beforeHit,dread,false);
   stumbleT = 4.2;
   inv = 1.5;
   if (screenShakeEnabled && !reduceMotion) shake = .52;
@@ -1095,6 +1098,11 @@ function finishClassicRun(){
 }
 
 function win() {
+  // A checkpoint, ring or stale distance must never skip the return to 4B.
+  if(curCfg().biome==='dream_frost'){
+    if(!frostAtExit(curSeg,segS,GOAL))return;
+    dist=GOAL;
+  }
   best = GOAL;
   try { localStorage.setItem('oldone-best' + LV, GOAL); } catch (e) {}
   $('turnHint').classList.remove('on');

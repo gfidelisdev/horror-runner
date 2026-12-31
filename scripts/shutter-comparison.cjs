@@ -102,7 +102,7 @@ module.exports=async function compareShutter(page,dir,saveImage){
   // overlapping school/ward and a continuous traversal of the roundabout.
   const frames=await page.evaluate(async()=>{
     const frames={};
-    for(const id of ['delinquent_teen','monster_stalker','bully_malachai','mc_straitjacket']) await assetQueue.request(id,0,true);
+    for(const id of ['delinquent_teen','monster_stalker','bully_malachai','mc_straitjacket','monster_nurse','mad_doctor_v2']) await assetQueue.request(id,0,true);
     refreshEntityModels();setView(false);
     start(16,false,'act2_2_frost');
     immortal=true;
@@ -165,6 +165,106 @@ module.exports=async function compareShutter(page,dir,saveImage){
     return frames;
   });
   for(const [name,data] of Object.entries(frames))saveImage('frost-'+name+'.jpg',data);
+  const route=await page.evaluate(()=>{
+    const result={counts:{},metrics:[]},photos={};
+    const cfg=LVC[16];
+    const saved={lang:LANG,checkpoints:checkpointsEnabled,mode:difficultyMode};
+    checkpointsEnabled=true;difficultyMode='normal';LANG='pt-BR';
+    function begin(){
+      start(16,false,cfg.id);immortal=false;camB=1;
+    }
+    function take(name){
+      R.info.reset();renderMainFrame();
+      photos[name]=R.domElement.toDataURL('image/jpeg',.91);
+      result.metrics.push([name,R.info.render.calls,R.info.render.triangles]);
+    }
+    begin();
+    update(.05);pauseGame();
+    if(!$('pauseStatus').textContent.includes('Vidro Fosco')||!tCutscene('act2_2_end').btn.includes('II.4'))throw Error('Chapter labels');
+    resumeGame();
+    if(!requestRunnerSprint())throw Error('Initial burst unavailable');
+    for(let i=0;i<51;i++)update(.05);
+    const fill=()=>parseInt($('runnerSprintBtn').style.getPropertyValue('--sprint-fill'));
+    const first=fill();update(.05);update(.05);
+    if(!(fill()>first))throw Error('Missing sprint recovery');
+    // Start the burst as the enemy crosses, then sample the contact frame.
+    begin();
+    const threat=obs.find(o=>o.frostTarget===0);
+    if(!threat)throw Error('No opening attack');
+    const contact=threat.seg.trackStart+threat.s;
+    let accelerated=false;
+    for(let i=0;i<190 && state==='play' && !threat.hit;i++){
+      if(!accelerated && contact-dist<30)accelerated=requestRunnerSprint();
+      update(.04);
+    }
+    if(!accelerated || !threat.hit || !(stumbleT>0 && inv>0 && $('frostNotice').dataset.kind==='hit' && !$('frostNotice').hidden && $('frostNotice').textContent.includes('Impacto'))){
+      throw Error('Opening contact '+JSON.stringify({contact,dist,state,accelerated,hit:threat.hit,
+        actor:threat.x,px,inv,stumbleT,dread,speed,segS,notice:$('frostNotice').textContent}));
+    }
+    result.hitAt=dist;
+    // A real ring through the normal pickup code. It never grants extra metres.
+    const ring=new THREE.Mesh(gRing,mSig);
+    scene.add(ownTrackRoot(ring));sigs.push({m:ring,seg:curSeg,s:segS+.4,x:px});
+    const before=dread,meters=dist;
+    update(.05);
+    if(dread>before-.19 || dist>meters+2 || $('frostNotice').dataset.kind!=='ring' || $('frostNotice').hidden)throw Error('Ring feedback');
+    begin();
+    for(let i=0;i<400 && state==='play';i++)update(.05);
+    if(state==='play')throw Error('Center lane still automatic '+dist);
+    result.idleDeath=dist;
+    function traverse(retry){
+      const seen=new Set();
+      for(let i=0;i<5100 && state==='play';i++){
+        const next=obs.find(o=>!o.hit && (o.seg.trackStart+o.s-dist)>0);
+        if(next){
+          const seg=next.seg,action=seg.frostAction,ds=seg.trackStart+next.s-dist;
+          if(!seen.has(next)&&ds<18){
+            seen.add(next);
+            if(!retry)result.counts[action]=(result.counts[action]||0)+1;
+          }
+          if(ds<15 && seg.frostSafe!=null){
+            const delta=LANES.indexOf(seg.frostSafe)-lane;
+            if(delta)dodge(Math.sign(delta));
+          }
+          if(action==='jump' && ds/speed<.34 && py===0)jump();
+          if(action==='duck' && ds/speed<.42 && !slide)duck();
+          if(!retry && !photos[action] && ds<17 && ds>12 && action!=='enemy')take(action);
+        }
+        update(.05);
+        if(stumbleT>0)throw Error('Unavoidable hit at '+dist+' '+next?.seg.frostAction);
+        if(!retry && !photos.warning && segs.some(seg=>seg.warning?.mesh.visible && seg.warning.mesh.material.opacity>.8)){
+          take('warning');setView(true);take('warning-fp');setView(false);
+        }
+        if(!retry && !photos.arcade && dist>=247){
+          const mode=adaptiveGraphics.mode;
+          applyGraphicsQuality('high');updateFrost(dist);take('arcade');
+          const high=result.metrics.at(-1);
+          applyGraphicsQuality('low');updateFrost(dist);take('arcade-low');
+          const low=result.metrics.at(-1);
+          if(low[1]>=high[1] || low[2]>=high[2] || frostUniforms.motion.value>.3)
+            throw Error('Frost low profile '+JSON.stringify({high,low}));
+          applyGraphicsQuality(mode);updateFrost(dist);
+        }
+        if(!retry && !result.checkpoint && dist>=1100){
+          if(state!=='play'||_checkpointDist!==1100 || frostSector(curSeg.trackStart)!=='school')throw Error('Invalid midpoint '+dist);
+          result.checkpoint=_checkpointDist;
+        }
+      }
+      if(state!=='win'||dist!==2200||curSeg.trackStart!==2184)throw Error('Wrong ending '+[state,dist,curSeg.trackStart]);
+      return dist;
+    }
+    begin();result.finish=traverse(false);
+    retryRun(16,true);
+    result.resume=dist;
+    if(dist!==1100 || curSeg.trackStart+segS!==1100)throw Error('Wrong retry '+dist);
+    result.retryFinish=traverse(true);
+    exitToMenu();LANG=saved.lang;checkpointsEnabled=saved.checkpoints;difficultyMode=saved.mode;
+    return {result,photos};
+  });
+  console.log('Frost route',JSON.stringify(route.result));
+  for(const [key,data] of Object.entries(route.photos))saveImage('frost-'+key+'.jpg',data);
+  for(const action of ['enemy','jump','duck','passage'])assert.ok(route.result.counts[action]>=4,action);
+  assert.ok(route.photos.warning && route.photos.arcade);
   assert.deepEqual(errors,[]);
   assert.equal(result.initial.roots,result.after.roots);
   assert.equal(result.initial.disposableResources,result.after.disposableResources);
