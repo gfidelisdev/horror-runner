@@ -68,7 +68,7 @@ function update(dt) {
       : physicalRunnerTargetSpeed(cfg,dist,GOAL,diffPreset.speedMult,forkSpdMult))
     : state === 'title' ? 5 : 0;
   const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
-  let mv = 0;
+  let mv = 0, freeRoamSprint = false;
   slow -= dt; inv -= dt; stumbleT = Math.max(0, stumbleT - dt);
   // Earn speed only in the existing lane-runner simulation; panic is the
   // same dread that already drives the pursuer, heartbeats and collision risk.
@@ -87,6 +87,7 @@ function update(dt) {
       crouching = !!keysDown.control && py < .05;
       if (staminaExhausted && stamina >= .18) staminaExhausted = false;
       const sprinting = !!keysDown.shift && !crouching && moving && !staminaExhausted && stamina > 0;
+      freeRoamSprint = sprinting && copGrabT <= 0;
       if (sprinting) {
         stamina = Math.max(0, stamina - dt * .095);
         if (stamina <= .001) staminaExhausted = true;
@@ -647,7 +648,7 @@ function update(dt) {
       }
     } else if (cfg.freeRoam) {
       P.rotation.order = 'YXZ';
-      P.position.set(frX, sm.pos.y + py + (py < .01 && !fallen && speed > .5 ? Math.abs(Math.sin(phase)) * .06 : 0), frZ);
+      P.position.set(frX, sm.pos.y + py + (py < .01 && !fallen && speed > .5 ? Math.abs(Math.sin(phase)) * .06 * (1-sprintBlend) : 0), frZ);
       P.rotation.y = frYaw;
       const walkSwing = speed > .4 ? Math.min(1, speed / 10) : 0;
       legs[0].rotation.x = Math.sin(phase) * .9 * walkSwing;
@@ -674,7 +675,7 @@ function update(dt) {
       resetFlightPresentation();
     }
     if (!cfg.flight && state !== 'ch2_static') {
-      animatePlayerFrame(dt, crouchBlend);
+      animatePlayerFrame(dt, crouchBlend, {sprint:cfg.freeRoam ? freeRoamSprint : runnerSprint.active});
       if (!fallen && state !== 'skid_turn' && typeof applyPlayerWeaponPose === 'function') applyPlayerWeaponPose();
     }
     P.visible = state !== 'ending_bed' && (FP || !(inv > 0 && play && Math.sin(t * 40) > 0));
@@ -966,7 +967,7 @@ function update(dt) {
     if (Math.abs(spiralRoll) <= .001) spiralRoll = 0;
     else cam.rotateZ(spiralRoll);
   }
-  const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) + (guardMotion&&!reduceMotion?sprintBlend*5:0) : 0;
+  const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) + ((guardMotion||cfg.freeRoam)&&!reduceMotion ? sprintBlend*5 : 0) : 0;
   const flightFovBoost = (cfg.flight && play && typeof FLIGHT_FX !== 'undefined') ? FLIGHT_FX.fovBoost : 0;
   const baseFov = (cam.aspect < 1 ? 84 : 68) + fpFovBoost + flightFovBoost + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
   // Subtle forward rim/track illumination in First Person so approaching obstacles read clearly without brightening the dark mood

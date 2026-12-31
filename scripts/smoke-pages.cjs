@@ -955,6 +955,17 @@ const { chromium } = require('playwright');
       const ctx=probe.getContext('2d');ctx.drawImage(R.domElement,0,0,64,36);
       const pixels=ctx.getImageData(0,0,64,36).data,colors=new Set();
       for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
+      // The police escape uses held Shift and stamina, never the timed burst.
+      start(LVC.findIndex(c=>c.freeRoam));
+      FP=false;
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'w'}));
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift'}));
+      for(let i=0;i<12;i++)update(1/60);
+      sprint.roam={state:actorAnimationStats().active?.state,stamina,burst:runnerSprint.active};
+      window.dispatchEvent(new KeyboardEvent('keyup',{key:'Shift'}));
+      for(let i=0;i<12;i++)update(1/60);
+      sprint.roam.released=actorAnimationStats().active?.state;
+      window.dispatchEvent(new KeyboardEvent('keyup',{key:'w'}));
       immortal=false;exitToMenu();
       return {stages,early,late,sprint,screenshot,colors:colors.size};
     },keyboard);
@@ -966,6 +977,9 @@ const { chromium } = require('playwright');
     assert.ok(alley.sprint.active.speed>alley.sprint.initial.speed*1.4,JSON.stringify(alley.sprint));
     assert.ok(alley.sprint.active.dread>alley.sprint.initial.dread+.045,JSON.stringify(alley.sprint));
     assert.equal(alley.sprint.active.status,'active');
+    assert.equal(alley.sprint.roam.state,'sprint');
+    assert.ok(alley.sprint.roam.stamina<1 && !alley.sprint.roam.burst);
+    assert.equal(alley.sprint.roam.released,'run');
     assert.equal(alley.sprint.repeat,alley.sprint.active.remaining);
     assert.ok(!alley.sprint.pausedSample.active&&alley.sprint.pausedSample.cooldown>0&&alley.sprint.pausedSample.hidden);
     assert.ok(alley.colors>30,'Alley evidence must contain visible scenery');
@@ -1004,6 +1018,11 @@ const { chromium } = require('playwright');
       const aspect=R.domElement.width/R.domElement.height;
       const reviewCamera=new THREE.OrthographicCamera(-1.25*aspect,1.25*aspect,1.25,-1.25,.1,30);
       reviewCamera.position.set(6,1.7,1.2);reviewCamera.lookAt(0,.95,0);
+      // Leave headroom for the taller adult and hat in the comparison.
+      const sprintCamera=reviewCamera.clone();
+      sprintCamera.position.y+=.2;
+      sprintCamera.zoom=.88;
+      sprintCamera.updateProjectionMatrix();
       let panel=0;const poseSignatures=[];
       const sprintSheet=document.createElement('canvas');sprintSheet.width=960;sprintSheet.height=1320;
       const sprintPaint=sprintSheet.getContext('2d');
@@ -1016,7 +1035,7 @@ const { chromium } = require('playwright');
           reviewScene.add(model);
           // This game disables renderer auto-reset for multipass rendering.
           // Advancing the frame counter also invalidates cached skin matrices.
-          R.info.reset();R.render(reviewScene,reviewCamera);
+          R.info.reset();R.render(reviewScene,sprintPanel===null?reviewCamera:sprintCamera);
           const x=slot%3*320,y=Math.floor(slot/3)*330;
           const source=R.domElement, crop=Math.min(source.width,source.height*320/300);
           dest.drawImage(source,(source.width-crop)/2,0,crop,source.height,x,y,320,300);
