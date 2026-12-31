@@ -37,6 +37,7 @@ function chooseBranch(d) {
   if (state !== 'play' || !curSeg) return false;
   const mods = getActiveMods();
   const effD = mods.invertLR ? -d : d;
+  if(typeof finalRun!=='undefined'&&finalRun)return selectFinalFork(-effD);
   if (curCfg().graphMap) {
     const targetSeg = (curSeg.isIntersection && curSeg.exits) ? curSeg
       : (curSeg.exits && curSeg.exits.straight && curSeg.exits.straight.isIntersection) ? curSeg.exits.straight
@@ -295,7 +296,7 @@ addEventListener('keydown', e => {
       $('csMenuBtn').click();
       return;
     }
-    if (state === 'play' || paused) {
+    if (state === 'play' || state === 'final_scene' || paused) {
       e.preventDefault();
       togglePause();
     }
@@ -401,7 +402,7 @@ function pollGamepad() {
     setInputMode('gp');
   }
 
-  if (edge('start', startBtn) && (state === 'play' || paused)) {
+  if (edge('start', startBtn) && (state === 'play' || state === 'final_scene' || paused)) {
     togglePause();
     return;
   }

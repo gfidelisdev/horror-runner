@@ -63,6 +63,7 @@ function update(dt) {
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     return;
   }
+  if(state==='final_scene'){updateFinalScene(dt);return;}
   if(state==='play')advanceCloudDrift(dt,curCfg().id,reduceMotion);
   if (curCfg().freefall && typeof updateFreefall === 'function') {
     syncHorrorCue(null);
@@ -92,6 +93,7 @@ function update(dt) {
   // same dread that already drives the pursuer, heartbeats and collision risk.
   const burst=runnerSprint.step(dt,{...runnerSprintContext(),base:target});
   target+=burst.bonus;
+  if(finalRun&&play)target=finalSpeed(dist,target);
   if (play && cfg.biome === 'dream_frost') {
     const turn=dreamSmooth(1500,1536,dist)*(1-dreamSmooth(1632,1660,dist));
     target*=1-.32*turn-.72*dreamSmooth(2140,2194,dist);
@@ -224,6 +226,10 @@ function update(dt) {
     const v = copGrabT > 0 ? speed * .15 : speed * (slow > 0 ? .7 : 1);
     mv = v * dt;
     if (play) {
+      if(finalRun){
+        mv=finalMovement(dist,mv,dt);
+        if(finalRun.scene){updateFinalScene(0);return;}
+      }
       t += dt; dist += mv;
       // Generous midpoint checkpoint on long stages (> 2,000 m), NEVER on IV.5 finale (5 km single run)
       if (checkpointsEnabled && GOAL > 2000 && supportsCheckpoint(cfg) && _checkpointDist === 0 && dist >= GOAL * 0.5) {
@@ -412,6 +418,10 @@ function update(dt) {
       recoverRunnerMotion();
       bot=py;top=py+(slide>0?.75:1.9);
     }
+    if(finalRun&&curSeg.finalGap){
+      finalContact();
+      if(finalRun.scene){updateFinalScene(0);return;}
+    }
     for (let i = obs.length - 1; i >= 0; i--) {
       const o = obs[i], ds = segDistFromPlayer(o.seg, o.s);
       const graph = cfg.graphMap || cfg.editorLevel;
@@ -482,7 +492,7 @@ function update(dt) {
         }
         sigs.splice(i, 1);
         dread = cfg.flight ? flightDreadChange(dread,-.055) : Math.max(0, dread - .2);
-        if (curCfg().biome !== 'dream_frost') dist = Math.min(GOAL, dist + 20);
+        if (!finalRun && curCfg().biome !== 'dream_frost') dist = Math.min(GOAL, dist + 20);
       }
     }
     if (cfg.flight) {
@@ -1048,6 +1058,7 @@ function update(dt) {
     $('forkTouchZones').classList.remove('on');
   }
 
+  if(finalRun&&state==='play')updateFinalRoad(dt);
   syncHorrorCue(horror.cue);
   if (typeof updatePursuerAudio === 'function') {
     updatePursuerAudio(dread, play && !cfg.flight && !cfg.freefall,horror.audio);
@@ -1229,7 +1240,7 @@ function renderMainFrame() {
   if (state !== 'title' && (curCfg().id === 'act2_2_frost' || curCfg().id === 'act4_4_shore')) {
     return renderFrostFrame(curCfg().id === 'act4_4_shore');
   }
-  const calling=callingVortexFrame(cam);
+  const calling=finalVortex(cam)||callingVortexFrame(cam);
   const fx=calling||vortexFx;
   if (fx.amt > 0.005) {
     let cx = fx.x, cy = fx.y, effAmt = fx.amt;

@@ -169,8 +169,8 @@ const CUTSCENES = {
   },
   act4_finale_intro: {
     act: 'ACT IV — THE FINAL RUN',
-    title: 'Into the Endless Wilderness',
-    body: 'Salt still burns your eyes. Five kilometers of wilderness lie ahead. Behind you, the Old One pushes through the trees.',
+    title: 'Outside',
+    body: 'The gates stand open. For once, no one tries to stop you. Then you hear the sea between the trees.',
     btn: 'Run (5 km)'
   },
   game_ending: {

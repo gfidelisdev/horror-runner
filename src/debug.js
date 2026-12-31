@@ -47,6 +47,13 @@ function debugPrepLevel(lvIdOrIdx, offset = 0) {
 }
 
 function runDebugCutscene3D(kind) {
+  const lastStarts={last_exit:0,last_fork:275,last_gap:655,last_dive:2278,last_twist:2685,last_glass:3320,last_gate:4900};
+  if(Object.hasOwn(lastStarts,kind)){
+    debugPrepLevel('act4_finale',lastStarts[kind]);
+    state='play';
+    syncHudVisibility();
+    return;
+  }
   const frostStarts = {frost_garden:398, frost_school:1028, frost_loop:1502, frost_cell:2135};
   if (Object.hasOwn(frostStarts,kind)) {
     debugPrepLevel('act2_2_frost', frostStarts[kind]);
@@ -169,6 +176,13 @@ function populateDebugMenu() {
   if ($('debugClose')) $('debugClose').textContent = pt ? 'Fechar' : 'Close';
 
   const items3d = [
+    ['last_exit',pt?'Final · Portões abertos':'Finale · Open gates'],
+    ['last_fork',pt?'Final · Bifurcação':'Finale · Fork'],
+    ['last_gap',pt?'Final · Estilhaços':'Finale · Shards'],
+    ['last_dive',pt?'Final · Queda e onda':'Finale · Fall and wave'],
+    ['last_twist',pt?'Final · Praia impossível':'Finale · Impossible beach'],
+    ['last_glass',pt?'Final · Abóbada de vidro':'Finale · Glass vault'],
+    ['last_gate',pt?'Final · Captura nos portões':'Finale · Capture at the gates'],
     ['beatdown', pt ? 'Cap. 1 · Surra no Beco' : 'Ch. 1 · Alley Beatdown'],
     ['ch2_static', pt ? 'Cap. 2 · Escola / Estática Analógica' : 'Ch. 2 · School Analog Static'],
     ['arrest', pt ? 'Cap. 3 · Prisão / Polícia' : 'Ch. 3 · Police Arrest'],

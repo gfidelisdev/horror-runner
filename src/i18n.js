@@ -30,7 +30,7 @@ const I18N_UI = {
     btnA4_2: 'IV.2: Ala Distorcida (3,5 km)',
     btnA4_3: 'IV.3: Pátio (4 km)',
     btnA4_4: 'IV.4: Vidro Estilhaçado (2,2 km)',
-    btnA4_F: 'IV.5: Final — Ermo Sem Fim (5 km)',
+    btnA4_F: 'IV.5: Final — O Retorno (5 km)',
     btnClassicCh1: 'Os Valentões (1,8 km)',
     btnClassicCh2: 'Rumo à Escola (2 km)',
     btnClassicCh3: 'Sirenes (3 km)',
@@ -189,7 +189,7 @@ const I18N_UI = {
     btnA4_2: 'IV.2: Twisted Wing (3.5 km)',
     btnA4_3: 'IV.3: Courtyard (4 km)',
     btnA4_4: 'IV.4: Fractured Glass (2.2 km)',
-    btnA4_F: 'IV.5: Finale — Wilderness (5 km)',
+    btnA4_F: 'IV.5: Finale — The Return (5 km)',
     btnClassicCh1: 'The Bullies (1.8 km)',
     btnClassicCh2: 'To School (2 km)',
     btnClassicCh3: 'Sirens (3 km)',
@@ -495,8 +495,8 @@ const CUTSCENES_PT = {
   },
   act4_finale_intro: {
     act: 'ATO IV — A CORRIDA FINAL',
-    title: 'Rumo ao Ermo Sem Fim',
-    body: 'O sal ainda arde nos seus olhos. Há cinco quilômetros de ermo pela frente. Atrás de você, o Antigo abre caminho entre as árvores.',
+    title: 'Do lado de fora',
+    body: 'Os portões estão abertos. Pela primeira vez, ninguém tenta impedir sua saída. Então você ouve o mar entre as árvores.',
     btn: 'Correr (5 km)'
   },
   game_ending: {
@@ -609,7 +609,7 @@ const LEVEL_PT = {
     hudLabel: 'Fuga Final',
     dead: 'O Antigo finalmente tomou sua mente.',
     winTtl: 'Sofrimento Eterno',
-    winSub: 'Você correu cinco quilômetros por matas de pesadelo e neblina rural — apenas para voltar aos portões do Hospício.'
+    winSub: 'Cinco quilômetros depois, você está de volta aos portões do Hospício.'
   },
   act2_0_freefall: {
     hudLabel: 'Altitude',

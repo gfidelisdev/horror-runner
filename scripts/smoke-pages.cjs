@@ -584,6 +584,7 @@ const { chromium } = require('playwright');
     if(enabled('shutter')){
       await fresh(12502);
       await require('./shutter-comparison.cjs')(page,evidenceDir,saveImage);
+      await require("./finale-smoke.cjs")(page,saveImage);
     }
     if(enabled('dreams')){
     console.log('Smoke suite: dreams');

@@ -355,8 +355,12 @@ function buildFFScene() {
   // Realistic Deep Ocean & Procedural Maelstrom (shared between Fall view & Horizontal Surface Swim)
   FF.oceanGroup = new THREE.Group();
   FF.oceanGroup.position.set(0, -180, 0);
-  const oceanGeo = fallOceanGrid();
-  FF.oceanMat = new THREE.ShaderMaterial({
+  FF.oceanMat = createFallOceanMaterial(field);
+  buildFFSurface();
+}
+
+function createFallOceanMaterial(field){
+  return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, extensions:{derivatives:true},
     uniforms: {
       uField: {value:field},
@@ -371,6 +375,7 @@ function buildFFScene() {
       uVortexTwist: { value: 4.8 },
       uFunnelDepth: { value: 10.0 },
       uWaveAmp: { value: 0.75 },
+      uBreaker: {value:new THREE.Vector2()},
       uEldritch: { value: 0 },
       uFogColor: { value: new THREE.Color(0x16384d) },
       uFogDensity: { value: 0.009 }
@@ -382,6 +387,7 @@ function buildFFScene() {
       uniform float uVortexRad;
       uniform float uFunnelDepth;
       uniform float uWaveAmp;
+      uniform vec2 uBreaker;
       uniform vec3 uStrokePlane;
       varying vec3 vWorldPos;
       varying float vWaveH;
@@ -410,6 +416,13 @@ function buildFFScene() {
         if(uStrokePlane.z>0.){
           float localY=cameraPosition.y-uStrokePlane.z+dot(position.xz,uStrokePlane.xy);
           disp=mix(localY,disp,smoothstep(2.,6.,length(position.xz)));
+        }
+        if(uBreaker.y>0.){
+          float band=(wp.z-uBreaker.x+sin(wp.x*.18)+.35*sin(wp.x*.54+t))*.19;
+          float ridge=uBreaker.y*exp(-band*band);
+          disp+=ridge;
+          wp.z-=ridge*.48;
+          w+=ridge*.18;
         }
         wp.y += disp;
         vWorldPos = wp.xyz;
@@ -531,6 +544,11 @@ function buildFFScene() {
       }
     `
   });
+}
+
+function buildFFSurface(){
+  const oceanGeo = fallOceanGrid();
+  const field = FF.oceanMat.uniforms.uField.value;
   FF.oceanMesh = new THREE.Mesh(oceanGeo, FF.oceanMat);
   FF.oceanGroup.add(FF.oceanMesh);
 

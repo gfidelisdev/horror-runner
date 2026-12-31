@@ -57,6 +57,7 @@ function spawnNextFrom(prev) {
   if (prev.type === 'haven') return null;
   nextSegDist = prev.trackStart + prev.len;
   const rawBiome = curCfg().biome;
+  if (rawBiome === 'act4_finale' && typeof finalRun!=='undefined' && finalRun) return nextFinalPiece(prev,nextSegDist);
   if (rawBiome === 'dream_frost') return nextFrostSegment(prev, nextSegDist);
   const biome = resolveBiome(rawBiome, nextSegDist);
   const isUrban = biome === 'alley' || biome === 'street';
@@ -268,6 +269,7 @@ function pruneTrackSegments(maxKeep) {
 }
 
 function clearTrack() {
+  if(typeof clearFinalRoad==='function')clearFinalRoad();
   ++trackEpoch;
   if (customMapGroup) { releaseTrackRoot(customMapGroup); customMapGroup = null; }
   for (const s of segs) releaseTrackRoot(s.group); segs.length = 0;
@@ -311,6 +313,7 @@ function initTrack(startDist = 0) {
     return;
   }
   trackStartOffset = Math.max(0, Math.min(GOAL - TL, Number(startDist) || 0));
+  if (curCfg().id === 'act4_finale' && !curCfg().editorLevel) return initFinalRoad(trackStartOffset);
   if (curCfg().biome === 'dream_frost') return initFrostTrack(trackStartOffset);
   nextSegDist = trackStartOffset;
   const startOpts = { len: TL, sinceJunc: 2, trackStart: trackStartOffset };
