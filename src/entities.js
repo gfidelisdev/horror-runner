@@ -43,14 +43,17 @@ function updatePlayerAppearance(form = activePlayerForm) {
 let _prevPlayerPy = 0;
 let _landComp = 0;
 let _jumpLead = 'Left', _wasJumping = false, _jumpActor = null;
+let _prevPlayerYaw = null, _turnPoseBlend = 0;
 const _poseForward = new THREE.Vector3(), _poseUp = new THREE.Vector3(), _poseRight = new THREE.Vector3();
 const _poseDir = new THREE.Vector3(), _poseFrom = new THREE.Vector3(), _poseTo = new THREE.Vector3();
 const _poseInverse = new THREE.Matrix4(), _poseTurn = new THREE.Quaternion(), _poseBlend = new THREE.Quaternion();
+const _poseAxisLocal = new THREE.Vector3(), _poseParentQuat = new THREE.Quaternion(), _poseAxisQuat = new THREE.Quaternion();
 
 function resetActorAnimations() {
   _prevPlayerPy = 0;
   _landComp = 0;
   _jumpLead = 'Left'; _wasJumping = false; _jumpActor = null;
+  _prevPlayerYaw = null; _turnPoseBlend = 0;
   _wpnAimYaw = 0;
   for (const model of new Set([...Object.values(playerModels), activePlayerModel, vortexModel])) {
     if (model && model.userData.actorAnimation) model.userData.actorAnimation.reset();
@@ -62,6 +65,16 @@ function playerPoseAxes() {
   _poseForward.set(0,0,-1).transformDirection(P.matrixWorld);
   _poseUp.set(0,1,0).transformDirection(P.matrixWorld);
   _poseRight.set(1,0,0).transformDirection(P.matrixWorld);
+}
+function rotatePlayerBoneWorld(b, name, worldAxis, degrees) {
+  const bone = b?.[name]?.bone;
+  if (!bone || !bone.parent || !Number.isFinite(degrees) || Math.abs(degrees) < 1e-4) return;
+  bone.parent.getWorldQuaternion(_poseParentQuat);
+  _poseAxisLocal.copy(worldAxis).applyQuaternion(_poseParentQuat.invert()).normalize();
+  if (_poseAxisLocal.lengthSq() < 1e-12) return;
+  _poseAxisQuat.setFromAxisAngle(_poseAxisLocal, degrees * Math.PI / 180);
+  bone.quaternion.premultiply(_poseAxisQuat).normalize();
+  bone.updateWorldMatrix(false, true);
 }
 function aimPlayerDirection(b, from, to, worldDirection, weight=1) {
   const bone=b[from]?.bone,tip=b[to]?.bone;
@@ -210,10 +223,70 @@ function applyFallbackLocomotion(frame) {
     }
   }
 }
+function applyPlayerLateralPose(lateralVel, airborne=false) {
+  const b = activePlayerModel?.userData.rigBones;
+  if (!b || typeof playerLateralDodgeKinematics !== 'function') return;
+  const k = playerLateralDodgeKinematics(lateralVel, airborne);
+  if (!k.active) return;
+  playerPoseAxes();
+  const trailSide = k.leadSide === 'Right' ? 'Left' : 'Right';
+  rotatePlayerBoneWorld(b, 'Spine', _poseForward, k.spineRoll * .45);
+  rotatePlayerBoneWorld(b, 'Spine1', _poseForward, k.spineRoll * .55);
+  rotatePlayerBoneWorld(b, 'Neck', _poseForward, k.headRoll * .5);
+  rotatePlayerBoneWorld(b, 'Head', _poseForward, k.headRoll * .5);
+  rotatePlayerBoneWorld(b, 'Head', _poseUp, k.headYaw);
+  rotatePlayerBoneWorld(b, k.leadSide + 'UpLeg', _poseForward, k.leadAbduct);
+  rotatePlayerBoneWorld(b, trailSide + 'UpLeg', _poseForward, k.trailAbduct);
+  if (!weaponGroup.visible && activePlayerForm !== 'straitjacket') {
+    rotatePlayerBoneWorld(b, 'LeftArm', _poseForward, k.armOut);
+    rotatePlayerBoneWorld(b, 'RightArm', _poseForward, -k.armOut);
+  }
+}
+function applyPlayerTurnPose(dt, currentYaw) {
+  const b = activePlayerModel?.userData.rigBones;
+  if (!b || !Number.isFinite(currentYaw) || typeof playerTurnKinematics !== 'function') return;
+  if (_prevPlayerYaw === null) {
+    _prevPlayerYaw = currentYaw;
+    return;
+  }
+  const dYaw = currentYaw - _prevPlayerYaw;
+  _prevPlayerYaw = currentYaw;
+  const k = playerTurnKinematics(dYaw, dt, _turnPoseBlend);
+  _turnPoseBlend = k.blend;
+  if (!k.active) return;
+  playerPoseAxes();
+  rotatePlayerBoneWorld(b, 'Spine1', _poseUp, k.spineYaw * .45);
+  rotatePlayerBoneWorld(b, 'Spine2', _poseUp, k.spineYaw * .55);
+  rotatePlayerBoneWorld(b, 'Spine1', _poseForward, k.spineRoll);
+  rotatePlayerBoneWorld(b, 'Neck', _poseUp, k.neckYaw);
+  rotatePlayerBoneWorld(b, 'Head', _poseUp, k.headYaw);
+}
+function applyPlayerSkidTurnPose(skidTime) {
+  const b = activePlayerModel?.userData.rigBones;
+  if (!b || typeof playerSkidTurnKinematics !== 'function') return;
+  const k = playerSkidTurnKinematics(skidTime);
+  if (k.duck > .02) applyRunningDuckPose(k.duck);
+  playerPoseAxes();
+  if (k.torsoBack > .1) {
+    rotatePlayerBoneWorld(b, 'Spine1', _poseRight, -k.torsoBack * .55);
+    rotatePlayerBoneWorld(b, 'Spine2', _poseRight, -k.torsoBack * .45);
+  }
+  if (Math.abs(k.twistYaw) > .1) {
+    rotatePlayerBoneWorld(b, 'Spine1', _poseUp, k.twistYaw * .35);
+    rotatePlayerBoneWorld(b, 'Spine2', _poseUp, k.twistYaw * .45);
+    rotatePlayerBoneWorld(b, 'Neck', _poseUp, k.twistYaw * .55);
+    rotatePlayerBoneWorld(b, 'Head', _poseUp, k.twistYaw * .75);
+  }
+  if (Math.abs(k.headPitch) > .1) rotatePlayerBoneWorld(b, 'Head', _poseRight, k.headPitch);
+  if (!weaponGroup.visible && activePlayerForm !== 'straitjacket' && k.armSpread > .5) {
+    rotatePlayerBoneWorld(b, 'LeftArm', _poseForward, k.armSpread);
+    rotatePlayerBoneWorld(b, 'RightArm', _poseForward, -k.armSpread);
+  }
+}
 function animatePlayerFrame(dt, amt, motion = {}) {
   const height=actorNumber(motion.py ?? py), velocity=actorNumber(motion.vy ?? vy);
   const frame={speed:actorNumber(motion.speed ?? speed),stumble:actorNumber(motion.stumble ?? stumbleT),
-    phase:actorNumber(phase),t:actorNumber(t),pxVel:actorNumber(pxVel),state:motion.state || state};
+    phase:actorNumber(phase),t:actorNumber(t),pxVel:actorNumber(motion.pxVel ?? pxVel),state:motion.state || state};
   amt=Math.max(0,Math.min(1,actorNumber(amt))); dt=Math.max(0,actorNumber(dt));
   if (_prevPlayerPy>.045 && height<=.02) _landComp=1;
   _prevPlayerPy=height;
@@ -228,6 +301,11 @@ function animatePlayerFrame(dt, amt, motion = {}) {
     _jumpActor=activePlayerModel;
   }
   _wasJumping=desired==='jump';
+  if (frame.state === 'skid_turn') {
+    const skidNative = controller && controller.update(dt, 'idle', 0, {fade:.12});
+    applyPlayerSkidTurnPose(motion.beatT ?? (typeof beatT !== 'undefined' ? beatT : 0));
+    return !!skidNative;
+  }
   const native=controller && controller.update(dt,desired,frame.speed,
     {fade:(desired==='jump'||desired==='land') ? .085 : .14});
   if (desired==='jump' && !native) applyRunningJumpPose(height,velocity);
@@ -236,6 +314,11 @@ function animatePlayerFrame(dt, amt, motion = {}) {
     if (desired==='duck') applyRunningDuckPose(amt);
     if (desired==='land' && !controller?.clips.land && activePlayerModel)
       applyRunningJumpPose(0,-9.2,_landComp*.65);
+  }
+  if (!['death','scripted'].includes(desired)) {
+    applyPlayerLateralPose(frame.pxVel, desired==='jump');
+    const yawNow = motion.yaw !== undefined ? actorNumber(motion.yaw, NaN) : (P ? P.rotation.y : NaN);
+    applyPlayerTurnPose(dt, yawNow);
   }
   return !!native;
 }

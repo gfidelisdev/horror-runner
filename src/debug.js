@@ -76,6 +76,8 @@ function runDebugCutscene3D(kind) {
     FF.uwX = 0; FF.uwZ = 0;
     FF.surfSwimYaw = 0;
     FF.islandX = 0; FF.islandZ = -70; // starts close to the island for quick preview!
+    setFallHorizon(true);
+    clearFFMemories();
     FF.uwGroup.visible = false;
     FF.oceanGroup.visible = true;
     FF.oceanGroup.position.set(0, 0, 0);
@@ -90,13 +92,14 @@ function runDebugCutscene3D(kind) {
     debugPrepLevel('act2_0_freefall');
     state = 'play';
     if (typeof enterUnderwater === 'function') enterUnderwater();
-    FF.subPhase = 'surface_vortex';
     FF.subT = 0;
     FF.uwY = 0.78;
     FF.uwX = 0; FF.uwZ = 0;
     FF.surfSwimYaw = 0;
-    FF.vortexCenterX = 0; FF.vortexCenterZ = -26;
     FF.islandX = 0; FF.islandZ = -58;
+    startFFWhirlpool();
+    setFallHorizon(true);
+    clearFFMemories();
     FF.uwGroup.visible = false;
     FF.oceanGroup.visible = true;
     FF.oceanGroup.position.set(0, 0, 0);
@@ -112,11 +115,8 @@ function runDebugCutscene3D(kind) {
     debugPrepLevel('act2_0_freefall');
     state = 'play';
     if (typeof enterUnderwater === 'function') enterUnderwater();
-    FF.subPhase = 'bite';
-    FF.subT = 0;
-    FF.uwY = -12;
-    FF.uwLegsGroup.visible = true;
-    FF.uwBiteGroup.visible = true;
+    FF.uwY = .31;
+    beginFFAmbush();
     if ($('airHud')) $('airHud').style.display = 'block';
   } else if (kind === 'ff_bed') {
     debugPrepLevel('act2_0_freefall');
@@ -170,7 +170,7 @@ function populateDebugMenu() {
     ['ff_maelstrom', pt ? 'Free Fall · Queda / Maelstrom' : 'Free Fall · Ocean Maelstrom'],
     ['ff_swim', pt ? 'Free Fall · Submerso (Fôlego)' : 'Free Fall · Underwater Swim'],
     ['ff_island', pt ? 'Free Fall · Nado p/ Ilha' : 'Free Fall · Island Swim'],
-    ['ff_vortex', pt ? 'Free Fall · Vórtice Horizontal (10s)' : 'Free Fall · Horizontal Vortex (10s)'],
+    ['ff_vortex', pt ? 'Free Fall · Vórtice e calmaria (16s)' : 'Free Fall · Vortex and lull (16s)'],
     ['ff_bite', pt ? 'Free Fall · Abismo + Sangue' : 'Free Fall · Abyssal Drag & Blood'],
     ['ff_bed', pt ? 'Free Fall · Maca / Hospital + Seringa (Vídeo)' : 'Free Fall · Hospital Bed & Syringe (Video)'],
     ['absorbed', pt ? 'Final · Absorção (Ancient One)' : 'Finale · Ancient One Absorption'],

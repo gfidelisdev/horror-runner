@@ -186,6 +186,18 @@ test('continuous flight uses incremental deltas and canceled swimming releases i
   assert.deepEqual(actions, []);
 });
 
+test('Free Fall accepts a downward swipe to right the character only after an impact', () => {
+  const {event:e,c}=touchContext();
+  c.cfg={freefall:true};c.FF.subPhase='fall';
+  e('touchstart',1,45,12);e('touchmove',1,45,80);e('touchend',1,45,80);
+  assert.ok(c.FF.vz>0 && !c.FF.recoverQueued);
+  c.FF.flipped=true;
+  e('touchstart',2,0,0);e('touchmove',2,140,58);e('touchend',2,140,58);
+  assert.ok(!c.FF.recoverQueued);
+  e('touchstart',3,5,1);e('touchmove',3,9,67);
+  assert.equal(c.FF.recoverQueued,true);
+});
+
 function surfaceSwimContext() {
   const fixture = touchContext();
   const { c } = fixture;

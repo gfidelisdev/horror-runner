@@ -142,14 +142,17 @@ const I18N_UI = {
     swimRising: '▲ SUBINDO',
     swimSinking: '▼ AFUNDANDO',
     ffInverted: '⚠ CONTROLES INVERTIDOS',
-    ffRecovering: '✓ RECUPERANDO CONTROLE...',
+    ffRoll: 'ESPAÇO PARA VIRAR',
+    ffRollGp: 'A PARA VIRAR',
+    ffRollTouch: 'DESLIZE ↓ PARA VIRAR',
+    ffRecovering: 'VOLTANDO AO MAR...',
     ffNearMiss: 'QUASE!',
     htpTitle: 'Como jogar',
     htpBodyHtml:
       '<p><strong>Corrida:</strong> ← → / A D trocam de faixa · ↑ / W / Espaço pula · ↓ / S desliza. No toque, deslize para mover, pular ou deslizar. No gamepad, use D-Pad / analógico e A/B.</p>' +
       '<p><strong>Bifurcações:</strong> Q / E (ou Del / PgDn · LB / RB) escolhe o caminho antes da curva — hesitar aumenta o Pavor.</p>' +
       '<p><strong>Pavor &amp; Anéis:</strong> Tropeçar sobe o Pavor; anéis e querubins reduzem o Pavor e ajudam a sobreviver.</p>' +
-      '<p><strong>Queda Livre &amp; Natação:</strong> Desvie com WASD / Setas. Debaixo d’água, <strong>segure</strong> W / ↑ / Espaço (ou segure o toque) para subir até a superfície. Na superfície, continue segurando para nadar e arraste lateralmente para virar.</p>' +
+      '<p><strong>Queda Livre &amp; Natação:</strong> Desvie com WASD / Setas. Após uma batida, use Espaço, A no controle ou deslize para baixo para voltar a olhar o mar. Debaixo d’água, <strong>segure</strong> W / ↑ / Espaço (ou segure o toque) para subir até a superfície. Na superfície, continue segurando para nadar e arraste lateralmente para virar.</p>' +
       '<p><strong>Voo:</strong> Mova livremente com WASD / Setas (ou arraste no toque), pegue querubins e desvie de paredes e diabinhos.</p>' +
       '<p><strong>Atalhos:</strong> V alterna câmera · M silencia o som · Esc / Start pausa.</p>',
     htpTutNote: 'Quer praticar na hora? O botão abaixo inicia um treino jogável no Ermo (3 km) com dicas contextuais na tela. Aperte Esc a qualquer momento para pausar ou voltar ao menu.',
@@ -297,14 +300,17 @@ const I18N_UI = {
     swimRising: '▲ RISING',
     swimSinking: '▼ SINKING',
     ffInverted: '⚠ CONTROLS INVERTED',
-    ffRecovering: '✓ RECOVERING CONTROLS...',
+    ffRoll: 'SPACE TO ROLL OVER',
+    ffRollGp: 'A TO ROLL OVER',
+    ffRollTouch: 'SWIPE ↓ TO ROLL OVER',
+    ffRecovering: 'FACING THE SEA...',
     ffNearMiss: 'CLOSE CALL!',
     htpTitle: 'How to Play',
     htpBodyHtml:
       '<p><strong>Running:</strong> ← → / A D switch lanes · ↑ / W / Space jump · ↓ / S slide. On touch, swipe to steer, jump, or slide. On gamepad, use D-Pad / stick and A/B.</p>' +
       '<p><strong>Forks:</strong> Q / E (or Del / PgDn · LB / RB) picks a path ahead — hesitating raises Dread.</p>' +
       '<p><strong>Dread &amp; Rings:</strong> Stumbles raise Dread; glowing rings and cherubs lower Dread and keep you alive.</p>' +
-      '<p><strong>Free Fall &amp; Swimming:</strong> Steer with WASD / Arrows. Underwater, <strong>hold</strong> W / ↑ / Space (or hold touch) to swim up to the surface. On the surface, keep holding to swim and drag sideways to turn.</p>' +
+      '<p><strong>Free Fall &amp; Swimming:</strong> Steer with WASD / Arrows. After a hit, press Space, A on the gamepad or swipe down to face the sea. Underwater, <strong>hold</strong> W / ↑ / Space (or hold touch) to swim up to the surface. On the surface, keep holding to swim and drag sideways to turn.</p>' +
       '<p><strong>Flight:</strong> Move freely with WASD / Arrows (or touch drag), collect cherubs, and dodge walls and imps.</p>' +
       '<p><strong>Shortcuts:</strong> V switches camera · M toggles mute · Esc / Start pauses.</p>',
     htpTutNote: 'Want hands-on practice? The button below starts a playable tutorial run in the Wilderness (3 km) with on-screen tips. Press Esc anytime to pause or exit to menu.',
