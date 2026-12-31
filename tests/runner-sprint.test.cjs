@@ -84,7 +84,7 @@ test('high speeds are capped and thin obstacles cannot be skipped in one frame',
 test('free-roam sprint follows road spans across subdivisions and stops at endpoints',()=>{
   const main=read('src/main.js');
   const seg={len:10,samples:[0,-5,-10].map(z=>({pos:{x:0,z}})),
-    sample:s=>({pos:{x:0,z:-s},right:{x:1,z:0}})};
+    sample:s=>({pos:{x:0,z:-s},fwd:{x:0,z:-1},right:{x:1,z:0}})};
   const project=vm.runInNewContext(main.slice(0,main.indexOf('window.addEventListener'))+'projectFreeRoamToTrack',{segs:[seg]});
   for(const d of [0,2.5,4.9,5,5.1,8.2,10,11]){
     const p=project(1,-d);
@@ -92,4 +92,19 @@ test('free-roam sprint follows road spans across subdivisions and stops at endpo
     assert.equal(p.lat,1);
   }
   assert.equal(project(0,NaN),null);
+});
+
+test('free-roam sprint accelerates from rest, handles diagonal movement and releases Shift',()=>{
+  const main=read('src/main.js');
+  const step=vm.runInNewContext(main.slice(0,main.indexOf('window.addEventListener'))+'stepFreeRoamMotion');
+  for(const [forward,lateral] of [[1,0],[0,-1],[1,1]]){
+    let v={x:NaN,z:Infinity},distance=0;
+    for(let i=0;i<12;i++){
+      v=step(1/60,forward,lateral,.3,27.5,v.x,v.z);
+      distance+=v.speed/60;
+    }
+    assert.ok(distance>3.7 && distance<3.9 && v.speed>25 && v.speed<=27.5);
+    for(let i=0;i<12;i++)v=step(1/60,forward,lateral,.3,19.5,v.x,v.z);
+    assert.ok(v.speed>19.5 && v.speed<20);
+  }
 });

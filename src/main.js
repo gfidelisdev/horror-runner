@@ -1,28 +1,46 @@
-// Project onto actual road spans. seg.sample uses a uniform distance per
-// subdivision, even when a generated sample has no distance metadata.
+// Helper: project a 3D world position (x, z) onto the nearest track segment for GTA-style free roam
 function projectFreeRoamToTrack(wx, wz) {
-  let bestSeg=null, bestS=0, bestD2=Infinity;
-  for(const sg of segs){
-    if(sg.deadStub)continue;
-    const sp=sg.samples, count=sp.length-1;
-    for(let j=0;j<count;j++){
-      const a=sp[j].pos,b=sp[j+1].pos;
-      const dx=b.x-a.x, dz=b.z-a.z, len2=dx*dx+dz*dz;
-      if(!(len2>0))continue;
-      const x=wx-a.x,z=wz-a.z;
-      const u=Math.max(0,Math.min(1,(x*dx+z*dz)/len2));
-      const rx=x-u*dx,rz=z-u*dz,d2=rx*rx+rz*rz;
-      if(d2<bestD2){
-        bestD2=d2;
-        bestSeg=sg;
-        bestS=sg.len*((j+u)/count);
+  let bestSeg = null, bestS = 0, bestD2 = Infinity, bestSm = null;
+  for (let i = 0; i < segs.length; i++) {
+    const sg = segs[i];
+    if (sg.deadStub) continue;
+    const sp = sg.samples;
+    for (let j = 0; j < sp.length; j++) {
+      const dx = wx - sp[j].pos.x, dz = wz - sp[j].pos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestSeg = sg;
+        bestS = Number.isFinite(sp[j].s) ? sp[j].s : sg.len*j/(sp.length-1);
       }
     }
   }
-  if(!bestSeg||!Number.isFinite(bestS))return null;
-  const sm=bestSeg.sample(bestS);
-  const lat=(wx-sm.pos.x)*sm.right.x+(wz-sm.pos.z)*sm.right.z;
-  return {seg:bestSeg,s:bestS,lat,sm};
+  if (!bestSeg) return null;
+  // Refine s along the best segment locally
+  const smRough = bestSeg.sample(bestS);
+  const dx0 = wx - smRough.pos.x, dz0 = wz - smRough.pos.z;
+  const along = dx0 * smRough.fwd.x + dz0 * smRough.fwd.z;
+  bestS = Math.max(0, Math.min(bestSeg.len, bestS + along));
+  if (!Number.isFinite(bestS)) return null;
+  bestSm = bestSeg.sample(bestS);
+  const lat = (wx - bestSm.pos.x) * bestSm.right.x + (wz - bestSm.pos.z) * bestSm.right.z;
+  return { seg: bestSeg, s: bestS, lat, sm: bestSm };
+}
+
+// A chapter change can leave stale motion components. Start from rest on
+// the current segment if either velocity or the world position is invalid.
+function stepFreeRoamMotion(dt,forward,lateral,yaw,maxSpeed,vx,vz){
+  const angle=Number.isFinite(yaw)?yaw:0;
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const length=Math.hypot(forward,lateral);
+  const scale=length>0 ? maxSpeed/length : 0;
+  const mx=(lateral*c-forward*s)*scale;
+  const mz=(-forward*c-lateral*s)*scale;
+  const response=Math.min(1,dt*(length>0?12:14));
+  const keep=1-response;
+  const x=(Number.isFinite(vx)?vx:0)*keep+mx*response;
+  const z=(Number.isFinite(vz)?vz:0)*keep+mz*response;
+  return {x,z,speed:Math.hypot(x,z),yaw:Math.atan2(-mx,-mz)};
 }
 
 window.addEventListener('error', e => {
@@ -95,30 +113,21 @@ function update(dt) {
         stamina = Math.min(1, stamina + dt * regen);
       }
 
-      // GTA III / Vice City / San Andreas camera-relative 360-degree movement
-      const camF = fwdVec(frCamYaw), camR = rightVec(frCamYaw);
-      let mx = camF.x * inFwd + camR.x * inLat;
-      let mz = camF.z * inFwd + camR.z * inLat;
-      if (copGrabT > 0) copGrabT = Math.max(0, copGrabT - dt);
-      const mLen = Math.hypot(mx, mz);
-      // Desperate runner speeds: normal speed = old sprint (19.5 m/s), Shift sprint = blazing 27.5 m/s!
-      // If briefly held by a patrol officer (copGrabT > 0), movement is nearly pinned while breaking free
-      const maxSpd = copGrabT > 0
-        ? 1.4
-        : (crouching ? 10.0 : sprinting ? 27.5 : 19.5) * (slow > 0 ? .65 : 1);
-      const tVx = mLen > 0 ? (mx / mLen) * maxSpd : 0;
-      const tVz = mLen > 0 ? (mz / mLen) * maxSpd : 0;
-      frVx += (tVx - frVx) * Math.min(1, dt * (moving ? 12 : 14));
-      frVz += (tVz - frVz) * Math.min(1, dt * (moving ? 12 : 14));
-      speed = Math.hypot(frVx, frVz);
+      if(copGrabT>0)copGrabT=Math.max(0,copGrabT-dt);
+      const maxSpeed=copGrabT>0 ? 1.4 : (crouching?10:sprinting?27.5:19.5)*(slow>0 ? .65 : 1);
+      if(!Number.isFinite(frX)||!Number.isFinite(frZ)){
+        const origin=curSeg.sample(Number.isFinite(segS)?segS:0);
+        frX=origin.pos.x;frZ=origin.pos.z;
+        frVx=frVz=0;
+      }
+      if(!Number.isFinite(frYaw))frYaw=curSeg.startYaw;
+      if(!Number.isFinite(frCamYaw))frCamYaw=frYaw;
+      const motion=stepFreeRoamMotion(dt,inFwd,inLat,frCamYaw,maxSpeed,frVx,frVz);
+      frVx=motion.x;frVz=motion.z;speed=motion.speed;
+      frX+=motion.x*dt;frZ+=motion.z*dt;
 
-      // Move freely in 3D world space (X, Z)
-      frX += frVx * dt;
-      frZ += frVz * dt;
-
-      // Rotate character smoothly toward 360° movement direction
-      if (mLen > .05) {
-        const targetYaw = Math.atan2(-mx, -mz);
+      if (moving) {
+        const targetYaw = motion.yaw;
         let dYaw = targetYaw - frYaw;
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;
@@ -966,7 +975,7 @@ function update(dt) {
     if (Math.abs(spiralRoll) <= .001) spiralRoll = 0;
     else cam.rotateZ(spiralRoll);
   }
-  const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) + ((guardMotion||cfg.freeRoam)&&!reduceMotion ? sprintBlend*5 : 0) : 0;
+  const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) + (guardMotion&&!reduceMotion ? sprintBlend*5 : 0) : 0;
   const flightFovBoost = (cfg.flight && play && typeof FLIGHT_FX !== 'undefined') ? FLIGHT_FX.fovBoost : 0;
   const baseFov = (cam.aspect < 1 ? 84 : 68) + fpFovBoost + flightFovBoost + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
   // Subtle forward rim/track illumination in First Person so approaching obstacles read clearly without brightening the dark mood
