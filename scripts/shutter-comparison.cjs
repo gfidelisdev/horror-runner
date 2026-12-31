@@ -166,7 +166,7 @@ module.exports=async function compareShutter(page,dir,saveImage){
   });
   for(const [name,data] of Object.entries(frames))saveImage('frost-'+name+'.jpg',data);
   const route=await page.evaluate(()=>{
-    const result={hits:0,counts:{},metrics:[]},photos={};
+    const result={counts:{},metrics:[]},photos={};
     const cfg=LVC[16];
     const saved={lang:LANG,checkpoints:checkpointsEnabled,mode:difficultyMode};
     checkpointsEnabled=true;difficultyMode='normal';LANG='pt-BR';
@@ -187,9 +187,20 @@ module.exports=async function compareShutter(page,dir,saveImage){
     const fill=()=>parseInt($('runnerSprintBtn').style.getPropertyValue('--sprint-fill'));
     const first=fill();update(.05);update(.05);
     if(!(fill()>first))throw Error('Missing sprint recovery');
-    // Without steering the first enemy must connect, even during a speed change.
-    for(let i=0;i<130 && !stumbleT;i++)update(.05);
-    if(!(stumbleT>0 && inv>0 && $('frostNotice').dataset.kind==='hit'))throw Error('No impact in center '+dist);
+    // Start the burst as the enemy crosses, then sample the contact frame.
+    begin();
+    const threat=obs.find(o=>o.frostTarget===0);
+    if(!threat)throw Error('No opening attack');
+    const contact=threat.seg.trackStart+threat.s;
+    let accelerated=false;
+    for(let i=0;i<190 && state==='play' && !threat.hit;i++){
+      if(!accelerated && contact-dist<30)accelerated=requestRunnerSprint();
+      update(.04);
+    }
+    if(!accelerated || !threat.hit || !(stumbleT>0 && inv>0 && $('frostNotice').dataset.kind==='hit')){
+      throw Error('Opening contact '+JSON.stringify({contact,dist,state,accelerated,hit:threat.hit,
+        actor:threat.x,px,inv,stumbleT,dread,speed,segS,notice:$('frostNotice').textContent}));
+    }
     result.hitAt=dist;
     // A real ring through the normal pickup code. It never grants extra metres.
     const ring=new THREE.Mesh(gRing,mSig);

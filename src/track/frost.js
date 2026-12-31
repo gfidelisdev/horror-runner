@@ -237,7 +237,8 @@ function updateFrost(d) {
   const returning=d >= (FROST.loop+FROST.back)/2;
   // Cull beyond the fog instead of submitting all eight streamed tiles.
   const range=adaptiveGraphics.effective==='low'?88:116;
-  const visible = seg => seg.trackStart-d<range && seg.trackStart+seg.len>d-22 &&
+  const visible = seg => seg.trackStart-d<range &&
+    (seg.trackStart+seg.len>d-22 || (frostSector(seg.trackStart)==='loop' && d<FROST.back+18)) &&
     (returning ? seg.trackStart >= FROST.loop : seg.trackStart < FROST.back);
   for(const seg of segs) {
     seg.group.visible=visible(seg);
