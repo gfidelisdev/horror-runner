@@ -741,7 +741,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
 }
 
 function pauseGame() {
-  if (state !== 'play' || paused) return;
+  if ((state !== 'play' && state !== 'final_scene') || paused) return;
   paused = true;
   if(typeof runnerSprint!=='undefined')runnerSprint.cancel();
   if (typeof clearTouchGesture === 'function') clearTouchGesture();
@@ -772,7 +772,7 @@ function resumeGame() {
 
 function togglePause() {
   if (paused) resumeGame();
-  else if (state === 'play') pauseGame();
+  else if (state === 'play' || state === 'final_scene') pauseGame();
 }
 
 function exitToMenu() {
@@ -1027,6 +1027,12 @@ function die(reason, cause = 'dread_max') {
   }
   thump(.75);
   if (curCfg().endingOnWin) {
+    if(typeof finalRun!=='undefined'&&finalRun?.scene){
+      endFinalScene();
+      state='dead';
+      playAbsorbedEndingVideo(LV,runDist,best);
+      return;
+    }
     state = 'dead';
     deathT = 0;
     py = 0;
@@ -1155,8 +1161,7 @@ function win() {
     vy = 0;
     slide = 0;
     thump(.75);
-    // Procedural ending (finale_capture -> ending_bed in src/ending.js) is preserved for Debug/fallback;
-    // normal game completion now presents the web-optimized Madhouse ending video.
+    if(typeof finalRun!=='undefined'&&finalRun){beginFinalScene('capture');return;}
     playWinEndingVideo(LV);
     return;
   }

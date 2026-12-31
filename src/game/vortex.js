@@ -34,7 +34,10 @@ function callingVortexFrame(camera){
   const distance=segDistFromPlayer(target.seg,target.seg.len*.72+2);
   const strength=callingVortexStrength(distance,state,reduceMotion||reduceFlashes);
   if(strength<=.005)return null;
-  const center=target.anchor.getWorldPosition(new THREE.Vector3());
+  return projectedPortal(camera,target,strength);
+}
+function projectedPortal(camera,target,strength,position=null){
+  const center=position||target.anchor.getWorldPosition(new THREE.Vector3());
   camera.updateMatrixWorld();
   const projected=center.clone().project(camera);
   if(![projected.x,projected.y,projected.z].every(Number.isFinite)||projected.z< -1||projected.z>1)return null;

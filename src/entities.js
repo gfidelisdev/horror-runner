@@ -3444,7 +3444,13 @@ function spawnOnSeg(seg) {
   const maxMulti = earlyPhase ? 1 : (segLanes.length >= 3 && rnd() < multiProb ? 2 : 1);
   const r = rnd();
   const biome = resolveBiome(rawBiome, seg.trackStart ?? nextSegDist);
-  if (biome === 'alley') {
+  if(seg.lastSection==='glass'){
+    if(r<.3)mkMonster(seg,s,LANES[ls[0]]);
+    else mkStaff(seg,s,LANES[ls[0]],r<.67?'tentdoc':'nurse');
+  }else if(seg.lastSection==='beach'){
+    if(r<.35)mkMonster(seg,s,LANES[ls[0]]);
+    else mkStone(seg,s,LANES[ls[0]]);
+  }else if (biome === 'alley') {
     if (segLanes.length === 1) {
       // 1-lane alley funnel: only jumpable/duckable hazards so it is always fair
       if (r < .55) mkCrate(seg, s, segLanes[0], true);

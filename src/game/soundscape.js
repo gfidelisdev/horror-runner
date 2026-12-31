@@ -92,6 +92,12 @@ function soundScene(cfg, meters, fall) {
       break;
     }
   }
+  if(cfg.id==='act4_finale'&&meters>=2328&&meters<4008){
+    scene.bed='sea';
+    scene.rain=false;
+    scene.step=meters<2712?'mud':'shoe';
+    scene.events=meters<3360?['wind']:['scream','skitter'];
+  }
   return scene;
 }
 
@@ -363,6 +369,13 @@ function updateRunSound(dt) {
   if (!AC || !AC.decodeAudioData || typeof fetch !== 'function') return;
   const cfg = curCfg();
   let scene = state === 'play' && soundScene(cfg,dist,cfg.freefall ? FF : null);
+  if(state==='final_scene'){
+    const {age,kind}=finalRun.scene;
+    const fall=kind==='descent';
+    const stage=fall?(age<3?'fall':age<5.2?'surface_vortex':age<5.9?'sink':'surface_swim'):'';
+    scene={score:'finale',bed:fall?'sea':kind==='capture'?'ward':'deep',stage,
+      events:[],intensity:age<8?.9:.45,wet:fall&&age>5.2&&age<8?1:0};
+  }
   if (state === 'ending_bed' && cfg.id === 'act4_finale') {
     scene = {score:'hospital',bed:'ward',stage:'ice',events:[],intensity:0,wet:0};
   }

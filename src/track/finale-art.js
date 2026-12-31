@@ -1,7 +1,7 @@
 // Finale: the asylum gradually takes the place of the forest. Only existing
 // road segments own these meshes. No additional path nodes or collisions.
 function finaleArtEnabled(cfg){
-  return cfg?.id==='act4_finale'&&supportsWildernessEnvironment(cfg)&&!usesClassicArt();
+  return cfg?.id==='act4_finale'&&supportsWildernessEnvironment(cfg)&&(!usesClassicArt()||typeof finalRun!=='undefined'&&!!finalRun);
 }
 function finaleEclipse(d){
   return wildSmooth(900,3500,d)*(1-.74*wildSmooth(4050,4930,d));
