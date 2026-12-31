@@ -30,8 +30,8 @@ const { chromium } = require('playwright');
   try {
     const launch=()=>chromium.launch({args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
     const errors=[];
-    async function openGame(seed=null){
-      const page=await browser.newPage();
+    async function openGame(seed=null,hasTouch=false){
+      const page=await browser.newPage({hasTouch});
       page.on('pageerror',error=>errors.push(error.message));
       page.on('console',msg=>{if(msg.text().startsWith('[smoke]'))console.log(msg.text());});
       page.on('crash',()=>console.error('Chromium page crashed'));
@@ -55,9 +55,9 @@ const { chromium } = require('playwright');
     fs.mkdirSync(evidenceDir,{recursive:true});
     const saveImage=(name,data)=>{if(data)fs.writeFileSync(path.join(evidenceDir,name),Buffer.from(data.split(',')[1],'base64'));};
     let page;
-    async function fresh(seed=null){
+    async function fresh(seed=null,hasTouch=false){
       if(browser)await browser.close();
-      browser=await launch();page=await openGame(seed);
+      browser=await launch();page=await openGame(seed,hasTouch);
     }
     if(enabled('startup')){
     await fresh();
@@ -881,10 +881,10 @@ const { chromium } = require('playwright');
     }
     if(enabled('alley')){
     console.log('Smoke suite: alley');
-    await fresh(3206);
+    await fresh(3206,true);
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     await page.evaluate(()=>{window.requestAnimationFrame=()=>0;});
-    const alley=await page.evaluate(async()=>{
+    const keyboard=await page.evaluate(async()=>{
       // All movement in this fixture is manually stepped below. Don't
       // decode unrelated city assets concurrently with its fixed camera.
       assetFullPreload=true;assetQueue.limit=1;
@@ -901,19 +901,27 @@ const { chromium } = require('playwright');
       const initial={speed,dread,visible:!$('runnerSprintBtn').hidden};
       window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift'}));
       const activated=runnerSprint.active;
-      for(let i=0;i<32;i++)update(.05);
+      for(let i=0;i<4;i++)update(.05);
+      const speedAt200=speed;
+      for(let i=4;i<32;i++)update(.05);
       const active={speed,dread,remaining:runnerSprint.remaining,status:$('runnerSprintBtn').dataset.status};
       window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift',repeat:true}));
       const repeat=runnerSprint.remaining;
       pauseGame();
       const pausedSample={active:runnerSprint.active,cooldown:runnerSprint.cooldown,hidden:$('runnerSprintBtn').hidden};
       resumeGame();runnerSprint.reset();slow=stumbleT=slide=py=vy=0;dread=.32;
-      syncRunnerSprintHud();$('runnerSprintBtn').click();
-      const buttonActivated=runnerSprint.active;
+      syncRunnerSprintHud();
+      return {initial,active,activated,speedAt200,repeat,pausedSample};
+    });
+    const button=await page.locator('#runnerSprintBtn').boundingBox();
+    assert.ok(button,'Sprint button must be visible after resume');
+    await page.touchscreen.tap(button.x+button.width/2,button.y+button.height/2);
+    const alley=await page.evaluate(keyboard=>{
+      const buttonActivated=runnerSprint.active && !touchGesture && py===0 && vy===0;
       runnerSprint.reset();dread=.9;
       const highPanicRejected=!requestRunnerSprint();
       runnerSprint.reset();
-      const sprint={initial,active,activated,repeat,pausedSample,buttonActivated,highPanicRejected};
+      const sprint={...keyboard,buttonActivated,highPanicRejected};
       dread=.1;dist=1799;
       resetHorrorDirector();update(.016);
       const early={fog:scene.fog.density,hemi:hemi.intensity,bg:scene.background.getHex()};
@@ -947,16 +955,33 @@ const { chromium } = require('playwright');
       const ctx=probe.getContext('2d');ctx.drawImage(R.domElement,0,0,64,36);
       const pixels=ctx.getImageData(0,0,64,36).data,colors=new Set();
       for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
+      // The police escape uses held Shift and stamina, never the timed burst.
+      start(LVC.findIndex(c=>c.freeRoam));
+      const startX=frX,startZ=frZ;
+      FP=false;
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'w'}));
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift'}));
+      for(let i=0;i<12;i++)update(1/60);
+      sprint.roam={state:actorAnimationStats().active?.state,stamina,burst:runnerSprint.active,dist,speed,travel:Math.hypot(frX-startX,frZ-startZ)};
+      window.dispatchEvent(new KeyboardEvent('keyup',{key:'Shift'}));
+      for(let i=0;i<12;i++)update(1/60);
+      sprint.roam.released=actorAnimationStats().active?.state;
+      window.dispatchEvent(new KeyboardEvent('keyup',{key:'w'}));
       immortal=false;exitToMenu();
       return {stages,early,late,sprint,screenshot,colors:colors.size};
-    });
+    },keyboard);
     saveImage('alley-finale.png',alley.screenshot);delete alley.screenshot;
     console.log('Alley finale and presentation:',JSON.stringify(alley));
     console.log('Runner sprint playtest:',JSON.stringify(alley.sprint));
     assert.ok(alley.sprint.initial.visible&&alley.sprint.activated&&alley.sprint.buttonActivated&&alley.sprint.highPanicRejected,JSON.stringify(alley.sprint));
-    assert.ok(alley.sprint.active.speed>alley.sprint.initial.speed+1,JSON.stringify(alley.sprint));
+    assert.ok(alley.sprint.speedAt200>alley.sprint.initial.speed*1.35,JSON.stringify(alley.sprint));
+    assert.ok(alley.sprint.active.speed>alley.sprint.initial.speed*1.4,JSON.stringify(alley.sprint));
     assert.ok(alley.sprint.active.dread>alley.sprint.initial.dread+.045,JSON.stringify(alley.sprint));
     assert.equal(alley.sprint.active.status,'active');
+    assert.ok(alley.sprint.roam.dist>2 && alley.sprint.roam.travel>3 && alley.sprint.roam.speed>24,JSON.stringify(alley.sprint.roam));
+    assert.equal(alley.sprint.roam.state,'sprint');
+    assert.ok(alley.sprint.roam.stamina<1 && !alley.sprint.roam.burst);
+    assert.equal(alley.sprint.roam.released,'run');
     assert.equal(alley.sprint.repeat,alley.sprint.active.remaining);
     assert.ok(!alley.sprint.pausedSample.active&&alley.sprint.pausedSample.cooldown>0&&alley.sprint.pausedSample.hidden);
     assert.ok(alley.colors>30,'Alley evidence must contain visible scenery');
@@ -995,22 +1020,32 @@ const { chromium } = require('playwright');
       const aspect=R.domElement.width/R.domElement.height;
       const reviewCamera=new THREE.OrthographicCamera(-1.25*aspect,1.25*aspect,1.25,-1.25,.1,30);
       reviewCamera.position.set(6,1.7,1.2);reviewCamera.lookAt(0,.95,0);
+      // Leave headroom for the taller adult and hat in the comparison.
+      const sprintCamera=reviewCamera.clone();
+      sprintCamera.position.y+=.2;
+      sprintCamera.zoom=.88;
+      sprintCamera.updateProjectionMatrix();
       let panel=0;const poseSignatures=[];
-      function capture(label){
-        if(activePlayerForm!=='boy'||panel>=6)return;
+      const sprintSheet=document.createElement('canvas');sprintSheet.width=960;sprintSheet.height=1320;
+      const sprintPaint=sprintSheet.getContext('2d');
+      sprintPaint.fillStyle='#222a2f';sprintPaint.fillRect(0,0,960,1320);
+      function capture(label,sprintPanel=null){
+        if(sprintPanel===null&&(activePlayerForm!=='boy'||panel>=6))return;
+        const dest=sprintPanel===null?paint:sprintPaint,slot=sprintPanel??panel;
         const model=activePlayerModel,parent=model.parent;
         try{
           reviewScene.add(model);
           // This game disables renderer auto-reset for multipass rendering.
           // Advancing the frame counter also invalidates cached skin matrices.
-          R.info.reset();R.render(reviewScene,reviewCamera);
-          const x=panel%3*320,y=Math.floor(panel/3)*330;
+          R.info.reset();R.render(reviewScene,sprintPanel===null?reviewCamera:sprintCamera);
+          const x=slot%3*320,y=Math.floor(slot/3)*330;
           const source=R.domElement, crop=Math.min(source.width,source.height*320/300);
-          paint.drawImage(source,(source.width-crop)/2,0,crop,source.height,x,y,320,300);
-          const pixels=paint.getImageData(x,y,320,300).data;
+          dest.drawImage(source,(source.width-crop)/2,0,crop,source.height,x,y,320,300);
+          const pixels=dest.getImageData(x,y,320,300).data;
           let hash=0;for(let i=0;i<pixels.length;i+=20)hash=Math.imul(hash^pixels[i],16777619);
-          poseSignatures.push(hash);
-          paint.font='16px sans-serif';paint.fillStyle='#eff2f4';paint.fillText(label,x+12,y+320);panel++;
+          if(sprintPanel===null)poseSignatures.push(hash);
+          dest.font='16px sans-serif';dest.fillStyle='#eff2f4';dest.fillText(label,x+12,y+320);
+          if(sprintPanel===null)panel++;
         }finally{parent.add(model);P.updateMatrixWorld(true);}
       }
       const oldFP = FP;
@@ -1097,12 +1132,34 @@ const { chromium } = require('playwright');
         animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
         const land = actor.stats();
         for (let i=0;i<30;i++) animatePlayerFrame(.016,0,{py:0,vy:0,speed:12,stumble:0});
-        results.push({form,run,duck,continuity,duckMotion,footDrift,lateralDrift,kneeCorrection,minFlex,maxFlex,meanFlexIncrease:flexIncrease/64,kneeStep,torsoPitch,headDrop,hipDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
+        const row=results.length*3;
+        capture(form+' / Run',row);
+        const sprint={minGap:0,maxGap:0,lean:Infinity,invalid:0};
+        for(let i=0;i<48;i++){
+          animatePlayerFrame(1/60,0,{speed:23,py:0,vy:0,stumble:0,pxVel:0,sprint:true});
+          if(i<10)continue;
+          const gap=point('RightLeg')[2]-point('LeftLeg')[2];
+          if(gap<sprint.minGap)sprint.minGap=gap;
+          if(gap>sprint.maxGap)sprint.maxGap=gap;
+          sprint.lean=Math.min(sprint.lean,point('Spine')[2]-point('Neck')[2]);
+          sprint.invalid+=invalid().length;
+          if(!sprint.push && Math.abs(sprintCycle-.26)<.025){
+            capture(form+' / Sprint R',row+1);sprint.push=true;
+          }
+          if(!sprint.drive && Math.abs(sprintCycle-.76)<.025){
+            capture(form+' / Sprint L',row+2);sprint.drive=true;
+          }
+        }
+        sprint.state=actor.stats().state;
+        for(let i=0;i<20;i++)animatePlayerFrame(1/60,0,{speed:12,py:0,vy:0,stumble:0,sprint:false});
+        sprint.blendAfter=sprintBlend;
+        results.push({form,run,duck,sprint,continuity,duckMotion,footDrift,lateralDrift,kneeCorrection,minFlex,maxFlex,meanFlexIncrease:flexIncrease/64,kneeStep,torsoPitch,headDrop,hipDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
       }
       FP = oldFP;
       exitToMenu();
-      return {loads,before,results,poseSignatures,sheet:sheet.toDataURL('image/png')};
+      return {loads,before,results,poseSignatures,sprintSheet:sprintSheet.toDataURL('image/png'),sheet:sheet.toDataURL('image/png')};
     },actorLoads);
+    saveImage('protagonist-sprint.png',actors.sprintSheet);delete actors.sprintSheet;
     saveImage('protagonist-poses.png',actors.sheet);delete actors.sheet;
     console.log('Actor animation smoke:', JSON.stringify(actors));
     assert.equal(new Set(actors.poseSignatures).size,6,'All captured poses must be visually distinct');
@@ -1110,6 +1167,11 @@ const { chromium } = require('playwright');
     assert.ok(actors.before.pursuer.bones > 0);
     for (const entry of actors.results) {
       assert.equal(entry.missing,undefined,JSON.stringify(entry));
+      const sprint=entry.sprint;
+      assert.equal(sprint.state,'sprint');
+      assert.ok(sprint.push && sprint.drive && sprint.minGap<-.32 && sprint.maxGap>.32 && sprint.lean>.09,JSON.stringify(entry));
+      assert.equal(sprint.invalid,0);
+      assert.equal(sprint.blendAfter,0);
       assert.ok(entry.run.bones>0 && entry.finite,JSON.stringify(entry));
       assert.equal(entry.atRest.length,0,JSON.stringify(entry));
       assert.equal(entry.atRun.length,0,JSON.stringify(entry));

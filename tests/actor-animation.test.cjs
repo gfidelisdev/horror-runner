@@ -103,7 +103,10 @@ test('jump uses ascending, apex and landing poses tied to simulation, without ch
     [{gameState:'play',speed:14,landing:.8},'land'],
     [{gameState:'play',slide:1,speed:12},'duck'],
     [{gameState:'play',stumble:4,speed:10},'stumble'],
-    [{gameState:'play',speed:24},'sprint'],
+    [{gameState:'play',speed:24},'run'],
+    [{gameState:'play',speed:15,sprint:true},'sprint'],
+    [{gameState:'play',speed:24,sprint:true,py:.3},'jump'],
+    [{gameState:'play',speed:24,sprint:true,slide:1},'duck'],
     [{gameState:'dead'},'death'],
     [{gameState:'play',flight:true,speed:12},'flight']
   ]) {assert.equal(run('selectPlayerAnimation('+JSON.stringify(input)+')'),want);}
@@ -199,3 +202,12 @@ test('lateral lane dodge, side-jump, cornering turn and 180 skid-turn kinematics
   assert.ok(brake.torsoBack>10 && recoil.duck>brake.duck && pivot.twistYaw>20);
 });
 
+
+test('sprint drives opposite arms and knees with a continuous, bounded cadence',()=>{
+  const {run}=context();
+  const lead=run('sprintStride(.76)'),trail=run('sprintStride(.26)');
+  assert.ok(lead.thigh>=60 && trail.thigh<0 && lead.arm<-50 && trail.arm>35);
+  const last=run('sprintStride(.99999)'),first=run('sprintStride(0)');
+  for(const k of Object.keys(first))assert.ok(Math.abs(last[k]-first[k])<.01);
+  assert.ok(run('sprintCadence(24)>sprintCadence(12) && sprintCadence(55)<=2.65'));
+});
