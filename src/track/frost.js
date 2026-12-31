@@ -285,6 +285,9 @@ function frostTree(add,x,z,r,rand) {
 }
 function frostGarden(seg,batch,add,rand) {
   const shadows=[];
+  // The 160 small shrubs and blossoms per tile need just 20 faces each.
+  // EnvironmentBatch copies their vertices immediately into the surface buffers.
+  const sprig=new THREE.IcosahedronGeometry(1,0);
   // The enclosed ward opens in stages. The last pergola loses its roof
   // slats, and the beam shadows become the garden path's edging.
   const bay=(seg.trackStart-FROST.garden)/24;
@@ -333,10 +336,10 @@ function frostGarden(seg,batch,add,rand) {
         local('brick',k*5.38,.17,0,1.68,.36,6.96,0xb07856);
         for(let j=0;j<10;j++){
           const z=j*.68-3.13;
-          local('foliage',k*5.4,.52,z,.88,.42+rand()*.23,.68,0x657c45,{foliage:true});
+          local('foliage',k*5.4,.52,z,.88,.42+rand()*.23,.68,0x657c45,{geometry:sprig});
           const petals=[0xffcb58,0xe98679,0xfff5d0,0xad83c9][(i+seg.trackStart/24)%4];
           for(let n=0;n<3;n++)local('plaster',k*(4.87+rand()*.98),.94+rand()*.25,z+rand()*.32,
-            .14,.13,.14,petals,{foliage:true});
+            .14,.13,.14,petals,{geometry:sprig});
         }
       }
     }
@@ -351,6 +354,7 @@ function frostGarden(seg,batch,add,rand) {
       }
     }
   }
+  sprig.dispose();
   if(seg.trackStart%72===24)frostPlane(add,-3.14,3.77,1,1.22);
   buildUrbanContactShadows(seg,seg.group,shadows);
 }

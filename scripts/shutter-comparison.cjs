@@ -235,7 +235,16 @@ module.exports=async function compareShutter(page,dir,saveImage){
         if(!retry && !photos.warning && segs.some(seg=>seg.warning?.mesh.visible && seg.warning.mesh.material.opacity>.8)){
           take('warning');setView(true);take('warning-fp');setView(false);
         }
-        if(!retry && !photos.arcade && dist>=247)take('arcade');
+        if(!retry && !photos.arcade && dist>=247){
+          const mode=adaptiveGraphics.mode;
+          applyGraphicsQuality('high');updateFrost(dist);take('arcade');
+          const high=result.metrics.at(-1);
+          applyGraphicsQuality('low');updateFrost(dist);take('arcade-low');
+          const low=result.metrics.at(-1);
+          if(low[1]>=high[1] || low[2]>=high[2] || frostUniforms.motion.value>.3)
+            throw Error('Frost low profile '+JSON.stringify({high,low}));
+          applyGraphicsQuality(mode);updateFrost(dist);
+        }
         if(!retry && !result.checkpoint && dist>=1100){
           if(state!=='play'||_checkpointDist!==1100 || frostSector(curSeg.trackStart)!=='school')throw Error('Invalid midpoint '+dist);
           result.checkpoint=_checkpointDist;
