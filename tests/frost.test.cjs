@@ -1,18 +1,18 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const api=vm.runInNewContext(['config','track/frost','game/pacing'].map(name=>
+const api=vm.runInNewContext(['config','track/dream-environment','track/frost','game/pacing','game/sprint'].map(name=>
   fs.readFileSync(path.join(__dirname,'../src/'+name+'.js'),'utf8')).join('\n')+
-  '\n;({LVC,frostPiece,frostSector,frostCanSpawn,physicalRunnerTargetSpeed})');
+  '\n;({LVC,frostPiece,frostSector,frostCanSpawn,physicalRunnerTargetSpeed,frostAtExit,frostDistance,frostEnemyX,frostBeat,runnerPacingSpec,planRunnerEncounter,DIFFICULTY_PRESETS})');
 const {frostPiece,frostSector,frostCanSpawn,LVC}=api;
-test('Visiting hours has an uninterrupted straight school and a reachable cell at 2.2 km',()=>{
+test('Frosted Glass has an uninterrupted straight school and a reachable cell at 2.2 km',()=>{
   assert.equal(LVC[7].next,16);
   assert.equal(LVC[16].next,9);
   assert.deepEqual([0,456,1100,1550,1632,2184].map(frostSector),['ward','garden','school','loop','return','cell']);
   for(let d=1080;d<1536;d+=24)assert.equal(frostPiece(d).type,'straight');
   assert.equal(frostPiece(2184).type,'haven');
   assert.equal(2184+frostPiece(2184).len*.52,LVC[16].goal);
-  for(const d of [432,1080,1500,1615,1632,2160,2184])assert.equal(frostCanSpawn(d),false);
+  for(const d of [240,1080,1500,1615,1632,2160,2184])assert.equal(frostCanSpawn(d),false);
   for(const d of [120,600,1344,1740])assert.equal(frostCanSpawn(d),true);
 });
 test('the roundabout reaches the same doorway with a reversed heading',()=>{
@@ -35,5 +35,48 @@ test('Fractured Glass retains the island and sets a faster pace before Finale',(
   for(const d of [0,500,1200,2100]){
     const speed=i=>api.physicalRunnerTargetSpeed(LVC[i],d,LVC[i].goal);
     assert.ok(speed(17)>speed(8));
+  }
+});
+
+test('the garden opens at 240 m and the school checkpoint cannot end the run',()=>{
+  assert.equal(frostSector(239.99),'ward');
+  assert.equal(frostSector(240),'garden');
+  const goal=LVC[16].goal;
+  assert.equal(goal,2200);
+  assert.equal(api.frostAtExit({type:'haven',trackStart:1080},20,goal),false);
+  let d=0;
+  for(let i=0;i<110;i++){
+    const seg={...frostPiece(d),trackStart:d};
+    if(seg.type==='haven'){
+      assert.equal(d,2184);
+      assert.equal(api.frostAtExit(seg,15.9,goal),false);
+      assert.ok(api.frostAtExit(seg,16,goal));
+      assert.equal(api.frostDistance(seg,17,goal),goal);
+      return;
+    }
+    assert.equal(api.frostAtExit(seg,seg.len,goal),false);
+    d+=seg.len;
+    if(Math.abs(d-1632)<.001)d=1632;
+  }
+  assert.fail('missing room 4B');
+});
+test('the window commits to the indicated lane well before contact',()=>{
+  for(const side of [-1,1])for(let i=0;i<10;i++){
+    const beat=api.frostBeat(i,side);
+    if(beat.action!=='enemy')continue;
+    assert.notEqual(beat.safe,beat.target);
+    for(const ds of [22,16,4,.1,-.5])assert.equal(api.frostEnemyX(side,beat.target,ds),beat.target);
+  }
+});
+test('a continuous low rail, suspended gate and partition keep a playable route on each preset',()=>{
+  for(const preset of Object.values(api.DIFFICULTY_PRESETS))for(const distance of [60,480,1130,1840,2100]){
+    const spec=api.runnerPacingSpec(LVC[16],{distance,preset});
+    for(const [hw,x,yb,yt,action] of [[3.79,0,0,.85,'jump'],[3.79,0,1.15,3.3,'duck'],[2.25,1.2,0,2.44,'stand']]){
+      const plan=api.planRunnerEncounter([{hw,x,yb,yt,s:12,hd:.37}],[-2.4,0,2.4],spec);
+      assert.equal(plan.removed.length,0);
+      const options=plan.rows[0].options;
+      assert.ok(options.every(o=>o.action===action));
+      if(action==='stand')assert.deepEqual(Array.from(options,o=>o.x),[-2.4]);
+    }
   }
 });

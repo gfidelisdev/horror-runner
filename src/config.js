@@ -669,8 +669,8 @@ const LVC = [
 // Keep slot 8 for Classic / standalone maps. Story chapters own their settings.
 LVC.push({
   ...LVC[8], id:'act2_2_frost', biome:'dream_frost', daylight:true, noStorm:true,
-  base:12, maxBoost:7, fovWobble:.012, hudLabel:'Visiting Hours',
-  bg:0xedece1, fog:.029, hemi:[0xfff8eb,0xada89c,1.12], moon:0xffedcb,
+  goal:2200, base:12, maxBoost:7, fovWobble:.006, hudLabel:'Frosted Glass',
+  bg:0x839698, fog:.021, hemi:[0xe3eeec,0x8a9187,.84], moon:0xffe5bd,
   flash:0xe5edec, sig:0x4baea5, ground:0xb5bba5, trail:0xcebfaa,
   dead:'Someone turned the key before you got back.',
   winTtl:'Room 4B', winSub:'Your bed is still warm.'

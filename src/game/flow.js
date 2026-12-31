@@ -162,6 +162,7 @@ function clearRunCheckpoint() {
 function reset(startDist = 0) {
   beginRunSession();
   if(typeof runnerSprint!=='undefined')runnerSprint.reset();
+  if(typeof clearFrostNotice==='function')clearFrostNotice();
   if (typeof resetWeaponRun === 'function') resetWeaponRun();
   if (typeof clearTouchGesture === 'function') clearTouchGesture();
   if (typeof stopVideoCutscene === 'function') stopVideoCutscene(false);
@@ -1095,6 +1096,11 @@ function finishClassicRun(){
 }
 
 function win() {
+  // A checkpoint, ring or stale distance must never skip the return to 4B.
+  if(curCfg().biome==='dream_frost'){
+    if(!frostAtExit(curSeg,segS,GOAL))return;
+    dist=GOAL;
+  }
   best = GOAL;
   try { localStorage.setItem('oldone-best' + LV, GOAL); } catch (e) {}
   $('turnHint').classList.remove('on');

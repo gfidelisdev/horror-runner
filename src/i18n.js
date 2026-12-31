@@ -50,6 +50,8 @@ const I18N_UI = {
     sprintRecovery: 'Recuperando',
     sprintPanic: 'Pavor alto',
     sprintBlocked: 'Arrancada indisponível',
+    frostPanic:'Pavor alto · abaixo de 78%', frostAir:'Aguarde o pouso', frostSlide:'Levante-se', frostHurt:'Tropeço', frostEnd:'Chegada',
+    frostRing:'Anel', frostHit:'Impacto', frostFloor:'Pavor mínimo',
     sprintHint: 'Arrancada curta: aumenta temporariamente o pavor. Shift, LT/L3 ou toque.',
     hudPoliceProx: 'Proximidade Policial',
     hudAir: 'Ar',
@@ -209,6 +211,8 @@ const I18N_UI = {
     sprintRecovery: 'Recovering',
     sprintPanic: 'High dread',
     sprintBlocked: 'Sprint unavailable',
+    frostPanic:'High dread · below 78%', frostAir:'Land first', frostSlide:'Stand up', frostHurt:'Stumble', frostEnd:'Finish',
+    frostRing:'Ring', frostHit:'Impact', frostFloor:'Minimum dread',
     sprintHint: 'Short sprint: temporarily increases dread. Shift, LT/L3 or tap.',
     hudPoliceProx: 'Police Proximity',
     hudAir: 'Air',
@@ -397,7 +401,7 @@ const CUTSCENES_PT = {
     act: 'ATO II — SEDAÇÃO PROFUNDA',
     title: 'Dissolvendo',
     body: 'A fechadura estala às suas costas. Há um avião de papel no travesseiro da cela 4B. Você abre a folha. Dentro dela só há céu.',
-    btn: 'Continuar para a Fase 3'
+    btn: 'Continuar para II.4 · Caminhada nas Nuvens'
   },
   act2_3_intro: {
     act: 'ATO II — A CALMARIA',
@@ -568,7 +572,7 @@ const LEVEL_PT = {
     winSub: 'Os corredores gritantes se dissolveram em um zumbido pesado e entorpecente.'
   },
   act2_2_frost: {
-    hudLabel: 'Hora da Visita', dead: 'Alguém virou a chave antes de você voltar.',
+    hudLabel: 'Vidro Fosco', dead: 'Alguém virou a chave antes de você voltar.',
     winTtl: 'Cela 4B', winSub: 'Sua cama ainda está quente.'
   },
   act4_4_shore: {

@@ -1,5 +1,27 @@
-// Visiting hours. Distances refer to the path, independent of ring rewards.
-const FROST = Object.freeze({garden:432, school:1080, loop:1536, back:1632, cell:2184});
+// Frosted Glass follows one physical route, even where the return overlaps the school.
+const FROST = Object.freeze({garden:240, school:1080, loop:1536, back:1632, cell:2184});
+function frostDistance(seg,s,goal){
+  return Math.max(0,Math.min(goal,seg.trackStart+s));
+}
+function frostAtExit(seg,s,goal){
+  return seg?.type==='haven' && seg.trackStart===FROST.cell && seg.trackStart+s>=goal-1e-6;
+}
+function frostDreadFloor(d){return Math.min(.4,.1+d/8000);}
+let frostNoticeUntil=0;
+function clearFrostNotice(){
+  frostNoticeUntil=0;
+  const notice=$('frostNotice');
+  if(notice){notice.hidden=true;notice.textContent='';}
+}
+function showFrostNotice(before,after,ring){
+  const notice=$('frostNotice');
+  const delta=Math.round(after*100)-Math.round(before*100);
+  const change=delta ? tUI('hudDread')+' '+(delta>0?'+':'−')+Math.abs(delta)+'%' : tUI('frostFloor');
+  notice.textContent=tUI(ring?'frostRing':'frostHit')+' · '+change;
+  notice.dataset.kind=ring?'ring':'hit';
+  notice.hidden=false;
+  frostNoticeUntil=t+1.45;
+}
 function frostSector(d) {
   if (d < FROST.garden) return 'ward';
   if (d < FROST.school) return 'garden';
@@ -21,8 +43,8 @@ function frostPiece(d) {
     const arc = Math.round((d - FROST.loop) / len);
     return {type:'curve', len, dYaw:(arc === 0 || arc === 6 ? -1 : 1) * Math.PI / 3};
   }
-  if (sector === 'garden' && d >= 456 && d < 1032) {
-    const bend = [1,1,-1,-1,-1,-1,1,1][(d-456)/24 % 8];
+  if (sector === 'garden' && d >= FROST.garden+24 && d < 1032) {
+    const bend = [1,1,-1,-1,-1,-1,1,1][(d-FROST.garden-24)/24 % 8];
     return {type:'curve', len:24, dYaw:bend * .21};
   }
   return {type:'straight', len:24};
@@ -31,10 +53,14 @@ function nextFrostSegment(prev, distance) {
   const d = Math.abs(distance - FROST.back) < .001 ? FROST.back : distance;
   const piece = frostPiece(d);
   const seg = makeSeg(piece.type, prev ? prev.endPos : new THREE.Vector3(), prev ? prev.endYaw : 0,
-    {...piece, parent:prev, trackStart:d});
+    {...piece, parent:prev, trackStart:d, noMesh:true});
+  // Register the tile after its warning and route decals have joined the group.
+  buildFrost(seg);
+  seg.frostIndex=prev?.frostIndex??0;
   nextSegDist = d + seg.len;
   if (piece.type === 'haven') havenSpawned = true;
   if (d >= trackStartOffset + 40) spawnOnSeg(seg);
+  scene.add(ownTrackRoot(seg.group));
   return seg;
 }
 function initFrostTrack(offset) {
@@ -124,8 +150,8 @@ function frostPortal(seg, batch, s, kind) {
 function frostHall(seg,batch,add,school,back) {
   const d=seg.trackStart, tile=d/24;
   const trim=school?0x73372d:back?0x477370:0x448378;
-  const ivory=0xf0e7cf, brass=0xba985f;
-  add('terrazzo',0,-.1,0,9,.2,24,school?0xc5b59d:0xe2dccc);
+  const ivory=back?0xc4ccc3:0xe1ddca, brass=0xba985f;
+  add('terrazzo',0,-.1,0,9,.2,24,school?0xb5a790:0xadb7ad);
   add('plaster',0,5,0,9,.22,24,ivory);
   // Small bays of waiting seats interrupt the regular rhythm of the ward.
   if(!school && tile%3!==0) {
@@ -148,13 +174,13 @@ function frostHall(seg,batch,add,school,back) {
       const windowBay=side===(back?-1:1) && (i!==2 || tile%2===0);
       if(windowBay){
         add('timber',x-side*.21,2.67,z,.18,2.97,4.64,trim);
-        add('lightPanel',x-side*.32,2.67,z,.055,2.69,4.29,school?0xffd6a2:0xfffae2);
+        add('lightPanel',x-side*.32,2.67,z,.055,2.69,4.29,school?0xebcfa4:back?0x99bcc0:0xc7dfda);
         for(const dz of [-1.08,0,1.08]) add('timber',x-side*.39,2.7,z+dz,.07,2.75,.07,ivory);
         add('timber',x-side*.4,3.26,z,.075,.083,4.38,ivory);
         add('plaster',x-side*.42,1.24,z,.48,.12,4.76,ivory);
         // Window mullions interrupt the pools of afternoon light.
         for(let j=0;j<4;j++) add('lightPanel',side*1.38,.019,z+.65-j*.96,5,.007,.81,
-          school?0xf6d6ab:0xfff1cf,{ry:-side*.22});
+          school?0xd6b88e:back?0x829fa1:0xb9c9bd,{ry:-side*.22});
         if(!school) add('metal',x-side*.47,.92,z,.09,.09,5.68,brass);
       } else if(school && i%3!==0){
         for(let j=-2;j<=2;j++){
@@ -177,7 +203,7 @@ function frostHall(seg,batch,add,school,back) {
   for(const z of [-9,-3,3,9]) {
     add('timber',0,4.69,z+3,8.84,.41,.26,trim);
     add('metal',0,4.68,z,1.2,.25,2.8,0x455658);
-    add('lightPanel',0,4.515,z,1.05,.09,2.62,0xfffbe0);
+    add('lightPanel',0,4.515,z,1.05,.09,2.62,0xe1e6ce);
   }
   if(tile%3===0 && d!==FROST.loop-24){
     add('metal',0,4.54,0,.08,.8,.08,brass);
@@ -209,9 +235,13 @@ function updateFrost(d) {
   // Both corridors occupy the same coordinates. Exchange the sets when
   // the camera faces away, halfway around the fountain.
   const returning=d >= (FROST.loop+FROST.back)/2;
-  const visible = seg => returning ? seg.trackStart >= FROST.loop : seg.trackStart < FROST.back;
+  // Cull beyond the fog instead of submitting all eight streamed tiles.
+  const range=adaptiveGraphics.effective==='low'?88:116;
+  const visible = seg => seg.trackStart-d<range && seg.trackStart+seg.len>d-22 &&
+    (returning ? seg.trackStart >= FROST.loop : seg.trackStart < FROST.back);
   for(const seg of segs) {
     seg.group.visible=visible(seg);
+    if(seg.warning)updateFrostWarning(seg.warning,d);
     const m=seg.memory;
     if(!m || !seg.group.visible || Math.abs(d-m.distance)>68) continue;
     if(!m.person) {
@@ -227,8 +257,12 @@ function updateFrost(d) {
   }
   for(const list of [obs,sigs]) for(const obj of list) if(obj.seg) obj.m.visible=visible(obj.seg);
   const school=dreamSmooth(1040,1100,d)*(1-dreamSmooth(1500,1550,d));
-  scene.background.lerp(_tmpColC.setHex(0xe7c79c),school*.68);
-  scene.fog.density+=school*.008;
+  const garden=dreamSmooth(FROST.garden-32,FROST.garden+32,d)*(1-dreamSmooth(1030,1090,d));
+  const outside=Math.max(garden,dreamSmooth(1500,1550,d)*(1-dreamSmooth(1600,1650,d)));
+  scene.background.lerp(_tmpColC.setHex(0xb9ced2),outside);
+  scene.background.lerp(_tmpColC.setHex(0xb49881),school*.72);
+  hemi.intensity+=outside*.15;
+  scene.fog.density+=outside*.003+school*.001;
 }
 
 function frostTree(add,x,z,r,rand) {
@@ -244,6 +278,26 @@ function frostTree(add,x,z,r,rand) {
 }
 function frostGarden(seg,batch,add,rand) {
   const shadows=[];
+  // The enclosed ward opens in stages. The last pergola loses its roof
+  // slats, and the beam shadows become the garden path's edging.
+  const bay=(seg.trackStart-FROST.garden)/24;
+  if(bay>=0 && bay<3){
+    for(let i=0;i<4;i++){
+      const f=urbanFrameAt(seg.sample(i*6+3));
+      const part=(...args)=>batch.shape(f,...args);
+      for(const k of [-1,1]){
+        part('brick',4.13*k,2.1,0,.43,4.2,.43,0x8e543d);
+        part('plaster',4.13*k,3.95,0,.68,.4,.68,0xd4c6a4);
+        part('timber',4.13*k,4.25,0,.33,.34,6.3,0x325950);
+        part('foliage',4.02*k,3.85,-1,.32,.76,1.24,0x497344,{foliage:true});
+      }
+      part('timber',0,4.34,0,9.6,.25,.38,0x375c56);
+      for(let j=0;j<3-bay;j++){
+        part('timber',0,4.54,j*1.38-1,8.8,.15,.27,0x50645a);
+        part('paving',0,.015,j*1.38-1,7.7,.018,.39,0x887f65,{ry:-.12});
+      }
+    }
+  }
   // Keep the path, lawns and edging attached to the streamed tile so
   // their geometry retires with it and contact shadows have a receiver.
   seg.group.add(urbanStrip(seg,seg.samples,0,64,-.04,'field',0x789458,'lawn'));
@@ -366,31 +420,153 @@ function buildFrost(seg) {
   batch.finish(seg.group,'frost-'+sector);
 }
 
-function spawnFrostEncounter(seg,s,x,roll) {
-  const sector=frostSector(seg.trackStart);
-  if(sector==='school' && roll<.46) return roll<.24?mkBully(seg,s,x):mkMonster(seg,s,x);
-  if(sector==='garden' && roll<.21) return mkMonster(seg,s,x);
-  if((sector==='ward'||sector==='return') && roll<.4) {
-    return mkStaff(seg,s,x,sector==='return' && roll<.21?'tentdoc':'nurse');
+// Each slot is an encounter accepted by the speed-aware spacing planner.
+// The first three teach the window, the low amber rail and the high blue rail.
+const FROST_BEATS=['enemy','jump','duck','passage','jump','duck','enemy','passage','duck','jump'];
+function frostBeat(index,side){
+  const action=FROST_BEATS[index%FROST_BEATS.length];
+  return {action,safe:side*2.4,target:index%FROST_BEATS.length===6?-side*2.4:0};
+}
+
+// A blurred profile and a palm pressed to the inner pane. The glass and
+// mullions occlude the edges. A single texture serves the entire chapter.
+let frostShadow;
+function frostWarning(seg,s){
+  const pane=seg.parent;
+  if(!pane || frostSector(pane.trackStart)!==frostSector(seg.trackStart))return;
+  if(!frostShadow){
+    const c=document.createElement('canvas');c.width=192;c.height=256;
+    const ctx=c.getContext('2d');
+    ctx.filter='blur(5px)';
+    ctx.fillStyle='#10212b';
+    ctx.beginPath();
+    ctx.moveTo(18,267);ctx.lineTo(27,159);
+    ctx.bezierCurveTo(30,119,61,123,66,106);
+    ctx.bezierCurveTo(39,31,114,29,109,84);
+    ctx.lineTo(116,96);ctx.lineTo(108,98);ctx.lineTo(105,112);ctx.lineTo(94,113);
+    ctx.bezierCurveTo(92,130,114,118,128,171);
+    ctx.lineTo(141,126);ctx.lineTo(155,125);ctx.lineTo(144,207);
+    ctx.lineTo(122,213);ctx.lineTo(111,179);ctx.lineTo(121,267);
+    ctx.fill();
+    ctx.filter='blur(2px)';
+    ctx.beginPath();ctx.ellipse(149,115,13,21,.2,0,Math.PI*2);ctx.fill();
+    ctx.lineCap='round';ctx.lineWidth=5;ctx.strokeStyle='#122830';
+    for(let i=-2;i<=2;i++){
+      ctx.beginPath();ctx.moveTo(148+i*5,111);
+      ctx.lineTo(150+i*11,74+i*i*5);ctx.stroke();
+    }
+    frostShadow=new THREE.CanvasTexture(c);
+    protectTrackResources(frostShadow);
   }
-  const g=new THREE.Group(), batch=new EnvironmentBatch();
+  const side=seg.trackStart>=FROST.back?-1:1;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2.22,2.65),
+    new THREE.MeshBasicMaterial({map:frostShadow,transparent:true,depthWrite:false}));
+  // Slot 1 always has a window, including on odd-numbered tiles.
+  const frame=urbanFrameAt(pane.sample(9));
+  mesh.rotation.y=frame.yaw-side*Math.PI/2;
+  mesh.position.copy(urbanLocalPoint(frame,side*4.074,2.66,0));
+  mesh.name='frost-warning';
+  mesh.visible=false;
+  // Own it with the threat, since the preceding tile is already registered.
+  seg.group.add(mesh);
+  seg.warning={mesh,origin:mesh.position.clone(),direction:pane.sample(9).fwd,at:seg.trackStart+s};
+}
+function updateFrostWarning(w,d){
+  const ahead=w.at-d;
+  w.mesh.visible=ahead<54 && ahead>17;
+  if(!w.mesh.visible)return;
+  const p=dreamSmooth(0,1,(54-ahead)/37);
+  w.mesh.position.copy(w.origin).addScaledVector(w.direction,reduceMotion?0:(p-.5)*1.85);
+  w.mesh.material.opacity=.86*dreamSmooth(17,24,ahead)*(1-dreamSmooth(45,54,ahead));
+}
+function frostGuide(seg,s,x){
+  const batch=new EnvironmentBatch(),frame=urbanFrameAt(seg.sample(s-3.3));
+  // A dark wedge in the projected light points through the open lane.
+  for(let i=0;i<4;i++){
+    batch.shape(frame,'lightPanel',x,.034,i*.89,1.6-i*.24,.01,.84,0x335954);
+  }
+  for(const side of [-1,1]){
+    batch.shape(frame,'lightPanel',x+side*.23,.05,.78,.13,.014,.74,0xb8f6d5,{ry:side*.74});
+  }
+  batch.finish(seg.group,'frost-safe');
+  seg.frostSafe=x;
+}
+function frostBarrier(seg,s,x,action,sector){
+  const g=new THREE.Group(),batch=new EnvironmentBatch();
   const frame={origin:new THREE.Vector3(),yaw:0};
   const add=(...args)=>batch.shape(frame,...args);
-  if(sector==='garden'){
-    add('brick',0,.32,0,1.72,.64,1,0x974c37);
-    for(let j=-2;j<=2;j++) add('foliage',j*.31,.74,0,.28,.27,.39,0x496435,{foliage:true});
-  } else {
-    const desk=sector==='school';
-    for(const k of [-1,1]) for(const dz of [-.37,.37]) {
-      add('metal',k*.73,.47,dz,.09,.88,.09,0x263e41);
-      if(!desk)add('metal',k*.73,.14,dz,.28,.13,.28,0x283132,{cylinder:true,rx:Math.PI/2});
+  const dark=0x1a3036, wood=0x693f30;
+  const garden=sector==='garden', school=sector==='school';
+  let hw=3.79,hd=.37,yb=0,yt=.85;
+  if(action==='passage'){
+    // A closed pair of folding screens leaves one entire lane open.
+    hw=2.25;yt=2.44;
+    for(let k=-2;k<=2;k++){
+      const dx=k*.89;
+      add('metal',dx,1.35,0,.93,2.12,.26,dark);
+      add(garden?'timber':'tile',dx,1.35,.15,.8,1.92,.08,garden?wood:0x386261);
+      add('metal',dx,.17,0,.23,.27,.28,dark,{cylinder:true,rx:1.57});
+      add('lightPanel',dx,1.27,.21,.85,.11,.03,0xdb8c68);
+      for(let j=-1;j<=1;j++)add('metal',dx+j*.22,1.83,.22,.036,.6,.035,dark);
     }
-    add(desk?'timber':'metal',0,desk?.75:.58,0,1.53,desk?.31:.69,.81,desk?0x965131:0x557773);
-    add('plaster',-.16,1,0,1.09,.12,.66,0xfff4de);
+  }else if(action==='duck'){
+    yb=1.15;yt=3.3;
+    for(const k of [-1,1])add('metal',k*3.72,1.64,0,.16,3.27,.34,dark);
+    add('metal',0,2.31,0,7.52,1.73,.36,dark);
+    for(let i=-4;i<=4;i++){
+      add(garden?'timber':'tile',i*.81,2.32,.21,.74,1.63,.12,garden?wood:0x43626b);
+    }
+    add('metal',0,1.31,0,7.6,.32,.54,dark);
+    add('lightPanel',0,1.23,.29,7.55,.13,.03,0x81deef);
+  }else{
+    // Connected laundry carts, desks or a brick planter, low enough to jump.
+    for(const dx of LANES){
+      add(garden?'brick':school?'timber':'metal',dx,.45,0,2.36,.64,.74,garden?0x743c2e:school?wood:0x29434a);
+      for(const k of [-1,1])add('metal',dx+k*.93,.14,.15,.23,.26,.37,dark,{cylinder:true,rx:1.57});
+      if(garden)for(let i=-2;i<=2;i++)add('foliage',dx+i*.43,.76,0,.26,.12,.25,0x41582c,{foliage:true});
+    }
+    add('metal',0,.71,.37,7.58,.26,.08,dark);
+    add('lightPanel',0,.79,.422,7.56,.1,.03,0xffbc58);
   }
-  add('timber',0,sector==='garden'?.63:.91,0,1.76,.11,1.06,0xffc769);
-  batch.finish(g,'frost-obstacle');
-  addObs(g,seg,s,x,{hw:.88,hd:.53,yb:0,yt:1.06});
+  if(action!=='passage'){
+    const up=action==='jump';
+    for(const dx of LANES)for(const k of [-1,1]){
+      add('lightPanel',dx+k*.19,up?.39:1.93,.45,.53,.10,.04,up?0xffcc70:0xa6efff,{rz:k*(up?-.65:.65)});
+    }
+  }
+  batch.finish(g,'frost-'+action);
+  addObs(g,seg,s,x,{hw,hd,yb,yt,kind:'frost_'+action});
+}
+function spawnFrostEncounter(seg,s,side){
+  const sector=frostSector(seg.trackStart);
+  const {action,safe,target}=frostBeat(seg.frostIndex++,side);
+  seg.frostAction=action;
+  if(action==='enemy'){
+    if(sector==='school')mkBully(seg,s,target,true);
+    else if(sector==='garden')mkMonster(seg,s,target);
+    else mkStaff(seg,s,target,sector==='return'?'tentdoc':'nurse');
+    const enemy=obs[obs.length-1];
+    enemy.frostTarget=target;
+    enemy.frostSide=sector==='return'?-1:1;
+    if(sector!=='garden')frostWarning(seg,s);
+    frostGuide(seg,s,safe);
+  }else if(action==='passage'){
+    frostBarrier(seg,s,-safe*.5,action,sector);
+    frostGuide(seg,s,safe);
+  }else frostBarrier(seg,s,0,action,sector);
+}
+
+// Lock the announced lane before contact. This is distance-based so an
+// intervening sprint, stumble or low frame rate cannot retarget the lunge.
+function frostEnemyX(side,target,ds){
+  const progress=dreamSmooth(0,1,(37-ds)/15);
+  return side*3.38*(1-progress)+target*progress;
+}
+function updateFrostEnemy(o,ds){
+  if(ds>68 || ds< -5)return;
+  o.x=frostEnemyX(o.frostSide,o.frostTarget,ds);
+  placeOnSeg(o.m,o.seg,o.s,o.x);
+  if(!reduceMotion)o.m.rotation.z=.045*Math.sin(t*9);
 }
 
 // Share the existing adaptive-resolution scene target. UI is drawn separately.
@@ -428,17 +604,14 @@ function renderFrostFrame(shore) {
             col=mix(col,texture2D(picture,uv+echo*2.8).rgb,strength*.32);
             col*=1.-edge*vec3(.28,.13,.065);
           }else{
-            float cloud=.5+.5*sin(uv.x*11.+sin(uv.y*8.)+clock*.7);
-            float haze=edge*(.56+.44*cloud)*motion;
-            vec2 delta=vec2(1./aspect,1.)*(.001+.008*haze);
-            vec3 sharp=texture2D(picture,uv).rgb;
-            vec3 soft=sharp*.20;
-            for(int i=0;i<8;i++){
-              float a=float(i)*2.39996+clock*.06;
-              soft+=.10*texture2D(picture,uv+delta*vec2(cos(a),sin(a))*sqrt(float(i+1)*.25)).rgb;
+            // Keep the road sharp. Only the periphery scatters light.
+            col=texture2D(picture,uv).rgb;
+            if(edge>.02 && motion>.3){
+              vec2 r=vec2(1./aspect,1.)*.004*edge;
+              vec3 soft=texture2D(picture,uv+r).rgb+texture2D(picture,uv-r).rgb;
+              col=mix(col,.5*soft,.48*edge);
             }
-            col=mix(sharp,soft,min(1.,haze*1.6));
-            col+=haze*(vec3(.074,.068,.055)+soft*soft*.12);
+            col*=1.-edge*vec3(.13,.09,.07);
           }
           gl_FragColor=vec4(col,1.);
         }`
@@ -449,7 +622,7 @@ function renderFrostFrame(shore) {
   u.coast.value=shore?1:0;
   u.clock.value=reduceMotion?0:t;
   u.pressure.value=Math.min(1,.78*dist/GOAL+.32*dread);
-  u.motion.value=reduceMotion?.21:1;
+  u.motion.value=reduceMotion ? .21 : (!shore && adaptiveGraphics.effective==='low' ? 0 : 1);
   u.aspect.value=_vortexRT.width/_vortexRT.height;
   R.setRenderTarget(_vortexRT);
   R.render(scene,cam);

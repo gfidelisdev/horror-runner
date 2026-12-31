@@ -3523,7 +3523,7 @@ function spawnOnSeg(seg) {
     else if (r < .76) mkSpider(seg, s, LANES[ls[0]]);
     else mkStaff(seg, s, LANES[ls[0]], rnd() < .5 ? 'tentdoc' : 'nurse');
   } else if (biome === 'dream_frost') {
-    spawnFrostEncounter(seg, s, LANES[ls[0]], r);
+    spawnFrostEncounter(seg,s,r<.5?-1:1);
   } else if (cfg.id === 'act4_4_shore' && center > 300 && r < .32) {
     // Two isolation doors block different lanes. The pacing planner checks the escape route.
     mkStone(seg, s, LANES[ls[0]]);
@@ -3660,7 +3660,7 @@ function spawnOnSeg(seg) {
   const ringProb = fProf ? fProf.ringChance : (earlyPhase ? .42 : .32);
   if (rnd() < ringProb) {
     const m = biome === 'dream_clouds' ? mkCherub() : new THREE.Mesh(gRing, mSig);
-    const lat = segLanes[Math.floor(rnd() * segLanes.length)], ss = Math.min(seg.len - 2, s + 6);
+    const lat = seg.frostSafe ?? segLanes[Math.floor(rnd() * segLanes.length)], ss = Math.min(seg.len - 2, s + 6);
     const sm = seg.sample(ss); m.position.copy(sm.pos).addScaledVector(sm.right, lat).add(new THREE.Vector3(0, 1.15, 0));
     scene.add(ownTrackRoot(m)); sigs.push({ m, seg, s: ss, x: lat });
   }
