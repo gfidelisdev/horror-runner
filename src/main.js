@@ -150,11 +150,18 @@ function update(dt) {
       // Project world position onto road/woods corridor (supports 90-degree turns & forks seamlessly!)
       const proj = projectFreeRoamToTrack(frX, frZ);
       if (proj) {
-        const prevSeg = curSeg, prevS = segS;
+        // Measure forward travel before changing the active road or streaming
+        // its successors. Walking back or across a parallel road earns no distance.
+        const prevSeg=curSeg;
+        const forwardEdge=prevSeg.next===proj.seg ||
+          (prevSeg.branches && Object.values(prevSeg.branches).includes(proj.seg));
+        const advance=proj.seg===prevSeg ? proj.s-segS :
+          forwardEdge ? prevSeg.len-segS+proj.s : 0;
+        if(advance>0 && advance<35)dist=Math.min(cfg.goal,dist+advance);
         curSeg = proj.seg;
         segS = proj.s;
         if (curSeg !== prevSeg) {
-          if (prevSeg && (prevSeg.next === curSeg || (prevSeg.branches && Object.values(prevSeg.branches).includes(curSeg)))) {
+          if (forwardEdge) {
             recordTrackTransition(prevSeg, curSeg);
           } else traversedTrack.length = 0;
           // If player walked naturally into one of prevSeg's branches, mark junction chosen & stream ahead
@@ -167,14 +174,6 @@ function update(dt) {
           }
           ensureTrackAhead();
         }
-        // Track progress forward along straight or branched routes
-        const isBranchFwd = prevSeg && prevSeg.branches && Object.values(prevSeg.branches).includes(curSeg);
-        const stepFwd = (curSeg === prevSeg)
-          ? (segS - prevS)
-          : (curSeg === prevSeg.next || isBranchFwd)
-            ? Math.max(0, prevSeg.len - prevS + segS)
-            : 0;
-        if (stepFwd > 0 && stepFwd < 35) dist = Math.min(GOAL, dist + stepFwd);
         if (dist >= GOAL && curSeg.type !== 'haven' && !havenSpawned) ensureTrackAhead();
         if (curSeg.type === 'haven' && segS >= curSeg.len * .52) win();
 
