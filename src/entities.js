@@ -3391,6 +3391,7 @@ function spawnOnSeg(seg) {
   if (seg.type === 'haven' || seg.type === 'turn' || seg.type === 'fork' || seg.type === 'yfork' || seg.type === 'sideexit' || seg.type === 'plaza') return;
   if (seg.special === 'school_gate' || seg.special === 'school_courtyard' || seg.special === 'school_start' || seg.special === 'clearing' || seg.special === 'clearing_entry') return;
   const rawBiome = curCfg().biome;
+  if (rawBiome === 'dream_frost' && !frostCanSpawn(seg.trackStart)) return;
   // Act III.1 starts as a peaceful walk on a city street with zero hazards for first 350 m
   const d = seg.type === 'graph' ? Math.max(dist + seg.len, nextSegDist) : (seg.trackStart ?? nextSegDist) + seg.len;
   if (rawBiome === 'act3_calling' && d < 350) return;
@@ -3515,6 +3516,12 @@ function spawnOnSeg(seg) {
     }
     else if (r < .76) mkSpider(seg, s, LANES[ls[0]]);
     else mkStaff(seg, s, LANES[ls[0]], rnd() < .5 ? 'tentdoc' : 'nurse');
+  } else if (biome === 'dream_frost') {
+    spawnFrostEncounter(seg, s, LANES[ls[0]], r);
+  } else if (cfg.id === 'act4_4_shore' && center > 300 && r < .32) {
+    // Two low barriers share a jump window and leave one lane open.
+    mkStone(seg, s, LANES[ls[0]]);
+    mkStone(seg, s, LANES[ls[1]]);
   } else if (biome === 'dream_shutter') {
     if (r < .24) mkStone(seg, s, LANES[ls[0]]);
     else if (r < .44) mkArch(seg, s);

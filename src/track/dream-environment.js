@@ -1,5 +1,5 @@
 // Sprint 12 — original surreal environments for Act II. Visual geometry only.
-const DREAM_RUN_IDS=['act2_1_jacob','act2_2_shutter','act2_4_cracks'];
+const DREAM_RUN_IDS=['act2_1_jacob','act2_2_shutter','act4_4_shore','act2_4_cracks'];
 function supportsDreamEnvironment(cfg){
   return DREAM_RUN_IDS.includes(cfg?.id)&&!cfg.editorLevel&&!cfg.customMapUrl&&!cfg.graphMap&&!cfg.freeRoam;
 }

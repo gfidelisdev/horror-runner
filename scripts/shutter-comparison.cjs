@@ -98,6 +98,44 @@ module.exports=async function compareShutter(page,dir,saveImage){
   }
   fs.writeFileSync(path.join(dir,'shutter-metrics.json'),JSON.stringify(result,null,2)+'\n');
   console.log('Shutter A/B',JSON.stringify(result));
+  // Use the actual campaign, renderer and streamed meshes, including the
+  // overlapping school/ward and a continuous traversal of the roundabout.
+  const frames=await page.evaluate(async()=>{
+    const frames={};
+    for(const id of ['delinquent_teen','monster_stalker','bully_malachai']) await assetQueue.request(id,0,true);
+    start(16,false,'act2_2_frost');
+    immortal=true;
+    function capture(name) {
+      renderMainFrame();
+      frames[name]=R.domElement.toDataURL('image/jpeg',.92);
+    }
+    for(const [name,d] of [['ward',62],['garden',645],['gate',1061],['school',1140],['turn',1528]]){
+      reset(d);camB=1;state='play';immortal=true;
+      update(.016);
+      capture(name);
+      if(name==='school' && !segs.some(s=>s.memory?.person && s.memory.creature)) throw Error('Missing school memories');
+    }
+    const exit=curSeg.endPos.clone(),heading=curSeg.endYaw;
+    let passed=false;
+    for(let i=0;i<460 && dist<1642;i++){
+      update(.04);
+      if(!passed && dist>=1586){capture('fountain');passed=true;}
+      if(dist>=1614 && !frames.return)capture('return');
+    }
+    if(!passed || curSeg.trackStart!==1632 || curSeg.startPos.distanceTo(exit)>.001 ||
+        Math.abs(Math.cos(curSeg.startYaw-heading)+1)>.001)throw Error('Unclosed loop '+dist);
+    reset(2168);camB=1;state='play';immortal=true;
+    for(let i=0;i<250 && state==='play';i++)update(.04);
+    if(state!=='win'||curSeg.type!=='haven')throw Error('Cell not reached '+state+' '+dist);
+    capture('cell');
+    start(17,false,'act4_4_shore');
+    reset(1230);camB=1;state='play';update(.016);
+    if(!shutterStory())throw Error('Missing coast');
+    capture('shore');
+    exitToMenu();
+    return frames;
+  });
+  for(const [name,data] of Object.entries(frames))saveImage('frost-'+name+'.jpg',data);
   assert.deepEqual(errors,[]);
   assert.equal(result.initial.roots,result.after.roots);
   assert.equal(result.initial.disposableResources,result.after.disposableResources);

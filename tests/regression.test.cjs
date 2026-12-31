@@ -21,7 +21,7 @@ function storyContext(saved = []) {
   });
   vm.runInContext(read('src/game/flow.js'), context);
   vm.runInContext(`
-    LVC = Array.from({ length: 16 }, (_, i) => ({ id: 'test' + i, next: null }));
+    LVC = Array.from({ length: 18 }, (_, i) => ({ id: 'test' + i, next: null }));
     applyLevel = n => { LV = n; };
     reset = d => { resetDistance = d || 0; };
     hideGameOverScreen = () => {};
@@ -33,15 +33,15 @@ function storyContext(saved = []) {
   return { run: code => vm.runInContext(code, context), storage };
 }
 
-test('Act IV stores canonical IDs and advances through all four phases', () => {
+test('Act IV stores canonical IDs and advances through all five phases', () => {
   const c = storyContext();
   c.run("STORY_ORDER.slice(0, 10).forEach(ch => markChapterCompleted(ch.id))");
-  for (const [phase, id] of [[1,'act4_1_ward'],[2,'act4_2_twisted'],[3,'act4_3_courtyard'],[4,'act4_finale']]) {
+  for (const [phase, id] of [[1,'act4_1_ward'],[2,'act4_2_twisted'],[3,'act4_3_courtyard'],[4,'act4_4_shore'],[5,'act4_finale']]) {
     assert.equal(c.run('getNextStoryChapter().id'), id);
     c.run('startAct4(' + phase + '); completeActiveStoryChapter();');
     assert.ok(plain(c.run('getStoryProgress()')).includes(id));
   }
-  assert.equal(plain(c.run('getStoryProgress()')).length, 14);
+  assert.equal(plain(c.run('getStoryProgress()')).length, 15);
 });
 
 test('retry keeps narrative ID and checkpoint; classic run never inherits them', () => {
@@ -385,4 +385,16 @@ test('classic menu entries select standalone scenery and never write story progr
   }
   c.run('startChapter3()');
   assert.equal(c.run('usesClassicArt()'),false);
+});
+
+test('the new ward occupies II.3, Classic retains its own slot and finale stays last', () => {
+  const c=storyContext();
+  c.run("LVC[16].id='act2_2_frost'; startAct2(2)");
+  assert.equal(c.run('LV'),16);
+  assert.equal(c.run("activeStoryChapterId"),'act2_2_frost');
+  assert.equal(c.run('CLASSIC_RUNS.goClassicShutter'),8);
+  c.run('startAct4(4)');
+  assert.equal(c.run('LV'),17);
+  c.run('startAct4Finale()');
+  assert.equal(c.run('LV'),13);
 });

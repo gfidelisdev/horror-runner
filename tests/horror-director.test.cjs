@@ -86,11 +86,11 @@ test('Shutter Island and Calling acquire gradual environmental responses, with t
   assert.equal(comfort.vignette,0);assert.ok(comfort.atmosphere<swamp.atmosphere);
 });
 
-test('rollout covers all twelve narrative lane chapters, with special flight and freefall kept neutral',()=>{
+test('rollout covers all thirteen narrative lane chapters, with special flight and freefall kept neutral',()=>{
   const source=read('src/game/flow.js');
   const order=source.slice(source.indexOf('const STORY_ORDER = ['),source.indexOf('function getStoryProgress()'));
   const ids=[...order.matchAll(/id: '([^']+)'/g)].map(m=>m[1]);
-  assert.equal(ids.length,14);
+  assert.equal(ids.length,15);
   for(const chapter of ids){
     const {step,run}=setup(chapter);
     const special=['act2_0_freefall','act2_3_clouds'].includes(chapter);

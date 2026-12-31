@@ -57,6 +57,7 @@ function spawnNextFrom(prev) {
   if (prev.type === 'haven') return null;
   nextSegDist = prev.trackStart + prev.len;
   const rawBiome = curCfg().biome;
+  if (rawBiome === 'dream_frost') return nextFrostSegment(prev, nextSegDist);
   const biome = resolveBiome(rawBiome, nextSegDist);
   const isUrban = biome === 'alley' || biome === 'street';
   const minClear = isUrban ? 24 : 16;
@@ -310,6 +311,7 @@ function initTrack(startDist = 0) {
     return;
   }
   trackStartOffset = Math.max(0, Math.min(GOAL - TL, Number(startDist) || 0));
+  if (curCfg().biome === 'dream_frost') return initFrostTrack(trackStartOffset);
   nextSegDist = trackStartOffset;
   const startOpts = { len: TL, sinceJunc: 2, trackStart: trackStartOffset };
   if (!trackStartOffset && curCfg().biome === 'city_to_woods') startOpts.special = 'school_start';

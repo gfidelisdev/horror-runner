@@ -213,8 +213,8 @@ const LVC = [
     charForm: 'straitjacket',
     pursuer: 'eldritch',
     goal: 4000,
-    next: 13,
-    nextLbl: 'Enter Final Wilderness (5 km)',
+    next: 17,
+    nextLbl: 'Fractured Glass (2.2 km)',
     bg: 0x121619,
     fog: .036,
     hemi: [0x788894, 0x252b30, .82],
@@ -357,7 +357,7 @@ const LVC = [
     fovWobble: .085,
     spiralGravity: true,
     goal: 2200,
-    next: 8,
+    next: 16,
     hudLabel: 'Sedation Depth',
     bg: 0x1c0f0d,
     fog: .048,
@@ -666,9 +666,24 @@ const LVC = [
   }
 ];
 
+// Keep slot 8 for Classic / standalone maps. Story chapters own their settings.
+LVC.push({
+  ...LVC[8], id:'act2_2_frost', biome:'dream_frost', daylight:true, noStorm:true,
+  base:12, maxBoost:7, fovWobble:.012, hudLabel:'Visiting Hours',
+  bg:0xedece1, fog:.029, hemi:[0xfff8eb,0xada89c,1.12], moon:0xffedcb,
+  flash:0xe5edec, sig:0x4baea5, ground:0xb5bba5, trail:0xcebfaa,
+  dead:'Someone turned the key before you got back.',
+  winTtl:'Room 4B', winSub:'Your bed is still warm.'
+}, {
+  ...LVC[8], id:'act4_4_shore', charForm:'straitjacket', base:18, maxBoost:11,
+  fovWobble:.06, hudLabel:'Fractured Glass', next:13, nextLbl:'Finale (5 km)',
+  dead:'The tide took you back to the ward.', winTtl:'Low Tide',
+  winSub:'The last wave breaks against the roots of a tree.', outroCutscene:'act4_4_end'
+});
+
 const ATOMIC_BIOMES = [
   'alley', 'street', 'ward', 'twisted', 'courtyard', 'woods',
-  'swamp', 'rural', 'dream_jacob', 'dream_shutter', 'dream_clouds', 'dream_cracks'
+  'swamp', 'rural', 'dream_jacob', 'dream_shutter', 'dream_frost', 'dream_clouds', 'dream_cracks'
 ];
 
 const BIOME_PRESETS = {};

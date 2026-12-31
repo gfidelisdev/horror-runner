@@ -1,6 +1,6 @@
 // Helper: project a 3D world position (x, z) onto the nearest track segment for GTA-style free roam
 function projectFreeRoamToTrack(wx, wz) {
-  let bestSeg = null, bestS = 0, bestD2 = Infinity, bestSm = null;
+  let bestSeg = curSeg, bestS = segS, bestD2 = Infinity, bestSm = null;
   for (let i = 0; i < segs.length; i++) {
     const sg = segs[i];
     if (sg.deadStub) continue;
@@ -11,7 +11,7 @@ function projectFreeRoamToTrack(wx, wz) {
       if (d2 < bestD2) {
         bestD2 = d2;
         bestSeg = sg;
-        bestS = Number.isFinite(sp[j].s) ? sp[j].s : sg.len*j/(sp.length-1);
+        bestS = sp[j].s;
       }
     }
   }
@@ -21,26 +21,9 @@ function projectFreeRoamToTrack(wx, wz) {
   const dx0 = wx - smRough.pos.x, dz0 = wz - smRough.pos.z;
   const along = dx0 * smRough.fwd.x + dz0 * smRough.fwd.z;
   bestS = Math.max(0, Math.min(bestSeg.len, bestS + along));
-  if (!Number.isFinite(bestS)) return null;
   bestSm = bestSeg.sample(bestS);
   const lat = (wx - bestSm.pos.x) * bestSm.right.x + (wz - bestSm.pos.z) * bestSm.right.z;
   return { seg: bestSeg, s: bestS, lat, sm: bestSm };
-}
-
-// A chapter change can leave stale motion components. Start from rest on
-// the current segment if either velocity or the world position is invalid.
-function stepFreeRoamMotion(dt,forward,lateral,yaw,maxSpeed,vx,vz){
-  const angle=Number.isFinite(yaw)?yaw:0;
-  const c=Math.cos(angle),s=Math.sin(angle);
-  const length=Math.hypot(forward,lateral);
-  const scale=length>0 ? maxSpeed/length : 0;
-  const mx=(lateral*c-forward*s)*scale;
-  const mz=(-forward*c-lateral*s)*scale;
-  const response=Math.min(1,dt*(length>0?12:14));
-  const keep=1-response;
-  const x=(Number.isFinite(vx)?vx:0)*keep+mx*response;
-  const z=(Number.isFinite(vz)?vz:0)*keep+mz*response;
-  return {x,z,speed:Math.hypot(x,z),yaw:Math.atan2(-mx,-mz)};
 }
 
 window.addEventListener('error', e => {
@@ -86,12 +69,16 @@ function update(dt) {
       : physicalRunnerTargetSpeed(cfg,dist,GOAL,diffPreset.speedMult,forkSpdMult))
     : state === 'title' ? 5 : 0;
   const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
-  let mv = 0, freeRoamSprint = false;
+  let mv = 0;
   slow -= dt; inv -= dt; stumbleT = Math.max(0, stumbleT - dt);
   // Earn speed only in the existing lane-runner simulation; panic is the
   // same dread that already drives the pursuer, heartbeats and collision risk.
   const burst=runnerSprint.step(dt,{...runnerSprintContext(),base:target});
   target+=burst.bonus;
+  if (play && cfg.biome === 'dream_frost') {
+    const turn=dreamSmooth(1500,1536,dist)*(1-dreamSmooth(1632,1660,dist));
+    target*=1-.32*turn-.72*dreamSmooth(2140,2194,dist);
+  }
   if(burst.panic>0)dread+=burst.panic;
   shake = Math.max(0, shake - dt * 1.5);
   flash = Math.max(0, flash - dt * 2.2);
@@ -105,7 +92,6 @@ function update(dt) {
       crouching = !!keysDown.control && py < .05;
       if (staminaExhausted && stamina >= .18) staminaExhausted = false;
       const sprinting = !!keysDown.shift && !crouching && moving && !staminaExhausted && stamina > 0;
-      freeRoamSprint = sprinting && copGrabT <= 0;
       if (sprinting) {
         stamina = Math.max(0, stamina - dt * .095);
         if (stamina <= .001) staminaExhausted = true;
@@ -114,21 +100,30 @@ function update(dt) {
         stamina = Math.min(1, stamina + dt * regen);
       }
 
-      if(copGrabT>0)copGrabT=Math.max(0,copGrabT-dt);
-      const maxSpeed=copGrabT>0 ? 1.4 : (crouching?10:sprinting?27.5:19.5)*(slow>0 ? .65 : 1);
-      if(!Number.isFinite(frX)||!Number.isFinite(frZ)){
-        const origin=curSeg.sample(Number.isFinite(segS)?segS:0);
-        frX=origin.pos.x;frZ=origin.pos.z;
-        frVx=frVz=0;
-      }
-      if(!Number.isFinite(frYaw))frYaw=curSeg.startYaw;
-      if(!Number.isFinite(frCamYaw))frCamYaw=frYaw;
-      const motion=stepFreeRoamMotion(dt,inFwd,inLat,frCamYaw,maxSpeed,frVx,frVz);
-      frVx=motion.x;frVz=motion.z;speed=motion.speed;
-      frX+=motion.x*dt;frZ+=motion.z*dt;
+      // GTA III / Vice City / San Andreas camera-relative 360-degree movement
+      const camF = fwdVec(frCamYaw), camR = rightVec(frCamYaw);
+      let mx = camF.x * inFwd + camR.x * inLat;
+      let mz = camF.z * inFwd + camR.z * inLat;
+      if (copGrabT > 0) copGrabT = Math.max(0, copGrabT - dt);
+      const mLen = Math.hypot(mx, mz);
+      // Desperate runner speeds: normal speed = old sprint (19.5 m/s), Shift sprint = blazing 27.5 m/s!
+      // If briefly held by a patrol officer (copGrabT > 0), movement is nearly pinned while breaking free
+      const maxSpd = copGrabT > 0
+        ? 1.4
+        : (crouching ? 10.0 : sprinting ? 27.5 : 19.5) * (slow > 0 ? .65 : 1);
+      const tVx = mLen > 0 ? (mx / mLen) * maxSpd : 0;
+      const tVz = mLen > 0 ? (mz / mLen) * maxSpd : 0;
+      frVx += (tVx - frVx) * Math.min(1, dt * (moving ? 12 : 14));
+      frVz += (tVz - frVz) * Math.min(1, dt * (moving ? 12 : 14));
+      speed = Math.hypot(frVx, frVz);
 
-      if (moving) {
-        const targetYaw = motion.yaw;
+      // Move freely in 3D world space (X, Z)
+      frX += frVx * dt;
+      frZ += frVz * dt;
+
+      // Rotate character smoothly toward 360° movement direction
+      if (mLen > .05) {
+        const targetYaw = Math.atan2(-mx, -mz);
         let dYaw = targetYaw - frYaw;
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;
@@ -151,18 +146,11 @@ function update(dt) {
       // Project world position onto road/woods corridor (supports 90-degree turns & forks seamlessly!)
       const proj = projectFreeRoamToTrack(frX, frZ);
       if (proj) {
-        // Measure forward travel before changing the active road or streaming
-        // its successors. Walking back or across a parallel road earns no distance.
-        const prevSeg=curSeg;
-        const forwardEdge=prevSeg.next===proj.seg ||
-          (prevSeg.branches && Object.values(prevSeg.branches).includes(proj.seg));
-        const advance=proj.seg===prevSeg ? proj.s-segS :
-          forwardEdge ? prevSeg.len-segS+proj.s : 0;
-        if(advance>0 && advance<35)dist=Math.min(cfg.goal,dist+advance);
+        const prevSeg = curSeg, prevS = segS;
         curSeg = proj.seg;
         segS = proj.s;
         if (curSeg !== prevSeg) {
-          if (forwardEdge) {
+          if (prevSeg && (prevSeg.next === curSeg || (prevSeg.branches && Object.values(prevSeg.branches).includes(curSeg)))) {
             recordTrackTransition(prevSeg, curSeg);
           } else traversedTrack.length = 0;
           // If player walked naturally into one of prevSeg's branches, mark junction chosen & stream ahead
@@ -175,6 +163,14 @@ function update(dt) {
           }
           ensureTrackAhead();
         }
+        // Track progress forward along straight or branched routes
+        const isBranchFwd = prevSeg && prevSeg.branches && Object.values(prevSeg.branches).includes(curSeg);
+        const stepFwd = (curSeg === prevSeg)
+          ? (segS - prevS)
+          : (curSeg === prevSeg.next || isBranchFwd)
+            ? Math.max(0, prevSeg.len - prevS + segS)
+            : 0;
+        if (stepFwd > 0 && stepFwd < 35) dist = Math.min(GOAL, dist + stepFwd);
         if (dist >= GOAL && curSeg.type !== 'haven' && !havenSpawned) ensureTrackAhead();
         if (curSeg.type === 'haven' && segS >= curSeg.len * .52) win();
 
@@ -215,13 +211,12 @@ function update(dt) {
     }
   } else {
     if (play && copGrabT > 0) copGrabT = Math.max(0, copGrabT - dt);
-    const response=guardMotion?sprintResponse(dt,burst.bonus,runnerSprint.cooldown):Math.min(1,dt*(frozen?5:2));
-    speed += (target - speed) * response;
+    speed += (target - speed) * Math.min(1, dt * (frozen ? 5 : 2));
     const v = copGrabT > 0 ? speed * .15 : speed * (slow > 0 ? .7 : 1);
     mv = v * dt;
     if (play) {
       t += dt; dist += mv;
-      // Generous midpoint checkpoint on long stages (> 2,000 m), NEVER on IV.4 finale (5 km single run)
+      // Generous midpoint checkpoint on long stages (> 2,000 m), NEVER on IV.5 finale (5 km single run)
       if (checkpointsEnabled && GOAL > 2000 && supportsCheckpoint(cfg) && _checkpointDist === 0 && dist >= GOAL * 0.5) {
         captureRunCheckpoint();
         const tb = $('tutBanner');
@@ -429,7 +424,7 @@ function update(dt) {
           if (inv <= 0) hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
         }
       } else {
-        if (!o.hit && runnerContact(ds,o.hd+.35,guardMotion?mv:0) && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
+        if (!o.hit && Math.abs(ds) < o.hd + .35 && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
           o.hit = true;
           if (cfg.flight && o.kind === 'imp' && typeof attachImpToPlayer === 'function') {
             obs.splice(i, 1);
@@ -467,7 +462,7 @@ function update(dt) {
       const sy = s.y != null ? s.y : 1.15;
       const hitSig = cfg.flight
         ? (Math.abs(ds) < 1.35 && Math.abs(s.x - px) < 1.35 && Math.abs(sy - py) < 1.35)
-        : (runnerContact(ds,1.1,guardMotion?mv:0) && Math.abs(s.x - px) < .95 && py < 1.8 && top > .5);
+        : (Math.abs(ds) < 1.1 && Math.abs(s.x - px) < .95 && py < 1.8 && top > .5);
       if (hitSig) {
         if (cfg.flight && typeof triggerFlightCherubPulse === 'function') {
           triggerFlightCherubPulse(s.m.position);
@@ -478,7 +473,7 @@ function update(dt) {
         }
         sigs.splice(i, 1);
         dread = cfg.flight ? flightDreadChange(dread,-.055) : Math.max(0, dread - .2);
-        dist = Math.min(GOAL, dist + 20);
+        if (curCfg().biome !== 'dream_frost') dist = Math.min(GOAL, dist + 20);
       }
     }
     if (cfg.flight) {
@@ -656,7 +651,7 @@ function update(dt) {
       }
     } else if (cfg.freeRoam) {
       P.rotation.order = 'YXZ';
-      P.position.set(frX, sm.pos.y + py + (py < .01 && !fallen && speed > .5 ? Math.abs(Math.sin(phase)) * .06 * (1-sprintBlend) : 0), frZ);
+      P.position.set(frX, sm.pos.y + py + (py < .01 && !fallen && speed > .5 ? Math.abs(Math.sin(phase)) * .06 : 0), frZ);
       P.rotation.y = frYaw;
       const walkSwing = speed > .4 ? Math.min(1, speed / 10) : 0;
       legs[0].rotation.x = Math.sin(phase) * .9 * walkSwing;
@@ -671,7 +666,7 @@ function update(dt) {
       crouchBlend += ((slide > 0 ? 1 : 0) - crouchBlend) * Math.min(1, dt * slideRate);
       P.scale.y += ((activePlayerModel ? 1.0 : 1.0 - crouchBlend * .26) - P.scale.y) * Math.min(1, dt * slideRate);
       const stepLift = py < .01 && !fallen ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
-      const runBob = py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .065 * (1-sprintBlend) : 0;
+      const runBob = py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .065 : 0;
       P.position.set(pWorld.x, pWorld.y + py + stepLift + runBob, pWorld.z);
       P.rotation.y = heading + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.18, Math.min(0.18, -pxVel * 0.026)) + stumRoll;
@@ -683,7 +678,7 @@ function update(dt) {
       resetFlightPresentation();
     }
     if (!cfg.flight && state !== 'ch2_static') {
-      animatePlayerFrame(dt, crouchBlend, {sprint:cfg.freeRoam ? freeRoamSprint : runnerSprint.active});
+      animatePlayerFrame(dt, crouchBlend);
       if (!fallen && state !== 'skid_turn' && typeof applyPlayerWeaponPose === 'function') applyPlayerWeaponPose();
     }
     P.visible = state !== 'ending_bed' && (FP || !(inv > 0 && play && Math.sin(t * 40) > 0));
@@ -886,6 +881,7 @@ function update(dt) {
     applyWoodlandFringeAtmosphere(cfg,pathDistance);
     applyWildernessAtmosphere(cfg,pathDistance);
     applyDreamAtmosphere(cfg,pathDistance);
+    if (cfg.biome === 'dream_frost') updateFrost(pathDistance);
     if(cfg.biome==='dream_cracks'&&cracksStory())cracksLight(pathDistance,crack);
     if(!usesClassicArt()&&cfg.id==='ch2_to_school'&&supportsActOneArt(cfg))applySchoolAfternoon();
     if(finaleArtEnabled(cfg))applyFinaleLight(pathDistance);
@@ -975,7 +971,7 @@ function update(dt) {
     if (Math.abs(spiralRoll) <= .001) spiralRoll = 0;
     else cam.rotateZ(spiralRoll);
   }
-  const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) + (guardMotion&&!reduceMotion ? sprintBlend*5 : 0) : 0;
+  const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) : 0;
   const flightFovBoost = (cfg.flight && play && typeof FLIGHT_FX !== 'undefined') ? FLIGHT_FX.fovBoost : 0;
   const baseFov = (cam.aspect < 1 ? 84 : 68) + fpFovBoost + flightFovBoost + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
   // Subtle forward rim/track illumination in First Person so approaching obstacles read clearly without brightening the dark mood
@@ -1221,6 +1217,9 @@ function renderMainFrame() {
   const coast=FF.active&&(FF.subPhase==='surface_swim'||FF.subPhase==='surface_vortex');
   const extraSky=state!=='title'&&(finaleArtEnabled(curCfg())||coast);
   syncCallingSky(actOne||extraSky?true:undefined);
+  if (state !== 'title' && (curCfg().id === 'act2_2_frost' || curCfg().id === 'act4_4_shore')) {
+    return renderFrostFrame(curCfg().id === 'act4_4_shore');
+  }
   const calling=callingVortexFrame(cam);
   const fx=calling||vortexFx;
   if (fx.amt > 0.005) {

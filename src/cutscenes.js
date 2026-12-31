@@ -64,13 +64,13 @@ const CUTSCENES = {
   act2_2_intro: {
     act: 'ACT II — YEARS PASSING',
     title: 'Frosted Glass',
-    body: 'The corridors feel quieter now, like an island wrapped in sea mist. Yet familiar faces still drift through the fog—half doctor, half aggressor.',
+    body: 'You know the afternoon dose by taste now. The nurse opens the doors to the garden. Somewhere beyond the flowers, a school bell rings.',
     btn: 'Drift Deeper (2.2 km)'
   },
   act2_2_end: {
     act: 'ACT II — DEEP SEDATION',
     title: 'Dissolving',
-    body: 'They say you are finally responding to treatment. Your eyelids grow weightless.',
+    body: 'The door clicks behind you. A paper plane lies on your pillow in 4B. You unfold it. There is only sky inside.',
     btn: 'Continue to Phase 3'
   },
   act2_3_intro: {
@@ -154,13 +154,23 @@ const CUTSCENES = {
   act4_3_end: {
     act: 'ACT IV — COURTYARD',
     title: 'Beyond the Asylum Gates',
-    body: 'You slipped past the iron exit gates—straight into the edge of the nightmare wilderness, with the Old One surging out of the mist behind you.',
-    btn: 'Continue to Final Wilderness'
+    body: 'Beyond the gates, the gravel gives way to wet sand. Far out in the fog, a light sweeps the shore. You remember that light.',
+    btn: 'Follow the light'
+  },
+  act4_4_intro: {
+    act: 'ACT IV — THE SHORE', title: 'Fractured Glass',
+    body: 'The beacon flashes twice. First you see the island. Then the corridors of the ward. With each pulse the water rises a little higher.',
+    btn: 'Cross the island (2.2 km)'
+  },
+  act4_4_end: {
+    act: 'ACT IV — LOW TIDE', title: 'Solid Ground',
+    body: 'The sea drains away between the roots. The beam stops on you. Something vast stands between the light and the trees.',
+    btn: 'Run into the wilderness'
   },
   act4_finale_intro: {
     act: 'ACT IV — THE FINAL RUN',
     title: 'Into the Endless Wilderness',
-    body: 'You broke out of the wards, the twisted wing, and the courtyard. Five kilometers of nightmare wilderness lie ahead—and the Old One is right behind you.',
+    body: 'Salt still burns your eyes. Five kilometers of wilderness lie ahead. Behind you, the Old One pushes through the trees.',
     btn: 'Run (5 km)'
   },
   game_ending: {
@@ -252,3 +262,4 @@ $('csBtn').onclick = () => {
   if (document.activeElement) document.activeElement.blur();
   advanceCutscene();
 };
+
