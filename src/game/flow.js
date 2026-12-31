@@ -349,7 +349,7 @@ function startCh3FreeRoam() {
 function startAct2(phaseIdx) {
   if (document.activeElement) document.activeElement.blur();
   audio();
-  const lv = phaseIdx === 0 ? 14 : 6 + phaseIdx; // 0->14 (Free Fall), 1->7, 2->8, 3->9, 4->10
+  const lv = phaseIdx === 0 ? 14 : phaseIdx === 2 ? 16 : 6 + phaseIdx;
   prepareStoryRun(LVC[lv].id);
   applyLevel(lv);
   reset();
@@ -377,7 +377,8 @@ function startAct4(phaseIdx) {
     1: [1, 'act4_1_intro', 'act4_1_ward'],
     2: [2, 'act4_2_intro', 'act4_2_twisted'],
     3: [3, 'act4_3_intro', 'act4_3_courtyard'],
-    4: [13, 'act4_finale_intro', 'act4_finale']
+    4: [17, 'act4_4_intro', 'act4_4_shore'],
+    5: [13, 'act4_finale_intro', 'act4_finale']
   };
   const [lv, csId, chapterId] = map[phaseIdx] || map[1];
   prepareStoryRun(chapterId);
@@ -389,7 +390,7 @@ function startAct4(phaseIdx) {
 }
 
 function startAct4Finale() {
-  startAct4(4);
+  startAct4(5);
 }
 
 function hurt(source = 'obs_low') {
@@ -470,7 +471,7 @@ const STORY_ORDER = [
   { id: 'ch3_police_escape', btn: 'goCh3', startFn: () => startChapter3() },
   { id: 'act2_0_freefall', btn: 'goA2_0', startFn: () => startAct2(0) },
   { id: 'act2_1_jacob', btn: 'goA2_1', startFn: () => startAct2(1) },
-  { id: 'act2_2_shutter', btn: 'goA2_2', startFn: () => startAct2(2) },
+  { id: 'act2_2_frost', btn: 'goA2_2', startFn: () => startAct2(2) },
   { id: 'act2_3_clouds', btn: 'goA2_3', startFn: () => startAct2(3) },
   { id: 'act2_4_cracks', btn: 'goA2_4', startFn: () => startAct2(4) },
   { id: 'act3_1_calling', btn: 'goA3_1', startFn: () => startAct3(1) },
@@ -478,7 +479,8 @@ const STORY_ORDER = [
   { id: 'act4_1_ward', btn: 'goA4_1', startFn: () => startAct4(1) },
   { id: 'act4_2_twisted', btn: 'goA4_2', startFn: () => startAct4(2) },
   { id: 'act4_3_courtyard', btn: 'goA4_3', startFn: () => startAct4(3) },
-  { id: 'act4_finale', btn: 'goA4_F', startFn: () => startAct4(4) }
+  { id: 'act4_4_shore', btn: 'goA4_4', startFn: () => startAct4(4) },
+  { id: 'act4_finale', btn: 'goA4_F', startFn: () => startAct4(5) }
 ];
 
 function getStoryProgress() {
@@ -1172,6 +1174,7 @@ function win() {
         if (c.outroCutscene === 'act4_1_end') { startAct4(2); return; }
         if (c.outroCutscene === 'act4_2_end') { startAct4(3); return; }
         if (c.outroCutscene === 'act4_3_end') { startAct4(4); return; }
+        if (c.outroCutscene === 'act4_4_end') { startAct4(5); return; }
         state = 'title';
         showGameOverScreen({
           title: typeof tLevel === 'function' ? tLevel(c, 'winTtl') : c.winTtl,
@@ -1181,7 +1184,7 @@ function win() {
           retryLv: LV
         });
       });
-    }, 800);
+    }, c.biome === 'dream_frost' ? 2200 : 800);
     return;
   }
   const winLv = LV;

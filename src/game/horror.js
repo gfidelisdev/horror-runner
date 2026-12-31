@@ -36,6 +36,14 @@ const HORROR_CUES = Object.freeze({
     omen: {pt:'Cada caminho parece levar de volta à mesma lembrança.',en:'Every path seems to lead back to the same memory.'},
     climax: {pt:'A presença antiga já não está apenas atrás de você.',en:'The ancient presence is no longer only behind you.'}
   },
+  act2_2_frost: {
+    omen: {pt:'O relógio ainda marca três e quinze.',en:'The clock still reads a quarter past three.'},
+    climax: {pt:'A chave está do lado de fora.',en:'The key is on the outside.'}
+  },
+  act4_4_shore: {
+    omen: {pt:'A maré acompanha a sua respiração.',en:'The tide follows your breathing.'},
+    climax: {pt:'A luz do farol parou em você.',en:'The beam has stopped on you.'}
+  },
   act2_2_shutter: {
     omen: {pt:'A névoa esconde lugares que você reconhece.',en:'The mist conceals places you recognize.'},
     climax: {pt:'A ilha inteira parece prender a respiração.',en:'The entire island seems to hold its breath.'}

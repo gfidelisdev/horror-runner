@@ -92,6 +92,10 @@ function update(dt) {
   // same dread that already drives the pursuer, heartbeats and collision risk.
   const burst=runnerSprint.step(dt,{...runnerSprintContext(),base:target});
   target+=burst.bonus;
+  if (play && cfg.biome === 'dream_frost') {
+    const turn=dreamSmooth(1500,1536,dist)*(1-dreamSmooth(1632,1660,dist));
+    target*=1-.32*turn-.72*dreamSmooth(2140,2194,dist);
+  }
   if(burst.panic>0)dread+=burst.panic;
   shake = Math.max(0, shake - dt * 1.5);
   flash = Math.max(0, flash - dt * 2.2);
@@ -221,7 +225,7 @@ function update(dt) {
     mv = v * dt;
     if (play) {
       t += dt; dist += mv;
-      // Generous midpoint checkpoint on long stages (> 2,000 m), NEVER on IV.4 finale (5 km single run)
+      // Generous midpoint checkpoint on long stages (> 2,000 m), NEVER on IV.5 finale (5 km single run)
       if (checkpointsEnabled && GOAL > 2000 && supportsCheckpoint(cfg) && _checkpointDist === 0 && dist >= GOAL * 0.5) {
         captureRunCheckpoint();
         const tb = $('tutBanner');
@@ -478,7 +482,7 @@ function update(dt) {
         }
         sigs.splice(i, 1);
         dread = cfg.flight ? flightDreadChange(dread,-.055) : Math.max(0, dread - .2);
-        dist = Math.min(GOAL, dist + 20);
+        if (curCfg().biome !== 'dream_frost') dist = Math.min(GOAL, dist + 20);
       }
     }
     if (cfg.flight) {
@@ -886,6 +890,7 @@ function update(dt) {
     applyWoodlandFringeAtmosphere(cfg,pathDistance);
     applyWildernessAtmosphere(cfg,pathDistance);
     applyDreamAtmosphere(cfg,pathDistance);
+    if (cfg.biome === 'dream_frost') updateFrost(pathDistance);
     if(cfg.biome==='dream_cracks'&&cracksStory())cracksLight(pathDistance,crack);
     if(!usesClassicArt()&&cfg.id==='ch2_to_school'&&supportsActOneArt(cfg))applySchoolAfternoon();
     if(finaleArtEnabled(cfg))applyFinaleLight(pathDistance);
@@ -1221,6 +1226,9 @@ function renderMainFrame() {
   const coast=FF.active&&(FF.subPhase==='surface_swim'||FF.subPhase==='surface_vortex');
   const extraSky=state!=='title'&&(finaleArtEnabled(curCfg())||coast);
   syncCallingSky(actOne||extraSky?true:undefined);
+  if (state !== 'title' && (curCfg().id === 'act2_2_frost' || curCfg().id === 'act4_4_shore')) {
+    return renderFrostFrame(curCfg().id === 'act4_4_shore');
+  }
   const calling=callingVortexFrame(cam);
   const fx=calling||vortexFx;
   if (fx.amt > 0.005) {

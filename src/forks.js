@@ -124,12 +124,12 @@ const NARRATIVE_FRAGMENTS = [
     enBody: '"Doctor, if you see the vortex above the trees too, why is nobody else running?"'
   },
   {
-    id: 'frag_6', acts: [2],
+    id: 'frag_6', acts: [4],
     icon: '🌊',
     ptTitle: 'Eco da Ilha',
     enTitle: 'Echo of the Island',
-    ptHint: 'Deriva nas rotas enevoadas do Ato II (Vidro Fosco).',
-    enHint: 'Drifts through misty routes in Act II (Frosted Glass).',
+    ptHint: 'Deriva nas rotas enevoadas do Ato IV (Vidro Estilhaçado).',
+    enHint: 'Drifts through misty routes in Act IV (Fractured Glass).',
     ptBody: '"A luz do farol parecia tão perto. Só percebi tarde demais que o mar estava girando ao contrário."',
     enBody: '"The lighthouse looked so close. I only noticed too late that the sea was spinning backward."'
   },

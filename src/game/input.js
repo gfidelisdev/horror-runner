@@ -87,7 +87,8 @@ $('goA3_2').onclick = () => startAct3(2);
 $('goA4_1').onclick = () => startAct4(1);
 $('goA4_2').onclick = () => startAct4(2);
 $('goA4_3').onclick = () => startAct4(3);
-$('goA4_F').onclick = () => startAct4(4);
+$('goA4_4').onclick = () => startAct4(4);
+$('goA4_F').onclick = () => startAct4(5);
 for(const [id,level] of Object.entries(CLASSIC_RUNS)){
   $(id).onclick=()=>start(level);
 }

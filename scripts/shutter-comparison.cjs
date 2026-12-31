@@ -98,6 +98,73 @@ module.exports=async function compareShutter(page,dir,saveImage){
   }
   fs.writeFileSync(path.join(dir,'shutter-metrics.json'),JSON.stringify(result,null,2)+'\n');
   console.log('Shutter A/B',JSON.stringify(result));
+  // Use the actual campaign, renderer and streamed meshes, including the
+  // overlapping school/ward and a continuous traversal of the roundabout.
+  const frames=await page.evaluate(async()=>{
+    const frames={};
+    for(const id of ['delinquent_teen','monster_stalker','bully_malachai','mc_straitjacket']) await assetQueue.request(id,0,true);
+    refreshEntityModels();setView(false);
+    start(16,false,'act2_2_frost');
+    immortal=true;
+    // RAF is suspended. Advance Three's skinning cache exactly as the
+    // normal multipass render loop does, including after a chapter reset.
+    function draw() { R.info.reset(); renderMainFrame(); }
+    function capture(name) {
+      draw();
+      if(FP || !P.visible || !activePlayerModel?.visible || !P.parent ||
+          !P.matrixWorld.elements.every(Number.isFinite)) throw Error('Invalid runner in '+name);
+      const sample=()=> {
+        const canvas=document.createElement('canvas');
+        canvas.width=128;canvas.height=72;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(R.domElement,0,0,128,72);
+        return ctx.getImageData(48,24,32,48).data;
+      };
+      if(name==='ward'||name==='school'||name==='cell'||name==='shore'){
+        const a=sample();
+        activePlayerModel.visible=false;draw();
+        const b=sample();
+        activePlayerModel.visible=true;draw();
+        const delta=a.reduce((sum,v,i)=>sum+Math.abs(v-b[i]),0);
+        if(delta<500)throw Error('Runner missing from '+name+' frame, delta '+delta);
+      }
+      frames[name]=R.domElement.toDataURL('image/jpeg',.92);
+    }
+    for(let i=0;i<25;i++)update(.016);
+    camB=1;update(.016);capture('arrival');
+    for(const [name,d] of [['ward',62],['garden',645],['gate',1061],['school',1100],['memory',1110],['turn',1528]]){
+      reset(d);camB=1;state='play';immortal=true;
+      for(let i=0;i<8;i++)update(.016);
+      capture(name);
+      if(name==='garden' && (!curSeg.group.getObjectByName('lawn') || !curSeg.group.getObjectByName('garden-path')))
+        throw Error('Missing garden surfaces');
+      if(name==='school' || name==='memory'){
+        const m=segs.find(s=>s.trackStart===1104)?.memory;
+        if(!m?.person || !m.creature || m.person.visible!==(name==='school') ||
+            m.creature.visible!==(name==='memory')) throw Error('Missing school transformation '+name);
+      }
+    }
+    const exit=curSeg.endPos.clone(),heading=curSeg.endYaw;
+    let passed=false;
+    for(let i=0;i<460 && dist<1642;i++){
+      update(.04);
+      if(!passed && dist>=1586){capture('fountain');passed=true;}
+      if(dist>=1614 && !frames.return)capture('return');
+    }
+    if(!passed || curSeg.trackStart!==1632 || curSeg.startPos.distanceTo(exit)>.001 ||
+        Math.abs(Math.cos(curSeg.startYaw-heading)+1)>.001)throw Error('Unclosed loop '+dist);
+    reset(2168);camB=1;state='play';immortal=true;
+    for(let i=0;i<250 && state==='play';i++)update(.04);
+    if(state!=='win'||curSeg.type!=='haven')throw Error('Cell not reached '+state+' '+dist);
+    capture('cell');
+    start(17,false,'act4_4_shore');
+    reset(1230);camB=1;state='play';update(.016);
+    if(!shutterStory())throw Error('Missing coast');
+    capture('shore');
+    exitToMenu();
+    return frames;
+  });
+  for(const [name,data] of Object.entries(frames))saveImage('frost-'+name+'.jpg',data);
   assert.deepEqual(errors,[]);
   assert.equal(result.initial.roots,result.after.roots);
   assert.equal(result.initial.disposableResources,result.after.disposableResources);

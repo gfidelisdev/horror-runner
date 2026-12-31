@@ -29,7 +29,8 @@ const I18N_UI = {
     btnA4_1: 'IV.1: Hospício I (3 km)',
     btnA4_2: 'IV.2: Ala Distorcida (3,5 km)',
     btnA4_3: 'IV.3: Pátio (4 km)',
-    btnA4_F: 'IV.4: Final — Ermo Sem Fim (5 km)',
+    btnA4_4: 'IV.4: Vidro Estilhaçado (2,2 km)',
+    btnA4_F: 'IV.5: Final — Ermo Sem Fim (5 km)',
     btnClassicCh1: 'Os Valentões (1,8 km)',
     btnClassicCh2: 'Rumo à Escola (2 km)',
     btnClassicCh3: 'Sirenes (3 km)',
@@ -187,7 +188,8 @@ const I18N_UI = {
     btnA4_1: 'IV.1: Madhouse I (3 km)',
     btnA4_2: 'IV.2: Twisted Wing (3.5 km)',
     btnA4_3: 'IV.3: Courtyard (4 km)',
-    btnA4_F: 'IV.4: Finale — Wilderness (5 km)',
+    btnA4_4: 'IV.4: Fractured Glass (2.2 km)',
+    btnA4_F: 'IV.5: Finale — Wilderness (5 km)',
     btnClassicCh1: 'The Bullies (1.8 km)',
     btnClassicCh2: 'To School (2 km)',
     btnClassicCh3: 'Sirens (3 km)',
@@ -388,13 +390,13 @@ const CUTSCENES_PT = {
   act2_2_intro: {
     act: 'ATO II — OS ANOS PASSAM',
     title: 'Vidro Fosco',
-    body: 'Os corredores parecem mais silenciosos agora, como uma ilha envolta em névoa marítima. Ainda assim, rostos familiares vagam pela bruma — metade médico, metade agressor.',
+    body: 'Você já reconhece a dose da tarde pelo gosto. A enfermeira abre as portas do jardim. Do outro lado das flores, toca o sinal da escola.',
     btn: 'Mergulhar Mais Fundo (2,2 km)'
   },
   act2_2_end: {
     act: 'ATO II — SEDAÇÃO PROFUNDA',
     title: 'Dissolvendo',
-    body: 'Dizem que você finalmente está respondendo ao tratamento. Suas pálpebras ficam sem peso.',
+    body: 'A fechadura estala às suas costas. Há um avião de papel no travesseiro da cela 4B. Você abre a folha. Dentro dela só há céu.',
     btn: 'Continuar para a Fase 3'
   },
   act2_3_intro: {
@@ -478,13 +480,23 @@ const CUTSCENES_PT = {
   act4_3_end: {
     act: 'ATO IV — PÁTIO',
     title: 'Além dos Portões do Hospício',
-    body: 'Você passou pelos portões de ferro — direto para a beira do ermo de pesadelo, com o Antigo irrompendo da neblina logo atrás.',
-    btn: 'Continuar para o Ermo Final'
+    body: 'Depois dos portões, o cascalho dá lugar à areia molhada. Uma luz distante varre a praia na neblina. Você se lembra dessa luz.',
+    btn: 'Seguir a luz'
+  },
+  act4_4_intro: {
+    act: 'ATO IV — A COSTA', title: 'Vidro Estilhaçado',
+    body: 'O farol acende duas vezes. Na primeira, você vê a ilha. Na segunda, os corredores da ala. A cada pulso a água sobe um pouco mais.',
+    btn: 'Cruzar a ilha (2,2 km)'
+  },
+  act4_4_end: {
+    act: 'ATO IV — MARÉ BAIXA', title: 'Terra firme',
+    body: 'O mar recua entre as raízes. O facho do farol para em você. Há algo enorme entre a luz e as árvores.',
+    btn: 'Correr para o ermo'
   },
   act4_finale_intro: {
     act: 'ATO IV — A CORRIDA FINAL',
     title: 'Rumo ao Ermo Sem Fim',
-    body: 'Você escapou das alas, da ala distorcida e do pátio. Cinco quilômetros de mata de pesadelo se estendem à frente — e o Antigo está logo atrás de você.',
+    body: 'O sal ainda arde nos seus olhos. Há cinco quilômetros de ermo pela frente. Atrás de você, o Antigo abre caminho entre as árvores.',
     btn: 'Correr (5 km)'
   },
   game_ending: {
@@ -554,6 +566,14 @@ const LEVEL_PT = {
     dead: 'As amarras apertaram no escuro.',
     winTtl: 'Dose Aumentada',
     winSub: 'Os corredores gritantes se dissolveram em um zumbido pesado e entorpecente.'
+  },
+  act2_2_frost: {
+    hudLabel: 'Hora da Visita', dead: 'Alguém virou a chave antes de você voltar.',
+    winTtl: 'Cela 4B', winSub: 'Sua cama ainda está quente.'
+  },
+  act4_4_shore: {
+    hudLabel: 'Vidro Estilhaçado', dead: 'A maré levou você de volta à ala.',
+    winTtl: 'Maré Baixa', winSub: 'A última onda quebra nas raízes de uma árvore.'
   },
   act2_2_shutter: {
     hudLabel: 'Deriva da Memória',
@@ -730,6 +750,7 @@ function applyI18nUI() {
   setTxt('goA4_1', 'btnA4_1');
   setTxt('goA4_2', 'btnA4_2');
   setTxt('goA4_3', 'btnA4_3');
+  setTxt('goA4_4', 'btnA4_4');
   setTxt('goA4_F', 'btnA4_F');
   setTxt('go', 'btnWoods');
   for(const id of ['Ch1','Ch2','Ch3','Shutter','Calling'])setTxt('goClassic'+id,'btnClassic'+id);

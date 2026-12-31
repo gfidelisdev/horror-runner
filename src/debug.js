@@ -25,7 +25,7 @@ function debugLevelIndex(id, fallback = 0) {
   return fallback;
 }
 
-function debugPrepLevel(lvIdOrIdx) {
+function debugPrepLevel(lvIdOrIdx, offset = 0) {
   toggleDebugMenu(false);
   if (paused && typeof resumeGame === 'function') resumeGame();
   if (typeof hideGameOverScreen === 'function') hideGameOverScreen();
@@ -40,14 +40,19 @@ function debugPrepLevel(lvIdOrIdx) {
   const idx = typeof lvIdOrIdx === 'string' ? debugLevelIndex(lvIdOrIdx, 0) : lvIdOrIdx;
   prepareStoryRun(null);
   applyLevel(idx);
-  reset();
+  reset(offset);
   $('ov').classList.add('off');
   $('cutscene').classList.remove('on');
   $('turnHint').classList.remove('on');
 }
 
 function runDebugCutscene3D(kind) {
-  if (kind === 'beatdown') {
+  const frostStarts = {frost_garden:398, frost_school:1028, frost_loop:1502, frost_cell:2135};
+  if (Object.hasOwn(frostStarts,kind)) {
+    debugPrepLevel('act2_2_frost', frostStarts[kind]);
+    state = 'play';
+    syncHudVisibility();
+  } else if (kind === 'beatdown') {
     debugPrepLevel('ch1_alley');
     state = 'beatdown'; beatT = 0; nextHit = 0.70; py = 0; vy = 0; slide = 0;
   } else if (kind === 'ch2_static') {
@@ -167,6 +172,10 @@ function populateDebugMenu() {
     ['beatdown', pt ? 'Cap. 1 · Surra no Beco' : 'Ch. 1 · Alley Beatdown'],
     ['ch2_static', pt ? 'Cap. 2 · Escola / Estática Analógica' : 'Ch. 2 · School Analog Static'],
     ['arrest', pt ? 'Cap. 3 · Prisão / Polícia' : 'Ch. 3 · Police Arrest'],
+    ['frost_garden', pt ? 'Vidro Fosco · Jardins' : 'Frosted Glass · Gardens'],
+    ['frost_school', pt ? 'Vidro Fosco · Escola' : 'Frosted Glass · School'],
+    ['frost_loop', pt ? 'Vidro Fosco · Rotatória' : 'Frosted Glass · Roundabout'],
+    ['frost_cell', pt ? 'Vidro Fosco · Cela 4B' : 'Frosted Glass · Cell 4B'],
     ['ff_maelstrom', pt ? 'Free Fall · Queda / Maelstrom' : 'Free Fall · Ocean Maelstrom'],
     ['ff_swim', pt ? 'Free Fall · Submerso (Fôlego)' : 'Free Fall · Underwater Swim'],
     ['ff_island', pt ? 'Free Fall · Nado p/ Ilha' : 'Free Fall · Island Swim'],

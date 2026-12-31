@@ -4,7 +4,7 @@ const RUN_SCORES = Object.freeze({
   woods:'wild', ward:'hospital', twisted:'twist', courtyard:'yard',
   ch1_alley:'chalk', ch2_to_school:'home', ch3_police_escape:'pursuit',
   ch3_police_escape_freeroam:'pursuit', act2_0_freefall:'tide',
-  act2_1_jacob:'sedation', act2_2_shutter:'glass', act2_3_clouds:'sky',
+  act2_1_jacob:'sedation', act2_2_shutter:'glass', act2_2_frost:'glass', act4_4_shore:'twist', act2_3_clouds:'sky',
   act3_1_calling:'calling', act3_2_swamp_escape:'marsh', act4_finale:'finale'
   // cracks.mp3 is staged only. No profile, fetch, or change to its existing mix.
 });
@@ -41,7 +41,17 @@ function soundScene(cfg, meters, fall) {
       scene.bed = 'ward';
       scene.events = ['scream','door','skitter'];
       break;
+    case 'dream_frost': {
+      const sector = frostSector(meters);
+      const outside = sector === 'garden' || sector === 'loop';
+      scene.bed = outside ? 'wind' : 'ward';
+      scene.events = outside ? ['branch'] : sector === 'school' ? ['door','skitter'] : ['voice','door'];
+      scene.intensity = sector === 'school' ? .36 : 0;
+      if (sector === 'garden') scene.hunter = null;
+      break;
+    }
     case 'dream_shutter': {
+      if (cfg.id === 'act4_4_shore') scene.intensity = .26 + .48 * Math.min(1, meters / cfg.goal);
       const {sector} = dreamProfile(biome, meters, cfg.goal);
       scene.bed = sector === 'infirmary' ? 'ward' : 'sea';
       scene.events = [sector === 'infirmary' ? 'scream' : 'wind'];

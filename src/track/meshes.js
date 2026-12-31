@@ -1,6 +1,7 @@
 // Per-biome and editor segment mesh builders
 function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false, shutterBaseline = usesClassicArt(), callingBaseline = usesClassicArt(), madhouseBaseline = usesClassicArt() } = {}) {
   if (curCfg().customMapUrl) return;
+  if (curCfg().biome === 'dream_frost' && !curCfg().editorLevel) return buildFrost(seg);
   if (curCfg().editorLevel) {
     const rawBiome = seg.edgeBiome || curCfg().biome, sp = seg.samples;
     const biome = resolveBiome(rawBiome, 0);

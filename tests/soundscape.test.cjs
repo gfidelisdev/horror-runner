@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname,'..');
 const read = name => fs.readFileSync(path.join(root,name),'utf8');
-const api = vm.runInNewContext(['config','track/environment','track/geometry','track/dream-environment','game/soundscape']
+const api = vm.runInNewContext(['config','track/environment','track/geometry','track/dream-environment','track/frost','game/soundscape']
   .map(name=>read('src/'+name+'.js')).join('\n')+'\n;({LVC,soundScene,soundBalance,wardLines,RunSoundscape})',{
     fetch: async name=>({ok:true,arrayBuffer:async()=>name})
   });
@@ -106,4 +106,10 @@ test('Downloads cannot start playback after a reset, and a paused, muted or aban
   await settle();
   tick(fall('sink'),{epoch:2});
   assert.ok([...mix.shots].some(s=>s.buffer.includes('plunge')));
+});
+
+test('Frosted Glass passes through the garden and school, with a separate shore crescendo',()=>{
+  assert.deepEqual([0,550,1100,1580,2120].map(d=>at(16,d).bed),['ward','wind','ward','wind','ward']);
+  assert.ok(at(16,1100).events.includes('skitter'));
+  assert.ok(at(17,2000).intensity>at(17,250).intensity);
 });

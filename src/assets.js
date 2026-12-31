@@ -66,6 +66,7 @@ function levelAssetPlan(cfg = {}, catalog = ASSET_DEFS) {
   if (cfg.pursuer === 'eldritch' || cfg.freefall || cfg.endingOnWin) add(essential, ['old_one_vortex','tentacle_head']);
   if(cfg.biome==='act3_calling')add(essential,['old_one_vortex']);
   if (cfg.pursuer === 'gang' || cfg.hasWeapon || cfg.freefall || ['street','alley','dream_shutter','dream_cracks'].includes(cfg.biome)) add(essential, ['delinquent_teen','bully_malachai']);
+  if (cfg.biome === 'dream_frost') add(essential, ['monster_stalker','delinquent_teen','bully_malachai']);
   if (cfg.hasWeapon) add(essential, ['compact_rifle','monster_stalker']);
   if (cfg.freefall || cfg.endingOnWin || cfg.biome === 'act4_finale' || /^(ward|twisted|courtyard|dream_)/.test(cfg.biome || '')) {
     add(essential, groups.hospital);
