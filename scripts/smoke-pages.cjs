@@ -603,7 +603,9 @@ const { chromium } = require('playwright');
         {n:8,chapter:'act2_2_shutter',label:'shutter-infirmary',d:690},
         {n:8,chapter:'act2_2_shutter',label:'shutter-coast',d:1200},
         {n:10,chapter:'act2_4_cracks',label:'cracks-clean',d:120},
-        {n:10,chapter:'act2_4_cracks',label:'cracks-collapse',d:2232},
+        {n:10,chapter:'act2_4_cracks',label:'cracks-hairline',d:696},
+        {n:10,chapter:'act2_4_cracks',label:'cracks-rupture',d:1416},
+        {n:10,chapter:'act2_4_cracks',label:'cracks-collapse',d:2208},
         {n:9,chapter:'act2_3_clouds',label:'clouds-paradise',d:168,flight:0.05},
         {n:9,chapter:'act2_3_clouds',label:'clouds-seal',d:528,flight:.29,hazard:'seal'},
         {n:9,chapter:'act2_3_clouds',label:'clouds-medication',d:1008,flight:.46,hazard:'med'},
@@ -652,6 +654,12 @@ const { chromium } = require('playwright');
           }
         }else{
           if(!legacy)applyDreamAtmosphere(cfg,c.d);
+          if(!legacy&&c.n===10){
+            curSeg=first;segS=0;
+            cracksLight(c.d,0);
+            const plan=first.group.getObjectByName('dream-environment').userData.cracks;
+            if(!plan || plan.watch!==!!first.group.getObjectByName('cracks-iris'))throw Error('Missing Cracks art');
+          }
           scene.fog.color.copy(scene.background);
           P.position.set(0,0,-5.8);P.rotation.set(0,0,0);
           cam.position.set(0,2.80,1.5);cam.lookAt(0,1.95,-28);
@@ -688,6 +696,41 @@ const { chromium } = require('playwright');
           resetFlightPresentation();
           if(flightSky.visible || FLIGHT_FX.sedatedT || FLIGHT_FX.blurT)throw Error('Flight state leaked after reset');
         }
+      }
+      const fractures=[];
+      {
+        start(10,false,'act2_4_cracks');clearTrack();state='title';
+        const baseline=trackResourceStats();
+        const a=install('straight',new THREE.Vector3(),{trackStart:1416});
+        a.next=install('straight',new THREE.Vector3(0,0,-24),{trackStart:1440,parent:a});
+        curSeg=a;segS=0;P.visible=true;D.visible=false;
+        P.position.set(0,0,-5.8);P.rotation.set(0,0,0);
+        cam.position.set(0,2.8,1.5);cam.lookAt(0,1.95,-28);
+        function light(d,pulse){
+          const cfg=curCfg();scene.background.setHex(cfg.bg);scene.fog.density=cfg.fog;
+          hemi.intensity=cfg.hemi[2];applyDreamAtmosphere(cfg,d);cracksLight(d,pulse);
+          scene.fog.color.copy(scene.background);
+        }
+        mkCloud(a,11,-1.8);mkStone(a,13,1.8);mkDreamArch(a,21);
+        for(const [i,name,hw,hd,yb,yt] of [[0,'cart',.95,.55,0,.88],[1,'locker',.8,.55,0,2.8],[2,'lamp',4.2,.45,1.35,2.15]]){
+          const o=obs[i];
+          if(!o.m.getObjectByName('cracks-'+name)||o.hw!==hw||o.hd!==hd||o.yb!==yb||o.yt!==yt)
+            throw Error('Cracks hazard bounds '+name);
+        }
+        light(1416,0);const steady=render();
+        light(1416,1);const tremor=render();
+        if(steady.picture===tremor.picture)throw Error('No visible fracture response');
+        fractures.push({label:'obstacles',...steady},{label:'tremor',...tremor});
+        clearTrack();
+        const gate=install('haven',new THREE.Vector3(),{trackStart:2500});
+        curSeg=gate;segS=0;light(2460,0);
+        if(!gate.releaseDoors.every(o=>o.rotation.y===0))throw Error('Early release');
+        light(2502,0);
+        if(!gate.releaseDoors.every(o=>Math.abs(o.rotation.y)>.95))throw Error('Gate stayed shut');
+        fractures.push({label:'release',...render()});
+        clearTrack();const end=trackResourceStats();
+        if(baseline.roots!==end.roots||baseline.disposableResources!==end.disposableResources)throw Error('Leaked Cracks resources');
+        start(9,false,'act2_3_clouds');clearTrack();resetFlightPresentation();
       }
       const judgment=[];
       {
@@ -832,8 +875,13 @@ const { chromium } = require('playwright');
       const reused=FF.dreamVista===vista&&vista.entries.length===entries&&vista.entries.every(a=>a.mesh.position.y===a.y);
       const armsReused=FF.surfArms===rig&&!rig.root.visible;
       exitToMenu();D.visible=true;immortal=false;syncUrbanSky();
-      return {judgment,pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,matchingShirt,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
+      return {fractures,judgment,pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,matchingShirt,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
     });
+    for(const shot of dreams.fractures){
+      saveImage('cracks-'+shot.label+'.png',shot.picture);
+      assert.ok(new Set(shot.pixels).size>40 && shot.stats.calls<125 && shot.stats.triangles<50000,JSON.stringify(shot.stats));
+      delete shot.picture;delete shot.pixels;
+    }
     for(const shot of dreams.judgment){
       saveImage('flight-'+shot.label+'.png',shot.picture);
       assert.ok(new Set(shot.pixels).size>40 && shot.stats.calls<200);

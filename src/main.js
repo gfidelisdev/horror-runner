@@ -625,14 +625,15 @@ function update(dt) {
   const stumRoll = stumbleT > 3.1 ? Math.sin(t * 22) * 0.14 * ((stumbleT - 3.1) / 1.1) : 0;
   if (state !== 'absorbed') {
     if (state === 'skid_turn') {
-      // Brake hard -> slip & fall -> scramble up and turn 180 deg away from the Old One
+      // Brake hard -> drop into low recoil crouch -> scramble up and turn 180 deg away from the Old One
       P.position.set(pWorld.x, pWorld.y, pWorld.z);
+      const hasRig = !!activePlayerModel?.userData.rigBones;
       if (beatT < .85) {
         P.rotation.y = heading;
-        P.rotation.x += (-.55 - P.rotation.x) * Math.min(1, dt * 10);
+        P.rotation.x += ((hasRig ? -.14 : -.55) - P.rotation.x) * Math.min(1, dt * 10);
       } else if (beatT < 1.65) {
         P.rotation.y = heading;
-        P.rotation.x += (-1.45 - P.rotation.x) * Math.min(1, dt * 10);
+        P.rotation.x += ((hasRig ? .08 : -1.45) - P.rotation.x) * Math.min(1, dt * 10);
       } else {
         const turnP = Math.min(1, (beatT - 1.65) / .65);
         P.rotation.y = heading + Math.PI * turnP;
@@ -876,6 +877,7 @@ function update(dt) {
     applyWoodlandFringeAtmosphere(cfg,pathDistance);
     applyWildernessAtmosphere(cfg,pathDistance);
     applyDreamAtmosphere(cfg,pathDistance);
+    if(cfg.biome==='dream_cracks'&&cracksStory())cracksLight(pathDistance,crack);
     if(!usesClassicArt()&&cfg.id==='ch2_to_school'&&supportsActOneArt(cfg))applySchoolAfternoon();
     if(finaleArtEnabled(cfg))applyFinaleLight(pathDistance);
   }
