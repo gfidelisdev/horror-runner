@@ -156,9 +156,9 @@ function wildMaterials(){
         vec2 shadow=p+vec2(sin(p.y*1.66+p.x),cos(p.x*2.6-p.y*.55))*.47;
         float canopy=texture2D(map,shadow*.108).r;
         float falloff=1.-.43*smoothstep(1.32,2.72,abs(p.x)+canopy-.64);
-        float patch=sin(shadow.x*2.4+shadow.y*1.4)*cos(shadow.y*1.3);
-        diffuseColor.rgb*=falloff*(.57+.18*patch+.32*smoothstep(.57,.85,canopy));
-        diffuseColor.rgb+=vec3(.035,.045,.055)*smoothstep(.43,.75,patch)*falloff;
+        float canopyLight=sin(shadow.x*2.4+shadow.y*1.4)*cos(shadow.y*1.3);
+        diffuseColor.rgb*=falloff*(.57+.18*canopyLight+.32*smoothstep(.57,.85,canopy));
+        diffuseColor.rgb+=vec3(.035,.045,.055)*smoothstep(.43,.75,canopyLight)*falloff;
         #if FIELD_TRACK == 1
           float rut=abs(abs(p.x+.13*sin(p.y*.31)+.05*sin(p.y*.73))-1.13);
           float tread=smoothstep(.0,.6,sin(33.*p.y+rut*19.));
