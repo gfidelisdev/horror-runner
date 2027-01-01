@@ -855,6 +855,12 @@ function applyI18nUI() {
   for (const b of document.querySelectorAll('[data-lang]')) {
     b.classList.toggle('active', b.dataset.lang === LANG);
   }
+  if (typeof syncMemoryCue === 'function' && typeof intrusiveMemories !== 'undefined') {
+    const active = (typeof state !== 'undefined' && state === 'play' && !(typeof paused !== 'undefined' && paused))
+      ? intrusiveMemories.active
+      : null;
+    syncMemoryCue(active);
+  }
 }
 
 function setLang(lang) {

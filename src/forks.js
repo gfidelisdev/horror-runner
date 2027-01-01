@@ -157,6 +157,7 @@ const NARRATIVE_FRAGMENTS = [
 
 let _forkPairIdx = 0;
 let pendingFragmentRewards = []; // earned after completing each chosen stretch
+let runAwardedFragments = new Set(); // guards against any reward duplication within a run/checkpoint lineage
 let activeForkStretch = null; // { profile, startDist, endDist, fragmentId }
 let routeMemory = { risk: 0, flight: 0 };
 let _hesitateWhisperT = 0;
@@ -191,12 +192,24 @@ function getCollectedFragments() {
   } catch (e) { return []; }
 }
 
+function queueFragmentReward(fragId, atDist) {
+  if (!fragId) return false;
+  if (!NARRATIVE_FRAGMENTS.some(f => f.id === fragId)) return false;
+  if (runAwardedFragments.has(fragId)) return false;
+  if (getCollectedFragments().includes(fragId)) return false;
+  if (pendingFragmentRewards.some(r => r.id === fragId)) return false;
+  pendingFragmentRewards.push({ id: fragId, atDist });
+  return true;
+}
+
 function collectFragment(fragId) {
-  if (debugRun) return false;
+  if (typeof debugRun !== 'undefined' && debugRun) return false;
   const frag = NARRATIVE_FRAGMENTS.find(f => f.id === fragId);
   if (!frag) return false;
+  if (runAwardedFragments.has(frag.id)) return false;
   const set = new Set(getCollectedFragments());
   const isNew = !set.has(frag.id);
+  runAwardedFragments.add(frag.id);
   if (isNew) {
     set.add(frag.id);
     try { localStorage.setItem(FRAG_STORAGE_KEY, JSON.stringify([...set])); } catch (e) {}
@@ -204,19 +217,25 @@ function collectFragment(fragId) {
   syncFragmentsUI();
   if (isNew) {
     playFragmentPickupSfx();
-    const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
-    const title = pt ? frag.ptTitle : frag.enTitle;
-    const el = $('tutBanner');
-    if (el) {
-      if (_fragToastTimer) clearTimeout(_fragToastTimer);
-      el.textContent = pt
-        ? `${frag.icon} Fragmento ${set.size}/${NARRATIVE_FRAGMENTS.length}: "${title}"`
-        : `${frag.icon} Fragment ${set.size}/${NARRATIVE_FRAGMENTS.length}: "${title}"`;
-      el.classList.add('on');
-      _fragToastTimer = setTimeout(() => {
-        _fragToastTimer = null;
-        if (el && (!TUT || !TUT.activeKey)) el.classList.remove('on');
-      }, 3600);
+    if (typeof intrusiveMemories !== 'undefined' && typeof intrusiveMemories.notifyFragmentCollected === 'function') {
+      intrusiveMemories.notifyFragmentCollected(frag, set.size, NARRATIVE_FRAGMENTS.length);
+    } else {
+      const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
+      const title = pt ? frag.ptTitle : frag.enTitle;
+      const el = $('tutBanner');
+      const turnHintOn = $('turnHint') && $('turnHint').classList?.contains('on');
+      const tutActive = (typeof TUT !== 'undefined' && TUT && TUT.activeKey);
+      if (el && !tutActive && !turnHintOn) {
+        if (_fragToastTimer) clearTimeout(_fragToastTimer);
+        el.textContent = pt
+          ? `${frag.icon} Fragmento ${set.size}/${NARRATIVE_FRAGMENTS.length}: "${title}"`
+          : `${frag.icon} Fragment ${set.size}/${NARRATIVE_FRAGMENTS.length}: "${title}"`;
+        el.classList.add('on');
+        _fragToastTimer = setTimeout(() => {
+          _fragToastTimer = null;
+          if (el && (!TUT || !TUT.activeKey)) el.classList.remove('on');
+        }, 3600);
+      }
     }
   }
   return isNew;
@@ -232,7 +251,7 @@ function pickNextFragmentId(preferOffset = 0, chapter=activeStoryChapterId) {
   if (!act) return null;
   const owned=new Set(getCollectedFragments());
   const reserved=new Set(pendingFragmentRewards.map(r=>r.id));
-  const eligible=NARRATIVE_FRAGMENTS.filter(f=>f.acts.includes(act)&&!owned.has(f.id)&&!reserved.has(f.id));
+  const eligible=NARRATIVE_FRAGMENTS.filter(f=>f.acts.includes(act)&&!owned.has(f.id)&&!reserved.has(f.id)&&!runAwardedFragments.has(f.id));
   return eligible.length?eligible[preferOffset%eligible.length].id:null;
 }
 
@@ -294,7 +313,7 @@ function activateForkChoice(seg, dir, timedOut = false) {
   const picked = dir === 1 ? ch.left : ch.right;
   let fragId = dir === 1 ? ch.leftFrag : ch.rightFrag;
   // Nearby forks may have been generated before the previous choice was made.
-  if (!fragId || getCollectedFragments().includes(fragId) || pendingFragmentRewards.some(r=>r.id===fragId)) {
+  if (!fragId || runAwardedFragments.has(fragId) || getCollectedFragments().includes(fragId) || pendingFragmentRewards.some(r=>r.id===fragId)) {
     fragId=pickNextFragmentId(dir===1?0:1);
   }
   if (!picked) return;
@@ -304,7 +323,7 @@ function activateForkChoice(seg, dir, timedOut = false) {
     endDist: dist + (picked.len || 240),
     fragmentId: fragId
   };
-  if (fragId) pendingFragmentRewards.push({id:fragId,atDist:activeForkStretch.endDist});
+  if (fragId) queueFragmentReward(fragId, activeForkStretch.endDist);
   if (picked.category === 'risk') routeMemory.risk++;
   else routeMemory.flight++;
   syncRouteHud();
@@ -358,17 +377,30 @@ function updateForkStretch(dt) {
     if (p.dreadRate) dread = Math.max(0.08, Math.min(0.98, dread + p.dreadRate * dt));
     if (dist >= activeForkStretch.endDist) activeForkStretch = null;
   }
-  const ready=pendingFragmentRewards.filter(r=>dist>=r.atDist);
-  pendingFragmentRewards=pendingFragmentRewards.filter(r=>dist<r.atDist);
-  for (const reward of ready) collectFragment(reward.id);
+  const ready = pendingFragmentRewards.filter(r => dist >= r.atDist);
+  pendingFragmentRewards = pendingFragmentRewards.filter(r => dist < r.atDist);
+  const dispatched = new Set();
+  for (const reward of ready) {
+    if (!reward || !reward.id || dispatched.has(reward.id)) continue;
+    dispatched.add(reward.id);
+    collectFragment(reward.id);
+  }
 }
 
 function captureForkCheckpoint() {
+  const seenIds = new Set();
+  const rewards = [];
+  for (const r of pendingFragmentRewards) {
+    if (!r || !r.id || seenIds.has(r.id)) continue;
+    seenIds.add(r.id);
+    rewards.push({ ...r });
+  }
   return {
     memory: { ...routeMemory },
     pairIndex: _forkPairIdx,
     stretch: activeForkStretch ? { ...activeForkStretch } : null,
-    rewards: pendingFragmentRewards.map(r=>({...r}))
+    rewards,
+    awarded: [...runAwardedFragments]
   };
 }
 
@@ -377,7 +409,15 @@ function restoreForkCheckpoint(snapshot) {
   routeMemory = { ...snapshot.memory };
   _forkPairIdx = snapshot.pairIndex ?? _forkPairIdx;
   activeForkStretch = snapshot.stretch ? { ...snapshot.stretch } : null;
-  pendingFragmentRewards=(snapshot.rewards||[]).map(r=>({...r}));
+  const owned = new Set(getCollectedFragments());
+  runAwardedFragments = new Set([...(snapshot.awarded || []), ...owned]);
+  const seenIds = new Set();
+  pendingFragmentRewards = [];
+  for (const r of (snapshot.rewards || [])) {
+    if (!r || !r.id || seenIds.has(r.id) || runAwardedFragments.has(r.id) || owned.has(r.id)) continue;
+    seenIds.add(r.id);
+    pendingFragmentRewards.push({ ...r });
+  }
   syncRouteHud();
 }
 
@@ -386,7 +426,11 @@ function resetForkState(preserveRoute = false) {
   if ($('tutBanner') && (!TUT || !TUT.activeKey)) $('tutBanner').classList.remove('on');
   activeForkStretch = null;
   pendingFragmentRewards = [];
-  if (!preserveRoute) { routeMemory = { risk: 0, flight: 0 }; _forkPairIdx = 0; }
+  if (!preserveRoute) {
+    routeMemory = { risk: 0, flight: 0 };
+    _forkPairIdx = 0;
+    runAwardedFragments.clear();
+  }
   _hesitateWhisperT = 0;
   setHesitationUI(false);
   syncRouteHud();

@@ -162,3 +162,27 @@ Implementação em [feat/sprint-16-old-one](https://github.com/gfidelisdev/horro
 1. Em F9, use História, `act4_finale`, seed 13013 e início em 340 m. Compare as câmeras, pause durante a escolha e repita com as opções de conforto. O primeiro Y fica em 384 m. O teste de navegador força separadamente via vazia e os dois lados nessa mesma curva.
 2. Execute `node --test tests/finale-encounters.test.cjs tests/finale-road.test.cjs tests/reproducible-runs.test.cjs`. A suíte compara 64 seeds, o limite de 18 m e os gestos.
 3. Após o build, execute `node scripts/smoke-pages.cjs finale`. Antes da revelação, o teste impede leituras do encontro e compara câmera, luz, neblina, geometria e sobreposição. O aviso sonoro deve tocar uma vez na abertura. Confira no artefato do grupo `finale` as imagens `last-02a-before-reveal.jpg`, `last-02-left.jpg` e `last-02-right.jpg`. A suíte também verifica hesitação, mudança de escolha, bifurcações consecutivas, percurso completo e retomada em 2.340 m.
+
+## Sprint 20 · Memórias intrusivas
+
+Implementada em branch independente (`feat/sprint-20-intrusive-memories`) a partir de `master`, sem sobreposição com inimigos convencionais (Sprint 15), Old One/Finale (Sprint 16), arquitetura impossível (Sprint 17), personagem (Sprint 18) ou áudio espacial (Sprint 19). A entrega concentra-se em `src/game/memories.js`, no endurecimento das recompensas em `src/forks.js`, na integração de ciclo de vida/HUD em `src/game/flow.js`, `src/main.js`, `src/i18n.js`, `index.html` e `styles/main.css`, na suíte `tests/intrusive-memories.test.cjs` e neste documento.
+
+- **Integração narrativa bilíngue (`PT-BR` e `EN-US`)**: `IntrusiveMemoryDirector` em `src/game/memories.js` reúne ecos dos 8 fragmentos salvos em `oldone-fragments` (mais um eco de arquivo completo ao reunir `8/8`), memórias reativas às escolhas reais de rota (`routeMemory` de risco/fuga e perfis `dense_rings`, `fast_rush`, `clean_stalk`, `dark_mist`), déjà-vu de retorno para capítulos já concluídos em `oldone-progress` e lembranças intrusivas dedicadas aos 14 capítulos narrativos suportados (mantendo cenários clássicos, `act2_0_freefall` e `act2_3_clouds` neutros). A troca de idioma em `setLang` atualiza `#memoryCue` ao vivo.
+- **Limites de repetição e tempo de simulação**: cada memória aparece no máximo uma vez por tentativa (`seen`), com teto de `4` memórias intrusivas espontâneas por capítulo (`MEMORY_MAX_PER_RUN`), atraso inicial mínimo (`10 s`, distância mínima de `140 m` ou `220 m` em `act3_1_calling`), intervalo mínimo entre disparos (`24 s`), histórico recente de sessão em memória (sem gravação extra em `localStorage`) para evitar repetições imediatas ao reiniciar, e congelamento integral na pausa (`paused`). Nenhum fluxo de `runRandom` de jogabilidade é consumido.
+- **Sem duplicação de recompensas e respeito a saves/F9**: `src/forks.js` introduz `runAwardedFragments` e `queueFragmentReward`, deduplica recompensas pendentes em bifurcações sobrepostas, `updateForkStretch` e `captureForkCheckpoint`/`restoreForkCheckpoint` (descartando na retomada qualquer fragmento já salvo em `oldone-fragments`), mantém `debugRun` (F9) sem escrita em `localStorage` e limpa o histórico ao executar `resetSavedProgress()`.
+- **Prioridade estrita sobre instruções críticas e sigilo do Finale**: `#memoryCue` substitui o antigo `setTimeout` sobre `#tutBanner` nas confirmações de fragmento e é bloqueado/preemptado imediatamente por `isCriticalInstructionActive` sempre que houver `#turnHint`, `#forkTouchZones`, tutorial ativo (`TUT.activeKey`/`#tutBanner`), `#horrorCue`, `frostNotice`, diálogos, cutscenes, pausa ou janelas de bifurcação/buraco/queda do Finale — sem ler lado ocupado nem quebrar o sigilo do Old One. Suporta `high-contrast`, `large-text`, `reduce-motion`, `reduce-flashes` e viewport móvel compacto.
+
+### Como reproduzir e validar
+
+```sh
+node --test tests/intrusive-memories.test.cjs tests/horror-director.test.cjs tests/reproducible-runs.test.cjs
+node --test tests/*.test.cjs
+node scripts/build-pages.cjs
+node scripts/smoke-pages.cjs startup
+node scripts/smoke-pages.cjs finale
+```
+
+- Na campanha (por exemplo, `ch1_alley` ou `act4_1_ward`), corra por um trecho aberto observando a memória intrusiva em `#memoryCue`, alterne entre `PT-BR` e `EN-US`, pause/retome e confirme que a exibição desaparece imediatamente quando `#turnHint`, `#forkTouchZones`, tutorial ou `#horrorCue` estiverem ativos.
+- Escolha uma bifurcação, alcance um checkpoint antes de concluir o trecho do fragmento, conclua a coleta do fragmento, morra e retome do checkpoint: a recompensa do fragmento não se duplica e as memórias já exibidas antes do checkpoint não se repetem.
+- Reinicie o capítulo do zero e teste `Redefinir progresso` nas configurações confirmando que ecos de fragmentos salvos deixam de disparar após limpar o save, e que execuções diagnósticas (F9) nunca gravam fragmentos.
+

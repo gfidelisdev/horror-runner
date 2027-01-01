@@ -157,6 +157,7 @@ function captureRunCheckpoint(distance=Math.floor(GOAL * .5)) {
   };
   if (typeof runTrace !== 'undefined' && runTrace) checkpointSnapshot.seed = runTrace.seed;
   if (typeof horrorDirector !== 'undefined') checkpointSnapshot.director = horrorDirector.checkpoint();
+  if (typeof intrusiveMemories !== 'undefined') checkpointSnapshot.memories = intrusiveMemories.checkpoint();
   if(typeof finalRun!=='undefined'&&finalRun)checkpointSnapshot.finalRoad=captureFinalRoadCheckpoint();
 }
 function clearRunCheckpoint() {
@@ -188,6 +189,7 @@ function reset(startDist = 0, options = {}) {
   if (typeof resetFlightPresentation === 'function') resetFlightPresentation();
   if (typeof resetActorAnimations === 'function') resetActorAnimations();
   if (typeof resetHorrorDirector === 'function') resetHorrorDirector(checkpoint ? checkpointSnapshot.director : null);
+  if (typeof resetIntrusiveMemories === 'function') resetIntrusiveMemories(checkpoint ? checkpointSnapshot.memories : null);
   paused = false;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
   if ($('airHud')) {
@@ -630,6 +632,8 @@ function resetSavedProgress() {
     for (const k in TUT.seen) TUT.seen[k] = false;
   }
   syncStoryProgressUI();
+  if (typeof resetForkState === 'function') resetForkState(false);
+  if (typeof resetIntrusiveMemories === 'function') resetIntrusiveMemories(null, true);
   if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
   if (typeof syncMenuRecords === 'function') syncMenuRecords();
 }
@@ -712,6 +716,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
     $('turnHint').textContent = '';
   }
   if ($('tutBanner')) $('tutBanner').classList.remove('on');
+  if (typeof syncMemoryCue === 'function') syncMemoryCue(null);
   if ($('airHud')) {
     $('airHud').style.display = 'none';
     $('airHud').classList.remove('low');
@@ -847,6 +852,7 @@ function exitToMenu() {
     $('turnHint').textContent = '';
   }
   if ($('tutBanner')) $('tutBanner').classList.remove('on');
+  if (typeof syncMemoryCue === 'function') syncMemoryCue(null);
   if ($('modBadge')) $('modBadge').style.display = 'none';
   if ($('uwTint')) $('uwTint').style.opacity = '0';
   if ($('bloodPressure')) $('bloodPressure').style.opacity = '0';
@@ -1001,6 +1007,7 @@ function playVideoCutscene(srcOrList, onDone) {
     $('turnHint').textContent = '';
   }
   if ($('tutBanner')) $('tutBanner').classList.remove('on');
+  if (typeof syncMemoryCue === 'function') syncMemoryCue(null);
   ov.classList.add('on');
   ov.setAttribute('aria-hidden', 'false');
   playNext();
