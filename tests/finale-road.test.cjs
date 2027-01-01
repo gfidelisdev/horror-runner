@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 function road(){
   const ctx=vm.createContext({});
   return vm.runInContext(fs.readFileSync('src/track/finale.js','utf8')+
-    '\n({LAST_ROAD,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkOffset,finalSpeed})',ctx);
+    '\n({LAST_ROAD,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
 }
 test('all authored beats align with physical segments and the gate is reachable',()=>{
   const {LAST_ROAD:r,finalRoadSection,finalSpawnAllowed}=road();
@@ -28,7 +28,7 @@ test('hole masks leave one or two lanes and only kill at foot contact',()=>{
   }
 });
 test('approach rolls settle before commitment and the corkscrew banks the road alone',()=>{
-  const {LAST_ROAD:r,finalBank,finalRoll,finalSpeed,finalForkOffset}=road();
+  const {LAST_ROAD:r,finalBank,finalRoll,finalSpeed}=road();
   for(const d of r.forks){
     assert.ok(finalRoll(d-60,false)>0);
     assert.equal(finalRoll(d-60,true),0);
@@ -40,6 +40,31 @@ test('approach rolls settle before commitment and the corkscrew banks the road a
     assert.ok(Math.abs(finalBank(d,true))<=.18);
   }
   assert.equal(finalBank(r.glass,false),4*Math.PI);
-  assert.ok(finalForkOffset(29,1)<-8&&finalForkOffset(29,-1)>8);
-  assert.ok(Math.abs(finalForkOffset(72,1))<1e-8);
+
+});
+
+test('Y junctions lead to separate roads and the selected route remains continuous',()=>{
+  const {LAST_ROAD:r,finalForkPose,finalLayOut,finalRoutePose,finalAdvance}=road();
+  // Every possible choice of blocked arms preserves the correct world
+  // position and heading through the later beach and gate.
+  for(let mask=0;mask<16;mask++){
+    const forks=r.forks.map((d,i)=>({d,blocked:mask&(1<<i)?1:-1}));
+    finalLayOut(forks);
+    for(const f of forks){
+      const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+      const safe=finalForkPose(f,72,-f.blocked),bad=finalForkPose(f,72,f.blocked);
+      assert.ok(distance(safe,bad)>60,'roads separated at their endpoints');
+      assert.ok(distance(finalAdvance(safe,84),finalAdvance(bad,84))>150);
+      const next=finalRoutePose(forks,f.d+72);
+      assert.ok(distance(next,safe)<1e-7);
+      assert.equal(next.yaw,safe.yaw);
+      assert.ok(distance(finalRoutePose(forks,f.d-1e-5),f.origin)<1e-4);
+      for(let d=f.d+1;d<f.d+100;d++){
+        const a=finalRoutePose(forks,d-1),b=finalRoutePose(forks,d);
+        assert.ok(distance(a,b)>.99&&distance(a,b)<1.001);
+      }
+    }
+    const drop=finalRoutePose(forks,r.drop),land=finalRoutePose(forks,r.beach+12),expected=finalAdvance(drop,36);
+    assert.ok(Math.hypot(land.x-expected.x,land.z-expected.z)<1e-7);
+  }
 });

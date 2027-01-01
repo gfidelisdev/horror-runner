@@ -28,9 +28,10 @@ module.exports=async function finaleSmoke(page,saveImage){
       frames[label]=R.domElement.toDataURL('image/jpeg',.9);
     }
     at(22);frame('01-exit');
-    at(350);
+    at(360);
     const f=pendingFinalFork(dist);
     if(!f||!finalVortex(cam)||!D.visible)throw Error('Missing Old One');
+    until(()=>dist>=373);
     frame('02-fork');
     chooseBranch(-f.blocked);
     until(()=>finalRun.scene?.kind==='mistake'&&finalRun.scene.age>=1.83);
@@ -38,7 +39,12 @@ module.exports=async function finaleSmoke(page,saveImage){
     until(()=>video?.endsWith('/absorbed.mp4'));
     at(350);until(()=>dist>383.9);
     if(!chooseBranch(pendingFinalFork(dist).blocked))throw Error('Late input lost');
+    const safe=pendingFinalFork(dist);
     until(()=>dist>453);
+    frame('02b-safe-turn');
+    until(()=>dist>465);
+    if(Math.abs(curSeg.startYaw-finalForkPose(safe,72,-safe.blocked).yaw)>.0001)
+      throw Error('Safe route returned to original heading');
     at(693);frame('04-fracture');
     const bad=[0,1,2].find(i=>finalRun.gaps[0].mask&(1<<i));
     lane=bad;px=LANES[bad];
@@ -61,6 +67,7 @@ module.exports=async function finaleSmoke(page,saveImage){
     if(inv>0 && !P.visible)until(()=>P.visible,5);
     frame('11-beach');
     at(2878);frame('12-bank');
+    if(P.position.distanceTo(finalPoint(finalPose(dist),Math.cos(finalBank(dist,reduceMotion))*px-Math.sin(finalBank(dist,reduceMotion))*py,Math.sin(finalBank(dist,reduceMotion))*px+Math.cos(finalBank(dist,reduceMotion))*py))>.01)throw Error('Bank pose detached');
     at(3134);frame('13-beacon');
     at(3375);frame('14-vault');
     at(3708);frame('15-clock');
@@ -69,6 +76,24 @@ module.exports=async function finaleSmoke(page,saveImage){
     if(!finaleCaptureGroup.visible)throw Error('Missing capture');
     frame('17-nurses');
     until(()=>video?.endsWith('/ending-manicomio.mp4'));
+    // Traverse the streamed course without debug warps. Avoid ordinary
+    // obstacle damage to isolate the authored hazards and transitions.
+    at(0);
+    let drops=0;
+    for(let step=0;step<8000&&!video;step++){
+      const fork=pendingFinalFork(dist);
+      if(fork&&!fork.choice)chooseBranch(fork.blocked);
+      const gap=finalRun.gaps.find(g=>dist>g.d-36&&dist<g.d+24);
+      immortal=!gap;
+      if(gap)lane=[0,1,2].find(i=>!(gap.mask&(1<<i)));
+      const wasPlaying=state==='play';
+      update(.05);
+      if(wasPlaying&&finalRun.scene?.kind==='descent')drops++;
+      if(!Number.isFinite(dist)||Math.abs(curSeg.trackStart+segS-dist)>1.5)
+        throw Error('Lost physical position at '+[dist,curSeg.trackStart,segS]);
+    }
+    if(drops!==1||!video?.endsWith('/ending-manicomio.mp4')||!finalRun.forks.every(f=>f.done))
+      throw Error('Incomplete full run '+[drops,dist,video]);
     playVideoCutscene=originalVideo;
     clearTrack();
     if(finalRun)throw Error('Leaked Finale');

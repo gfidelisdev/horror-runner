@@ -376,6 +376,7 @@ function createFallOceanMaterial(field){
       uFunnelDepth: { value: 10.0 },
       uWaveAmp: { value: 0.75 },
       uBreaker: {value:new THREE.Vector2()},
+      uBreakerDir: {value:new THREE.Vector2(0,1)},
       uEldritch: { value: 0 },
       uFogColor: { value: new THREE.Color(0x16384d) },
       uFogDensity: { value: 0.009 }
@@ -388,6 +389,7 @@ function createFallOceanMaterial(field){
       uniform float uFunnelDepth;
       uniform float uWaveAmp;
       uniform vec2 uBreaker;
+      uniform vec2 uBreakerDir;
       uniform vec3 uStrokePlane;
       varying vec3 vWorldPos;
       varying float vWaveH;
@@ -418,10 +420,11 @@ function createFallOceanMaterial(field){
           disp=mix(localY,disp,smoothstep(2.,6.,length(position.xz)));
         }
         if(uBreaker.y>0.){
-          float band=(wp.z-uBreaker.x+sin(wp.x*.18)+.35*sin(wp.x*.54+t))*.19;
+          float lateral=dot(wp.xz,vec2(uBreakerDir.y,-uBreakerDir.x));
+          float band=(dot(wp.xz,uBreakerDir)-uBreaker.x+sin(lateral*.18)+.35*sin(lateral*.54+t))*.19;
           float ridge=uBreaker.y*exp(-band*band);
           disp+=ridge;
-          wp.z-=ridge*.48;
+          wp.xz-=uBreakerDir*ridge*.48;
           w+=ridge*.18;
         }
         wp.y += disp;
