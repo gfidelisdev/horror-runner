@@ -5,7 +5,7 @@ module.exports=async function finaleSmoke(page,saveImage){
   page.on('console',msg=>{if(msg.type()==='error'&&/shader|WebGLProgram/i.test(msg.text()))errors.push(msg.text());});
   const frames=await page.evaluate(async()=>{
     const frames={};
-    for(const id of ['mc_hat','old_one_vortex'])await assetQueue.request(id,0,true);
+    for(const id of ['mc_hat','old_one_vortex','monster_stalker'])await assetQueue.request(id,0,true);
     refreshEntityModels();
     // Recreate an encounter via the same F9 controls available to players.
     const preferences=[immortal,reduceMotion,highContrast,FP].join();
@@ -319,6 +319,29 @@ module.exports=async function finaleSmoke(page,saveImage){
     lane=LANES.indexOf(target.x);px=target.x;immortal=false;
     until(()=>target.hit||state!=='play');
     if(!target.hit||inv<=0&&state==='play')throw Error('Banked hazard had no consequence');
+    // The first ordinary hazard ahead at 2753 is rubble. Exercise both
+    // actual attackers separately, from streaming to a hit or a real dodge.
+    for(const [kind,plane] of [['stalker',2748],['imp',2844]]){
+      for(const evade of [false,true]){
+        at(plane-42);
+        const enemy=obs.find(o=>o.kind==='finale_'+kind&&o.seg.trackStart+o.impactS===plane);
+        if(!enemy)throw Error('Missing '+kind);
+        const start=enemy.s,locked=enemy.x;
+        lane=LANES.indexOf(locked);px=locked;pxVel=0;
+        until(()=>dist>plane-17);
+        if(enemy.hit||enemy.s>=start-2||enemy.s<=enemy.impactS)throw Error('No wind-up '+kind);
+        if(evade)dodge(lane===2?-1:1);
+        else frame('225-'+kind+'-windup');
+        until(()=>dist>plane-8);
+        if(enemy.hit||enemy.x!==locked||enemy.m.position.distanceTo(
+            finalBankedPoint(enemy.seg.trackStart+enemy.s,locked,0))>.01)
+          throw Error('Early or detached attack '+kind);
+        if(!evade)frame('225-'+kind+'-attack');
+        until(()=>dist>plane+2||state!=='play');
+        if(evade ? enemy.hit||inv>0 : !enemy.hit||inv<=0)
+          throw Error('Attack result '+[kind,evade,enemy.hit,inv]);
+      }
+    }
     at(2770);frame('12a-twist-threat');
     const wasReduced=reduceMotion;
     reduceMotion=false;

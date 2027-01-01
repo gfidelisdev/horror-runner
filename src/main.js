@@ -475,7 +475,12 @@ function update(dt) {
       }
       // Only a crossed plane matters. No lane, branch, kind or lookahead.
       if(guardMotion && !finalRun && ds<=0 && ds+mv>0)passedEncounter=true;
-      if(o.frostTarget!==undefined)ds=updateFrostEnemy(o,ds,dt);
+      let travel=guardMotion?mv:0;
+      if(o.poseAttack){
+        const previousS=o.s;
+        ds=updateFinalAttack(o,ds);
+        travel+=previousS-o.s; // Sweep relative travel, including the pounce.
+      }else if(o.frostTarget!==undefined)ds=updateFrostEnemy(o,ds,dt);
       else if (o.upd) o.upd(o, dt, ds);
       if (cfg.freeRoam) {
         // Oriented bounding box (OBB) 3D collision in obstacle's segment frame so cars, crates, and crouch shortcuts work accurately
@@ -488,7 +493,7 @@ function update(dt) {
           if (inv <= 0) hurt(o.kind === 'chain_hook' || o.kind === 'spikes' ? 'obs_spikes' : o.kind === 'patrol_cop' ? 'pursuer_caught' : o.yb >= .7 ? 'obs_high' : 'obs_low');
         }
       } else {
-        if (!o.hit && runnerContact(ds,o.hd+.35,guardMotion?mv:0) && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
+        if (!o.hit && runnerContact(ds,o.hd+.35,travel) && Math.abs(o.x - px) < o.hw + .3 && bot < o.yt && top > o.yb) {
           o.hit = true;
           if (cfg.flight && o.kind === 'imp' && typeof attachImpToPlayer === 'function') {
             obs.splice(i, 1);
@@ -1378,6 +1383,9 @@ function releaseVortexPostTargets() {
 const _vortexProj = new THREE.Vector3();
 const _vortexClearCol = new THREE.Color();
 function renderMainFrame() {
+  return renderWithNightLight(renderLitFrame);
+}
+function renderLitFrame() {
   const actOne=state!=='title'&&!usesClassicArt()&&supportsActOneArt(curCfg());
   syncUrbanSky(actOne?false:undefined);
   syncShutterSky(madhouseYardSky()||undefined);
