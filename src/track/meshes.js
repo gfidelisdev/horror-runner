@@ -231,12 +231,14 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     buildMadhouseCourtyard(seg,g,sp,trunkSp,!madhouseBaseline);
   } else if (hospital) {
     buildHospitalInterior(seg,g,biome,sp,!madhouseBaseline);
+    if (biome === 'twisted' && !madhouseBaseline) buildImpossibleArchitecture(seg,biome);
   } else if (wilderness) {
     buildWildernessEnvironment(seg,g,sp,trunkSp,curCfg());
   } else if (dream) {
     if (biome === 'dream_shutter' && !shutterBaseline) {
       buildShutterCoast(seg,g,sp,trunkSp,dreamSites(seg,biome,GOAL));
     } else buildDreamEnvironment(seg,g,sp,trunkSp,biome);
+    if (biome === 'dream_jacob') buildImpossibleArchitecture(seg,biome);
   } else if (biome === 'woods') {
     const tr = new THREE.Mesh(ribbonGeo(trunkSp, 5.2, .025), mTrail); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.15), mSide); g.add(sd);

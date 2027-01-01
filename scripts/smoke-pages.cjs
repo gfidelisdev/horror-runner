@@ -612,6 +612,8 @@ const { chromium } = require('playwright');
     }
     if(enabled('dreams')){
     console.log('Smoke suite: dreams');
+    await fresh(3217,true);
+    await require('./impossible-architecture-smoke.cjs')(page,saveImage);
     await fresh(3212);
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
     // Sprint 12: actual rendering of all five Act II chapters, visual-only

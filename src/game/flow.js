@@ -642,6 +642,7 @@ function applySettings() {
   highContrast = safeStorageGet('oldone-high-contrast') === '1';
   screenShakeEnabled = safeStorageGet('oldone-shake') !== '0';
   reduceFlashes = safeStorageGet('oldone-reduce-flashes') === '1';
+  if (typeof syncImpossibleArchitecture === 'function') syncImpossibleArchitecture();
   largeText = safeStorageGet('oldone-large-text') === '1';
   const sv = parseFloat(safeStorageGet('oldone-sfx-vol'));
   if (!isNaN(sv) && sv >= 0 && sv <= 1) sfxVol = sv;
