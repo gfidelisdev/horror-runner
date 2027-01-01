@@ -271,6 +271,100 @@ function updateBrokenRoad(seg,d,collapse=0){
   }
   shards.instanceMatrix.needsUpdate=true;
 }
+// Full suspended span: two plank decks, load-bearing cable curves, hangers,
+ // towers and rock anchors. Each half pivots at its own anchorage as the
+ // centre fails. All parts are attached to the streamed bridge segment.
+function buildFinalBridge(seg){
+  const len=seg.len,road=finalPose(seg.trackStart),r=environmentRandom(46311);
+  const root=new THREE.Group();root.name='finale-suspension-bridge';
+  root.position.copy(finalPoint(road));root.rotation.y=road.yaw;
+  seg.group.add(root);
+  const frame={origin:new THREE.Vector3(),yaw:0};
+  const fixed=new EnvironmentBatch(),halves=[],cables=[];
+  for(const end of [0,len]){
+    const z=-end,dir=end===0?1:-1;
+    for(const side of [-1,1]){
+      const x=side*4.05;
+      fixed.shape(frame,'stoneRough',x,-4.6,z,3.2,9.3,3.8,0x666767,{crown:true});
+      fixed.shape(frame,'saltStone',x,.35,z,1.35,.7,1.72,0x7b7770);
+      fixed.shape(frame,'plank',x,3.45,z,.66,6.2,.66,0x8f6b4b);
+      fixed.shape(frame,'rustedMetal',x,5.9,z,.78,.28,.78,0x655650);
+      fixed.shape(frame,'plank',x,6.53,z,.88,.48,.88,0x9f7c57);
+      fixed.shape(frame,'stoneRough',side*7,-3,z-dir*1.5,6,7,9,0x59605c,{crown:true,rz:side*.23});
+    }
+    fixed.shape(frame,'plank',0,5.58,z,8.8,.44,.52,0x94795c);
+    fixed.shape(frame,'plank',0,6.1,z,8.7,.31,.34,0x82654e);
+    if(end===len){
+      fixed.shape(frame,'stoneRough',0,-4.25,z-5,16,8.5,8,0x5b5e5d);
+      fixed.shape(frame,'soil',0,-.12,z-5,16,.24,10,0x555a4d);
+    }
+  }
+  fixed.finish(root,'bridge-towers');
+  for(const side of [0,1]){
+    const end=side?len:0,dir=side?-1:1;
+    const deck=new THREE.Group();deck.name='bridge-deck-half';deck.position.z=-end;root.add(deck);
+    const batch=new EnvironmentBatch(),n=30,mid=len/2;
+    for(let j=0;j<n;j++){
+      const s=(j+.5)*mid/n,ds=end+dir*s,z=-dir*s,y=finalBridgeDeck(seg.trackStart+ds);
+      for(const x of [-2.5,0,2.5]){
+        batch.shape(frame,'plank',x,y-.135,z,2.48,.27,mid/n-.035,
+          new THREE.Color(0xa27c58).lerp(new THREE.Color(0x5c4437),r()*.65));
+      }
+      if(j%3===0){
+        batch.shape(frame,'plank',0,y-.31,z,8.05,.32,.47,0x684b34);
+        for(const lat of [-3.8,3.8]){
+          batch.shape(frame,'plank',lat,y+.52,z,.19,1.30,.19,0x9a7451);
+          batch.shape(frame,'rustedMetal',lat,y+.06,z,.32,.14,.28,0x514843);
+        }
+      }
+      for(const lat of [-3.84,3.84])
+        batch.shape(frame,'forestBark',lat,y+.95,z,.08,.082,mid/n+.023,0x9f8c6b);
+    }
+    batch.finish(deck,'weathered-deck');halves.push(deck);
+    // Dynamic, cylindrical cables share an instance buffer. The main
+    // suspension line stays anchored to the tower; its hangers follow the
+    // moving deck, so the broken ends actually fall away.
+    const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,7),
+      new THREE.MeshStandardMaterial({color:0x85745d,roughness:.97}),2*(24+12));
+    mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    root.add(mesh);cables.push(mesh);
+  }
+  seg.finalBridge={root,halves,cables,object:new THREE.Object3D(),up:new THREE.Vector3(0,1,0)};
+  updateFinalBridge(seg,0);
+}
+function updateFinalBridge(seg,age){
+  const {halves,cables,object,up}=seg.finalBridge,len=seg.len;
+  const release=finalSmooth(.15,.95,age),fold=finalSmooth(.30,1.65,age);
+  const tilt=(.36*release+1.03*fold);
+  for(let side=0;side<2;side++){
+    const deck=halves[side],mesh=cables[side],dir=side?-1:1,end=side?len:0;
+    deck.rotation.x=-dir*tilt*(side?.87:1);
+    deck.updateMatrix();
+    const mid=len*.5;
+    let index=0;
+    function line(a,b,r){
+      object.position.copy(a).lerp(b,.5);
+      const delta=b.clone().sub(a);object.scale.set(r,delta.length(),r);
+      object.quaternion.setFromUnitVectors(up,delta.normalize());object.updateMatrix();
+      mesh.setMatrixAt(index++,object.matrix);
+    }
+    for(const x of [-3.84,3.84]){
+      let last=null;
+      for(let i=0;i<=24;i++){
+        const u=i/24,s=mid*u;
+        const bottom=new THREE.Vector3(x,finalBridgeDeck(seg.trackStart+end+dir*s),-dir*s).applyMatrix4(deck.matrix);
+        const h=6.3-(6.3-1.3)*(2*u-u*u);
+        const top=bottom.clone();top.y+=h*(1-.62*release*u);
+        top.z+=dir*1.9*release*u*u;
+        if(i===0)top.set(x,6.3,-end);
+        if(last)line(last,top,.075);
+        if(i%2===1)line(top,bottom,.035);
+        last=top;
+      }
+    }
+    mesh.count=index;mesh.instanceMatrix.needsUpdate=true;
+  }
+}
 // Sweep the actual road cross section, using exactly the runner's bank angle.
 function finalRibbon(seg,x,w,lift,key,tint){
   const pos=[],uv=[],indices=[],colors=[],col=new THREE.Color(tint);
@@ -278,7 +372,7 @@ function finalRibbon(seg,x,w,lift,key,tint){
     const d=seg.trackStart+i;
     for(const side of [-1,1]){
       const u=x+side*w*.5;
-      const p=finalBankedPoint(d,u,lift);
+      const p=finalBankedPoint(d,u,lift+(seg.lastSection==='beach'?finalBeachHeight(d):0));
       pos.push(p.x,p.y,p.z);
       uv.push(u*.31,d*.31);
       colors.push(col.r,col.g,col.b);
@@ -311,15 +405,19 @@ function buildImpossibleShore(seg){
       scene.add(ownTrackRoot(ring));sigs.push({m:ring,seg,s:12,x:lat});
     }
   }
+  if(beach&&d===LAST_ROAD.beach){
+    const samples=seg.samples.map(sm=>({...sm,pos:sm.pos.clone().add(new THREE.Vector3(0,finalBeachHeight(d+sm.s),0))}));
+    g.add(urbanStrip(seg,samples,0,19,-.025,'trailDirt',0xe2bb8e,'finale-shore-slope'));
+  }
   if(!beach)for(const side of [-1,1])finalRibbon(seg,side*3.65,.12,.02,'lightPanel',side>0?0x9edfff:0xffb57c);
   finalBatch(seg,add=>{
     if(beach){
-      add('trailDirt',0,-1.13,-12,8,2.23,24,0xdbae82);
+      if(d!==LAST_ROAD.beach)add('trailDirt',0,-1.13,-12,8,2.23,24,0xdbae82);
       for(const side of [-1,1]){
-        add('trailDirt',6.5*side,-1.7,-12,6,2,24,0xe4c593,{rz:-side*.24});
+        if(d!==LAST_ROAD.beach)add('trailDirt',6.5*side,-1.7,-12,6,2,24,0xe4c593,{rz:-side*.24});
         for(let j=0;j<8;j++){
           const x=side*(4.4+r()*4),z=-r()*24;
-          add('saltStone',x,-.41,z,.45+r(),.36+r(),.48+r(),0x846c65,{crown:true,ry:r()*3});
+          add('saltStone',x,-.41+finalBeachHeight(d-z),z,.45+r(),.36+r(),.48+r(),0x846c65,{crown:true,ry:r()*3});
           if(j%3===1)add('plank',x,.21,z,.15,1.8+r()*2,.16,0x755340,{rz:(r()-.5)*1.8});
         }
       }

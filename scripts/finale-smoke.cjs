@@ -86,22 +86,65 @@ module.exports=async function finaleSmoke(page,saveImage){
     until(()=>dist>=1507);frame('05c-double-gap');
     until(()=>dist>1537);
     if(state!=='play')throw Error('Intact road did not remain traversable');
-    at(2280);
+    // Make sure the bridge is an actually traversable segment, and that
+    // the central break articulates the two anchored halves.
+    const oldCheckpointSetting=checkpointsEnabled;
+    checkpointsEnabled=true;clearRunCheckpoint();
+    at(2266);frame('06a-bridge-approach');
+    until(()=>dist>=LAST_ROAD.bridge+10);
+    const bridge=curSeg;
+    if(!bridge.finalBridge||bridge.len!==LAST_ROAD.beach-LAST_ROAD.bridge)
+      throw Error('No walkable suspension bridge');
+    frame('06b-bridge-crossing');
     until(()=>finalRun.scene?.kind==='descent');
+    if(Math.abs(dist-LAST_ROAD.drop)>1.1||_checkpointDist)throw Error('Bridge broke before midpoint');
     pauseGame();const pausedAt=finalRun.scene.age;update(.04);
     if(finalRun.scene.age!==pausedAt)throw Error('Cinematic did not pause');
     resumeGame();
-    for(const [age,label] of [[1.4,'06-eye'],[3.75,'07-sea'],[6.97,'08-wave'],[8.56,'09-throw'],[12,'10-hunt']]){
-      until(()=>finalRun.scene?.age>=age);frame(label);
+    until(()=>finalRun.scene.age>=.67);frame('06c-bridge-break');
+    if(bridge.finalBridge.halves[0].rotation.x>=-.1||bridge.finalBridge.halves[1].rotation.x<=.1)
+      throw Error('Bridge halves did not separate');
+    let genuineSwim=0,prevSwimS=null,contactCount=0;
+    for(const [age,label] of [[1.6,'06-eye'],[3.75,'07-sea'],[5.45,'07b-impact'],[7.6,'07c-swim'],[10.9,'07d-swim'],[13.6,'08-wave'],[15.7,'09-carry'],[17.65,'09b-wash'],[20.6,'10-hunt']]){
+      for(let i=0;finalRun.scene?.age<age&&i<800;i++){
+        const prior=finalRun.scene.age;
+        update(.04);
+        const a=finalRun.scene?.age??0;
+        if(a>=FINAL_DESCENT.surface&&a<FINAL_DESCENT.wave){
+          genuineSwim+=a-Math.max(prior,FINAL_DESCENT.surface);
+          const road=finalPose(LAST_ROAD.drop),p=P.position.clone().sub(finalPoint(road));
+          const s=p.dot(fwdVec(road.yaw));
+          if(prevSwimS!==null&&s<prevSwimS-.01)throw Error('Swimmer moved backwards');
+          prevSwimS=s;
+          contactCount=finalRun.scene.swimContacts.reduce((sum,c)=>sum+c.entries,0);
+        }
+        if(a>=FINAL_DESCENT.surface&&a<FINAL_DESCENT.landing){
+          const motion=finalSurfMotion(a),water=finalWaterAt(finalPose(LAST_ROAD.drop),0,motion.sourceS,motion.wave,motion.waveS);
+          const road=finalPose(LAST_ROAD.drop),s=P.position.clone().sub(finalPoint(road)).dot(fwdVec(road.yaw));
+          const floor=s>=24?finalBeachHeight(LAST_ROAD.drop+s):-100;
+          if(P.position.y>Math.max(water.y,floor)+.14||P.position.y<Math.max(water.y-.41,floor+.065)-.04)
+            throw Error('Swimmer detached from surface at '+a);
+        }
+      }
+      if(finalRun.scene?.age<age)throw Error('Descent scene stuck');
+      frame(label);
       if(age>5.2&&finalRun.ocean.material.uniforms.uVortex.value!==0)throw Error('Funnel still active');
     }
+    if(genuineSwim<5||contactCount<4)throw Error('Missing swim time or hand contact '+[genuineSwim,contactCount]);
     until(()=>state==='play');
-    if(dist!==2340||curSeg.lastSection!=='beach'||FF.active)throw Error('Incorrect beach handoff');
+    if(dist!==FINAL_BEACH_CHECKPOINT||curSeg.lastSection!=='beach'||FF.active||_checkpointDist!==dist)
+      throw Error('Incorrect beach handoff/checkpoint');
     update(.016);
-    // resumeFinalBeach grants .72 s of blinking invulnerability. Sample the
-    // next visible frame without forcing visibility or skipping model checks.
     if(inv>0 && !P.visible)until(()=>P.visible,5);
     frame('11-beach');
+    const saved=JSON.stringify(captureFinalRoadCheckpoint());
+    // The actual retry API (not a debug start) restores the same course.
+    state='dead';
+    retryRun(LV,true);
+    if(dist!==FINAL_BEACH_CHECKPOINT||finalRun.scene||curSeg.lastSection!=='beach'||
+      JSON.stringify(captureFinalRoadCheckpoint())!==saved)throw Error('Checkpoint did not restore beach and route');
+    if(_checkpointDist!==FINAL_BEACH_CHECKPOINT)throw Error('Lost beach checkpoint');
+    checkpointsEnabled=oldCheckpointSetting;clearRunCheckpoint();
     // Assert the real rendered camera respects the rotating surface normal
     // and cannot hide the runner behind the two-sided ribbon. Check both
     // views, all three lanes, jumps and both exact upside-down positions.
@@ -189,5 +232,5 @@ module.exports=async function finaleSmoke(page,saveImage){
   });
   for(const [name,data] of Object.entries(frames))saveImage('last-'+name+'.jpg',data);
   assert.deepEqual(errors,[]);
-  console.log('Finale: deep apertures, two deaths, escape, ocean, banked camera (both views), glass vault and gate capture verified');
+  console.log('Finale: bridge collapse, surface swim, grounded wave ride, beach checkpoint, deep apertures, banked camera (both views) and gate capture verified');
 };

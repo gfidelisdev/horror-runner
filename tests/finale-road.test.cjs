@@ -4,18 +4,18 @@ const fs=require('node:fs'),vm=require('node:vm');
 function road(){
   const ctx=vm.createContext({});
   return vm.runInContext(fs.readFileSync('src/track/finale.js','utf8')+
-    '\n({LAST_ROAD,FINAL_PIT,FINAL_TWIST_END,finalBankOffset,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
+    '\n({LAST_ROAD,FINAL_PIT,FINAL_TWIST_END,FINAL_DESCENT,FINAL_BEACH_CHECKPOINT,finalBridgeDeck,finalBeachHeight,finalSurfMotion,finalDescentStage,finalBankOffset,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
 }
 test('all authored beats align with physical segments and the gate is reachable',()=>{
   const {LAST_ROAD:r,finalRoadSection,finalSpawnAllowed}=road();
-  for(const d of [...r.forks,...r.gaps,r.drop,r.beach,r.twist,r.glass,r.fields,r.gate]){
+  for(const d of [...r.forks,...r.gaps,r.bridge,r.drop,r.beach,r.twist,r.glass,r.fields,r.gate]){
     assert.equal(d%24,0);
     if(r.forks.includes(d)||r.gaps.includes(d)){
       for(let i=-48;i<=48;i+=24)assert.equal(finalSpawnAllowed(d+i),false);
     }
   }
-  assert.deepEqual([0,150,r.drop,r.beach,r.twist,r.glass,r.fields,5000].map(finalRoadSection),
-    ['exit','forest','fall','beach','twist','glass','rural','gate']);
+  assert.deepEqual([0,150,r.bridge,r.drop,r.beach,r.twist,r.glass,r.fields,5000].map(finalRoadSection),
+    ['exit','forest','fall','fall','beach','twist','glass','rural','gate']);
 });
 test('hole masks leave one or two lanes and only kill at foot contact',()=>{
   const {finalLaneFalls}=road();
@@ -98,4 +98,27 @@ test('banked cross sections keep camera height perpendicular to the road through
     }
     if(!comfort && Math.cos(finalBank(d,comfort))<-.99)assert.ok(up.y<-.99);
   }
+});
+
+test('suspension bridge fails at the midpoint; beach checkpoint follows the swim and grounded wash-up',()=>{
+  const {LAST_ROAD:r,FINAL_DESCENT:q,FINAL_BEACH_CHECKPOINT:cp,finalBridgeDeck,finalBeachHeight,finalSurfMotion,finalDescentStage}=road();
+  assert.equal(r.drop-r.bridge,r.beach-r.drop);
+  assert.ok(Math.abs(finalBridgeDeck(r.bridge))<1e-8);
+  assert.ok(finalBridgeDeck(r.drop)<-.35);
+  assert.ok(Math.abs(finalBridgeDeck(r.beach))<1e-8);
+  assert.equal(cp,r.beach+12);
+  assert.ok(Math.abs(finalBeachHeight(cp))<1e-8);
+  assert.ok(q.wave-q.surface>=5);
+  assert.equal(finalDescentStage(q.surface),'swim');
+  assert.equal(finalDescentStage(q.wave),'wave');
+  assert.equal(finalDescentStage(q.landing),'recover');
+  let s=0;
+  for(let a=q.surface;a<q.landing;a+=.01){
+    const p=finalSurfMotion(a);
+    assert.ok(p.sourceS>=s-1e-6&&p.sourceS<=36);
+    if(a<q.wave)assert.equal(p.wave,0);
+    s=p.sourceS;
+  }
+  assert.equal(finalSurfMotion(q.landing).sourceS,36);
+  assert.equal(finalSurfMotion(q.landing).wave,0);
 });

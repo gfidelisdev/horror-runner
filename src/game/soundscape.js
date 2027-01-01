@@ -370,12 +370,14 @@ function updateRunSound(dt) {
   const cfg = curCfg();
   let scene = state === 'play' && soundScene(cfg,dist,cfg.freefall ? FF : null);
   if(state==='final_scene'){
-    const {age,kind}=finalRun.scene;
-    const fall=kind==='descent';
-    const stage=fall?(age<3?'fall':age<5.2?'surface_vortex':age<5.9?'sink':'surface_swim'):'';
-    const bed=fall?(stage==='fall'?'wind':'sea'):kind==='capture'?'ward':'deep';
+    const {age,kind}=finalRun.scene,fall=kind==='descent';
+    const phase=fall?finalDescentStage(age):'';
+    const stage=phase==='fall'?(age<3?'fall':'surface_vortex'):phase==='sink'?'sink':
+      phase==='swim'||phase==='wave'?'surface_swim':'';
+    const bed=fall?(phase==='bridge'?'wind':stage==='fall'?'wind':phase==='sink'?'deep':'sea'):kind==='capture'?'ward':'deep';
     scene={score:'finale',bed,stage,drop:stage==='fall'?age/3:null,
-      events:[],intensity:age<8?.9:.45,wet:stage==='surface_vortex'?1-finalSmooth(3.21,4.92,age):0};
+      events:[],intensity:fall?(phase==='swim'?.55:phase==='recover'||phase==='escape'?.48:.9):.9,
+      wet:stage==='surface_vortex'?1-finalSmooth(3.21,4.92,age):0};
   }
   if (state === 'ending_bed' && cfg.id === 'act4_finale') {
     scene = {score:'hospital',bed:'ward',stage:'ice',events:[],intensity:0,wet:0};
