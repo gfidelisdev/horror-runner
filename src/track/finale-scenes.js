@@ -45,8 +45,16 @@ function beginFinalScene(kind,hazard){
     scene.add(ownTrackRoot(finalRun.eye));
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(420*3),3));
+    const cv=document.createElement('canvas');cv.width=cv.height=32;
+    const ctx=cv.getContext('2d'),gradient=ctx.createRadialGradient(16,16,0,16,16,15.5);
+    gradient.addColorStop(0,'rgba(255,255,255,.94)');
+    gradient.addColorStop(.32,'rgba(228,249,255,.75)');
+    gradient.addColorStop(.73,'rgba(192,235,248,.32)');
+    gradient.addColorStop(1,'rgba(192,235,248,0)');
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,32,32);
     finalRun.surf=new THREE.Points(geo,new THREE.PointsMaterial({
-      color:0xc9f8ff,transparent:true,depthWrite:false,size:.14,blending:THREE.AdditiveBlending}));
+      color:0xd5f4ff,map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,size:.10,
+      opacity:.82,alphaTest:.025}));
     finalRun.surf.frustumCulled=false;
     scene.add(ownTrackRoot(finalRun.surf));
   }
@@ -215,7 +223,8 @@ function finalSpray(shot,road,wave,waveS,water){
     }
   }
   pos.needsUpdate=true;surf.geometry.setDrawRange(0,count);surf.visible=count>0;
-  surf.material.opacity=.76;
+  surf.material.size=a<q.surface?.15:wave>.04?.115:.076;
+  surf.material.opacity=.81;
 }
 function finalDescent(shot,dt){
   const a=shot.age,q=FINAL_DESCENT,road=finalPose(LAST_ROAD.drop);
@@ -265,8 +274,8 @@ function finalDescent(shot,dt){
   }else if(a<q.surface){
     const rise=finalSmooth(q.impact,q.surface,a),sink=Math.sin(Math.PI*rise);
     const w=finalWaterAt(road,0,1.65,0,0);
-    P.position.copy(finalPoint(road,0,w.y-.41-1.6*sink-.15*(1-rise),1.65));
-    P.rotation.set(-1.32-.3*sink,road.yaw,0);
+    P.position.copy(finalPoint(road,0,w.y-.16-1.6*sink-.32*(1-rise),1.65));
+    P.rotation.set(-1.43-.24*sink,road.yaw,0);
     const entry=finalSmooth(q.impact,q.impact+.6,a);
     cam.position.copy(finalPoint(road,1.33+1.6*entry,w.y+4.1-2.5*entry,1.65-3.4*entry));
     cam.lookAt(finalPoint(road,0,w.y-.2,1.75));
@@ -274,8 +283,8 @@ function finalDescent(shot,dt){
     const w=finalWaterAt(road,0,sourceS,wave,waveS);
     const s=Math.min(36,w.s),ground=s>=24?finalBeachHeight(LAST_ROAD.drop+s): -100;
     const shore=finalSmooth(31,36,s);
-    const height=Math.max(w.y-.41,ground+.065);
-    const pitch=-1.32-.19*ride;
+    const height=Math.max(w.y-.16,ground+.065);
+    const pitch=-1.43-.08*ride;
     P.position.copy(finalPoint(road,0,height,s));
     P.rotation.set(pitch,road.yaw,reduceMotion?0:.12*Math.sin((a-q.surface)*Math.PI*1.64)*(1-ride)+.065*ride*Math.sin(a*5));
     finaleSwimPose(shot,dt,road,1-ride,wave,waveS);

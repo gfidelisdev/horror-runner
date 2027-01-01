@@ -272,8 +272,8 @@ function updateBrokenRoad(seg,d,collapse=0){
   shards.instanceMatrix.needsUpdate=true;
 }
 // Full suspended span: two plank decks, load-bearing cable curves, hangers,
- // towers and rock anchors. Each half pivots at its own anchorage as the
- // centre fails. All parts are attached to the streamed bridge segment.
+// towers and rock anchors. Each half pivots at its own anchorage as the
+// centre fails. All parts are attached to the streamed bridge segment.
 function buildFinalBridge(seg){
   const len=seg.len,road=finalPose(seg.trackStart),r=environmentRandom(46311);
   const root=new THREE.Group();root.name='finale-suspension-bridge';
@@ -329,11 +329,16 @@ function buildFinalBridge(seg){
     mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     root.add(mesh);cables.push(mesh);
   }
-  seg.finalBridge={root,halves,cables,object:new THREE.Object3D(),up:new THREE.Vector3(0,1,0)};
+  const debris=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshStandardMaterial({color:0x927358,roughness:.92}),18);
+  debris.frustumCulled=false;debris.instanceMatrix.setUsage(THREE.DynamicDrawUsage);root.add(debris);
+  const splinters=Array.from({length:18},(_,i)=>({x:(r()-.5)*7.3,z:(r()-.5)*1.2,
+    w:.12+r()*.55,h:.11+r()*.1,length:.36+r()*.86,dx:(r()-.5)*2.6,dz:(r()-.5)*3.3,spin:r()*6-3}));
+  seg.finalBridge={root,halves,cables,debris,splinters,object:new THREE.Object3D(),up:new THREE.Vector3(0,1,0)};
   updateFinalBridge(seg,0);
 }
 function updateFinalBridge(seg,age){
-  const {halves,cables,object,up}=seg.finalBridge,len=seg.len;
+  const {halves,cables,debris,splinters,object,up}=seg.finalBridge,len=seg.len;
   const release=finalSmooth(.15,.95,age),fold=finalSmooth(.30,1.65,age);
   const tilt=(.36*release+1.03*fold);
   for(let side=0;side<2;side++){
@@ -363,6 +368,16 @@ function updateFinalBridge(seg,age){
       }
     }
     mesh.count=index;mesh.instanceMatrix.needsUpdate=true;
+  }
+  const u=Math.max(0,age-.16);
+  debris.visible=u>0&&age<1.92;
+  if(debris.visible){
+    for(const [i,p] of splinters.entries()){
+      object.position.set(p.x+u*p.dx,finalBridgeDeck(LAST_ROAD.drop)-8*u*u,-len*.5+p.z+u*p.dz);
+      object.rotation.set(u*p.spin,u*2.3,u*p.spin*.42);
+      object.scale.set(p.w,p.h,p.length);object.updateMatrix();debris.setMatrixAt(i,object.matrix);
+    }
+    debris.instanceMatrix.needsUpdate=true;
   }
 }
 // Sweep the actual road cross section, using exactly the runner's bank angle.
@@ -405,9 +420,10 @@ function buildImpossibleShore(seg){
       scene.add(ownTrackRoot(ring));sigs.push({m:ring,seg,s:12,x:lat});
     }
   }
-  if(beach&&d===LAST_ROAD.beach){
+  if(beach&&d<LAST_ROAD.beach+72){
     const samples=seg.samples.map(sm=>({...sm,pos:sm.pos.clone().add(new THREE.Vector3(0,finalBeachHeight(d+sm.s),0))}));
-    g.add(urbanStrip(seg,samples,0,19,-.025,'trailDirt',0xe2bb8e,'finale-shore-slope'));
+    const width=u=>19+16*finalSmooth(LAST_ROAD.beach,LAST_ROAD.beach+30,d+u*seg.len)-23*finalSmooth(LAST_ROAD.beach+42,LAST_ROAD.beach+72,d+u*seg.len);
+    g.add(urbanStrip(seg,samples,0,width,-.025,'trailDirt',0xe2bb8e,'finale-shore-slope'));
   }
   if(!beach)for(const side of [-1,1])finalRibbon(seg,side*3.65,.12,.02,'lightPanel',side>0?0x9edfff:0xffb57c);
   finalBatch(seg,add=>{
