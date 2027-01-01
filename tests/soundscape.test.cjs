@@ -113,3 +113,28 @@ test('Frosted Glass passes through the garden and school, with a separate shore 
   assert.ok(at(16,1100).events.includes('skitter'));
   assert.ok(at(17,2000).intensity>at(17,250).intensity);
 });
+
+test('director quiets the room and score, defers ambience, preserves warnings and gait',async()=>{
+  const mix=new RunSoundscape(fakeContext(),{});
+  const s=at(1);s.hunter='stalker';s.rain=true;
+  const p={epoch:1,lang:'en-US',fear:.9,music:.8,effects:.6,phase:0};
+  mix.update(.05,s,p);
+  await Promise.all([...mix.buffers.values()].map(slot=>slot.ready));
+  const levels=()=>[s.score,s.bed,'rain','pressure'].map(k=>mix.loops.get(k).amp.gain.value);
+  mix.update(.05,s,p);
+  const normal=levels();
+  mix.stopShots();mix.nextHunter=0;mix.untilEvent=10;
+  mix.update(.05,s,{...p,hush:.8,deferAmbient:true,phase:4,grounded:true});
+  const quiet=levels();
+  assert.ok(quiet.slice(0,3).every((v,i)=>Math.abs(v-.2*normal[i])<1e-8));
+  assert.equal(quiet[3],normal[3]);
+  const shots=[...mix.shots].map(s=>s.buffer);
+  assert.ok(shots.some(n=>n.includes('stalker'))&&shots.some(n=>n.includes('shoe')));
+  mix.untilEvent=0;
+  mix.update(.05,s,{...p,hush:.8,deferAmbient:true});
+  assert.equal(mix.eventIndex,0);
+  mix.update(.05,s,p);
+  assert.deepEqual(levels(),normal);assert.equal(mix.eventIndex,0);
+  for(let i=0;i<42;i++)mix.update(.05,s,p);
+  assert.equal(mix.eventIndex,1);
+});

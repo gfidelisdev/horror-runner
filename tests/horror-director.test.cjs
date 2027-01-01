@@ -109,3 +109,65 @@ test('rollout covers all thirteen narrative lane chapters, with special flight a
     assert.equal(step(.1,{comfort:true}).vignette,0);
   }
 });
+
+test('seeded beats alternate with a cooldown and never draw from gameplay streams',()=>{
+  function play(seed){
+    const {c,run,step}=setup();
+    vm.runInContext(read('src/game/runs.js'),c);
+    run(`runRandom=createRunRandom(${seed});input.random=runRandom.director`);
+    const beats=[];
+    for(let i=0;i<70;i++){
+      const s=step(1);
+      assert.ok(s.shade>=0&&s.shade<=1&&s.hush>=0&&s.hush<=.84);
+      if(s.beat&&s.beat!==beats.at(-1)?.kind)beats.push({kind:s.beat,time:i+1});
+    }
+    assert.equal(run(`Object.entries(createRunRandom(${seed})).every(([k,r])=>k==='director'||r()===runRandom[k]())`),true);
+    for(let i=1;i<beats.length;i++)assert.ok(beats[i].time-beats[i-1].time>=17);
+    assert.ok(beats.length>=3);
+    return beats;
+  }
+  const sequence=play(0);
+  assert.deepEqual(sequence,play(0));
+  assert.equal(sequence[0].kind,'shade');
+  assert.equal(play(2)[0].kind,'hush');
+});
+
+test('spent effort, recent obstacles, recovery, dread and authored moments postpone the next beat',()=>{
+  for(const [block,seconds] of [['encounter',.8],['recovering',2.8],['sprinting',1.8]]){
+    const {step}=setup();
+    assert.equal(step(14,{[block]:true}).beat,null);
+    assert.equal(step(seconds,{[block]:false}).beat,null);
+    assert.equal(step(.5).beat,'hush');
+  }
+  for(const changes of [{protectedArea:true},{dread:.74},{funnel:true},{pathDistance:80,distance:1000},
+    {pathDistance:1580},{chapter:'act3_1_calling',pathDistance:190}]){
+    assert.equal(setup().step(24,changes).beat,null);
+  }
+  for(const chapter of ['act4_finale','act2_4_cracks','act2_0_freefall','act2_3_clouds',null]){
+    const {step,run}=setup(chapter);
+    const s=step(25,{recovering:true,random:()=>assert.fail('unexpected director draw')});
+    assert.equal(s.hush,0);assert.equal(s.lastBeat,null);assert.equal(run('horrorDirector.deferAmbient'),false);
+    assert.equal(run('horrorDirector.checkpoint()'),null);
+  }
+});
+
+test('accessibility, pause, interrupted fades and retry do not leak active effects or replay seen cues',()=>{
+  const {run,step}=setup();
+  const peak=step(12,{dread:.42,random:()=>0});
+  assert.ok(peak.shade>.98&&peak.hush>.44);
+  const comfort=run('horrorDirector.snapshot(true)');
+  assert.equal(comfort.shade,0);assert.equal(comfort.hush,peak.hush);
+  const before=run('JSON.stringify(horrorDirector)');
+  const paused=run('horrorDirector.update(.1,{...input,paused:true})');
+  assert.equal(paused.hush+paused.shade,0);
+  assert.equal(before,run('JSON.stringify(horrorDirector)'));
+  const interrupted=step(.1,{recovering:true});
+  assert.ok(interrupted.shade>0&&interrupted.shade<=peak.shade);
+  run('horrorDirector.reset(horrorDirector.checkpoint())');
+  const retry=step(2.2,{recovering:false});
+  assert.equal(retry.phase,'omen');assert.equal(retry.cue,null);
+  assert.equal(retry.rest+retry.hush+retry.shade,0);
+  assert.equal(step(9).beat,'hush');
+  run('horrorDirector.reset()');
+  assert.ok(step(2.2).cue);
+});

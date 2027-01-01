@@ -335,10 +335,13 @@ class RunSoundscape {
     this.duck = Math.max(0,this.duck-dt);
     const duck = this.duck > 0 ? .56 : 1;
     this.target(this.room.frequency,mix.cutoff,.38);
-    this.loop(scene.score,mix.score*duck,this.music);
+    // Dip the room and score with the director's envelope. No changes to
+    // the pressure layer, warning shots, footsteps or existing voice clips.
+    const room=1-(params.hush || 0);
+    this.loop(scene.score,mix.score*duck*room,this.music);
     this.loop('pressure',mix.pressure*duck,this.music);
-    this.loop(scene.bed,mix.bed,this.room);
-    if (scene.rain) this.loop('rain',mix.rain,this.room);
+    this.loop(scene.bed,mix.bed*room,this.room);
+    if (scene.rain) this.loop('rain',mix.rain*room,this.room);
     if (scene.stage === 'surface_vortex') this.loop('vortex',mix.vortex,this.room);
     if (this.sleeping) return;
     this.nextHunter = Math.max(0,this.nextHunter-dt);
@@ -351,7 +354,8 @@ class RunSoundscape {
       } else this.nextHunter = .5;
     }
     this.untilEvent -= dt;
-    if (scene.events.length && this.untilEvent <= 0) this.event(scene,mix);
+    if (params.deferAmbient) this.untilEvent=Math.max(2,this.untilEvent);
+    else if (scene.events.length && this.untilEvent <= 0) this.event(scene,mix);
 
     // Sample at the troughs of the same leg cycle used by the camera.
     this.cooldown = Math.max(0,this.cooldown-dt);
@@ -384,7 +388,9 @@ function updateRunSound(dt) {
   }
   if (!scene && !runSound?.scene) return;
   if (!runSound) runSound = new RunSoundscape(AC,_audioOut());
+  const director=state==='play' ? horrorDirector : null;
   runSound.update(dt,scene,{
+    hush:director?.hush, deferAmbient:director?.deferAmbient,
     epoch:runEpoch, lang:LANG, fear:dread, quiet:muted || paused,
     music:musicVol, effects:sfxVol, phase, grounded:py < .01 && speed > .5, crouching
   });

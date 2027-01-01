@@ -63,16 +63,54 @@ const HORROR_PRESENTATION = Object.freeze({
 });
 class HorrorDirector {
   constructor() { this.reset(); }
-  reset() {
-    this.chapter=null; this.phase='calm'; this.dwell=0; this.vignette=0; this.audio=1;
-    this.cue=null; this.cueTime=0; this.seen=new Set(); this.lastDread=0; this.atmosphere=0;
+  reset(bookmark=null) {
+    this.chapter=bookmark?.chapter ?? null; this.phase='calm'; this.dwell=0; this.vignette=0; this.audio=1;
+    this.cue=null; this.cueTime=0; this.seen=new Set(bookmark?.seen); this.lastDread=0; this.atmosphere=0;
+    this.beat=null; this.lastBeat=bookmark?.lastBeat ?? null;
+    this.age=0; this.wait=10; this.sinceEncounter=0; this.rest=0;
+    this.shade=0; this.hush=0; this.deferAmbient=false;
+  }
+  get adaptive() {
+    return this.chapter!=='act4_finale' && this.chapter!=='act2_4_cracks';
+  }
+  checkpoint() {
+    // Keep history, but never resume a transient effect or a collision on retry.
+    if(!this.chapter || !this.adaptive)return null;
+    return {chapter:this.chapter,seen:[...this.seen],lastBeat:this.lastBeat};
+  }
+  pace(dt,{encounter,recovering,sprinting,protectedArea,random}) {
+    this.sinceEncounter=encounter ? 0 : this.sinceEncounter+dt;
+    this.rest=Math.max(0,this.rest-dt,recovering ? 3 : 0,sprinting ? 2 : 0);
+    const resting=this.rest>0 || this.phase==='relief';
+    const blocked=resting || protectedArea || this.cue || this.lastDread>=.65 || this.phase==='climax';
+    this.wait=Math.max(0,this.wait-dt);
+    if(this.beat){
+      // Fade out from the current strength if another moment takes priority.
+      if(blocked)this.age=Math.max(this.age,4-this.age);
+      this.age+=dt;
+      if(this.age>=4)this.beat=null;
+    }else if(!blocked && !this.wait && this.sinceEncounter>=1){
+      const shade=this.lastBeat ? this.lastBeat==='hush' : random()<.5;
+      this.beat=this.lastBeat=shade ? 'shade' : 'hush';
+      this.age=0;
+      this.wait=17+random()*7;
+    }
+    // One slow, symmetric swell. Never add fog, change visibility range or pan
+    // towards a lane. Leave footsteps, pursuit warnings and dialogue intact.
+    const strength=this.beat ? Math.sin(Math.PI*this.age/4)**2 : 0;
+    this.shade=this.beat==='shade' ? strength : 0;
+    this.hush=strength*(this.beat==='hush' ? .84 : .46);
+    this.deferAmbient=!!(this.beat || resting || this.cue);
   }
   snapshot(comfort=false,visible=true) {
     return {chapter:this.chapter,phase:this.phase,dread:this.lastDread,
+      beat:visible?this.beat:null,shade:visible&&!comfort?this.shade:0,hush:visible?this.hush:0,
+      lastBeat:this.lastBeat,rest:this.rest,sinceEncounter:this.sinceEncounter,
       vignette:visible?(comfort?0:this.vignette):0,audio:visible?this.audio:1,
       cue:visible?this.cue:null,atmosphere:visible?this.atmosphere*(comfort ? .68 : 1):0};
   }
-  update(dt,{chapter,active=true,paused=false,dread=0,distance=0,pathDistance=distance,goal=1,profile=null,comfort=false,funnel=false}={}) {
+  update(dt,{chapter,active=true,paused=false,dread=0,distance=0,pathDistance=distance,goal=1,profile=null,comfort=false,funnel=false,
+    encounter=false,recovering=false,sprinting=false,protectedArea=false,random=()=>.5}={}) {
     if (!horrorDirectorSupportsChapter(chapter)) { this.reset(); return this.snapshot(comfort,false); }
     if (this.chapter!==chapter) { this.reset(); this.chapter=chapter; }
     if (!active || paused) return this.snapshot(comfort,false);
@@ -119,6 +157,11 @@ class HorrorDirector {
       const target=protectedIntro?0:Math.min(1,p*.58+phasePressure*.42);
       this.atmosphere+=(target-this.atmosphere)*(1-Math.exp(-dt*.65));
     }
+    // Scripted road surprises and the Cracks mix retain their existing timing.
+    if(this.adaptive){
+      this.pace(dt,{encounter,recovering,sprinting,random,
+        protectedArea:protectedArea || protectedIntro || pathDistance<150 || funnel || progress>=.85});
+    }
     return this.snapshot(comfort);
   }
 }
@@ -130,5 +173,5 @@ function syncHorrorCue(cue) {
   if (el.textContent!==content) el.textContent=content;
   el.hidden=!content;
 }
-function resetHorrorDirector() { horrorDirector.reset(); syncHorrorCue(null); }
+function resetHorrorDirector(bookmark) { horrorDirector.reset(bookmark); syncHorrorCue(null); }
 function horrorDirectorStats() { return horrorDirector.snapshot(!!(reduceMotion||reduceFlashes),state==='play'&&!paused); }

@@ -154,6 +154,7 @@ function captureRunCheckpoint(distance=Math.floor(GOAL * .5)) {
     route: typeof captureForkCheckpoint === 'function' ? captureForkCheckpoint() : null
   };
   if (typeof runTrace !== 'undefined' && runTrace) checkpointSnapshot.seed = runTrace.seed;
+  if (typeof horrorDirector !== 'undefined') checkpointSnapshot.director = horrorDirector.checkpoint();
   if(typeof finalRun!=='undefined'&&finalRun)checkpointSnapshot.finalRoad=captureFinalRoadCheckpoint();
 }
 function clearRunCheckpoint() {
@@ -184,7 +185,7 @@ function reset(startDist = 0, options = {}) {
   if (startDist > 0 && checkpointSnapshot && typeof restoreForkCheckpoint === 'function') restoreForkCheckpoint(checkpointSnapshot.route);
   if (typeof resetFlightPresentation === 'function') resetFlightPresentation();
   if (typeof resetActorAnimations === 'function') resetActorAnimations();
-  if (typeof resetHorrorDirector === 'function') resetHorrorDirector();
+  if (typeof resetHorrorDirector === 'function') resetHorrorDirector(checkpoint ? checkpointSnapshot.director : null);
   paused = false;
   if ($('pauseOv')) $('pauseOv').classList.remove('on');
   if ($('airHud')) {
