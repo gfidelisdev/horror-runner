@@ -15,6 +15,9 @@ module.exports = async (page, saveImage) => {
     const results = await page.evaluate(mobile => {
       safeStorageSet('oldone-gfx', mobile ? 'low' : 'high');
       applySettings();
+      resize(); // Viewport resize events can arrive after the synchronous simulation.
+      if (R.domElement.width !== (mobile ? 390 : 960) || R.domElement.height !== (mobile ? 844 : 540))
+        throw Error('Unexpected capture dimensions');
       const frames = {}, encounters = [];
       function swipe(dx, dy) {
         for (const type of ['touchstart','touchend']) {
