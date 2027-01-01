@@ -51,9 +51,13 @@ window.addEventListener('unhandledrejection', e => {
 });
 
 // The first street frames after a freefall preview can have a non-finite
-// camera even with a valid runner and track sample. Recover only that view.
+// view or actor orientation even with a valid runner and track sample.
 // Never feed camera state back into player motion, lane choice or track yaw.
 function recoverSchoolView(){
+  const actor=P.quaternion;
+  if(!Number.isFinite(actor.x+actor.y+actor.z+actor.w)){
+    P.rotation.set(0,curYaw,0,'XYZ');
+  }
   const p=cam.position,q=cam.quaternion;
   if(Number.isFinite(p.x+p.y+p.z+q.x+q.y+q.z+q.w))return;
   const frame=curSeg.sample(segS),eye=frame.pos.clone();
