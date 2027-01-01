@@ -54,3 +54,20 @@ test('wilderness overlay is opt-in for Woods and excluded from Classic, Cracks a
   }
   assert.equal(env.useWildArt({id:'act2_4_cracks'}),false);
 });
+
+test('reused repository CC0 props referenced by WILD_KIT_URLS are valid glTF 2.0 and documented',()=>{
+  const root=path.resolve(__dirname,'..');
+  const credits=fs.readFileSync(path.join(root,'assets/wilderness/README.md'),'utf8');
+  const ctx=vm.createContext({usesClassicArt:()=>false});
+  for(const file of ['wilderness-environment','wilderness-art'])
+    vm.runInContext(fs.readFileSync(path.join(root,'src/track',file+'.js'),'utf8'),ctx);
+  const urls=Object.values(vm.runInContext('WILD_KIT_URLS',ctx));
+  assert.ok(urls.length>=4);
+  for(const rel of urls){
+    const data=fs.readFileSync(path.join(root,rel));
+    const hash=createHash('sha256').update(data).digest('hex');
+    assert.ok(credits.includes(rel)&&credits.includes(hash),'Missing attribution/hash for '+rel);
+    assert.equal(data.toString('ascii',0,4),'glTF');
+    assert.equal(data.readUInt32LE(4),2);
+  }
+});

@@ -7,7 +7,7 @@ module.exports=async function compareWildArt(page,saveImage,dir){
   const listen=m=>{if(/THREE.WebGLProgram|GL_INVALID|WebGL: INVALID/.test(m.text()))errors.push(m.text());};
   page.on('console',listen);
   const result=await page.evaluate(async()=>{
-    const keys=['branches','statue','dead_tree_a','stump','rock_set_3','wooden_wheelbarrow','wooden_boat_01'];
+    const keys=['branches','statue','dead_tree_a','stump','rock_set_3','wooden_wheelbarrow','wooden_boat_01','pallet_01','walking_trail_fence','roll_top_chimney','outdoor_wall_lamp_01'];
     const models=await Promise.all(keys.map(wildModel));
     if(models.includes(null))throw Error('Missing model '+keys[models.indexOf(null)]);
     const snapshots=[],original=useWildArt,quality=adaptiveGraphics.effective;
