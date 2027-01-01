@@ -276,7 +276,10 @@ function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
     for(const side of [-1,1])sites[side]=wildLandmarkSite(seg,cfg,plan,side,!!art);
     for(const slot of plan.slots){
       const site=sites[slot.side];
-      if(art&&site&&Math.abs(slot.s-site.s)<5.7&&slot.lat>site.lat-1.8&&slot.lat<site.lat+5.4)continue;
+      if(art&&site&&slot.lat<site.lat+5.4){
+        const between=slot.lat<site.lat-1.8;
+        if(Math.abs(slot.s-site.s)<(between?3.7:5.7))continue;
+      }
       if(!wildSiteClear(seg,slot.s,slot.side,slot.lat,slot.band===0?2.9:3.1))continue;
       const r=environmentRandom(slot.seed),frame=urbanFrame(seg,slot.s,slot.side,slot.lat);
       // Swamp trunks emerge from water; roots are visible around the bank.

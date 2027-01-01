@@ -14,7 +14,7 @@ module.exports=async function compareWildArt(page,saveImage,dir){
     const progress=JSON.stringify(getStoryProgress());
     const cases=[
       [0,'woods',456,'woods'],[0,'woods',2550,'deep-woods'],
-      [11,'act3_1_calling',1980,'drowned'],[12,'act3_2_swamp_escape',312,'mire'],
+      [6,'ch3_police_escape',2520,'rainwood'],[11,'act3_1_calling',1980,'drowned'],[12,'act3_2_swamp_escape',312,'mire'],
       [12,'act3_2_swamp_escape',864,'ruins'],[12,'act3_2_swamp_escape',1810,'drainage'],
       [12,'act3_2_swamp_escape',2160,'farm'],[13,'act4_finale',4784,'gates']
     ];
@@ -54,7 +54,9 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       }
       if(mode==='art'&&save&&['ruins','farm','mire'].includes(label)){
         P.visible=false;
-        cam.position.set(0,1.76,-3);cam.lookAt(-10,1.63,-13);
+        const farm=label==='farm';
+        cam.position.set(-2.1,2.04,farm?-9:-5);
+        cam.lookAt(-11,1.65,farm?-16:-12);
         R.render(scene,cam);
         stats.side=R.domElement.toDataURL('image/jpeg',.94);
       }

@@ -134,13 +134,14 @@ function wildMaterials(){
     Object.assign(shader.uniforms,shared);
     shader.fragmentShader='uniform float seconds, pressure;\n'+shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
       vec2 p=vUv*7.5;
-      float ripple=sin(p.y*26.+sin(p.x*5.+seconds)*1.6+seconds*1.7);
-      float glint=pow(max(0.,ripple),6.)*(.5+.5*sin(p.y*4.-seconds));
+      float noiseWave=texture2D(map,vec2(p.y*.45,p.x*.063+seconds*.019)).r;
+      float ripple=sin(p.x*12.+sin(p.y*4.1+seconds)+seconds*1.7+noiseWave*16.);
+      float glint=pow(max(0.,ripple),6.)*smoothstep(.57,.82,noiseWave);
       float tree=sin(p.y*1.8+.23*ripple+sin(p.y*6.)+sin(p.x*.68));
       float wake=mod(seconds*.68+floor(p.y/13.)*2.7,5.);
       float radius=length(vec2(abs(p.x)-8.6,mod(p.y,13.)-6.5));
       float ring=smoothstep(.76,1.,cos(20.*(radius-wake)))*max(0.,1.-abs(radius-wake)*1.8)*(1.-wake*.2);
-      outgoingLight=outgoingLight*.48+vec3(.13,.24,.24)*(.21+.16*tree+.58*glint+ring*(.43+pressure*.41));
+      outgoingLight=outgoingLight*.48+vec3(.13,.24,.24)*(.16+.12*tree+.39*glint+ring*(.43+pressure*.41));
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   };
   const bark=getUrbanPalette().forestBark.clone();
@@ -345,9 +346,20 @@ function wildWreck(add,truck){
 }
 function wildEstate(art,batch,f,r,plan){
   const add=(...args)=>batch.shape(f,...args);
-  if(r()<.46){wildWreck(add,r()<.5);return;}
+  if(r()<.46){
+    const verge={origin:urbanLocalPoint(f,0,0,3.2),yaw:f.yaw-.24};
+    wildWreck((...args)=>batch.shape(verge,...args),r()<.5);
+    return;
+  }
   const gate=plan.sector==='madhouse-approach',barn=!gate&&r()<.6;
   wildRuralBuilding(batch,f,r,gate?'gatehouse':barn?'barn':'cottage');
+  if(!gate){
+    // A sliver of warm window behind broken shutters.
+    const x=barn?-1.86:1.47,y=(barn?4.8:3.4)*.65;
+    add('lightPanel',x,y,.207,.53,.62,.016,0x9f7140);
+    add('plank',x+.11,y,.26,.058,.82,.07,0x514335,{rz:.07});
+    for(const s of [-1,1])add('plank',x+s*.49,y,.26,.2,.97,.07,0x493a33,{rz:s*.12});
+  }
   if(barn){
     add('rustedMetal',-4.65,3.55,-3,3.16,7.6,3.16,0x907e65,{cylinder:true});
     for(let i=0;i<8;i++)add('metal',-4.65,.56+i*.91,-3,3.23,.067,3.23,0x504639,{cylinder:true});
@@ -383,6 +395,11 @@ function wildShrine(art,batch,f,r){
     }else add('stoneRough',1.86*Math.cos(a),2.92+1.86*Math.sin(a),0,.84,.56,1.03,0x7f7a6f,{rz:a});
   }
   add('stoneRough',0,.26,.13,1.94,1.03,1.84,0x605e54);
+  for(let i=0;i<5;i++){
+    const x=r()*1.63-.8,h=.11+r()*.25;
+    add('stoneRough',x,.77+h*.5,.98,.069,h,.069,0xdfc799,{cylinder:true});
+    add('lightPanel',x,.804+h,.98,.022,.054,.022,0xffb158,{foliage:true});
+  }
   wildPlace(art,f,'statue',0,.77,.1,1.39,.06,-.075);
   for(let i=0;i<7;i++)wildSpray(art,f,r()*5-2.5,-.14,.95,1.64,1.39,r()*3,2,0x52683f);
 }
