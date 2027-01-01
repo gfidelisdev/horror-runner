@@ -261,33 +261,75 @@ function makeFinalPitEye(seg,mask){
   };
   return eye;
 }
-// Jagged cross-section with layers of freshly broken earth and rock. The
-// top edge follows the exact collision boundary; the lower face opens OUT
-// into the cavern, rather than making a narrow walled shaft to the vortex.
-function finalPitLip(seg,x,z,dx,dz,nx,nz,r){
-  const p=[],uv=[],colors=[],indices=[],road=finalPose(seg.trackStart);
-  const length=Math.hypot(dx,dz),steps=Math.ceil(length/.86);
-  const soil=new THREE.Color(0x554551),stone=new THREE.Color(0x2d2338),abyss=new THREE.Color(0x100c19);
-  for(let j=0;j<=steps;j++){
-    const f=j/steps,xx=x+dx*f,zz=z+dz*f;
-    const depth=.34+r()*.42,broken=1.4+r()*1.7;
-    for(const [out,y,c] of [[0,.026,soil], [.06+r()*.14,-depth,stone], [.55+r()*.9,-broken,abyss]]){
-      const v=finalPoint(road,xx+nx*out,y,zz+nz*out);
-      p.push(v.x,v.y,v.z);uv.push(f*length*.34,y*.34);
-      colors.push(c.r,c.g,c.b);
+// Stitch one closed contour per contiguous opening. Fracture lines spread
+// into the bank, while the unsupported edge curls down inside the cut.
+// Lane centres and every layer of the solid track stay at their original x.
+function finalPitContour(left,right,len,seed){
+  const rand=environmentRandom(seed),points=[],w=right-left;
+  const add=(x,z,nx,nz,along,length)=>{
+    const corner=1-finalSmooth(0,.81,Math.min(along,length-along));
+    const wave=.5+.5*Math.sin(z*1.63+x*2.7+seed*.11);
+    const bite=.035+.12*wave+.13*rand()+corner*.21;
+    const span=.16+.28*wave+.24*rand();
+    points.push({x,z,nx,nz,bite,span});
+  };
+  for(const [x,z,dx,dz] of [[left,0,w,0],[right,0,0,len],[right,len,-w,0],[left,len,0,-len]]){
+    const length=Math.hypot(dx,dz),steps=Math.ceil(length/.29);
+    for(let i=0;i<steps;i++){
+      const u=(i+(i?rand()*.44-.22:0))/steps;
+      const nx=dz/length, nz=-dx/length;
+      add(x+u*dx,z+u*dz,i?nx:nx+ nz,i?nz:nz-nx,u*length,length);
     }
-    if(j<steps)for(let k=0;k<2;k++){
-      const a=j*3+k,b=a+3;indices.push(a,b,a+1,b,b+1,a+1);
+  }
+  return points;
+}
+function finalPitLip(seg,holes){
+  const pos=[],uv=[],colors=[],indices=[],road=finalPose(seg.trackStart);
+  const r=environmentRandom(seg.trackStart+77);
+  const soil=new THREE.Color(0x615043),rock=new THREE.Color(0x40313a);
+  const shadow=new THREE.Color(0x1a1122),deep=new THREE.Color(0x06040e);
+  function vertex(x,y,z,col,k){
+    const v=finalPoint(road,x,y,z);
+    pos.push(v.x,v.y,v.z);uv.push(x*.56,(z+y)*.56);
+    colors.push(col.r*k,col.g*k,col.b*k);
+    return pos.length/3-1;
+  }
+  for(const {left,right} of holes){
+    const ring=finalPitContour(left,right,seg.len,seg.trackStart+left*73);
+    const base=pos.length/3;
+    ring.forEach(({x,z,nx,nz,bite,span},i)=>{
+      const point=(off,y,c,k)=>vertex(x+nx*off,y,z+nz*off,c,k);
+      const tone=.58+.58*r();
+      point(span,-.014,soil,tone);
+      point(span*.54,.046+.055*r(),soil,tone);
+      point(-bite*.57,.035+.13*r(),rock,tone);
+      point(-bite,-.12-r()*.32,rock,tone*.8);
+      point(.14+.41*r(),-.7-r()*.68,shadow,tone);
+      point(.64+r(),-2.6-r()*1.8,deep,1);
+      for(let k=0;k<5;k++){
+        const a=base+6*i+k,b=base+6*((i+1)%ring.length)+k;
+        indices.push(a,b,a+1,b,b+1,a+1);
+      }
+    });
+    // Radial hairline cracks and dangling splinters share the rim draw.
+    for(const {x,z,nx,nz,span} of ring){
+      if(r()>.33)continue;
+      const a=vertex(x,.074,z,deep,1),bend=r()*.45-.22;
+      vertex(x+nz*.09,.09,z-nx*.09,deep,1);
+      vertex(x+nx*span+nz*bend,.034,z+nz*span-nx*bend,deep,1);
+      vertex(x-nx*.26,-.38-r()*.88,z-nz*.26,soil,.65);
+      indices.push(a,a+1,a+2,a,a+1,a+3);
     }
   }
   const g=new THREE.BufferGeometry();
-  for(const [name,data,n] of [['position',p,3],['uv',uv,2],['color',colors,3]])
+  for(const [name,data,n] of [['position',pos,3],['uv',uv,2],['color',colors,3]])
     g.setAttribute(name,new THREE.Float32BufferAttribute(data,n));
   g.setIndex(indices);g.computeVertexNormals();
   const mat=getUrbanPalette().stoneRough.clone();mat.side=THREE.DoubleSide;
   const m=new THREE.Mesh(g,mat);m.name='finale-pit-lip';seg.group.add(m);
+  return m;
 }
-function buildFinalPit(seg,mask,r){
+function buildFinalPit(seg,mask){
   // Cut every layer of the actual woodland floor. Interpolating the original
   // cross sections preserves its material, shading and kilometre-based UVs.
   buildWildernessEnvironment(seg,seg.group,seg.samples,seg.samples,curCfg());
@@ -321,13 +363,8 @@ function buildFinalPit(seg,mask,r){
     }
     seg.group.remove(mesh);geo.dispose();
   }
-  for(const {left,right} of finalPitSpans(mask)){
-    finalPitLip(seg,left,0,0,seg.len,-1,0,r);
-    finalPitLip(seg,right,0,0,seg.len,1,0,r);
-    finalPitLip(seg,left,0,right-left,0,0,-1,r);
-    finalPitLip(seg,left,seg.len,right-left,0,0,1,r);
-  }
   seg.group.add(makeFinalPitEye(seg,mask));
+  return finalPitLip(seg,holes);
 }
 function buildBrokenRoad(seg,mask){
   const r=environmentRandom(seg.trackStart),fragments=[];
@@ -343,7 +380,7 @@ function buildBrokenRoad(seg,mask){
   }
   const covers=[];
   if(mask!==7){
-    buildFinalPit(seg,mask,r);
+    seg.pitRim=buildFinalPit(seg,mask);
     // Before the fracture even the doomed lanes use the neighbouring trail.
     const mix=wildernessMix(curCfg(),seg.trackStart);
     for(const {left,right} of finalPitSpans(mask)){
@@ -367,6 +404,7 @@ function updateBrokenRoad(seg,d,collapse=0){
   const {shards,fragments,object}=seg.fracture;
   const p=seg.finalGap?(d-seg.trackStart+49)/19:collapse;
   for(const cover of seg.fracture.covers)cover.visible=p<=0;
+  if(seg.pitRim)seg.pitRim.visible=p>0;
   shards.visible=p>0&&p<=1.4;
   if(!shards.visible)return;
   if(p>0&&!seg.cracked){seg.cracked=true;thump(.48);}
@@ -489,7 +527,7 @@ function updateFinalBridge(seg,age){
   }
 }
 // Sweep the actual road cross section, using exactly the runner's bank angle.
-function finalRibbon(seg,x,w,lift,key,tint){
+function finalRibbon(seg,x,w,lift,key,tint,tintAt){
   const pos=[],uv=[],indices=[],colors=[],col=new THREE.Color(tint);
   for(let i=0;i<=24;i++){
     const d=seg.trackStart+i;
@@ -498,7 +536,8 @@ function finalRibbon(seg,x,w,lift,key,tint){
       const p=finalBankedPoint(d,u,lift+(seg.lastSection==='beach'?finalBeachHeight(d):0));
       pos.push(p.x,p.y,p.z);
       uv.push(u*.31,d*.31);
-      colors.push(col.r,col.g,col.b);
+      const tint=typeof tintAt==='function'?tintAt(d):col;
+      colors.push(tint.r,tint.g,tint.b);
     }
     if(i<24){const j=2*i;indices.push(j,j+1,j+2,j+1,j+3,j+2);}
   }
@@ -578,16 +617,64 @@ function buildFinalTwistHazard(seg,spec){
   addObs(g,seg,spec.s,LANES[spec.lane],o);
   placeFinalTwistHazard(o);
 }
+// Overlap the scenery on either side of a boundary. Use route coordinates so
+// both ends of adjacent pieces sample the same bank height, width and colour.
+function finalEcotone(seg){
+  const d=seg.trackStart,L=LAST_ROAD;
+  if(d>=48&&d<144){
+    finalBatch(seg,(add,r)=>{
+      for(const side of [-1,1])for(let i=0;i<12;i++){
+        const s=r()*24,u=finalSmooth(48,144,d+s);
+        const x=side*(4.5+r()*4);
+        if(r()<u){
+          add('forestBark',x,2.2,-s,.29,5.3,.31,0x53473b,{cylinder:true,rz:side*.15});
+          add('forestLeaf',x,4.8,-s,1.6,1.8,1.4,0x405436,{crown:true});
+        }else add('stoneRough',x,.12,-s,.86,.38,.72,0x706b59,{crown:true});
+        add('soil',side*(3.95-u*1.17+r()*.6),-.05,-s,.46,.11,1.1,0x554839,{foliage:true});
+      }
+    });
+  }
+  if(d>=L.bridge-72&&d<L.bridge){
+    finalBatch(seg,(add,r)=>{
+      for(const side of [-1,1])for(let i=0;i<9;i++){
+        const s=r()*24,k=finalSmooth(L.bridge-72,L.bridge,d+s);
+        const h=.36+k*r()*2.1;
+        add('stoneRough',side*(6.2+r()*3),-.25,-s,h,h*.86,h*1.22,0x635f57,{crown:true,ry:r()*3});
+      }
+    });
+  }
+  if(d<L.fields-120||d>=L.fields)return;
+  const rise=s=>finalSmooth(L.fields-120,L.fields,s);
+  const samples=seg.samples.map(sm=>{
+    const k=rise(d+sm.s);
+    return {...sm,pos:sm.pos.clone().add(new THREE.Vector3(0,-.09-6.6*(1-k),0))};
+  });
+  const width=u=>8+50*rise(d+seg.len*u);
+  const bank=urbanStrip(seg,samples,0,width,0,'field',u=>new THREE.Color(0x574957)
+    .lerp(new THREE.Color(0x767447),rise(d+seg.len*u)),'finale-estuary');
+  seg.group.add(bank);
+  finalBatch(seg,(add,r)=>{
+    for(const side of [-1,1])for(let i=0;i<20;i++){
+      const s=r()*24,k=rise(d+s),x=side*(5.2+r()*k*11),y=-.12-6.6*(1-k);
+      if(r()<k){
+        for(let j=0;j<4;j++)add('reed',x+r()*.6,y+.28,-s,.055,.78+r()*.66,.07,0xa58e54,{rz:r()*.48-.24});
+      }else add('saltStone',x,y,-s,.8,1+r(),.95,0x74696c,{crown:true});
+    }
+  });
+}
 function buildImpossibleShore(seg){
   const d=seg.trackStart,r=environmentRandom(d),g=seg.group;
   const glass=seg.lastSection==='glass',beach=seg.lastSection==='beach';
   if(glass){
     const pane=new THREE.Mesh(new THREE.PlaneGeometry(7.4,24),new THREE.MeshPhongMaterial({
-      color:0x8ddfff,emissive:0x163c56,opacity:.39,transparent:true,shininess:104,side:THREE.DoubleSide,depthWrite:false}));
+      color:0x8ddfff,emissive:0x163c56,opacity:.39+.51*(1-finalSmooth(LAST_ROAD.glass,LAST_ROAD.glass+96,d+12))-.28*finalSmooth(LAST_ROAD.fields-96,LAST_ROAD.fields,d+12),transparent:true,shininess:104,side:THREE.DoubleSide,depthWrite:false}));
     pane.rotation.set(-Math.PI/2,seg.startYaw,0,'YXZ');pane.position.copy(finalPoint(finalPose(d+12)));g.add(pane);
     seg.choir=[];
   }else{
-    finalRibbon(seg,0,7.4,0,beach?'trailDirt':'marble',beach?0xffce96:0xc39c9b).name='finale-ribbon-floor';
+    const sand=new THREE.Color(0xffce96),marble=new THREE.Color(0xc39c9b),ice=new THREE.Color(0x91c7da);
+    const ramp=s=>sand.clone().lerp(marble,finalSmooth(LAST_ROAD.twist-96,LAST_ROAD.twist+24,s))
+      .lerp(ice,finalSmooth(LAST_ROAD.glass-96,LAST_ROAD.glass,s));
+    finalRibbon(seg,0,7.4,0,beach?'trailDirt':'marble',0xffffff,ramp).name='finale-ribbon-floor';
     if(!beach){
       for(const side of [-1,1])finalRibbon(seg,side*1.2,.047,.014,'lightPanel',0xe9be9a);
       const hazard=finalTwistHazard(d);
@@ -615,6 +702,15 @@ function buildImpossibleShore(seg){
         }
       }
     }
+    if(d>=LAST_ROAD.twist-96&&d<LAST_ROAD.twist+48){
+      const rng=environmentRandom(737+d);
+      for(let j=0;j<36;j++){
+        const s=rng()*24,k=finalSmooth(LAST_ROAD.twist-96,LAST_ROAD.twist+48,d+s);
+        if(rng()>k)continue;
+        const side=j%2?1:-1,x=side*(3.5+rng()*3);
+        add('marble',x,-.78,-s,.4+rng()*.7,1.3+rng()*1.1,.5+rng(),0xa68f84,{rz:side*.37});
+      }
+    }
     for(let j=0;j<7;j++){
       const side=j%2?1:-1;
       add('stoneRough',side*(13+32*r()),-5,-24*r(),2+4*r(),r()*11+3,r()*6+2,0x494559,{crown:true,rz:side*r()*.44});
@@ -629,12 +725,18 @@ function buildImpossibleShore(seg){
       add('metal',x,20,-12,.15,4,.15,0x3b2b38);
     }
     if(glass){
-      add('crackedTile',0,9.7,-12,14,.46,24,0x513d53);
+      // Missing bays gradually admit daylight as the marsh rises below.
+      for(let j=0;j<6;j++){
+        const s=d+j*4+2;
+        const roof=finalSmooth(LAST_ROAD.glass,LAST_ROAD.glass+72,s)*(1-finalSmooth(LAST_ROAD.fields-96,LAST_ROAD.fields,s));
+        if(roof>.025)add('crackedTile',0,9.7,-j*4-2,14*roof,.46,4,0x513d53);
+      }
       for(let i=0;i<=6;i++)add('lightPanel',0,-.05,-4*i,7.39,.06,.045,0xb4dcff);
       for(const side of [-1,1]){
         add('metal',side*1.2,-.1,-12,.065,.15,24,0xafceef);
         for(let i=0;i<3;i++){
           const z=-i*8;
+          if(d-z>=LAST_ROAD.fields-48&&i%2===0)continue;
           add('marble',side*5,0,z,.46,12,.46,0x83656a,{cylinder:true});
           add('saltStone',side*2.6,7.62,z,.43,6.2,.45,0xeeae85,{rz:side*.94});
           add('lightPanel',side*2.6,7.39,z,.07,6.2,.16,side<0?0xe9d7ff:0xff6c4c,{rz:side*.94});
