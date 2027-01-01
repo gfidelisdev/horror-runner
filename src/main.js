@@ -993,23 +993,25 @@ function update(dt) {
     const camDist = FP ? 0 : 5.8;
     const camH = FP ? (eyeY + py) : (1.9 + py * .55 + Math.sin(frCamPitch) * 4.2);
     const backHoriz = FP ? -.15 : Math.cos(frCamPitch) * camDist;
-    const camPlayPos = new THREE.Vector3(
+    _camPlayPos.set(
       frX - cf.x * backHoriz,
       sm.pos.y + camH,
       frZ - cf.z * backHoriz
     );
-    const lookPlay = new THREE.Vector3(
+    _lookPlay.set(
       frX + cf.x * (FP ? 10 : 4.5),
       sm.pos.y + (FP ? eyeY + py - Math.sin(frCamPitch - .2) * 3 : 1.55 + py * .5),
       frZ + cf.z * (FP ? 10 : 4.5)
     );
-    const camTitlePos = sm.pos.clone().addScaledVector(rightVec(heading), 2.5).addScaledVector(fwdVec(heading), 6.5).add(new THREE.Vector3(0, 2.3, 0));
-    const lookTitle = sm.pos.clone().addScaledVector(fwdVec(heading), -10).add(new THREE.Vector3(0, 4.2, 0));
+    _camTitlePos.copy(sm.pos).addScaledVector(rightVec(heading), 2.5).addScaledVector(fwdVec(heading), 6.5);
+    _camTitlePos.y += 2.3;
+    _lookTitle.copy(sm.pos).addScaledVector(fwdVec(heading), -10);
+    _lookTitle.y += 4.2;
     const effShake = ((typeof screenShakeEnabled === 'undefined' || screenShakeEnabled) && !(typeof reduceMotion !== 'undefined' && reduceMotion)) ? shake : 0;
-    cam.position.lerpVectors(camTitlePos, camPlayPos, e);
+    cam.position.lerpVectors(_camTitlePos, _camPlayPos, e);
     cam.position.x += (rnd() - .5) * effShake * .5;
     cam.position.y += (rnd() - .5) * effShake * .5;
-    cam.lookAt(new THREE.Vector3().lerpVectors(lookTitle, lookPlay, e));
+    cam.lookAt(_lookBlend.lerpVectors(_lookTitle, _lookPlay, e));
   } else {
     // Both ends of the camera blend use this frame's track heading.
     const cf = fwdVec(heading), cr = rightVec(heading);
@@ -1018,32 +1020,37 @@ function update(dt) {
     const czOff = cfg.flight ? (FP ? -.2 : 6.8) : (FP ? -.2 : 6.2);
     const lxOff = cfg.flight ? (FP ? px : px * .65) : (FP ? px * .85 : px * .3);
     const lyOff = cfg.flight ? (FP ? py + .12 : py + .15) : (FP ? eyeY + py - .52 : 1.4);
-    const camPlayPos = sm.pos.clone().addScaledVector(cr, cxOff).addScaledVector(cf, -czOff).add(new THREE.Vector3(0, cyOff, 0));
+    _camPlayPos.copy(sm.pos).addScaledVector(cr, cxOff).addScaledVector(cf, -czOff);
+    _camPlayPos.y += cyOff;
     if (cfg.flight && !FP && typeof resolveFlightCameraCollision === 'function') {
-      const pCamRef = sm.pos.clone().addScaledVector(cr, px).add(new THREE.Vector3(0, py, 0));
-      resolveFlightCameraCollision(camPlayPos, pCamRef);
-      keepFlightCameraInside(camPlayPos);
+      _pCamRef.copy(sm.pos).addScaledVector(cr, px);
+      _pCamRef.y += py;
+      resolveFlightCameraCollision(_camPlayPos, _pCamRef);
+      keepFlightCameraInside(_camPlayPos);
     }
-    const camTitlePos = sm.pos.clone().addScaledVector(cr, 2.5).addScaledVector(cf, 6.5).add(new THREE.Vector3(0, 2.3, 0));
-    const lookPlay = sm.pos.clone().addScaledVector(cr, lxOff).addScaledVector(cf, FP ? 13 : 9).add(new THREE.Vector3(0, lyOff, 0));
-    if(cfg.biome==='dream_frost')schoolCamera(curSeg,segS,camPlayPos,lookPlay);
+    _camTitlePos.copy(sm.pos).addScaledVector(cr, 2.5).addScaledVector(cf, 6.5);
+    _camTitlePos.y += 2.3;
+    _lookPlay.copy(sm.pos).addScaledVector(cr, lxOff).addScaledVector(cf, FP ? 13 : 9);
+    _lookPlay.y += lyOff;
+    if(cfg.biome==='dream_frost')schoolCamera(curSeg,segS,_camPlayPos,_lookPlay);
     // Reveal the portal during the non-interactive final skid. The normal
     // running camera remains unchanged, including during the approach.
     if(cfg.biome==='act3_calling'&&state==='skid_turn'){
       const target=findCallingVortex(curSeg);
       if(target){
-        const focus=target.anchor.getWorldPosition(new THREE.Vector3());
-        focus.y=sm.pos.y+(focus.y-sm.pos.y)*.74;
-        lookPlay.lerp(focus,Math.min(1,beatT/.45));
-        if(!FP)camPlayPos.addScaledVector(cf,-2.8*Math.min(1,beatT/.45));
+        target.anchor.getWorldPosition(_callingFocus);
+        _callingFocus.y=sm.pos.y+(_callingFocus.y-sm.pos.y)*.74;
+        _lookPlay.lerp(_callingFocus,Math.min(1,beatT/.45));
+        if(!FP)_camPlayPos.addScaledVector(cf,-2.8*Math.min(1,beatT/.45));
       }
     }
-    const lookTitle = sm.pos.clone().addScaledVector(cf, -10).add(new THREE.Vector3(0, 4.2, 0));
+    _lookTitle.copy(sm.pos).addScaledVector(cf, -10);
+    _lookTitle.y += 4.2;
     const effShake = ((typeof screenShakeEnabled === 'undefined' || screenShakeEnabled) && !(typeof reduceMotion !== 'undefined' && reduceMotion)) ? shake : 0;
-    cam.position.lerpVectors(camTitlePos, camPlayPos, e);
+    cam.position.lerpVectors(_camTitlePos, _camPlayPos, e);
     cam.position.x += (rnd() - .5) * effShake * .5;
     cam.position.y += (rnd() - .5) * effShake * .5;
-    cam.lookAt(new THREE.Vector3().lerpVectors(lookTitle, lookPlay, e));
+    cam.lookAt(_lookBlend.lerpVectors(_lookTitle, _lookPlay, e));
   }
   if (mods.spiral && play) {
     // Periodic spiral gravity roll in Heavy Sedation, or active Twisted Wing sedation burst
@@ -1059,7 +1066,8 @@ function update(dt) {
   }
   const fpFovBoost = FP && play ? (cam.aspect < 1 ? 8 : 10) + (guardMotion&&!reduceMotion ? sprintBlend*5 : 0) : 0;
   const flightFovBoost = (cfg.flight && play && typeof FLIGHT_FX !== 'undefined') ? FLIGHT_FX.fovBoost : 0;
-  const baseFov = (cam.aspect < 1 ? 84 : 68) + fpFovBoost + flightFovBoost + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
+  const responsiveBaseFov = typeof computeResponsiveBaseFov === 'function' ? computeResponsiveBaseFov(cam.aspect) : (cam.aspect < 1 ? 84 : 68);
+  const baseFov = responsiveBaseFov + fpFovBoost + flightFovBoost + (cfg.freeRoam && play ? Math.min(11, Math.max(0, (speed - 17) * 1.05)) : 0);
   // Subtle forward rim/track illumination in First Person so approaching obstacles read clearly without brightening the dark mood
   if (typeof lampL !== 'undefined' && play && !cfg.daylight) {
     lampL.intensity = FP ? 3.2 : 2.2;
@@ -1080,38 +1088,51 @@ function update(dt) {
   if (state !== 'dead') {
     if (cfg.timeLimit) {
       const secs = Math.ceil(timeLeft), m = Math.floor(secs / 60), s = String(secs % 60).padStart(2, '0');
-      $('dist').textContent = m + ':' + s + ' · ' + Math.min(GOAL, Math.floor(dist)).toLocaleString() + ' m';
-      $('pbar').style.width = (timeLeft / cfg.timeLimit * 100).toFixed(1) + '%';
+      const distTxt = m + ':' + s + ' · ' + Math.min(GOAL, Math.floor(dist)).toLocaleString() + ' m';
+      const pbarW = (timeLeft / cfg.timeLimit * 100).toFixed(1) + '%';
+      if (_hudCache.dist !== distTxt) { _hudCache.dist = distTxt; $('dist').textContent = distTxt; }
+      if (_hudCache.pbar !== pbarW) { _hudCache.pbar = pbarW; $('pbar').style.width = pbarW; }
     } else {
       const shown = Math.min(GOAL, Math.floor(dist));
-      $('dist').textContent = shown.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m';
-      $('pbar').style.width = (shown / GOAL * 100).toFixed(1) + '%';
+      const distTxt = shown.toLocaleString() + ' / ' + GOAL.toLocaleString() + ' m';
+      const pbarW = (shown / GOAL * 100).toFixed(1) + '%';
+      if (_hudCache.dist !== distTxt) { _hudCache.dist = distTxt; $('dist').textContent = distTxt; }
+      if (_hudCache.pbar !== pbarW) { _hudCache.pbar = pbarW; $('pbar').style.width = pbarW; }
     }
   }
-  $('bar').style.width = (dread * 100).toFixed(0) + '%';
+  const barW = (dread * 100).toFixed(0) + '%';
+  if (_hudCache.bar !== barW) { _hudCache.bar = barW; $('bar').style.width = barW; }
   if(cfg.biome==='dream_frost'){
-    $('dreadLabel').textContent=tUI('hudDread')+' · '+Math.round(dread*100)+'%';
+    const dlTxt = tUI('hudDread')+' · '+Math.round(dread*100)+'%';
+    if (_hudCache.dreadLabel !== dlTxt) { _hudCache.dreadLabel = dlTxt; $('dreadLabel').textContent = dlTxt; }
     updateFrostNotice(dt);
   }else if (cfg.flight) {
     const dl=$('dreadLabel');
     const pct=dread>.5 && dread<.505?'>50':Math.round(dread*100);
-    if(dl)dl.textContent=tUI('hudDread')+' · '+pct+'%';
+    const dlTxt = tUI('hudDread')+' · '+pct+'%';
+    if(dl && _hudCache.dreadLabel !== dlTxt){ _hudCache.dreadLabel = dlTxt; dl.textContent = dlTxt; }
   } else if (cfg.freeRoam) {
     const dl = $('dreadLabel');
     if (dl) {
       const copState = copSprinting ? tUI('hudSprinting') : copExhausted ? tUI('hudWinded') : '';
-      dl.textContent = tUI('hudPoliceProx') + ' · ' + Math.max(0, Math.round(policeDist)) + ' m' + copState;
+      const dlTxt = tUI('hudPoliceProx') + ' · ' + Math.max(0, Math.round(policeDist)) + ' m' + copState;
+      if (_hudCache.dreadLabel !== dlTxt) { _hudCache.dreadLabel = dlTxt; dl.textContent = dlTxt; }
     }
     const sb = $('staminaBar'), sl = $('staminaLabel');
     if (sb) {
-      sb.style.width = (stamina * 100).toFixed(1) + '%';
-      sb.style.background = staminaExhausted
+      const sbW = (stamina * 100).toFixed(1) + '%';
+      const sbBg = staminaExhausted
         ? 'linear-gradient(90deg, #b81d2c, #ff6a5c)'
         : stamina < .3
           ? 'linear-gradient(90deg, #d68a28, #f5c85c)'
           : 'linear-gradient(90deg, #4cc99a, #a6f2d8)';
+      if (_hudCache.staminaW !== sbW) { _hudCache.staminaW = sbW; sb.style.width = sbW; }
+      if (_hudCache.staminaBg !== sbBg) { _hudCache.staminaBg = sbBg; sb.style.background = sbBg; }
     }
-    if (sl) sl.textContent = staminaExhausted ? tUI('hudStaminaExhausted') : crouching ? tUI('hudStaminaCrouching') : tUI('hudStamina');
+    if (sl) {
+      const slTxt = staminaExhausted ? tUI('hudStaminaExhausted') : crouching ? tUI('hudStaminaCrouching') : tUI('hudStamina');
+      if (_hudCache.staminaLabel !== slTxt) { _hudCache.staminaLabel = slTxt; sl.textContent = slTxt; }
+    }
   }
   if (typeof vortexFx !== 'undefined' && (curCfg().pursuer !== 'eldritch' || (state !== 'play' && state !== 'title' && state !== 'absorbed'))) {
     vortexFx.amt = 0;
@@ -1162,9 +1183,23 @@ function update(dt) {
   if (typeof updatePursuerAudio === 'function') {
     updatePursuerAudio(dread, play && !cfg.flight && !cfg.freefall,horror.audio);
   }
-  $('vig').style.opacity = (state === 'dead' ? 1 : state === 'win' ? .1 : Math.min(1,.15 + dread * .85 + horror.vignette)).toFixed(2);
-  $('hit').style.opacity = flash.toFixed(2);
+  const vigOp = (state === 'dead' ? 1 : state === 'win' ? .1 : Math.min(1,.15 + dread * .85 + horror.vignette)).toFixed(2);
+  if (_hudCache.vig !== vigOp) { _hudCache.vig = vigOp; $('vig').style.opacity = vigOp; }
+  const hitOp = flash.toFixed(2);
+  if (_hudCache.hit !== hitOp) { _hudCache.hit = hitOp; $('hit').style.opacity = hitOp; }
   if(guardMotion)recoverRunnerMotion();
+}
+
+const _camPlayPos = new THREE.Vector3();
+const _camTitlePos = new THREE.Vector3();
+const _lookPlay = new THREE.Vector3();
+const _lookTitle = new THREE.Vector3();
+const _lookBlend = new THREE.Vector3();
+const _pCamRef = new THREE.Vector3();
+const _callingFocus = new THREE.Vector3();
+const _hudCache = { dist: '', pbar: '', bar: '', dreadLabel: '', staminaW: '', staminaBg: '', staminaLabel: '', vig: '', hit: '' };
+function resetHudCache() {
+  for (const k in _hudCache) _hudCache[k] = '';
 }
 
 // Procedural screen-space gravitational vortex & space-distortion post-processing pass
@@ -1325,6 +1360,19 @@ function ensureVortexPost() {
     _monsterRT.setSize(w, h);
   }
   _vortexPostMat.uniforms.uAspect.value = aspect;
+}
+
+function releaseVortexPostTargets() {
+  if (_vortexRT) { _vortexRT.dispose(); _vortexRT = null; }
+  if (_monsterRT) { _monsterRT.dispose(); _monsterRT = null; }
+  if (_vortexPostScene) {
+    _vortexPostScene.traverse(obj => {
+      if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+    });
+    _vortexPostScene = null;
+  }
+  if (_vortexPostMat) { _vortexPostMat.dispose(); _vortexPostMat = null; }
+  _vortexPostCam = null;
 }
 
 const _vortexProj = new THREE.Vector3();

@@ -51,6 +51,24 @@ const adaptiveGraphics = new AdaptiveGraphicsQuality();
 const frameTimes = [];
 let fpsBadgeTime = 0;
 
+// Smoothly widen vertical FOV on narrow portrait phones (e.g. 20:9) so outer
+// lanes remain visible, while preserving exact 68 deg (landscape) and 84 deg (9:16).
+function computeResponsiveBaseFov(aspect) {
+  if (!Number.isFinite(aspect) || aspect <= 0 || aspect >= 1) return 68;
+  if (aspect <= 0.5625) {
+    const extra = Math.min(8, Math.max(0, (0.5625 - aspect) * 64));
+    return Math.round((84 + extra) * 10) / 10;
+  }
+  return 84;
+}
+
+function defaultGraphicsQualityMode() {
+  try {
+    if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) return 'auto';
+  } catch (e) {}
+  return 'high';
+}
+
 function currentGraphicsProfile() {
   return GRAPHICS_PROFILES[adaptiveGraphics.effective];
 }
@@ -104,11 +122,15 @@ function recordFramePerformance(ms) {
 
 // Local development diagnostics; no telemetry or remote reporting.
 function performanceStats() {
+  const vortexTargets = typeof _vortexRT !== 'undefined' && _vortexRT
+    ? { allocated: true, width: _vortexRT.width, height: _vortexRT.height }
+    : { allocated: false, width: 0, height: 0 };
   return {
     ...frameTimingSummary(), mode: adaptiveGraphics.mode, quality: adaptiveGraphics.effective,
     pixelRatio: R.getPixelRatio(), width: R.domElement.width, height: R.domElement.height,
     postScale: currentGraphicsProfile().postScale,
     drawCalls: R.info.render.calls, triangles: R.info.render.triangles,
+    vortexTargets,
     assets: assetLoadingStats(), resources: trackResourceStats()
   };
 }

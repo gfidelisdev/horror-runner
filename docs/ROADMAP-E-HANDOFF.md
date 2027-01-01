@@ -217,3 +217,50 @@ node scripts/smoke-pages.cjs finale
 - Escolha uma bifurcação, alcance um checkpoint antes de concluir o trecho do fragmento, conclua a coleta do fragmento, morra e retome do checkpoint: a recompensa do fragmento não se duplica e as memórias já exibidas antes do checkpoint não se repetem.
 - Reinicie o capítulo do zero e teste `Redefinir progresso` nas configurações confirmando que ecos de fragmentos salvos deixam de disparar após limpar o save, e que execuções diagnósticas (F9) nunca gravam fragmentos.
 
+## Sprint 22 · Otimização e celular
+
+Implementada em branch independente (`feat/sprint-22-optimization-mobile`) a partir de `master`, sem sobreposição com biomas/luz/vegetação/água (Sprint 21), inimigos convencionais (Sprint 15), Old One/Finale (Sprint 16), arquitetura impossível (Sprint 17), personagem (Sprint 18), áudio espacial (Sprint 19) ou memórias intrusivas (Sprint 20). A entrega concentra-se em `src/bootstrap.js`, `src/state.js`, `src/game/performance.js`, `src/game/flow.js`, `src/game/input.js`, `src/main.js`, `src/track/frost.js`, `src/freefall.js`, `styles/main.css`, `index.html`, `tests/optimization-mobile.test.cjs` e neste documento.
+
+### Gargalos medidos e correções
+
+- **Carregamento inicial (`src/bootstrap.js`)**: o manifesto de produção enfileirava ~60 scripts clássicos em cascata sequencial pura. `preloadScripts(manifest)` agora injeta `<link rel="preload" as="script">` para todas as entradas antes do loop sequencial, permitindo download em paralelo mantendo estritamente a ordem de execução.
+- **Estabilidade em `act2_3_clouds` (`src/state.js`)**: em Chromium com JIT ativo, `act2_3_clouds` propagava `NaN` em `flyVx`/`flyVy` nos primeiros quadros e quebrava em `seg.sample`. Assim como `camB`/`spiralRoll`, `flyVx` e `flyVy` passaram a usar `var`, eliminando a falha em navegador real.
+- **Descarte de render targets (`src/main.js`, `src/game/flow.js`, `src/track/frost.js`, `src/game/performance.js`)**: `_vortexRT` e `_monsterRT` (1280×720) permaneciam alocados ao sair para o menu. `releaseVortexPostTargets()` descarta render targets, geometria e `ShaderMaterial` em `exitToMenu()`, `renderFrostFrame()` atualiza `u.picture.value = _vortexRT.texture` a cada quadro e `performanceStats().vortexTargets` expõe o estado de alocação.
+- **Alocações por quadro e escritas de DOM (`src/main.js`, `src/game/flow.js`)**: a atualização de câmera reutiliza vetores `THREE.Vector3` pré-alocados e `_hudCache` evita reescrever `textContent`/`style` no DOM quando o valor não mudou (zerado em `reset()` via `resetHudCache()`).
+- **Proporções de tela, qualidade adaptativa e ciclo de vida móvel (`src/game/performance.js`, `src/game/input.js`, `src/main.js`, `src/freefall.js`)**:
+  - `computeResponsiveBaseFov(aspect)` preserva `68°` em paisagem/quadrado e `84°` em 9:16, ampliando suavemente até `92°` em celulares muito estreitos (`390×844`, `360×800`) para recuperar campo de visão horizontal.
+  - `defaultGraphicsQualityMode()` inicia em `'auto'` em dispositivos de toque (`pointer: coarse`) quando `oldone-gfx` não está salvo, mantendo `'high'` em desktop.
+  - `resize()` utiliza `visualViewport`, sincroniza resolução com `syncGraphicsResolution()`, escuta `orientationchange` e `visualViewport.resize`, e `visibilitychange` pausa automaticamente a corrida ao ocultar a aba/app (limpando teclas, gesto de toque e sprint).
+- **Ergonomia de toque e separação de HUD (`styles/main.css`)**: botões do HUD (`#vw`, `#muteHudBtn`, `#pauseHudBtn`) passam a ter alvo mínimo `44×44 px` em `pointer: coarse`, colunas do HUD se ajustam em larguras `<= 400 px` sem extravasar a borda direita e as zonas de `#horrorCue`, `#memoryCue`, `#turnHint`, `#forkTouchZones` e `#tutBanner` foram reposicionadas para eliminar sobreposições com `#hud` e `#runnerSprintBtn` tanto em retrato quanto em paisagem baixa (`max-height: 480px`).
+
+### Comparativo medido (Playwright headless + SwiftShader)
+
+| Métrica | Antes (baseline `master`) | Depois (Sprint 22) |
+| --- | --- | --- |
+| Boot até `gameReady` | `2577 ms` (0 erros, 0 404) | `2181 ms` (0 erros, 0 404) |
+| `act2_3_clouds` em navegador real | Erro (`NaN` em `flyVx`/`flyVy` -> `seg.sample`) | Sem erro nos 2 ciclos completos |
+| Troca repetida de 8 capítulos (2 ciclos, 16 transições) | Texturas em platô `123`, heap `56–137 MB` | Texturas em platô `101`, heap `34.8–90.8 MB`, `mixers: 1` |
+| Sessão longa (`act3_2_swamp_escape`, 300 passos) | Segmentos limitados (`<= 14`), 1 pico de `120 ms` | Segmentos limitados (`<= 14`), quadros típicos `8–12 ms`, 1 pico de `112.6 ms` |
+| Render targets após `exitToMenu()` | Alocados (`1280×720`) | Liberados (`allocated: false`, `null`) |
+| Alvos de toque `#muteHudBtn` / `#pauseHudBtn` | `38.8×28 px` / `29.8×28 px` (`< 44 px`) | `>= 44×44 px` em todas as viewports de toque |
+| Sobreposições/estouros em 7 proporções (`390×844`, `360×640`, `360×800`, `844×390`, `667×375`, `768×1024`, `2560×1080`) | Sobreposições em 5 de 7 viewports | `0` problemas nas 7 viewports |
+| FOV horizontal em retrato estreito (`390×844` / `360×800`) | `~44–45°` (`vFov 84°`) | `49.9°` / `49.4°` (`vFov 90.4°` / `91.2°`) |
+
+### Como reproduzir e validar
+
+```sh
+node --test tests/optimization-mobile.test.cjs tests/assets-performance.test.cjs
+node --test tests/*.test.cjs
+node scripts/validate-refined-meshes.cjs assets/pessoas --require-originals
+node scripts/build-pages.cjs
+node scripts/smoke-pages.cjs startup
+node scripts/smoke-pages.cjs dreams
+node scripts/smoke-pages.cjs finale
+```
+
+### Limitações conhecidas
+
+- As medições de navegador desta sprint foram executadas em Chromium headless com WebGL por software (`SwiftShader`), que amplifica tempos de compilação de shaders e picos pontuais de renderização (ex.: ~112 ms ao instanciar novos trechos do pântano) em comparação a GPUs móveis reais.
+- Não houve execução direta em aparelhos físicos Android/iOS neste ambiente remoto; validação de ergonomia real de polegar, comportamento da barra de endereços móvel (`visualViewport`), aquecimento e throttling térmico em dispositivos físicos segue pendente para teste manual após o merge.
+
+

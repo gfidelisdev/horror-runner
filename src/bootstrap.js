@@ -41,9 +41,20 @@
       document.head.appendChild(script);
     });
   }
+  function preloadScripts(manifest) {
+    if (typeof HTMLLinkElement !== 'function' || !document.head) return;
+    for (const entry of manifest) {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = entry.src;
+      document.head.appendChild(link);
+    }
+  }
   async function run() {
     try {
       const manifest = JSON.parse(document.getElementById('game-script-manifest').textContent);
+      preloadScripts(manifest);
       for (const entry of manifest) {
         current = entry.src;
         detail.textContent = current;

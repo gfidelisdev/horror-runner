@@ -883,6 +883,7 @@ function renderFrostFrame(shore) {
     frostScreen.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),material));
   }
   const u=frostUniforms;
+  u.picture.value=_vortexRT.texture;
   u.coast.value=shore?1:0;
   u.clock.value=reduceMotion?0:t;
   u.pressure.value=Math.min(1,.78*dist/GOAL+.32*dread);

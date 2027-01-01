@@ -577,11 +577,32 @@ addEventListener('touchcancel', e => {
 addEventListener('blur', clearTouchGesture);
 
 function resize() {
-  R.setSize(innerWidth, innerHeight);
-  cam.aspect = innerWidth / innerHeight;
-  cam.fov = cam.aspect < 1 ? 84 : 68;
+  const vv = typeof visualViewport !== 'undefined' && visualViewport;
+  const w = Math.max(1, Math.round((vv && vv.width) || innerWidth));
+  const h = Math.max(1, Math.round((vv && vv.height) || innerHeight));
+  if (typeof syncGraphicsResolution === 'function') syncGraphicsResolution();
+  R.setSize(w, h);
+  cam.aspect = w / h;
+  cam.fov = typeof computeResponsiveBaseFov === 'function'
+    ? computeResponsiveBaseFov(cam.aspect)
+    : (cam.aspect < 1 ? 84 : 68);
   cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 120));
+if (typeof visualViewport !== 'undefined' && visualViewport && visualViewport.addEventListener) {
+  visualViewport.addEventListener('resize', resize);
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    for (const k in keysDown) keysDown[k] = false;
+    clearTouchGesture();
+    if (typeof runnerSprint !== 'undefined') runnerSprint.cancel();
+    if ((state === 'play' || state === 'final_scene') && !paused && typeof pauseGame === 'function') {
+      pauseGame();
+    }
+  });
+}
 resize();
 
