@@ -148,3 +148,15 @@ test('a central attacker and a flanking object leave exactly one reachable side'
     assert.deepEqual(Array.from(plan.rows[0].options,o=>o.x),[-side*2.4]);
   }
 });
+
+test('forced attacks do not skip a jump in the physical obstacle rotation',()=>{
+  let prop=0;
+  const actions=[];
+  for(let i=0;i<100&&prop<18;i++){
+    const {action}=api.frostBeat(i,1,0,i%5===1?120:24,480,prop);
+    if(action==='enemy'||action==='ambush')continue;
+    actions.push(action);prop++;
+  }
+  for(const kind of ['jump','duck','passage','split','hurdle','lintel'])
+    assert.equal(actions.filter(a=>a===kind).length,3,kind);
+});

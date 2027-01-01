@@ -70,6 +70,7 @@ function nextFrostSegment(prev, distance) {
   // Register the tile after its warning and route decals have joined the group.
   buildFrost(seg);
   seg.frostIndex=prev?.frostIndex??0;
+  seg.frostPropIndex=prev?.frostPropIndex??0;
   seg.lastFrostAttack=prev?.lastFrostAttack??-Infinity;
   nextSegDist = d + seg.len;
   if (piece.type === 'haven') havenSpawned = true;
@@ -487,15 +488,17 @@ const FROST_BEATS=[
   'hurdle','enemy','lintel','ambush','jump','enemy','split','enemy',
   'duck','ambush','passage','enemy','lintel','enemy','hurdle','ambush'
 ];
-function frostBeat(index,side,wing=0,gap=0,d=0){
+const FROST_PROPS=['jump','duck','passage','split','hurdle','lintel'];
+function frostBeat(index,side,wing=0,gap=0,d=0,propIndex=null){
   const i=index%FROST_BEATS.length;
   let action=FROST_BEATS[i];
   // Never follow a long transition with another static prop.
   const exit=(d>=1008 && d<FROST.school) || (d>=1464 && d<FROST.loop) || d>=2064;
   if((gap>105 || exit) && action!=='ambush')action='enemy';
-  if(wing && action!=='enemy' && action!=='ambush'){
-    const alternatives=['jump','duck','passage','hurdle','lintel','split'];
-    action=alternatives[(alternatives.indexOf(action)+wing)%alternatives.length];
+  // Attack overrides must not consume a physical obstacle from the rotation.
+  if(action!=='enemy' && action!=='ambush'){
+    const slot=propIndex??FROST_PROPS.indexOf(action);
+    action=FROST_PROPS[(slot+wing)%FROST_PROPS.length];
   }
   return {action,safe:action==='split'?0:side*2.4,target:0};
 }
@@ -755,7 +758,8 @@ function spawnFrostEncounter(seg,s,side){
   const sector=frostSector(seg.trackStart);
   const wing=seg.flightSteps?3:seg.schoolRoute==='upper' && sector==='school'?1:0;
   const contact=seg.trackStart+s;
-  const {action,safe,target}=frostBeat(seg.frostIndex++,side,wing,contact-seg.lastFrostAttack,seg.trackStart);
+  const {action,safe,target}=frostBeat(seg.frostIndex++,side,wing,contact-seg.lastFrostAttack,seg.trackStart,seg.frostPropIndex);
+  if(action!=='enemy'&&action!=='ambush')seg.frostPropIndex++;
   seg.frostAction=action;
   if(action!=='jump' && action!=='duck')seg.frostSafe=safe;
   if(action==='enemy'||action==='ambush'){

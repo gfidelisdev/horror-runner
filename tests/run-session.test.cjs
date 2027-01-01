@@ -250,3 +250,13 @@ test('funnel facades have continuous coverage, asymmetry, varied heights and ind
     }
   }
 });
+
+test('alley smoke start at 1670 keeps physical tile distances through the dead end',()=>{
+  const {run,c}=trackContext({biome:'alley'});
+  c.GOAL=1800;c.dist=1799;
+  run('initTrack(1670)');
+  const stages=plain(run('segs.map(s=>[s.trackStart,s.lanes,s.special])'));
+  assert.deepEqual(stages.map(s=>s[0]),[1670,1694,1718,1742,1766,1790,1814]);
+  assert.deepEqual(stages.map(s=>s[1]),[3,2,2,2,1,1,1]);
+  assert.equal(stages.at(-1)[2],'alley_deadend');
+});
