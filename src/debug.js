@@ -242,8 +242,12 @@ function debugSnapshot() {
       ahead:round(ahead), x:round(o.x), halfWidth:o.hw, halfDepth:o.hd,
       bottom:o.yb, top:o.yt, kind:o.kind || 'obstacle'
     }));
+  const director = typeof horrorDirector !== 'undefined' && horrorDirector.chapter ? {
+    phase:horrorDirector.phase, beat:horrorDirector.beat, lastBeat:horrorDirector.lastBeat,
+    rest:round(horrorDirector.rest), sinceEncounter:round(horrorDirector.sinceEncounter)
+  } : null;
   return {
-    state, physical:round(runPosition()), score:round(dist), lane, x:round(px), y:round(py),
+    director, state, physical:round(runPosition()), score:round(dist), lane, x:round(px), y:round(py),
     speed:round(speed), dread:round(dread), view:FP ? '1P' : '3P', immortal,
     section:curSeg?.lastSection || curSeg?.type || null, death:lastDeathCause, boxes
   };
@@ -294,6 +298,8 @@ function populateEncounterTools(pt) {
       ' · ' + snapshot.speed + ' m/s · ' + snapshot.view + ' · x ' + snapshot.x + ' · y ' + snapshot.y,
     tr('Ações','Actions') + ' ' + current.actions.length + (current.truncated ? '+' : '') +
       ' · ' + tr('Última causa','Last cause') + ' ' + (snapshot.death || '—'),
+    ...(snapshot.director ? [tr('Diretor','Director') + ' · ' + snapshot.director.phase +
+      ' · ' + (snapshot.director.beat || '—') + ' · ' + tr('descanso','rest') + ' ' + snapshot.director.rest + ' s'] : []),
     ...snapshot.boxes.map(b => '+' + b.ahead + ' m · ' + b.kind + ' · x ' + b.x + ' ± ' + b.halfWidth +
       ' · y ' + b.bottom + '…' + b.top + ' · z ± ' + b.halfDepth)
   ].join('\n') : '';

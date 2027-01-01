@@ -1045,6 +1045,32 @@ const { chromium } = require('playwright');
       assert.ok(segment.batches>=4&&segment.batches<=9);
     }
     assert.ok(alley.late.fog>alley.early.fog&&alley.late.hemi<alley.early.hemi*.75&&alley.late.bg!==alley.early.bg,JSON.stringify(alley));
+    // Hold the camera at the same physical spot. Advance only the director,
+    // then let the real frame loop apply lighting and comfort preferences.
+    const director=await page.evaluate(()=>{
+      start(4,false,'ch1_alley',{seed:0,offset:220,debug:true});
+      immortal=true;dread=.1;
+      for(let i=0;i<30;i++)update(.016);
+      const input={chapter:activeStoryChapterId,pathDistance:runPosition(),goal:GOAL,dread,random:runRandom.director};
+      for(let i=0;i<116;i++)horrorDirector.update(.1,input);
+      const shot=()=>{
+        update(.001);
+        R.render(scene,cam);
+        return {image:R.domElement.toDataURL('image/png'),shade:horrorDirectorStats().shade,
+          light:hemi.intensity,beat:debugSnapshot().director.beat};
+      };
+      const normal=shot();
+      reduceFlashes=true;
+      const comfort=shot();
+      reduceFlashes=false;immortal=false;exitToMenu();
+      return {normal,comfort};
+    });
+    for(const [mode,frame] of Object.entries(director)){
+      saveImage('director14-'+mode+'.png',frame.image);delete frame.image;
+    }
+    assert.equal(director.normal.beat,'shade');
+    assert.ok(director.normal.shade>.95&&director.normal.light<director.comfort.light,JSON.stringify(director));
+    assert.equal(director.comfort.shade,0);
     // Fresh browser process isolates the high-memory software-rendering
     // actor gallery from track streaming, freefall and graph stress tests.
     // Retain all actual page errors from both sessions.

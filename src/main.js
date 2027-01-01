@@ -116,7 +116,7 @@ function update(dt) {
       : physicalRunnerTargetSpeed(cfg,dist,GOAL,diffPreset.speedMult,forkSpdMult))
     : state === 'title' ? 5 : 0;
   const frozen = state === 'dead' || state === 'beatdown' || state === 'ch2_static' || state === 'cutscene' || state === 'arrest' || state === 'capture' || state === 'finale_capture' || state === 'ending_bed' || state === 'absorbed' || state === 'skid_turn' || state === 'win';
-  let mv = 0, freeRoamSprint = false;
+  let mv = 0, freeRoamSprint = false, passedEncounter = false;
   slow -= dt; inv -= dt; stumbleT = Math.max(0, stumbleT - dt);
   // Earn speed only in the existing lane-runner simulation; panic is the
   // same dread that already drives the pursuer, heartbeats and collision risk.
@@ -467,6 +467,8 @@ function update(dt) {
         if (graph && o.seg !== curSeg) resetGraphSpawnIfEmpty(o.seg);
         continue;
       }
+      // Only a crossed plane matters. No lane, branch, kind or lookahead.
+      if(guardMotion && !finalRun && ds<=0 && ds+mv>0)passedEncounter=true;
       if(o.frostTarget!==undefined)ds=updateFrostEnemy(o,ds,dt);
       else if (o.upd) o.upd(o, dt, ds);
       if (cfg.freeRoam) {
@@ -916,7 +918,9 @@ function update(dt) {
     chapter:activeStoryChapterId,active:state==='play'&&!cfg.flight&&!cfg.freefall,
     dread,distance:dist,pathDistance:curSeg.trackStart+segS,goal:GOAL,
     profile:activeForkStretch?.profile.id,comfort:reduceMotion||reduceFlashes,
-    funnel:isAlleyFinale(curSeg)
+    funnel:isAlleyFinale(curSeg),random:runRandom.director,
+    encounter:passedEncounter,recovering:stumbleT>0||slow>0||copGrabT>0,sprinting:burst.bonus>0,
+    protectedArea:!guardMotion || curSeg.type!=='straight' || crack>0 || twistedSpiralLeft>0
   });
   if(activeStoryChapterId==='ch1_alley' && ['play','beatdown'].includes(state)){
     const amount=state==='beatdown'?Math.max(.88,horrorDirector.atmosphere):horror.atmosphere;
@@ -947,6 +951,10 @@ function update(dt) {
     if(cfg.biome==='dream_cracks'&&cracksStory())cracksLight(pathDistance,crack);
     if(!usesClassicArt()&&cfg.id==='ch2_to_school'&&supportsActOneArt(cfg))applySchoolAfternoon();
     if(finaleArtEnabled(cfg))applyFinaleLight(pathDistance);
+    if(horror.shade){
+      hemi.intensity*=1-.13*horror.shade;
+      scene.background.lerp(_tmpColB.setHex(0x354553),.18*horror.shade);
+    }
   }
   if (state !== 'ending_bed') scene.fog.color.copy(scene.background);
 
