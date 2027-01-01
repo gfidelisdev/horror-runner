@@ -14,7 +14,18 @@ All seven source models and their included maps are [CC0 1.0](https://creativeco
 
 [Poly Haven license](https://polyhaven.com/license) · [mirror inventory](https://github.com/marginsystems/the-lost-storm/blob/9aacd1a50f23702e39b1381159e3471eab7aade9/ASSETS.md) · [The Base Mesh](https://www.thebasemesh.com/)
 
-The five Poly Haven derivatives use the mirror's simplified meshes. Meshoptimizer v0.23 decoded the buffers offline. Normals were expanded to floats and embedded color, normal and packed material maps converted to JPEG at up to 512 px (256 for branches and ORM) for core glTF 2.0 loading. The two UV-mapped Base Mesh models are unchanged. They receive the game's procedural weathered wood at runtime. The foliage atlas, farm machinery, ruins, fields, lighting and water effects are authored in code. All downloads above are provenance only.
+The five Poly Haven derivatives use the mirror's simplified meshes. Meshoptimizer v0.23 decoded the buffers offline. Normals were expanded to floats and embedded color, normal and packed material maps converted to JPEG at up to 512 px (256 for branches and ORM) for core glTF 2.0 loading. The two UV-mapped Base Mesh models are unchanged and receive procedural multi-channel PBR maps (albedo, tangent-space normal and roughness) at runtime. The foliage atlas, farm machinery, rural buildings, ruins, fields, contact shadows, indirect lighting and water effects are authored in code. All downloads above are provenance only.
+
+## Reused repository CC0 props
+
+To enrich abandoned rural farms, paths and gatehouses without adding duplicate binary assets, `src/track/wilderness-art.js` also reuses four unmodified [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) models by Tim Steer / [The Base Mesh](https://www.thebasemesh.com/) already vendored and verified in the repository:
+
+| Local path | Usage in wilderness/rural pass | Provenance & SHA-256 |
+|---|---|---|
+| `assets/urban-kit/pallet_01.glb` | Weathered wooden pallets stacked beside barns | [urban-kit README](../urban-kit/README.md) · `b75930b4f8d43550c071edd4b61f82dabdd195c7a64a1382c526aafa8a4c7589` |
+| `assets/urban-kit/walking_trail_fence.glb` | Weathered timber fencing along rural verges | [urban-kit README](../urban-kit/README.md) · `b5fd35044f73199a627705cda69a359189346ca70629a23326c79e7c02f624d8` |
+| `assets/urban-kit/roll_top_chimney.glb` | Aged clay chimney pots on abandoned farmhouses & gatehouses | [urban-kit README](../urban-kit/README.md) · `e084316dde0c1669cc157f805b9661308a8a6e4157b7fc432cc79350f9a14586` |
+| `assets/asylum-kit/outdoor_wall_lamp_01.glb` | Oxidized iron wall lantern on rural approach gatehouses | [asylum-kit README](../asylum-kit/README.md) · `a6e2a71d6926a611b7bb7fdc9c7083b30eb70f2978f4ebfbad51e313b3865ade` |
 
 [rock]: https://github.com/marginsystems/the-lost-storm/blob/9aacd1a50f23702e39b1381159e3471eab7aade9/public/models/props/rock_set_3.glb
 [stump]: https://github.com/marginsystems/the-lost-storm/blob/9aacd1a50f23702e39b1381159e3471eab7aade9/public/models/props/stump.glb

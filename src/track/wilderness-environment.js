@@ -299,8 +299,20 @@ function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
         const frame=urbanFrame(seg,s,side,lat);
         if(art&&m.swamp>.85&&Math.sin((d+s)*.31+side*1.92)>.03)continue;
         if(r()<m.swamp*.90+.12){wildReeds(batch,frame,r,m.swamp>.40);}
-        else if(m.rural>.6){if(r()<.70)wildFence(batch,frame,r,r()<.37);}
-        else if(r()<.70)wildShrub(batch,frame,r);else wildRock(batch,frame,r);
+        else if(m.rural>.6){
+          if(r()<.70){
+            const stoneWall=r()<.37;
+            wildFence(batch,frame,r,stoneWall);
+            if(art)wildAddShadow(art,frame,0,-.06,0,2.4,stoneWall?.68:.52,0,.48);
+          }
+        }
+        else if(r()<.70){
+          wildShrub(batch,frame,r);
+          if(art)wildAddShadow(art,frame,0,-.06,0,1.25,.95,0,.52);
+        }else{
+          wildRock(batch,frame,r);
+          if(art)wildAddShadow(art,frame,0,-.06,0,1.15,.95,0,.60);
+        }
       }
       // One memorable roadside landmark from time to time. No prop in playable lanes.
       if(sites[side]){
@@ -309,7 +321,10 @@ function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
           if(plan.mix.rural>.55)wildEstate(art,batch,frame,r,plan);
           else if(plan.mix.swamp>.62&&r()<.56)wildJetty(art,batch,frame,r);
           else if(r()<.55||plan.sector==='ruined-crossing')wildShrine(art,batch,frame,r);
-          else wildRuinedLandmark(batch,frame,r,plan.sector);
+          else{
+            wildRuinedLandmark(batch,frame,r,plan.sector);
+            wildAddShadow(art,frame,0,-.08,0,2.4,1.6,0,.64);
+          }
         }else if(plan.mix.rural>.55){
           wildRuralBuilding(batch,frame,r,plan.sector==='madhouse-approach'?'gatehouse':r()<.57?'barn':'cottage');
         }else wildRuinedLandmark(batch,frame,r,plan.sector);
@@ -329,8 +344,7 @@ function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
   const root=batch.finish(g,'wilderness-environment');root.userData.sector=plan.sector;
   if(art){
     art.scenery=root;
-    const bark=root.getObjectByName('urban-surface-forestBark');
-    if(bark)bark.material=wildMaterials().bark;
+    wildArtBindMaterials(art,root);
   }
   root.userData.mix=plan.mix;root.userData.trees=trees;root.userData.landmarks=landmarks;root.userData.boardwalk=boardwalk;return root;
 }
