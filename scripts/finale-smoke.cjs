@@ -64,7 +64,9 @@ module.exports=async function finaleSmoke(page,saveImage){
     if(behindBank()||!watcher.body.visible||!watcher.body.position.equals(position)||
        !watcher.eye.visible||!$('forkTouchZones').classList.contains('on'))throw Error('Encounter not readable at decision');
     const view=cam.position.clone(),fog=scene.fog.density,tint=scene.background.clone(),fov=cam.fov;
+    vortexFx.amt=1;
     updateFinalRoad(0);
+    if(vortexFx.amt!==0)throw Error('Pursuit vortex covered the fork');
     if(!view.equals(cam.position)||fog!==scene.fog.density||!tint.equals(scene.background)||fov!==cam.fov)
       throw Error('Old One changed the approach camera or atmosphere');
     until(()=>dist>=373);
@@ -92,6 +94,10 @@ module.exports=async function finaleSmoke(page,saveImage){
       Math.abs(curSeg.startYaw-finalForkPose(second,72,-second.blocked).yaw)>.0001)
       throw Error('Safe route lost late input or heading');
     const empty=approach(true);
+    until(()=>dist>=368);
+    vortexFx.amt=1;
+    updateFinalRoad(0);
+    if(vortexFx.amt!==0)throw Error('Pursuit overlay gives away an empty fork');
     until(()=>dist>390);
     if(!empty.done||!empty.choice||state!=='play')throw Error('Passive ordinary choice stalled');
     // Test the floor itself, not just the collision masks. The ray through a

@@ -406,15 +406,12 @@ function finalVortex(camera){
 }
 function updateFinalRoad(dt){
   finalRun.watching=false;
-  for(const seg of segs){
-    const watcher=seg.finalWatcher;
-    if(!watcher)continue;
-    // The mixer may restore the original reference head on each tick.
-    if(watcher.portal)watcher.portal.scale.setScalar(.0001);
-    watcher.anchor.getWorldPosition(watcher.eye.position);
-    watcher.eye.quaternion.copy(cam.quaternion);
-    const range=cam.position.distanceTo(watcher.eye.position);
-    watcher.eye.material.uniforms.gain.value=1-finalSmooth(28,72,range);
+  // Keep the pursuit overlay out of the decision area on every branch.
+  // This mask depends only on road geometry, never on the occupied side.
+  for(const f of finalRun.forks){
+    const lead=f.d-dist;
+    if(lead>=-26&&lead<=55)
+      vortexFx.amt*=finalSmooth(29,55,lead)+1-finalSmooth(-26,-7,lead);
   }
   if(dist>=LAST_ROAD.beach-1&&dist<LAST_ROAD.fields){
     const depth=4.6*finalSmooth(2620,2720,dist);
@@ -442,6 +439,15 @@ function updateFinalRoad(dt){
   const roll=finalRoll(finalRun,dist,dt,reduceMotion);
   if(roll)cam.rotateZ(roll);
   for(const seg of segs){
+    const watcher=seg.finalWatcher;
+    if(watcher){
+      // The mixer may restore the original reference head on each tick.
+      if(watcher.portal)watcher.portal.scale.setScalar(.0001);
+      watcher.anchor.getWorldPosition(watcher.eye.position);
+      watcher.eye.quaternion.copy(cam.quaternion);
+      const range=cam.position.distanceTo(watcher.eye.position);
+      watcher.eye.material.uniforms.gain.value=1-finalSmooth(28,72,range);
+    }
     if(seg.fracture)updateBrokenRoad(seg,dist);
     if(seg.choir)for(const actor of seg.choir){
       const wings=actor.userData.wings;
