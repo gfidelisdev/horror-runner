@@ -2304,6 +2304,7 @@ function mkFallenLog(seg, s, x) {
 }
 
 function mkSpider(seg, s, x) {
+  const isFinale = typeof curCfg === 'function' && curCfg().biome === 'act4_finale';
   const g = new THREE.Group(), sp = new THREE.Group(), w = weird(), ph = rnd() * 6, sc = 1 + w * .8, per = 4 + Math.floor(w * 3);
   const bd = new THREE.Mesh(gSph, mSpider); bd.scale.set(.5, .4, .55);
   const ab = new THREE.Mesh(gSph, mSpider); ab.scale.set(.6, .55, .75); ab.position.set(0, .05, -.75); sp.add(bd, ab);
@@ -2317,14 +2318,24 @@ function mkSpider(seg, s, x) {
   addObs(g, seg, s, x, {
     hw: .6 * sc, hd: .55, yb: 1, yt: 2,
     pacingBounds:{x,hw:.6*sc,yb:1.3-.4*sc,yt:2.5+.35*sc},
-    upd(o) {
-      const y = 1.9 + Math.sin(performance.now() / 1000 * 3 + ph) * .6;
+    upd(o, dt, ds) {
+      const tt = performance.now() / 1000;
+      let y;
+      if (isFinale && ds < 28 && ds > -4) {
+        // Sudden silk-line drop ambush right into player height in Finale.
+        const drop = Math.min(1, Math.max(0, (28 - ds) / 14));
+        y = 2.85 - drop * 1.48 + Math.sin(tt * 9 + ph) * .22;
+        sp.rotation.x = .32 * drop;
+      } else {
+        y = 1.9 + Math.sin(tt * 3 + ph) * .6;
+      }
       sp.position.y = y; th.position.y = y; th.scale.y = 9 - y; o.yb = y - .4 * sc; o.yt = y + .35 * sc;
     }
   });
 }
 
 function mkSnake(seg, s, tx) {
+  const isFinale = typeof curCfg === 'function' && curCfg().biome === 'act4_finale';
   const g = new THREE.Group(), w = weird(), sd = rnd() < .5 ? -1 : 1, md = -sd, N = 9 + Math.floor(w * 7), sg = [], hx = md * (N - 1) / 2 * .3;
   for (let i = 0; i < N; i++) {
     const sp = new THREE.Mesh(gSph, mSnake); sp.scale.setScalar(i ? .22 - .1 * i / N : .3);
@@ -2338,11 +2349,18 @@ function mkSnake(seg, s, tx) {
   addObs(g, seg, s, sd * 5, {
     hw: N * .15 + .1, hd: .45, yb: 0, yt: .55,
     upd(o, dt, ds) {
-      if (!o.go && ds < 45) { o.go = 1; o.vx = (tx - o.x) / Math.max(.6, ds / Math.max(speed, 6)); }
-      if (o.go && Math.sign(tx - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
+      if (!o.go && ds < (isFinale ? 48 : 45)) {
+        o.go = 1;
+        const curLX = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
+        o.tx = isFinale && rnd() < .82 ? curLX : tx;
+        o.vx = (o.tx - o.x) / Math.max(isFinale ? .34 : .6, (ds - (isFinale ? 3 : 0)) / Math.max(speed, isFinale ? 10 : 6));
+      }
+      const targetX = o.tx !== undefined ? o.tx : tx;
+      if (o.go && Math.sign(targetX - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
+      if (isFinale && o.go && ds < 22 && ds > 3 && o.s > 1.5) o.s = Math.max(1.5, o.s - 3.6 * dt);
       placeOnSeg(o.m, o.seg, o.s, o.x);
       const tt = performance.now() / 1000;
-      for (const sp of sg) sp.position.z = Math.sin(tt * 9 - sp.userData.i * .8) * .18;
+      for (const sp of sg) sp.position.z = Math.sin(tt * (isFinale ? 14 : 9) - sp.userData.i * .8) * (isFinale ? .24 : .18);
     }
   });
 }
@@ -2396,6 +2414,7 @@ function encounterShadow(g,kind){
 
 // Madhouse & Courtyard Staff (uses monster_nurse, surgeon, and mad doctor GLBs)
 function mkStaff(seg, s, tx, kind = 'doc') {
+  const isFinale = typeof curCfg === 'function' && curCfg().biome === 'act4_finale';
   const isDoc = kind === 'doc' || kind === 'tentdoc', isTent = kind === 'tentdoc', isNurse = kind === 'nurse';
   const g = new THREE.Group();
   let docModel = isDoc
@@ -2419,26 +2438,40 @@ function mkStaff(seg, s, tx, kind = 'doc') {
       tm.position.set((i - 1.5) * .22, 1.25, -.2); g.add(tm); staffTents.push(tm);
     }
   }
-  const ph = rnd() * 6.28, lunge = !isDoc || isTent, startX = lunge ? (rnd() < .5 ? -3.4 : 3.4) : tx;
+  const ph = rnd() * 6.28, lunge = isFinale || !isDoc || isTent, startX = lunge ? (rnd() < .5 ? -3.4 : 3.4) : tx;
   addObs(g, seg, s, startX, {
     pendingEnemy:pending,
     hw: isTent ? .7 : .55, hd: .55, yb: 0, yt: 2.15,
     upd(o, dt, ds) {
       const tt = performance.now() / 1000;
-      if (o.frostTarget===undefined && lunge && !o.go && ds < 38) { o.go = 1; o.vx = (tx - o.x) / Math.max(.5, ds / Math.max(speed, 6)); }
-      if (o.go && Math.sign(tx - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
+      if (o.frostTarget===undefined && lunge && !o.go && ds < (isFinale ? 42 : 38)) {
+        o.go = 1;
+        const curLX = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
+        o.tx = isFinale && rnd() < .85 ? curLX : tx;
+        o.vx = (o.tx - o.x) / Math.max(isFinale ? .28 : .5, (ds - (isFinale ? 4 : 0)) / Math.max(speed, isFinale ? 10 : 6));
+      }
+      if (isFinale && o.go && !o.feint && ds < 16 && ds > 7.5 && rnd() < .65) {
+        o.feint = 1;
+        o.tx = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
+        o.vx = (o.tx - o.x) * 4.4;
+      }
+      const targetX = o.tx !== undefined ? o.tx : tx;
+      if (o.go && Math.sign(targetX - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
+      if (isFinale && o.go && ds < 26 && ds > 3.5 && o.s > 1.5) o.s = Math.max(1.5, o.s - 6.0 * dt);
       placeOnSeg(o.m, o.seg, o.s, o.x);
       if (docModel) {
-        docModel.rotation.z = Math.sin(tt * 12 + ph) * .08;
-        docModel.position.y = Math.abs(Math.sin(tt * 8 + ph)) * .08;
+        docModel.rotation.z = Math.sin(tt * (isFinale ? 17 : 12) + ph) * (isFinale ? .15 : .08);
+        docModel.rotation.x = isFinale && o.go ? .24 : 0;
+        docModel.position.y = Math.abs(Math.sin(tt * (isFinale ? 12 : 8) + ph)) * (isFinale ? .14 : .08);
       } else {
-        hd.rotation.z = Math.sin(tt * (isNurse ? 22 : 14) + ph) * (isNurse ? .48 : .25);
-        armR.rotation.x = -1.2 + Math.sin(tt * 11 + ph) * .55;
-        legL.rotation.x = Math.sin(tt * 10 + ph) * .55; legR.rotation.x = -Math.sin(tt * 10 + ph) * .55;
+        hd.rotation.z = Math.sin(tt * (isNurse || isFinale ? 22 : 14) + ph) * (isNurse || isFinale ? .48 : .25);
+        armR.rotation.x = -1.2 + Math.sin(tt * (isFinale ? 16 : 11) + ph) * (isFinale ? .75 : .55);
+        legL.rotation.x = Math.sin(tt * (isFinale ? 15 : 10) + ph) * (isFinale ? .72 : .55);
+        legR.rotation.x = -legL.rotation.x;
       }
       for (let i = 0; i < staffTents.length; i++) {
-        staffTents[i].rotation.y = Math.sin(tt * 4 + i * 1.4) * .55;
-        staffTents[i].rotation.x = Math.cos(tt * 3.5 + i) * .35;
+        staffTents[i].rotation.y = Math.sin(tt * (isFinale ? 7.5 : 4) + i * 1.4) * (isFinale ? .78 : .55);
+        staffTents[i].rotation.x = Math.cos(tt * (isFinale ? 6.5 : 3.5) + i) * (isFinale ? .52 : .35);
       }
     }
   });
@@ -2840,6 +2873,7 @@ function mkMalachaiBully(seg, s, tx) {
 
 // Fast, unpredictable reflex-dodge scenario monster (monstro_lowpoly.glb)
 function mkMonster(seg, s, tx) {
+  const isFinale = typeof curCfg === 'function' && curCfg().biome === 'act4_finale';
   const g = new THREE.Group();
   let monModel = cloneAsset('monster_stalker', 1.0);
   if (monModel) {
@@ -2854,23 +2888,25 @@ function mkMonster(seg, s, tx) {
     hw: .68, hd: .58, yb: 0, yt: 2.2,
     upd(o, dt, ds) {
       const tt = performance.now() / 1000;
-      if (o.frostTarget===undefined && !o.go && ds < 27) {
+      if (o.frostTarget===undefined && !o.go && ds < (isFinale ? 35 : 27)) {
         o.go = 1;
         // Targets player's current lane unpredictably for reflex dodge
         const curLX = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
-        o.tx = rnd() < .7 ? curLX : tx;
-        o.vx = (o.tx - o.x) / Math.max(.20, (ds - 3) / Math.max(speed, 10));
-        o.vy = 6.8;
+        o.tx = rnd() < (isFinale ? .92 : .7) ? curLX : tx;
+        o.vx = (o.tx - o.x) / Math.max(isFinale ? .18 : .20, (ds - (isFinale ? 4.5 : 3)) / Math.max(speed, 10));
+        o.vy = isFinale ? 8.4 : 6.8;
         o.y = 0;
       }
       if (o.go) {
-        // Sudden unpredictable feint/correction mid-attack
-        if (!o.feint && ds < 12 && rnd() < .35) {
+        // Sudden unpredictable feint/correction mid-attack (stops before ds < 7.5 so late dodge stays fair)
+        if (!o.feint && ds < (isFinale ? 17 : 12) && (!isFinale || ds > 7.5) && rnd() < (isFinale ? .78 : .35)) {
           o.feint = 1;
           o.tx = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
-          o.vx = (o.tx - o.x) * 4.2;
+          o.vx = (o.tx - o.x) * (isFinale ? 5.2 : 4.2);
+          if (isFinale && o.y <= .05) o.vy = 5.4;
         }
         if (Math.sign(o.tx - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
+        if (isFinale && ds > 3.5 && o.s > 1.5) o.s = Math.max(1.5, o.s - 7.5 * dt);
         o.vy -= 22 * dt;
         o.y = Math.max(0, o.y + o.vy * dt);
         if (o.y <= 0) o.vy = 0;
@@ -2878,7 +2914,8 @@ function mkMonster(seg, s, tx) {
       placeOnSeg(o.m, o.seg, o.s, o.x);
       o.m.position.y += o.y || 0;
       if (monModel) {
-        monModel.rotation.z = Math.sin(tt * 20 + ph) * .18;
+        monModel.rotation.z = Math.sin(tt * (isFinale ? 28 : 20) + ph) * (isFinale ? .24 : .18);
+        monModel.rotation.x = isFinale && o.go ? .30 : 0;
       }
     }
   });
@@ -3571,10 +3608,11 @@ function spawnOnSeg(seg) {
   const r = rnd();
   const biome = resolveBiome(rawBiome, seg.trackStart ?? nextSegDist);
   if(seg.lastSection==='glass'){
-    if(r<.3)mkMonster(seg,s,LANES[ls[0]]);
-    else mkStaff(seg,s,LANES[ls[0]],r<.67?'tentdoc':'nurse');
+    if(r<.42)mkMonster(seg,s,LANES[ls[0]]);
+    else mkStaff(seg,s,LANES[ls[0]],r<.74?'tentdoc':'nurse');
   }else if(seg.lastSection==='beach'){
-    if(r<.35)mkMonster(seg,s,LANES[ls[0]]);
+    if(r<.44)mkMonster(seg,s,LANES[ls[0]]);
+    else if(r<.72)mkStaff(seg,s,LANES[ls[0]],'tentdoc');
     else mkStone(seg,s,LANES[ls[0]]);
   }else if (biome === 'alley') {
     if (segLanes.length === 1) {
@@ -3631,13 +3669,21 @@ function spawnOnSeg(seg) {
       else mkCar(seg, s, LANES[ls[0]]);
     }
   } else if (biome === 'swamp' || biome === 'rural') {
-    if (r < .16) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    if (biome === 'rural' && isFinale) {
+      if (r < .10) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+      else if (r < .19) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkFallenLog(seg, s, LANES[ls[i]]); }
+      else if (r < .27) mkStone(seg, s, LANES[ls[0]]);
+      else if (r < .34) mkArch(seg, s);
+      else if (r < .62) mkMonster(seg, s, LANES[ls[0]]);
+      else if (r < .78) mkStaff(seg, s, LANES[ls[0]], rnd() < .62 ? 'tentdoc' : 'nurse');
+      else if (r < .90) mkSpider(seg, s, LANES[ls[0]]);
+      else mkSnake(seg, s, LANES[ls[0]]);
+    } else if (r < .16) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
     else if (r < .30) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkFallenLog(seg, s, LANES[ls[i]]); }
     else if (r < .44) mkStone(seg, s, LANES[ls[0]]);
     else if (r < .58) mkArch(seg, s);
     else if (r < .74) mkMonster(seg, s, LANES[ls[0]]);
     else if (r < .87) mkSpider(seg, s, LANES[ls[0]]);
-    else if (biome === 'rural' && rawBiome === 'act4_finale') mkStaff(seg, s, LANES[ls[0]], 'tentdoc');
     else mkSnake(seg, s, LANES[ls[0]]);
   } else if (biome === 'dream_jacob') {
     if (r < .20) mkStone(seg, s, LANES[ls[0]]);
@@ -3764,6 +3810,13 @@ function spawnOnSeg(seg) {
       else mkStone(seg, s, LANES[ls[0]]);
     } else if (rawBiome === 'city_to_woods' && r < .18) {
       mkPatrolCop(seg, s, LANES[ls[0]]);
+    } else if (isFinale) {
+      let k = r < .10 ? 'stone' : r < .19 ? 'root' : r < .28 ? 'log' : r < .36 ? 'limb'
+        : r < .47 ? 'spider' : r < .58 ? 'snake' : r < .72 ? 'staff' : 'monster';
+      const cnt = (k === 'monster' || k === 'staff' || k === 'snake') ? 1 : (earlyPhase ? 1 : Math.min(maxMulti, k === 'stone' ? 2 : (1 + Math.floor(rnd() * 2))));
+      if (k === 'limb') mkArch(seg, s);
+      else if (k === 'staff') mkStaff(seg, s, LANES[ls[0]], rnd() < .6 ? 'tentdoc' : 'nurse');
+      else for (let i = 0; i < cnt; i++) ({ stone: mkStone, root: mkRoot, log: mkFallenLog, spider: mkSpider, snake: mkSnake, monster: mkMonster })[k](seg, s, LANES[ls[i]]);
     } else {
       const w = weird();
       let k = r < .18 ? 'stone' : r < .33 ? 'root' : r < .48 ? 'log' : r < .60 ? 'limb' : r < .74 ? 'spider' : r < .86 ? 'snake' : 'monster';

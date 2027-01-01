@@ -261,24 +261,49 @@ function makeFinalPitEye(seg,mask){
   };
   return eye;
 }
-// Stitch one closed contour per contiguous opening. Fracture lines spread
-// into the bank, while the unsupported edge curls down inside the cut.
-// Lane centres and every layer of the solid track stay at their original x.
+// Build an organically eroded, asymmetric closed contour around each opening.
+// The outer apron stays cleanly outside the rectangular ground cut to hide the
+// straight mesh seam, while the inner lip tapers at both ends and meanders
+// jaggedly inward to form a natural sinkhole / earth cave-in.
 function finalPitContour(left,right,len,seed){
   const rand=environmentRandom(seed),points=[],w=right-left;
-  const add=(x,z,nx,nz,along,length)=>{
-    const corner=1-finalSmooth(0,.81,Math.min(along,length-along));
-    const wave=.5+.5*Math.sin(z*1.63+x*2.7+seed*.11);
-    const bite=.035+.12*wave+.13*rand()+corner*.21;
-    const span=.16+.28*wave+.24*rand();
-    points.push({x,z,nx,nz,bite,span});
+  const cx=(left+right)*.5,halfW=w*.5,halfL=len*.5;
+  const p1=rand()*6.28,p2=rand()*6.28,p3=rand()*6.28,p4=rand()*6.28;
+  const maxSideBite=Math.min(.88,halfW*.54);
+  const endCapLen=Math.min(4.6,1.85+halfW*.92);
+  const sample=(x,z,nx,nz,along,length,isEnd)=>{
+    const endDist=Math.min(z,len-z);
+    // Round and taper the front & back corners into irregular natural tips.
+    const cap=1-finalSmooth(0,endCapLen,endDist);
+    const corner=1-finalSmooth(0,1.75,Math.min(along,length-along));
+    const low=.5+.5*Math.sin(z*.41+x*.67+p1);
+    const mid=.5+.5*Math.sin(z*1.23-x*1.79+p2);
+    const hi=.5+.5*Math.sin(z*2.95+x*3.41+p3);
+    const asym=.5+.5*Math.cos(z*.74+p4+(x<cx?1.7:-.9));
+    // Always overhang inward past the straight ground cut so no straight seam shows.
+    const baseBite=.18+maxSideBite*(.36*low+.30*mid+.16*hi+.18*rand());
+    const capBite=isEnd
+      ? (.32+.54*asym+.36*rand())*(1-.32*Math.abs(x-cx)/Math.max(.5,halfW))
+      : cap*Math.min(halfW*.62,.58+.44*asym);
+    const bite=Math.min(isEnd?2.2:halfW*.66,baseBite+capBite+corner*.24);
+    const span=.56+.52*low+.38*mid+.32*rand();
+    const undercut=.12+.24*mid+.26*rand();
+    points.push({x,z,nx,nz,bite,span,undercut,cap,low,mid,hi});
   };
-  for(const [x,z,dx,dz] of [[left,0,w,0],[right,0,0,len],[right,len,-w,0],[left,len,0,-len]]){
-    const length=Math.hypot(dx,dz),steps=Math.ceil(length/.29);
+  for(const [edgeIdx,[x,z,dx,dz]] of [[left,0,w,0],[right,0,0,len],[right,len,-w,0],[left,len,0,-len]].entries()){
+    const isEnd=edgeIdx===0||edgeIdx===2;
+    const length=Math.hypot(dx,dz),steps=Math.max(7,Math.ceil(length/(isEnd?.28:.34)));
+    const nx=dz/length,nz=-dx/length;
     for(let i=0;i<steps;i++){
-      const u=(i+(i?rand()*.44-.22:0))/steps;
-      const nx=dz/length, nz=-dx/length;
-      add(x+u*dx,z+u*dz,i?nx:nx+ nz,i?nz:nz-nx,u*length,length);
+      const jitter=i?((rand()-.5)*.38):0;
+      const u=Math.max(0,Math.min(.999,(i+jitter)/steps));
+      // Smoothly bevel the outward normal across corners instead of a sharp 90deg jump.
+      const prevNx=edgeIdx===0?-1:edgeIdx===1?0:edgeIdx===2?1:0;
+      const prevNz=edgeIdx===0?0:edgeIdx===1?-1:edgeIdx===2?0:1;
+      const blend=i===0?.5:i===1?.18:0;
+      let bnx=nx*(1-blend)+prevNx*blend,bnz=nz*(1-blend)+prevNz*blend;
+      const bn=Math.hypot(bnx,bnz)||1;
+      sample(x+u*dx,z+u*dz,bnx/bn,bnz/bn,u*length,length,isEnd);
     }
   }
   return points;
@@ -286,39 +311,118 @@ function finalPitContour(left,right,len,seed){
 function finalPitLip(seg,holes){
   const pos=[],uv=[],colors=[],indices=[],road=finalPose(seg.trackStart);
   const r=environmentRandom(seg.trackStart+77);
-  const soil=new THREE.Color(0x615043),rock=new THREE.Color(0x40313a);
-  const shadow=new THREE.Color(0x1a1122),deep=new THREE.Color(0x06040e);
-  function vertex(x,y,z,col,k){
+  const mix=wildernessMix(curCfg(),seg.trackStart);
+  const roadTint=wildRoadTint(mix),vergeTint=wildVergeTint(mix);
+  const apronRoad=roadTint.clone().lerp(new THREE.Color(0x5b4a35),.42);
+  const apronVerge=vergeTint.clone().lerp(new THREE.Color(0x3f432c),.35);
+  const humus=new THREE.Color(0x463626),clay=new THREE.Color(0x33271e);
+  const rock=new THREE.Color(0x2c222a),abyssWall=new THREE.Color(0x180f22);
+  const deep=new THREE.Color(0x06040d),bark=new THREE.Color(0x463120);
+  const tmpC=new THREE.Color();
+  function vertex(x,y,z,col,k=1){
     const v=finalPoint(road,x,y,z);
-    pos.push(v.x,v.y,v.z);uv.push(x*.56,(z+y)*.56);
+    pos.push(v.x,v.y,v.z);uv.push(x*.52,(z+y)*.52);
     colors.push(col.r*k,col.g*k,col.b*k);
     return pos.length/3-1;
   }
+  // Small faceted 3D rock/earth clod merged directly into the rim buffer.
+  function addClod(cx,cy,cz,rx,ry,rz,yaw,col,tone){
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    const local=(lx,ly,lz)=>vertex(cx+lx*c-lz*s,cy+ly,cz+lx*s+lz*c,col,tone);
+    const top=local(0,ry*.72,0),bot=local(0,-ry*.55,0);
+    const ring=[];
+    for(let k=0;k<5;k++){
+      const a=k*Math.PI*2/5+r()*.32,rad=.72+r()*.42;
+      ring.push(local(Math.cos(a)*rx*rad,(r()-.4)*ry*.35,Math.sin(a)*rz*rad));
+    }
+    for(let k=0;k<5;k++){
+      const n=ring[(k+1)%5];
+      indices.push(top,ring[k],n,bot,n,ring[k]);
+    }
+  }
+  // Tapered 3D gnarled root emerging from beneath the collapsed soil lip.
+  function addRoot(x0,y0,z0,dx,dy,dz,rad,col){
+    const segsN=4,sideX=-dz,sideZ=dx,sn=Math.hypot(sideX,sideZ)||1;
+    const sx=sideX/sn,sz=sideZ/sn;
+    let prev=null;
+    for(let k=0;k<=segsN;k++){
+      const u=k/segsN,w=rad*(1-u*.78);
+      const kink=Math.sin(u*Math.PI*1.6+r()*2)*.09*u;
+      const px=x0+dx*u+sx*kink,py=y0+dy*u-u*u*.42,pz=z0+dz*u+sz*kink;
+      const a=vertex(px+sx*w,py+w*.4,pz+sz*w,col,.85-u*.45);
+      const b=vertex(px-sx*w,py+w*.4,pz-sz*w,col,.75-u*.45);
+      const c=vertex(px,py-w,pz,col,.55-u*.35);
+      if(prev){
+        indices.push(prev[0],a,prev[1],a,b,prev[1]);
+        indices.push(prev[1],b,prev[2],b,c,prev[2]);
+        indices.push(prev[2],c,prev[0],c,a,prev[0]);
+      }
+      prev=[a,b,c];
+    }
+  }
   for(const {left,right} of holes){
     const ring=finalPitContour(left,right,seg.len,seg.trackStart+left*73);
-    const base=pos.length/3;
-    ring.forEach(({x,z,nx,nz,bite,span},i)=>{
+    const base=pos.length/3,STRIPS=7;
+    ring.forEach(({x,z,nx,nz,bite,span,undercut,low,mid,hi},i)=>{
       const point=(off,y,c,k)=>vertex(x+nx*off,y,z+nz*off,c,k);
-      const tone=.58+.58*r();
-      point(span,-.014,soil,tone);
-      point(span*.54,.046+.055*r(),soil,tone);
-      point(-bite*.57,.035+.13*r(),rock,tone);
-      point(-bite,-.12-r()*.32,rock,tone*.8);
-      point(.14+.41*r(),-.7-r()*.68,shadow,tone);
-      point(.64+r(),-2.6-r()*1.8,deep,1);
-      for(let k=0;k<5;k++){
-        const a=base+6*i+k,b=base+6*((i+1)%ring.length)+k;
+      const vergeMix=finalSmooth(2.1,3.5,Math.abs(x));
+      tmpC.copy(apronRoad).lerp(apronVerge,vergeMix);
+      const tone=.68+.44*r();
+      // Ring 0: outer mud/verge apron blended flush into the surrounding ground.
+      point(span,.003,tmpC,tone);
+      // Ring 1: disturbed earth collar sitting cleanly ABOVE the straight cut (y>.034).
+      point(span*.36,.042+.042*mid+.034*r(),tmpC.clone().lerp(humus,.38),tone);
+      // Ring 2: crumbling overhanging turf/soil crust projecting inward over the straight cut.
+      point(-bite*.48,.048+.058*hi+.048*r(),humus.clone().lerp(vergeTint,vergeMix*.28),tone*.95);
+      // Ring 3: broken jagged inner lip curling sharply down into the cavity.
+      point(-bite,-.09-.16*mid-r()*.18,clay,tone*.82);
+      // Ring 4: undercut wet clay/root shelf beneath the overhang.
+      point(-bite*.22+undercut,-.52-.38*low-r()*.36,rock,tone*.75);
+      // Ring 5: fractured dark slate ledge midway down the pit throat.
+      point(.18+.36*mid+r()*.38,-1.55-r()*.95,abyssWall,tone*.8);
+      // Ring 6: abyssal throat tapering smoothly into the vortex void.
+      point(.55+r()*.75,-3.65-r()*1.55,deep,1);
+      for(let k=0;k<STRIPS-1;k++){
+        const a=base+STRIPS*i+k,b=base+STRIPS*((i+1)%ring.length)+k;
         indices.push(a,b,a+1,b,b+1,a+1);
       }
     });
-    // Radial hairline cracks and dangling splinters share the rim draw.
-    for(const {x,z,nx,nz,span} of ring){
-      if(r()>.33)continue;
-      const a=vertex(x,.074,z,deep,1),bend=r()*.45-.22;
-      vertex(x+nz*.09,.09,z-nx*.09,deep,1);
-      vertex(x+nx*span+nz*bend,.034,z+nz*span-nx*bend,deep,1);
-      vertex(x-nx*.26,-.38-r()*.88,z-nz*.26,soil,.65);
-      indices.push(a,a+1,a+2,a,a+1,a+3);
+    // Imperfections along the eroded contour: 3D clods, rock chunks, exposed roots, and surface cracks.
+    for(let i=0;i<ring.length;i++){
+      const {x,z,nx,nz,bite,span}=ring[i];
+      // 1) Broken mud clods & jagged rock chunks clinging to the lip or scattered on the shoulder.
+      if(r()<.34){
+        const onRim=r()<.62;
+        const off=onRim?(-bite*(.4+r()*.48)):(span*(.28+r()*.52));
+        const cy=onRim?(.02+r()*.08):(.018+r()*.045);
+        const sz=onRim?(.14+r()*.22):(.08+r()*.14);
+        addClod(x+nx*off,cy,z+nz*off,sz,sz*(.48+r()*.42),sz*(.75+r()*.55),r()*6.28,onRim?rock:humus,.72+.42*r());
+      }
+      // 2) Protruding bedrock ledges deeper down the pit wall for rough vertical silhouette.
+      if(r()<.16){
+        const off=-bite*.42+r()*.25;
+        addClod(x+nx*off,-.45-r()*1.25,z+nz*off,.22+r()*.28,.16+r()*.20,.26+r()*.34,r()*6.28,abyssWall,.85+.3*r());
+      }
+      // 3) Exposed gnarled tree roots dangling from under the collapsed topsoil.
+      if(r()<.18){
+        const reach=.32+r()*.56,yaw=(r()-.5)*.9;
+        const dx=(-nx*Math.cos(yaw)+nz*Math.sin(yaw))*reach;
+        const dz=(-nz*Math.cos(yaw)-nx*Math.sin(yaw))*reach;
+        addRoot(x-nx*bite*.35,-.06-r()*.14,z-nz*bite*.35,dx,-.18-r()*.42,dz,.032+r()*.026,bark);
+      }
+      // 4) Irregular branching hairline cracks creeping across the intact ground outside the rim.
+      if(r()<.24){
+        const len1=.38+r()*.85,bend=(r()-.5)*.62;
+        const tx=-nz,tz=nx,w0=.045+r()*.045;
+        const mx=x+nx*(span*.38+len1*.48)+tx*bend*.45,mz=z+nz*(span*.38+len1*.48)+tz*bend*.45;
+        const ex=x+nx*(span*.45+len1)+tx*bend,ez=z+nz*(span*.45+len1)+tz*bend;
+        const a=vertex(x-nx*bite*.22+tx*w0,.035,z-nz*bite*.22+tz*w0,deep,1);
+        const b=vertex(x-nx*bite*.22-tx*w0,.035,z-nz*bite*.22-tz*w0,deep,1);
+        const c=vertex(mx+tx*w0*.48,.033,mz+tz*w0*.48,deep,1);
+        const d=vertex(mx-tx*w0*.48,.033,mz-tz*w0*.48,deep,1);
+        const e=vertex(ex,.031,ez,humus,.55);
+        indices.push(a,b,c,b,d,c,c,d,e);
+      }
     }
   }
   const g=new THREE.BufferGeometry();
@@ -368,21 +472,30 @@ function buildFinalPit(seg,mask){
 }
 function buildBrokenRoad(seg,mask){
   const r=environmentRandom(seg.trackStart),fragments=[];
-  const shape=new THREE.BufferGeometry();
-  shape.setAttribute('position',new THREE.Float32BufferAttribute([-1.2,0,-1.5,1.2,0,-1.5,-1.2,0,1.5],3));
+  // Irregular thick earth-clod slab rather than a flat uniform triangle.
+  const shape=new THREE.CylinderGeometry(.92,.72,.22,5);
+  const pa=shape.attributes.position;
+  for(let i=0;i<pa.count;i++){
+    const a=Math.atan2(pa.getZ(i),pa.getX(i)),k=.74+.34*Math.sin(a*2.7+.9);
+    pa.setXYZ(i,pa.getX(i)*k,pa.getY(i)*(.8+.35*Math.cos(a*3.1)),pa.getZ(i)*k*1.18);
+  }
   shape.computeVertexNormals();
-  const shards=new THREE.InstancedMesh(shape,new THREE.MeshLambertMaterial({color:0x776c64,side:THREE.DoubleSide}),48);
+  const mix=wildernessMix(curCfg(),seg.trackStart);
+  const shardColor=wildRoadTint(mix).multiplyScalar(.72);
+  const shards=new THREE.InstancedMesh(shape,new THREE.MeshLambertMaterial({color:shardColor,side:THREE.DoubleSide}),48);
   shards.frustumCulled=false;
   for(let i=0;i<3;i++){
     if(!(mask&(1<<i)))continue;
     const x=LANES[i];
-    for(let j=0;j<8;j++)for(let k=0;k<2;k++)fragments.push({x,z:-seg.trackStart-j*3-1.5,k,delay:r()*.39,spin:(r()-.5)*9});
+    for(let j=0;j<8;j++)for(let k=0;k<2;k++)fragments.push({
+      x:x+(r()-.5)*.78,z:-seg.trackStart-j*3-1.5+(r()-.5)*.9,k,
+      delay:r()*.42,spin:(r()-.5)*9,scale:.58+r()*.62
+    });
   }
   const covers=[];
   if(mask!==7){
     seg.pitRim=buildFinalPit(seg,mask);
     // Before the fracture even the doomed lanes use the neighbouring trail.
-    const mix=wildernessMix(curCfg(),seg.trackStart);
     for(const {left,right} of finalPitSpans(mask)){
       for(const [half,key,y,tint,material] of [
         [3.6,'soil',.008,wildVergeTint(mix),'verge'],
@@ -412,6 +525,7 @@ function updateBrokenRoad(seg,d,collapse=0){
     const u=Math.max(0,p-f.delay);
     object.position.copy(finalPoint(finalPose(seg.trackStart),f.x+u*f.spin*.17,.029-13*u*u,-f.z-seg.trackStart-u*f.spin));
     object.rotation.set(f.spin*u,seg.startYaw+f.k*Math.PI+u*.9,u*3,'YXZ');
+    object.scale.setScalar(f.scale||1);
     object.updateMatrix();
     shards.setMatrixAt(i,object.matrix);
   }
@@ -579,19 +693,35 @@ function buildFinalTwistHazard(seg,spec){
       draft.finish(slot,'stalker-body');
       o.pendingEnemy=pendingEnemy(slot,['monster_stalker'],m=>{body=m;body.rotation.y=Math.PI;});
     }
-    // Telegraph the attack with a lean into the player's lane. It stays
-    // within its own lane; lateral collision is never invisible.
+    // Telegraph an aggressive predatory lunge and forward pounce inside the
+    // lane while keeping o.m anchored cleanly to the rotating road deck.
     anim=(o,dt,ds)=>{
-      const phase=finalSmooth(26,6,ds),pulse=.06*Math.sin(t*5+seg.id);
-      if(body){body.rotation.x=.18*phase;body.rotation.z=pulse;}
+      const approach=finalSmooth(32,12,ds),lunge=finalSmooth(18,4,ds);
+      const twitch=.16*Math.sin(t*21+seg.id)*(0.35+0.65*approach);
+      const leanSign=Math.max(-1,Math.min(1,(px-o.x)/2.4));
+      slot.position.z=1.15*lunge;
+      slot.position.y=.34*Math.sin(lunge*Math.PI);
+      slot.position.x=.26*leanSign*lunge;
+      if(body){
+        body.rotation.x=.14*approach+.38*lunge;
+        body.rotation.z=twitch-.14*leanSign*lunge;
+      }
     };
   }else if(spec.kind==='imp'){
     const demon=flightActor(new THREE.Group(),true);
-    demon.scale.setScalar(2.55);demon.position.y=1.27;g.add(demon);
-    o.hw=.70;o.yb=.40;o.yt=2.15;o.hd=.55;
-    anim=()=>{
-      demon.position.y=1.27+.14*Math.sin(t*3.5+seg.id);
-      for(const [i,w] of demon.userData.wings.entries())w.rotation.y=(i?1:-1)*(.32+.55*Math.sin(t*8.5));
+    demon.scale.setScalar(2.65);demon.position.y=2.12;g.add(demon);
+    o.hw=.72;o.yb=.40;o.yt=2.25;o.hd=.58;
+    anim=(o,dt,ds)=>{
+      // Predatory dive-swoop from overhead into chest height as the runner closes in.
+      const swoop=finalSmooth(30,6,ds);
+      const leanSign=Math.max(-1,Math.min(1,(px-o.x)/2.4));
+      demon.position.y=2.12-1.02*swoop+.14*Math.sin(t*6.5+seg.id);
+      demon.position.z=.92*swoop;
+      demon.position.x=.22*leanSign*swoop;
+      demon.rotation.x=.46*swoop;
+      demon.rotation.z=-.24*leanSign*swoop;
+      const flapRate=8.5+7.5*swoop;
+      for(const [i,w] of demon.userData.wings.entries())w.rotation.y=(i?1:-1)*(.34+.64*Math.sin(t*flapRate+seg.id));
     };
   }else{
     const b=new EnvironmentBatch(),add=(...args)=>b.shape(frame,...args);
