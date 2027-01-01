@@ -261,6 +261,7 @@ function wildRuinedLandmark(batch,frame,r,sector){
 function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
   const plan=wildernessPlan(seg,cfg),batch=new EnvironmentBatch(),d=seg.trackStart||0;
   const boardwalk=wildGround(seg,g,sp,trunkSp,cfg),suppress=wildIsJunction(seg)||seg.special==='clearing';
+  const art=useWildArt(cfg)?wildArtStart(seg,g,plan,boardwalk):null;
   let trees=0,landmarks=0;
   if(!suppress){
     for(const slot of plan.slots){
@@ -269,7 +270,9 @@ function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
       // Swamp trunks emerge from water; roots are visible around the bank.
       if(slot.habitat==='swamp')frame.origin.y-=.27;
       else frame.origin.y-=.12;
-      wildTree(batch,frame,r,slot.habitat,plan.sector,slot.band>0);trees++;
+      if(art)wildOldTree(art,batch,frame,r,slot,plan.sector);
+      else wildTree(batch,frame,r,slot.habitat,plan.sector,slot.band>0);
+      trees++;
     }
     const span=seg.len-plan.from;
     if(span>4)for(const side of [-1,1]){
@@ -287,9 +290,14 @@ function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
       const r=environmentRandom(environmentSeed('wild-landmark',cfg.id,Math.floor(d/18),side));
       const s=plan.from+span*(.30+r()*.4),lat=plan.mix.rural>.5?11.8+r()*3.4:10.1+r()*2.8;
       const rate=plan.mix.rural>.55?.47:plan.sector==='ruined-crossing'?.36:.25;
-      if(r()<rate&&wildSiteClear(seg,s,side,lat,4.4)){
+      if(r()<(art?rate+.12:rate)&&wildSiteClear(seg,s,side,lat,art?6.45:4.4)){
         const frame=urbanFrame(seg,s,side,lat);
-        if(plan.mix.rural>.55){
+        if(art){
+          if(plan.mix.rural>.55)wildEstate(art,batch,frame,r,plan);
+          else if(plan.mix.swamp>.62&&r()<.56)wildJetty(art,batch,frame,r);
+          else if(r()<.55||plan.sector==='ruined-crossing')wildShrine(art,batch,frame,r);
+          else wildRuinedLandmark(batch,frame,r,plan.sector);
+        }else if(plan.mix.rural>.55){
           wildRuralBuilding(batch,frame,r,plan.sector==='madhouse-approach'?'gatehouse':r()<.57?'barn':'cottage');
         }else wildRuinedLandmark(batch,frame,r,plan.sector);
         landmarks++;
@@ -304,6 +312,7 @@ function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
       batch.shape(frame,'forestBark',lat,.12,0,.26,.24,3.91,0x77634d);
     }
   }
+  if(art)wildArtFinish(art,batch,cfg,plan);
   const root=batch.finish(g,'wilderness-environment');root.userData.sector=plan.sector;
   root.userData.mix=plan.mix;root.userData.trees=trees;root.userData.landmarks=landmarks;root.userData.boardwalk=boardwalk;return root;
 }
@@ -358,6 +367,7 @@ function buildWildernessGateBackdrop(arch,seg){
 function applyWildernessAtmosphere(cfg,d){
   if(!supportsWildernessEnvironment(cfg))return;
   if(woodlandBoundary(cfg)!==null&&d<woodlandBoundary(cfg)+240)return;
+  if(useWildArt(cfg))wildArtFrame(cfg,d);
   const m=wildernessMix(cfg,d),sector=wildernessSector(cfg,d),damp=m.swamp;
   const dense=sector==='nightmare-grove'||sector==='ancient-mire',rural=m.rural;
   const b=woodlandBoundary(cfg),fade=b===null?1:wildSmooth(b+240,b+420,d);

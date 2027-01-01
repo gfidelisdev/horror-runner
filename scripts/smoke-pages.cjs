@@ -558,6 +558,7 @@ const { chromium } = require('playwright');
     for(const r of wilderness.resources){
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
+    await require("./wilderness-art-smoke.cjs")(page,saveImage,evidenceDir);
     }
     if(enabled('atmosphere')){
       await fresh(6119);
