@@ -18,7 +18,7 @@ function createRunRandom(seed) {
   return {
     route: stream(1), scenery: stream(2), obstacles: stream(3), enemies: stream(4),
     reactions: stream(5), effects: stream(6), events: stream(7), weapon: stream(8),
-    director: stream(9)
+    director: stream(9), finaleSide: stream(10), finalePose: stream(11)
   };
 }
 

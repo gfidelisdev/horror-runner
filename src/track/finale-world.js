@@ -75,12 +75,11 @@ function buildFinalApproach(seg){
 // The body and head belong to the road, independently of the pursuer.
 // The world-space portal depth-tests against scenery, unlike the fullscreen
 // absorption effect, which would otherwise shine through the inside bank.
-function buildFinalWatcher(seg,f){
-  const pose=finalForkPose(f,FINAL_WATCH_POSITION,f.blocked);
+// Stream identical hidden rigs even on empty roads. No side-dependent transforms,
+// model allocation or material creation at the decision frame.
+function buildFinalWatcher(seg){
   const body=cloneAsset('old_one_vortex',1,'Idle')||new THREE.Group();
   body.name='finale-old-one';
-  body.position.copy(finalPoint(pose));
-  body.rotation.y=pose.yaw;
   let portal=null;
   body.traverse(o=>{if(o.isBone&&o.name==='Portal')portal=o;});
   const anchor=portal||new THREE.Object3D();
@@ -102,9 +101,33 @@ function buildFinalWatcher(seg,f){
   }
   const eye=makeFinalEye(3.6);
   eye.name='finale-watcher-portal';
+  body.visible=eye.visible=false;
   seg.group.add(body,eye);
-  anchor.getWorldPosition(eye.position);
   seg.finalWatcher={body,anchor,portal,eye};
+}
+function updateFinalWatcher(seg,d,comfort){
+  const f=seg.finalFork,watcher=seg.finalWatcher;
+  // Do not even read the encounter before the controls open.
+  if(d<f.d-FINAL_INPUT_METERS||f.ordinary)return;
+  const {body,anchor,portal,eye}=watcher;
+  if(!body.visible){
+    const pose=finalForkPose(f,FINAL_WATCH_POSITION,f.blocked);
+    body.position.copy(finalPoint(pose));
+    watcher.yaw=pose.yaw;
+    body.visible=eye.visible=true;
+  }
+  // Lean into the lane or straighten up, then settle back into the capture
+  // pose at commitment. Anchored feet and distance-based motion survive pause.
+  const u=finalSmooth(f.d-FINAL_INPUT_METERS,f.d,d);
+  const weight=comfort?0:4*u*(1-u);
+  const lean=f.gesture==='lean';
+  body.rotation.set((lean ? .085 : -.055)*weight,watcher.yaw,0,'YXZ');
+  eye.scale.setScalar(1+(lean ? .08 : .18)*weight);
+  if(portal)portal.scale.setScalar(.0001);
+  anchor.getWorldPosition(eye.position);
+  eye.quaternion.copy(cam.quaternion);
+  const range=cam.position.distanceTo(eye.position);
+  eye.material.uniforms.gain.value=1-finalSmooth(28,72,range);
 }
 // A continuous rock face on the inside of the bend cuts the sightline.
 // Build it on every approach, including empty ones. Its near edge stays
@@ -125,7 +148,7 @@ function buildFinalCutbank(seg,poseAt,side,from,to){
 function buildFinalFork(seg,f){
   const mix=wildernessMix(curCfg(),f.d),r=environmentRandom(17371+f.d),batch=new EnvironmentBatch();
   finalGroundStrip(seg,f,mix);
-  if(!f.ordinary)buildFinalWatcher(seg,f);
+  buildFinalWatcher(seg);
   if(f.bend)buildFinalCutbank(seg,s=>finalPose(f.d+s),Math.sign(f.bend),-51,-21);
   if(f.pair)for(const dir of [-1,1])buildFinalCutbank(seg,s=>finalForkPose(f,s,dir),-dir,26,51);
   const art=useWildArt(curCfg())?wildArtStart(seg,seg.group,{mix},false):null;

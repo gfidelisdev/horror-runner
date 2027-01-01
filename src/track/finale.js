@@ -61,7 +61,7 @@ function finalSurfMotion(a){
 }
 function captureFinalRoadCheckpoint(){
   if(!finalRun)return null;
-  return {forks:finalRun.forks.map(({d,blocked,choice,done,ordinary,bend,pair})=>({d,blocked,choice,ordinary,bend,pair,done:!!done})),
+  return {forks:finalRun.forks.map(({d,blocked,gesture,choice,done,ordinary,bend,pair})=>({d,blocked,gesture,choice,ordinary,bend,pair,done:!!done})),
     rolls:finalRun.rolls.map(r=>({...r})),
     gaps:finalRun.gaps.map(({d,mask})=>({d,mask}))};
 }
@@ -73,17 +73,27 @@ const FINAL_WATCH_POSITION=18;
 // The last 18 m are straight, so both arms are readable during input.
 const FINAL_BEND_START=54,FINAL_BEND_END=18;
 // Choose the road first. Neither the curve nor the spacing knows who is there.
-function planFinalForks(random){
+function planFinalForks(random,side=random,pose=random){
   const pair=2+2*Math.floor(random()*3);
-  const forks=LAST_ROAD.forks.map((d,i)=>({
-    d:i===pair?LAST_ROAD.forks[i-1]+FINAL_FORK_LENGTH:d,
-    bend:i===pair?0:(random()<.5?-1:1)*(1.48+random()*.32),
-    pair:i===pair-1?(random()<.5?'T':'Y'):null,
-    blocked:random()<.5?-1:1,choice:0,ordinary:true
-  }));
+  const forks=LAST_ROAD.forks.map((d,i)=>{
+    const fork={
+      d:i===pair?LAST_ROAD.forks[i-1]+FINAL_FORK_LENGTH:d,
+      bend:i===pair?0:(random()<.5?-1:1)*(1.48+random()*.32),
+      pair:i===pair-1?(random()<.5?'T':'Y'):null,
+      choice:0,ordinary:true
+    };
+    // Keep the old route slot so bends, rolls and pits retain their seeded layout.
+    random();
+    return fork;
+  });
   // Vary the count too, so counting encounters doesn't give away the last Y.
   const pool=forks.slice(),count=3+Math.floor(random()*3);
   for(let i=0;i<count;i++)pool.splice(Math.floor(random()*pool.length),1)[0].ordinary=false;
+  // Fixed draws for every junction, independent of its role and the player's input.
+  for(const fork of forks){
+    fork.blocked=side()<.5?-1:1;
+    fork.gesture=pose()<.5?'lean':'rise';
+  }
   return forks;
 }
 // Only a committed input can change the continuation. Before that, the
@@ -260,14 +270,14 @@ function initFinalRoad(offset){
   const masks=[1,4,2,6,5,3];
   const saved=offset===checkpointSnapshot?.distance&&checkpointSnapshot?.finalRoad;
   finalRun={
-    forks:saved?saved.forks.map(f=>({...f})):planFinalForks(rnd),
+    forks:saved?saved.forks.map(f=>({...f})):planFinalForks(rnd,runRandom.finaleSide,runRandom.finalePose),
     rolls:saved?saved.rolls.map(r=>({...r})):planFinalRolls(rnd),
     nextRoll:0,spin:null,
     gaps:saved?saved.gaps.map(g=>({...g})):LAST_ROAD.gaps.map((d,i)=>({d,mask:masks[(i<2?0:3)+Math.floor(rnd()*3)]})),
     scene:null,watching:false};
   // A debug start inside a hazard backs up to its readable approach.
   for(const h of [...finalRun.forks,...finalRun.gaps]){
-    if(offset>=h.d-12&&offset<h.d+(h.blocked?72:24))offset=h.d-58;
+    if(offset>=h.d-12&&offset<h.d+('bend' in h?FINAL_FORK_LENGTH:24))offset=h.d-58;
   }
   if(offset>=LAST_ROAD.drop&&offset<LAST_ROAD.beach)offset=LAST_ROAD.bridge-12;
   for(const f of finalRun.forks){
@@ -446,15 +456,7 @@ function updateFinalRoad(dt){
   const roll=finalRoll(finalRun,dist,dt,reduceMotion);
   if(roll)cam.rotateZ(roll);
   for(const seg of segs){
-    const watcher=seg.finalWatcher;
-    if(watcher){
-      // The mixer may restore the original reference head on each tick.
-      if(watcher.portal)watcher.portal.scale.setScalar(.0001);
-      watcher.anchor.getWorldPosition(watcher.eye.position);
-      watcher.eye.quaternion.copy(cam.quaternion);
-      const range=cam.position.distanceTo(watcher.eye.position);
-      watcher.eye.material.uniforms.gain.value=1-finalSmooth(28,72,range);
-    }
+    if(seg.finalWatcher)updateFinalWatcher(seg,dist,reduceMotion||reduceFlashes);
     if(seg.fracture)updateBrokenRoad(seg,dist);
     if(seg.choir)for(const actor of seg.choir){
       const wings=actor.userData.wings;
