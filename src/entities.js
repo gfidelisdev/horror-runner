@@ -2305,8 +2305,10 @@ function mkFallenLog(seg, s, x) {
 
 function mkSpider(seg, s, x) {
   const rnd = runRandom.enemies;
-  const isFinale = typeof curCfg === 'function' && curCfg().biome === 'act4_finale';
-  const g = new THREE.Group(), sp = new THREE.Group(), w = weird(), ph = rnd() * 6, sc = 1 + w * .8, per = 4 + Math.floor(w * 3);
+  const cfg = typeof curCfg === 'function' ? curCfg() : null;
+  const isFinale = cfg?.biome === 'act4_finale';
+  const swamp = cfg?.id === 'act3_2_swamp_escape' && activeStoryChapterId === cfg.id && supportsRunnerPacing(cfg);
+  const g = new THREE.Group(), sp = new THREE.Group(), w = weird(), ph = rnd() * 6, sc = 1 + w * .8, per = swamp ? 4 : 4 + Math.floor(w * 3);
   const bd = new THREE.Mesh(gSph, mSpider); bd.scale.set(.5, .4, .55);
   const ab = new THREE.Mesh(gSph, mSpider); ab.scale.set(.6, .55, .75); ab.position.set(0, .05, -.75); sp.add(bd, ab);
   for (const sd of [0, Math.PI]) for (let j = 0; j < per; j++) {
@@ -2316,6 +2318,7 @@ function mkSpider(seg, s, x) {
     const e = new THREE.Mesh(gEye, mEye); e.position.set((rnd() - .5) * .5, .05 + rnd() * .25, .4); e.scale.setScalar(.7 + rnd() * .5); sp.add(e);
   }
   sp.scale.setScalar(sc); const th = new THREE.Mesh(gThread, mBone); g.add(sp, th);
+  if (swamp) return addSwampSpider(g, seg, s, x, sp, th, bd, ab, sc);
   addObs(g, seg, s, x, {
     hw: .6 * sc, hd: .55, yb: 1, yt: 2,
     pacingBounds:{x,hw:.6*sc,yb:1.3-.4*sc,yt:2.5+.35*sc},

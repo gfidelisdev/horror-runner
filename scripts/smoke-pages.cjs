@@ -563,6 +563,8 @@ const { chromium } = require('playwright');
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
     await require("./wilderness-art-smoke.cjs")(page,saveImage,evidenceDir);
+    await fresh(15,true);
+    await require("./swamp-spider-smoke.cjs")(page,saveImage);
     }
     if(enabled('atmosphere')){
       await fresh(6119);

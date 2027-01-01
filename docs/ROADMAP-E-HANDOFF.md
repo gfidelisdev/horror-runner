@@ -2,7 +2,14 @@
 
 Este arquivo serve para retomar o projeto em outra conversa com ChatGPT, Gemini ou outra ferramenta. Leia primeiro o estado no GitHub. As referências abaixo registram o ponto de partida da Sprint 14.
 
-## Onde o trabalho parou
+## Atualização de continuidade · Sprints 14 a 16
+
+- **Sprint 14 concluída.** O [PR #53](https://github.com/gfidelisdev/horror-runner/pull/53) passou nos checks e foi integrado em [cee605f](https://github.com/gfidelisdev/horror-runner/commit/cee605f8222e1c72f5839b2ef40dd4d13cfa1cdb) com autorização do responsável. O registro da revisão original permanece abaixo.
+- **Sprint 15 em revisão, neste chat com Astra.** A [branch da aranha da campanha](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-15-enemy-behaviors) parte de `cee605f`. Confira o [PR da Sprint 15](https://github.com/gfidelisdev/horror-runner/pulls?q=is%3Apr+head%3Afeat%2Fsprint-15-enemy-behaviors) antes de editar. A mudança se limita à aranha de III.2, ao carregamento do módulo, ao gerador `mkSpider`, aos testes e a este guia. O diretor, as demais criaturas, Cracks, Old One e Finale ficam fora desta entrega.
+- **Sprint 16 reservada ao outro chat do responsável.** Trabalhe em branch e PR independentes, a partir de `cee605f` ou da `master` mais recente. Concentre Old One e Finale em `src/track/finale*.js` e testes próprios. Evite alterar `mkSpider`, `src/game/swamp-spider.js` e a suíte de III.2. Se ambas as sprints precisarem do manifesto, do executor de testes ou deste guia, preserve as duas inclusões e registre a continuidade da Sprint 16 em nova seção. Confirme novamente os checks após resolver conflitos. Cada merge exige autorização específica.
+- **Sprints 17 a 22 aguardam prioridade.** O roteiro completo continua na tabela abaixo.
+
+## Onde o trabalho parou na abertura do PR da Sprint 14 (histórico)
 
 - Repositório [gfidelisdev/horror-runner](https://github.com/gfidelisdev/horror-runner). A branch principal é `master`. O jogo roda no navegador com JavaScript, Three.js r128 e Web Audio. Oferece campanha, partidas clássicas e modos especiais. Preserve teclado, controle, toque, câmeras em primeira e terceira pessoa, idiomas pt-BR e en-US e opções de conforto.
 - **Sprint 13 concluída.** O [PR #52](https://github.com/gfidelisdev/horror-runner/pull/52) passou na CI e foi integrado com autorização do responsável. A base verificada foi [0f91df3](https://github.com/gfidelisdev/horror-runner/commit/0f91df33c3b9368ca141c39310e298ad28d90394). As partidas têm seed, fluxos aleatórios separados, diagnóstico F9 e exportação JSON. Veja [como reproduzir um encontro](sprint-13-reproducible-runs.md). A importação recria o início do teste. Os comandos registrados são referência para repetição manual.
@@ -12,13 +19,13 @@ Este arquivo serve para retomar o projeto em outra conversa com ChatGPT, Gemini 
 ## Como retomar em outro chat
 
 1. Anexe este arquivo e dê acesso ao repositório ou envie o código da branch correta. Leia `AGENTS.md`. Se o Trail estiver disponível, comece com `trail map` e `trail ask "HorrorDirector RunSoundscape" --source`. Se faltar o índice ou a ferramenta, registre a limitação e confirme os símbolos no código atual.
-2. Confira o SHA atual de `master`, o estado do PR da Sprint 14, a branch de origem, o SHA testado e os logs de **Game checks**. Um PR aberto pode já ter novas correções. Não replique a implementação nem presuma que o texto deste arquivo reflete o estado ao vivo.
+2. Confira o SHA atual de `master`, o estado do PR da sprint atribuída a este chat, a branch de origem, o SHA testado e os logs de **Game checks**. Um PR aberto pode já ter novas correções. Não replique a implementação nem presuma que o texto deste arquivo reflete o estado ao vivo.
 3. Com o PR aberto, termine a revisão, corrija falhas do escopo na própria branch e apresente evidências. Se estiver fechado sem merge, confirme a decisão antes de recuperar o trabalho. Se estiver integrado, use a nova `master` para a próxima sprint autorizada.
 4. Abra um PR independente por sprint. Evite misturar refatorações e mudanças de arte. Informe ao responsável os arquivos alterados, o que testar no jogo, resultados locais e remotos, links de evidências e riscos restantes. Aguarde autorização explícita para integrar, mesmo com tudo verde. Atualize este guia a cada entrega.
 
 **Mensagem sugerida para iniciar a próxima conversa**
 
-> Leia o guia ROADMAP-E-HANDOFF.md e confira o GitHub antes de editar. Mostre o estado real da Sprint 14 e o próximo passo. Preserve as decisões abaixo. Trabalhe apenas na sprint que eu autorizar, em branch separada, com testes, evidências e PR para master. Não faça merge por conta própria.
+> Leia o guia ROADMAP-E-HANDOFF.md e confira o GitHub antes de editar. Mostre o estado real da sprint atribuída a este chat e o próximo passo. Preserve as decisões abaixo. Trabalhe apenas na sprint que eu autorizar, em branch separada, com testes, evidências e PR para master. Não faça merge por conta própria.
 
 ## Decisões que devem continuar valendo
 
@@ -83,3 +90,16 @@ node scripts/smoke-pages.cjs finale
 | 20 · Memórias intrusivas | Integrar lembranças e fragmentos à narrativa com textos nos dois idiomas, limites de repetição e respeito a escolhas e saves. | Testar rotas, checkpoint e reinício. Nenhuma duplicação de recompensa ou sobreposição a instruções críticas. |
 | 21 · Luz, vegetação e água | Refinar a resposta ambiental por bioma com variações graduais. Respeitar a leitura da pista e manter Cracks reservado. | Capturas antes e depois na mesma seed, posição e câmera, com custo de renderização em qualidade baixa e alta. |
 | 22 · Otimização e celular | Medir carregamento, memória, descarte de recursos, estabilidade dos quadros, proporções de tela e ergonomia de toque. Corrigir gargalos medidos. | Comparar métricas em sessões longas, repetição de fases e aparelhos reais. Rodar o conjunto completo da CI e registrar limitações. |
+
+## Sprint 15 · Aranha de III.2
+
+Na história, em `act3_2_swamp_escape`, a aranha acompanha o corredor com os olhos e começa a descer a 40 m. A 22 m verifica uma única vez se ele ocupa sua faixa. Se a faixa estiver livre ou o primeiro contato com a simulação ocorrer a menos de 36 m, ela recolhe as patas e sobe acima do salto. Se atacar, abre as patas e baixa as presas claras. O corpo termina a descida a 10 m e deixa 1 m de vão para deslizar. A aranha recua depois da passagem, mais depressa se houver contato.
+
+A faixa e a profundidade de colisão continuam fixas. A animação e os limites verticais usam a mesma distância física. A passagem em pé pelas duas faixas vizinhas e o deslizamento pela faixa da aranha são rotas válidas. O gerador mantém os sorteios existentes. O estado pertence a cada obstáculo e desaparece ao reconstruir a pista. A redução de movimento desliga o acompanhamento dos olhos. As câmeras, a física, o dano e os comandos continuam os mesmos.
+
+### Como reproduzir
+
+1. No F9, escolha História, `act3_2_swamp_escape`, dificuldade normal, início de 500 m e seed 1. Sem sprint, vá para a direita e deslize sob a primeira trave. Continue na direita até a aranha.
+2. Repita em pé e deslizando sob as presas para comparar o contato. Em outra tentativa, saia da direita antes da decisão e volte depois que ela começar a subir. Por fim, troque de faixa depois que ela iniciar o ataque. A aranha deve permanecer na direita.
+3. Repita com toque, qualidade baixa, as duas câmeras, redução de movimento, pausa e reinício. Confira a retomada do checkpoint de 1.600 m. Em telefone real, confira também a visibilidade das presas e o tempo disponível para o gesto.
+4. Execute `node --test tests/swamp-spider.test.cjs tests/runner-pacing.test.cjs`. Com o build completo e o navegador preparados como na Sprint 14, rode `node scripts/smoke-pages.cjs wilderness`. No grupo `environments` da CI, compare as capturas `spider15-approach.png`, `spider15-stand.png`, `spider15-slide.png` e `spider15-early.png`. A simulação usa toque em 390 × 844. Sem os modelos locais, a verificação visual usa as malhas provisórias do jogo.
