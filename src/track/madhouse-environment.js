@@ -211,7 +211,10 @@ function buildHospitalInterior(seg,g,biome,sp,art=false) {
   }
   for(const bay of layout.bays)hospitalBay(batch,seg,bay,layout,biome);
   buildHospitalLights(batch,seg,twist,layout.sector);
-  if(art)wardDetails(batch,seg,g,layout,madhouseArtPlan(seg,biome,layout.sector));
+  if(art){
+    wardDetails(batch,seg,g,layout,madhouseArtPlan(seg,biome,layout.sector));
+    if(typeof buildAsylumDressing==='function')buildAsylumDressing(seg,g,layout,biome,batch);
+  }
   const root=batch.finish(g,'madhouse-interior');
   root.userData.art=art;
   root.userData.sector=layout.sector;root.userData.distortion=twist;root.userData.bays=layout.bays;
@@ -274,7 +277,10 @@ function buildMadhouseCourtyard(seg,g,sp,trunkSp,art=false){
   g.add(urbanStrip(seg,trunkSp,0,10.3,.007,'terrazzo',0x777f77,'madhouse-courtyard-walk'));
   g.add(urbanStrip(seg,sp,0,86,-.14,'soil',0x3d4c40,'madhouse-courtyard-ground'));
   for(const bay of layout.bays)courtyardBay(batch,seg,bay,layout.sector,art);
-  if(art)yardDetails(batch,seg,g,layout,madhouseArtPlan(seg,'courtyard',layout.sector));
+  if(art){
+    yardDetails(batch,seg,g,layout,madhouseArtPlan(seg,'courtyard',layout.sector));
+    if(typeof buildAsylumDressing==='function')buildAsylumDressing(seg,g,layout,'courtyard',batch);
+  }
   else if(!seg.isBranchStart&&!['fork','turn','sideexit','yfork','plaza'].includes(seg.type)){
     for(const side of [-1,1]){
       const f=urbanFrameAt(seg.sample(seg.len*(side<0?.25:.75))),x=side*4.88,add=(...args)=>batch.shape(f,...args);
