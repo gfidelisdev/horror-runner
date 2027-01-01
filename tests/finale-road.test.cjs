@@ -220,3 +220,50 @@ test('both ordinary arms, curved approaches and the offshore checkpoint stay con
   }
   assert.ok(finalSurfMotion(q.landing).sourceS-finalSurfMotion(q.catch).sourceS>110);
 });
+
+test('third-person Finale crawl stroke preserves arm lengths, pulls past the hip and lifts the elbow over water',()=>{
+  const ctx=vm.createContext({});
+  vm.runInContext(fs.readFileSync('src/track/finale.js','utf8'),ctx);
+  vm.runInContext(fs.readFileSync('src/track/finale-scenes.js','utf8'),ctx);
+  const crawl=vm.runInContext('finaleCrawlArm',ctx);
+  const upperLen=.30,foreLen=.27;
+  for(const side of [-1,1]){
+    let maxFwd=-Infinity,minFwd=Infinity,maxElbowY=-Infinity,minWristY=Infinity;
+    for(let i=0;i<60;i++){
+      const k=crawl(i/60,side,upperLen,foreLen);
+      const uLen=Math.hypot(...k.upper),fLen=Math.hypot(...k.fore);
+      assert.ok(Math.abs(uLen-upperLen)<1e-6,'upper arm length preserved');
+      assert.ok(Math.abs(fLen-foreLen)<1e-6,'forearm length preserved');
+      const wrist=[k.upper[0]+k.fore[0],k.upper[1]+k.fore[1],k.upper[2]+k.fore[2]];
+      maxFwd=Math.max(maxFwd,wrist[2]);
+      minFwd=Math.min(minFwd,wrist[2]);
+      maxElbowY=Math.max(maxElbowY,k.upper[1]);
+      minWristY=Math.min(minWristY,wrist[1]);
+    }
+    assert.ok(maxFwd>.40,'reaches cleanly forward ahead of shoulder');
+    assert.ok(minFwd<-.25,'pulls all the way back past the hip');
+    assert.ok(maxElbowY>.14,'elbow lifts clearly above water during recovery');
+    assert.ok(minWristY<-.22,'hand plunges deep underwater during pull');
+  }
+});
+
+test('Finale floor hole contours overhang the straight cut and taper organically at both ends',()=>{
+  const ctx=vm.createContext({
+    environmentRandom:seed=>{
+      let s=(Math.floor(seed*1000)^0x9e3779b9)>>>0;
+      return ()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296;};
+    }
+  });
+  vm.runInContext(fs.readFileSync('src/track/finale.js','utf8'),ctx);
+  vm.runInContext(fs.readFileSync('src/track/finale-world.js','utf8'),ctx);
+  const contour=vm.runInContext('finalPitContour',ctx);
+  const pts=contour(-1.2,1.2,24,720);
+  assert.ok(pts.length>120);
+  assert.ok(pts.every(p=>Number.isFinite(p.bite)&&p.bite>=.18&&p.span>=.55),'every rim vertex overhangs straight cut');
+  const sideBites=pts.filter(p=>p.z>5&&p.z<19).map(p=>p.bite);
+  const endBites=pts.filter(p=>p.z<=1.5||p.z>=22.5).map(p=>p.bite);
+  const avg=arr=>arr.reduce((a,b)=>a+b,0)/arr.length;
+  assert.ok(Math.max(...sideBites)-Math.min(...sideBites)>.28,'sides meander organically instead of a straight trench');
+  assert.ok(avg(endBites)>avg(sideBites),'front and back ends taper inward organically');
+});
+
