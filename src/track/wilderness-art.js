@@ -150,7 +150,7 @@ function wildMaterials(){
   for(const key of ['trailDirt','wetMud','field']){
     const road=roads[key]=getUrbanPalette()[key==='field'?'trailDirt':key].clone();
     road.bumpScale=.019;
-    road.defines={...road.defines,FIELD_TRACK:key==='field'?1:0};
+    road.defines={...road.defines,FIELD_TRACK:key==='trailDirt'?0:1};
     road.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
         vec2 p=vUv*4.;
@@ -505,6 +505,49 @@ function wildVeil(art,plan,r){
   art.veil=new THREE.Mesh(geo,palette.mist);art.veil.name='wild-veil';
   art.group.add(art.veil);
 }
+// A distant tree line behind the fields. The hills fade into the existing fog,
+// so the empty area above the short mobile draw distance never needs extra trees.
+function wildRidge(){
+  if(wildPalette.ridge)return wildPalette.ridge.clone();
+  const c=document.createElement('canvas');c.width=1024;c.height=256;
+  const ctx=c.getContext('2d'),r=environmentRandom(4265);
+  const glow=ctx.createRadialGradient(490,210,8,490,210,347);
+  glow.addColorStop(0,'#947b58');glow.addColorStop(.4,'#475357');glow.addColorStop(1,'rgba(43,55,56,0)');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,1024,256);
+  for(let layer=0;layer<3;layer++){
+    ctx.fillStyle=['#384546','#263536','#112121'][layer];
+    for(let x=0;x<1024;x+=2){
+      const y=143+layer*24+15*Math.sin(x*.013+layer*2)+7*Math.cos(x*.029);
+      ctx.fillRect(x,y,2,256-y);
+      const h=(4+r()*r()*24)*(1+layer*.2);
+      ctx.beginPath();ctx.moveTo(x-5,y+4);ctx.lineTo(x,y-h);ctx.lineTo(x+6,y+4);ctx.fill();
+    }
+  }
+  // Broken fan and lattice of an old wind pump.
+  ctx.strokeStyle='#142124';ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(578,216);ctx.lineTo(589,115);ctx.lineTo(603,216);
+  for(let i=0;i<7;i++){
+    const w=2+1.38*i,y=128+i*12;
+    ctx.moveTo(589-w,y);ctx.lineTo(589+w,y);ctx.lineTo(588-w,y+12);
+  }
+  ctx.moveTo(614,115);ctx.arc(589,115,25,0,2*Math.PI);ctx.stroke();
+  for(let i=0;i<12;i++){
+    if(i===4||i===10)continue;
+    ctx.save();ctx.translate(589,115);ctx.rotate(i*Math.PI/6);
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-27);ctx.lineTo(7,-25);ctx.fill();ctx.restore();
+  }
+  ctx.globalCompositeOperation='destination-in';
+  const fade=ctx.createLinearGradient(0,0,0,256);
+  fade.addColorStop(0,'transparent');fade.addColorStop(.38,'black');fade.addColorStop(.72,'black');fade.addColorStop(.92,'transparent');
+  ctx.fillStyle=fade;ctx.fillRect(0,0,1024,256);
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(190,48),new THREE.MeshBasicMaterial({
+    map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,fog:false
+  }));
+  mesh.name='wild-ridge';mesh.visible=false;mesh.renderOrder=-4;
+  protectTrackResources(mesh);wildPalette.ridge=mesh;
+  return mesh.clone();
+}
 function wildHorizon(){
   if(wildPalette.skyline)return wildPalette.skyline.clone();
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
@@ -535,6 +578,8 @@ function wildArtStart(seg,g,plan,boardwalk){
   const palette=wildMaterials();
   for(const obj of g.children){
     if(obj.name==='wilderness-water')obj.material=palette.water;
+    // Wet tracks are shaded directly on the mud instead of overlaying hard strips.
+    if(obj.name==='wilderness-rut')obj.visible=false;
     if(obj.name==='wilderness-path'&&!boardwalk)
       obj.material=palette.roads[plan.mix.rural>.32?'field':plan.mix.swamp>.62?'wetMud':'trailDirt'];
   }
@@ -551,6 +596,9 @@ function wildArtFinish(art,batch,cfg,plan){
     wildLines(art,batch,plan);
     wildVeil(art,plan,r);
     wildSprigs(art,art.group);
+    if(plan.mix.rural>.14){
+      art.ridge=wildRidge();art.group.add(art.ridge);
+    }
     if(plan.mix.rural>.8 && d>=cfg.goal-710 && d<cfg.goal-75){
       art.horizon=wildHorizon();art.group.add(art.horizon);
     }
@@ -564,7 +612,7 @@ function wildArtFrame(cfg,d){
   u.seconds.value=reduceMotion?0:t;
   u.pressure.value=wildSmooth(.27,.96,dread);
   u.lightLevel.value=Math.min(1.1,.36+hemi.intensity*.48);
-  let nearest=Infinity,host=null;
+  let nearest=Infinity,host=null,ridge=null;
   const range=Math.max(low?48:72,(low?1.68:2.15)/Math.max(.012,scene.fog.density));
   for(const seg of segs){
     const art=seg.wildArt;
@@ -579,17 +627,25 @@ function wildArtFrame(cfg,d){
       art.stone.position.y=art.rest+u.pressure.value*(.91+.16*Math.sin(u.seconds.value));
       art.stone.rotation.z=u.pressure.value*.87;
     }
-    if(art.horizon){
-      art.horizon.visible=false;
-      if(art.group.visible&&Math.abs(ahead)<nearest){nearest=Math.abs(ahead);host=art.horizon;}
+    if(art.horizon)art.horizon.visible=false;
+    if(art.ridge){
+      art.ridge.visible=false;
+      if(art.group.visible&&Math.abs(ahead)<nearest){
+        nearest=Math.abs(ahead);host=art.horizon;ridge=art.ridge;
+      }
     }
   }
+  if(!ridge)return;
+  const approach=wildSmooth(cfg.goal-660,cfg.goal-145,d);
+  const yaw=Math.atan2(cam.matrixWorld.elements[8],cam.matrixWorld.elements[10]);
+  ridge.visible=true;ridge.position.copy(cam.position);ridge.position.y+=14;
+  ridge.rotation.y=yaw;ridge.translateZ(-78);ridge.translateX(6*Math.sin(d*.006));
+  ridge.material.opacity=.72*wildernessMix(cfg,d).rural*(1-approach);
   if(host){
-    const approach=wildSmooth(cfg.goal-660,cfg.goal-145,d);
     host.visible=approach>0;
     host.position.copy(cam.position);
     host.position.y+=5+approach*3;
-    host.rotation.y=cam.rotation.order==='YXZ'?cam.rotation.y:Math.atan2(cam.matrixWorld.elements[8],cam.matrixWorld.elements[10]);
+    host.rotation.y=yaw;
     host.translateZ(-73+approach*21);
     host.material.opacity=approach*.76*(1-wildSmooth(cfg.goal-160,cfg.goal-70,d));
   }
