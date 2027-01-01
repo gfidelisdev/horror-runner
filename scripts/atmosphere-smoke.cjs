@@ -163,6 +163,16 @@ module.exports=async function(page,saveImage){
           ' segment '+[curSeg.type,segS,curSeg.sample(segS).pos.toArray()]+' motion '+[speed,px,py,phase,camB,shake,FP]+
           ' player xyz '+P.position.toArray()+' state '+state);
     }
+    // Exercise the rare invalid frame even if Chromium did not reproduce it.
+    const savedEye=cam.position.clone(),savedRotation=cam.quaternion.clone();
+    const runner=P.position.clone(),progress=segS;
+    recoverSchoolView();
+    if(!cam.position.equals(savedEye)||!cam.quaternion.equals(savedRotation))throw Error('Valid street camera changed');
+    cam.position.set(NaN,NaN,NaN);cam.quaternion.set(NaN,NaN,NaN,NaN);
+    recoverSchoolView();
+    if(![...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite)||
+       !runner.equals(P.position)||progress!==segS)throw Error('Street view recovery');
+    cam.position.copy(savedEye);cam.quaternion.copy(savedRotation);
     save('afternoon');
     const street=document.createElement('canvas');street.width=80;street.height=45;
     const view=street.getContext('2d');view.drawImage(R.domElement,0,0,80,45);
