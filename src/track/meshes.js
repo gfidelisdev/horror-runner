@@ -266,7 +266,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
       buildAlleyFunnelFacades(seg,g,urban);
       if (urban) buildUrbanFunnelRoofline(seg,g);
     } else if (urban) {
-      buildUrbanStreet(seg,g);
+      buildUrbanStreet(seg,g,actOne);
     } else {
       const isGraph = seg.type === 'graph' || (curCfg().graphMap && seg.type === 'haven');
       const openStart = isGraph && seg.isCorridorStart;

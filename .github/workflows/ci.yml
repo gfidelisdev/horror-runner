@@ -32,7 +32,7 @@ jobs:
           - group: atmosphere
             suites: atmosphere
           - group: act-one
-            suites: act-one classics
+            suites: act-one classics town-assets
           - group: madhouse-art
             suites: madhouse-art asylum-assets
           - group: calling-art
