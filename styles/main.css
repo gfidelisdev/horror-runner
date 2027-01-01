@@ -1731,6 +1731,31 @@ button.primary:focus-visible {
 body.high-contrast #horrorCue { color: #fff; background: #000; outline: 1px solid #fff; }
 body.large-text #horrorCue { font-size: 18px; }
 
+/* Intrusive memories & fragment echoes: subtle, never overlapping critical prompts. */
+#memoryCue {
+  position: fixed; z-index: 15; pointer-events: none;
+  top: max(88px, 14vh); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: min(76vw, 460px); padding: 6px 14px;
+  border-radius: 3px; border-left: 2px solid rgba(168, 210, 198, .62);
+  color: #e4e2d8; background: rgba(9, 13, 15, .82);
+  text-align: center; font: italic 15px/1.38 "IM Fell English", Georgia, serif;
+  text-shadow: 0 1px 6px #000;
+}
+#memoryCue[hidden] { display: none; }
+#memoryCue[data-kind="fragment_unlock"] {
+  font-style: normal;
+  border-left-color: var(--sigil);
+  color: var(--sigil);
+  background: rgba(7, 15, 17, .88);
+}
+#memoryCue[data-kind="route"] {
+  border-left-color: rgba(232, 168, 80, .72);
+}
+@media (max-height: 480px) { #memoryCue { top: 64px; font-size: 13px; padding: 4px 10px; } }
+body.high-contrast #memoryCue { color: #fff; background: #000; border-left: 3px solid #fff; outline: 1px solid #fff; }
+body.large-text #memoryCue { font-size: 18px; }
+body.reduce-motion #memoryCue, body.reduce-flashes #memoryCue { transition: none; animation: none; }
+
 /* Runner burst: one reachable control, never an overlay over the track. */
 #runnerSprintBtn {
   position: fixed;

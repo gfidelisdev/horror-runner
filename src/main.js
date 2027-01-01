@@ -88,14 +88,20 @@ function update(dt) {
   if (paused || state === 'video_cutscene') {
     clearSchoolControls();
     syncHorrorCue(null);
+    if (typeof syncMemoryCue === 'function') syncMemoryCue(null);
     if (typeof stopFlightAudio === 'function') stopFlightAudio();
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     return;
   }
-  if(state==='final_scene'){updateFinalScene(dt);return;}
+  if(state==='final_scene'){
+    if (typeof syncMemoryCue === 'function') syncMemoryCue(null);
+    updateFinalScene(dt);
+    return;
+  }
   if(state==='play')advanceCloudDrift(dt,curCfg().id,reduceMotion);
   if (curCfg().freefall && typeof updateFreefall === 'function') {
     syncHorrorCue(null);
+    if (typeof syncMemoryCue === 'function') syncMemoryCue(null);
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     updateFreefall(dt);
     return;
@@ -1125,6 +1131,31 @@ function update(dt) {
   if(play&&cfg.id==='ch2_to_school'&&!usesClassicArt())recoverSchoolView();
   if(finalRun&&state==='play')updateFinalRoad(dt);
   syncHorrorCue(horror.cue);
+  if (typeof intrusiveMemories !== 'undefined' && typeof syncMemoryCue === 'function') {
+    const ownedFrags = typeof getCollectedFragments === 'function' ? getCollectedFragments() : [];
+    const progressSave = typeof getStoryProgress === 'function' ? getStoryProgress() : null;
+    const completedList = Array.isArray(progressSave?.completed) ? progressSave.completed : [];
+    const criticalBlocked = typeof isCriticalInstructionActive === 'function'
+      ? isCriticalInstructionActive(horror.cue)
+      : !!horror.cue;
+    const memory = intrusiveMemories.update(dt, {
+      chapter: activeStoryChapterId,
+      active: state === 'play' && !cfg.flight && !cfg.freefall && !cfg.editorLevel && !cfg.customMapUrl,
+      paused,
+      distance: dist,
+      pathDistance: curSeg ? curSeg.trackStart + segS : dist,
+      goal: GOAL,
+      dread,
+      routeMemory: typeof routeMemory !== 'undefined' ? routeMemory : null,
+      profile: typeof activeForkStretch !== 'undefined' && activeForkStretch?.profile ? activeForkStretch.profile.id : null,
+      ownedFragments: ownedFrags,
+      completedChapters: completedList,
+      criticalBlocked,
+      highStress: stumbleT > 0 || slow > 0 || copGrabT > 0 || crack > 0.2 || twistedSpiralLeft > 0,
+      comfort: !!(reduceMotion || reduceFlashes)
+    });
+    syncMemoryCue(memory.cue);
+  }
   if (typeof updatePursuerAudio === 'function') {
     updatePursuerAudio(dread, play && !cfg.flight && !cfg.freefall,horror.audio);
   }
