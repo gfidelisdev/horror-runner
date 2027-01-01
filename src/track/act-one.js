@@ -32,7 +32,7 @@ function buildActOneStreet(seg,g,sp,trunkSp){
       for(const offset of [-2.1,2.1])wildShrub(b,urbanFrame(seg,lot.s+offset,lot.side,6.94),r);
       continue;
     }
-    buildUrbanLot(b,seg,lot,plan.district);
+    buildUrbanLot(b,seg,lot,plan.district,plan.open);
     patches.push({s:lot.s,side:lot.side,lat:lot.setback-.38,width:lot.width+.5,depth:2.83});
     if(!plan.open||lot.type==='garden')continue;
     const r=environmentRandom(lot.seed);
@@ -210,6 +210,7 @@ function buildActOneDetails(seg,g){
       }
     }
   }
+  if(!funnel)buildTownDressing(seg,g,curCfg().id);
   const root=b.finish(g,'act1-details');root.userData.district=plan.district;
 }
 
@@ -222,4 +223,126 @@ function applySchoolAfternoon(){
   hemi.color.setHex(0xfff7e6);
   hemi.groundColor.setHex(0x796d57);
   moonL.color.setHex(0xfff0cd);
+}
+
+// CC0 urban model pack. Slots are deterministic, local to the world segment,
+// and never enter the gameplay obstacle list. Existing buildings/road remain
+// the fallback while models stream, and all geometry is visual-only.
+const TOWN_DRESSING=Object.freeze({
+  door:{size:[0.9,2.1,0.08],tris:252,style:'timber',colors:[0x575d50,0x696053,0x4a5d63]},
+  awning:{size:[3.1,0.65,1.0],tris:20,style:'plaster',colors:[0x796252,0x536963,0x897e62]},
+  vent:{size:[0.65,0.24,0.055],tris:504,style:'rustedMetal',colors:[0x665d52,0x6a7068,0x776456]},
+  chimney:{size:[0.75,1.08,0.75],tris:1312,style:'brick',colors:[0xa17761,0x8b6453,0x927668]},
+  lamp:{size:[0.46,3.8,0.35],tris:4492,style:'metal',colors:[0x535d58,0x55524b,0x454c4e]},
+  bin:{size:[0.62,1.02,0.51],tris:1600,style:'metal',colors:[0x525e55,0x66655a,0x4b5554]},
+  grate:{size:[0.48,0.025,0.48],tris:504,style:'metal',colors:[0x444746,0x4c4e48,0x514b44]},
+  bench:{size:[1.65,1.05,0.76],tris:1618,style:'timber',colors:[0x776450,0x686b54,0x65594c]},
+  fence:{size:[2.0,1.1,0.1],tris:598,style:'rustedMetal',colors:[0x5a6258,0x625c53,0x4c5352]},
+  pallet:{size:[1.2,0.19,1.2],tris:252,style:'timber',colors:[0x88715c,0x75644e,0x96816a]},
+  trail:{size:[3,1.1,0.17],tris:276,style:'timber',colors:[0x716653,0x837363,0x635b4c]},
+  roof_house:{size:[12,7.4,6.3],tris:38,style:'plaster',colors:[0x8e8475,0x9a8b7c,0x7e817d]},
+  roof_row:{size:[12,10.0,7],tris:54,style:'brick',colors:[0x987763,0x85726b,0x9a8471]},
+  roof_store:{size:[9.5,12,7],tris:38,style:'plaster',colors:[0xa19b8e,0x847f75,0x939389]},
+  roof_block:{size:[15,12.5,6.8],tris:126,style:'brick',colors:[0x866c60,0x8a8174,0x9a8172]},
+  roof_factory:{size:[17,9.0,8],tris:275,style:'rustedMetal',colors:[0x756b60,0x6e7772,0x837265]},
+});
+const townMaterials=new Map();
+function townStreetPlan(seg,id){
+  if(!supportsActOneArt({id}))return [];
+  const plan=actOnePlan(seg,id),d=seg.trackStart||0,r=environmentRandom(environmentSeed('town-prop',id,d));
+  const slots=[],add=(kind,s,side,lat,y=0,turn=0)=>slots.push({kind,s,side,lat,y,turn,tint:Math.floor(r()*3)});
+  if(seg.special==='school_courtyard'&&seg.len>=20){
+    add('bench',seg.len*.61,-1,6.1);
+    add('fence',seg.len*.83,1,9.0);
+    return slots;
+  }
+  if(!plan.open||plan.wood)return [];
+  // The last outskirts acquire low timber rails, then the city disappears.
+  if(plan.green||plan.chase&&d+seg.len>1640){
+    if(d<2180&&r()<.67)add('trail',seg.len*.51,plan.side,5.15);
+    return slots;
+  }
+  // One high-detail street item, and one low-cost curb detail or amenity.
+  // Keep away from legacy decorative lights and parking bays at lot centres.
+  const side=plan.side,s=seg.len*.49;
+  const amenities=plan.district==='residential'?['bench','fence','lamp']:
+    plan.district==='service'?['pallet','bin','lamp']:['bin','lamp','bench'];
+  add(amenities[Math.floor(r()*amenities.length)],s,side,4.55);
+  add('grate',seg.len*.86,-side,3.88,.025);
+  // Distant second/third layer: low-poly massing is deliberately not a
+  // street-level facade replacement. Aperiodic height creates a skyline.
+  const silhouettes=plan.district==='residential'?['roof_house','roof_row']:
+    plan.district==='service'?['roof_factory','roof_block']:['roof_store','roof_block','roof_row'];
+  add(silhouettes[Math.floor(r()*silhouettes.length)],seg.len*.5,-side,19.2+r()*3.0);
+  return slots;
+}
+function townLotPlan(seg,lot){
+  if(seg.type!=='straight'||seg.isBranchStart||seg.special||seg.len<20||lot.type==='garden')return [];
+  const r=environmentRandom(environmentSeed('town-facade',lot.seed)),out=[];
+  const add=(kind,offset,lat,y,size)=>out.push({kind,s:lot.s,side:lot.side,lat,y,offset,turn:0,tint:Math.floor(r()*3),size});
+  // Mounted just beyond the old panel to preserve the masonry surround.
+  if(['house','rowhouse','shop','office'].includes(lot.type)&&r()<.50){
+    const x=lot.type==='shop'?lot.width*.32:lot.type==='office'?0:-lot.width*.29;
+    add('door',x,lot.setback-.30,.03,[lot.type==='shop'?.85:1.05,2.10,.08]);
+  }
+  if(lot.type==='shop'){
+    if(r()<.70)add('awning',-lot.width*.09,lot.setback-.54,2.47,[lot.width*.86,.64,1.10]);
+  }else if(['garage','workshop'].includes(lot.type)){
+    if(r()<.55)add('vent',lot.width*.30,lot.setback-.11,3.1);
+    if(r()<.45)add('chimney',-lot.width*.26,lot.setback+lot.depth*.48,lot.height+.16);
+  }
+  return out;
+}
+function townSlot(seg,p){
+  const frame=urbanFrame(seg,p.s,p.side,p.lat);
+  const slot=new THREE.Group();slot.name='town-slot-'+p.kind;
+  slot.position.copy(urbanLocalPoint(frame,p.offset||0,p.y,0));
+  slot.rotation.y=frame.yaw+p.turn;slot.userData.townProp=p;
+  installTownDressing(slot);return slot;
+}
+function townSurface(p){
+  const def=TOWN_DRESSING[p.kind],key=p.kind+':'+p.tint;
+  if(!townMaterials.has(key)){
+    const palette=getUrbanPalette()[def.style];
+    // Keep the games' weathered palette; no source mesh material is mutated.
+    const m=new THREE.MeshStandardMaterial({color:def.colors[p.tint],roughness:palette.roughness,
+      metalness:palette.metalness,map:palette.map,bumpMap:palette.bumpMap,bumpScale:Math.min(.035,palette.bumpScale||0)});
+    protectTrackResources(m);townMaterials.set(key,m);
+  }
+  return townMaterials.get(key);
+}
+function installTownDressing(slot){
+  const p=slot.userData.townProp,key='town_'+p.kind;
+  if(slot.userData.installed||!ASSETS[key])return false;
+  const model=cloneAsset(key),size=new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+  if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>.00001))return false;
+  const [x,y,z]=p.size||TOWN_DRESSING[p.kind].size;
+  model.scale.multiply(new THREE.Vector3(x/size.x,y/size.y,z/size.z));
+  const mat=townSurface(p);
+  model.traverse(o=>{if(o.isMesh){asylumMeshUv(o);o.material=mat;}});
+  model.name='town-model-'+p.kind;slot.add(model);slot.userData.installed=true;
+  return true;
+}
+function buildTownLotDressing(batch,seg,lot){
+  for(const p of townLotPlan(seg,lot)){
+    const [x,,z]=p.size||TOWN_DRESSING[p.kind].size;
+    // Per-lot checks use actual footprint, not a bounding sphere around a
+    // tall facade. Slots also stay within the authored lot width.
+    const s=p.s+(p.side===1?-1:1)*(p.offset||0);
+    if(!wildSiteClear(seg,s,p.side,p.lat,z/2+.12)||Math.abs(p.offset)+x/2>lot.width/2+.06)continue;
+    (batch.townProps ||= []).push(townSlot(seg,p));
+  }
+}
+function buildTownDressing(seg,g,id){
+  const root=new THREE.Group();root.name='town-imported-dressing';
+  for(const p of townStreetPlan(seg,id)){
+    const [x,,z]=TOWN_DRESSING[p.kind].size;
+    if(p.s-x/2<0||p.s+x/2>seg.len||!wildSiteClear(seg,p.s,p.side,p.lat,z/2+.12))continue;
+    root.add(townSlot(seg,p));
+  }
+  if(root.children.length)g.add(root);
+}
+function refreshTownDressing(key){
+  const slots=[];scene.traverse(o=>{if(o.userData.townProp&&'town_'+o.userData.townProp.kind===key)slots.push(o);});
+  for(const slot of slots)installTownDressing(slot);
 }

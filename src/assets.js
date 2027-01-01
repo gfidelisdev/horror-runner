@@ -82,6 +82,10 @@ function levelAssetPlan(cfg = {}, catalog = ASSET_DEFS) {
     add(scenery, cfg.biome==='courtyard' ? ['asylum_bench','asylum_column','asylum_lamp'] :
       ['asylum_door','asylum_cabinet','asylum_locker','asylum_wheelchair','asylum_sink','asylum_bed','asylum_lamp']);
   }
+  if (['ch1_alley','ch2_to_school','ch3_police_escape'].includes(cfg.id) &&
+      !cfg.editorLevel && !cfg.graphMap && !cfg.freeRoam && !cfg.customMapUrl) {
+    add(scenery, known.filter(k => k.startsWith('town_')));
+  }
   const woods = () => { add(scenery, groups.forest); add(scenery, groups.lamps); };
   const urban = () => { add(scenery, groups.urban); add(scenery, groups.lamps); add(scenery, groups.forest.filter(k => /^(tree_|bench_)/.test(k))); };
   const yard = () => { woods(); add(scenery, groups.yard); add(scenery, groups.urban.filter(k => k.startsWith('fence_') || k.startsWith('bld_'))); };
@@ -225,6 +229,7 @@ function readCatalogAsset(key) {
         ASSETS[key] = wrap;
         ASSET_ANIMS[key] = gltf.animations || [];
         refreshTrackEnemies(key);
+        if(key.startsWith('town_') && typeof refreshTownDressing==='function')refreshTownDressing(key);
         if(key.startsWith('asylum_') && typeof refreshAsylumDressing==='function')refreshAsylumDressing(key);
         if (key.startsWith('vehicle_')) refreshEmergencyVehicles(key);
         if (/^(mc_|compact_rifle|old_one_vortex|tentacle_head|delinquent_teen|mad_doctor|surgeon|monster_nurse)/.test(key)) {

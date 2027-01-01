@@ -107,7 +107,7 @@ function wildAtlas(){
 let wildPalette;
 function wildMaterials(){
   if(wildPalette)return wildPalette;
-  const shared={seconds:{value:0},pressure:{value:0},haze:{value:scene.fog.color},density:{value:scene.fog.density},lightLevel:{value:1}};
+  const shared={seconds:{value:0},pressure:{value:0},lightLevel:{value:1}};
   const foliage=new THREE.MeshBasicMaterial({map:wildAtlas(),alphaTest:.37,side:THREE.DoubleSide});
   foliage.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared);
@@ -183,27 +183,36 @@ function wildSpray(art,f,x,y,z,w,h,angle,tile,color){
 
 // Joined, tapered rings follow the cambium instead of stacking cylinders.
 function wildBough(batch,f,path,tint,sides=6){
-  const pos=[],uv=[],idx=[];
+  // Write straight into the bark batch. No per-twig geometry or GPU buffer.
+  let out=batch.data.get('forestBark');
+  if(!out){
+    out={pos:[],indices:[],color:[],uv:[],normal:[]};
+    batch.data.set('forestBark',out);
+  }
+  const shade=new THREE.Color(tint),cs=Math.cos(f.yaw),sn=Math.sin(f.yaw);
+  const axis=new THREE.Vector3(),right=new THREE.Vector3(),forward=new THREE.Vector3();
+  const unit=URBAN_SURFACES.forestBark.size;
   let length=0;
   for(let i=0;i<path.length;i++){
     const [x,y,z,rad]=path[i],a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)];
-    const axis=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
-    const right=new THREE.Vector3(0,0,1).cross(axis).normalize(),forward=axis.clone().cross(right);
+    axis.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
+    right.set(-axis.y,axis.x,0).normalize();
+    forward.crossVectors(axis,right);
     length+=Math.hypot(x-a[0],y-a[1],z-a[2]);
     for(let j=0;j<=sides;j++){
       const theta=2*Math.PI*j/sides+i*.17,R=rad*(1+.12*Math.sin(theta*3+i*.6));
-      const p=new THREE.Vector3(x,y,z).addScaledVector(right,R*Math.cos(theta)).addScaledVector(forward,R*Math.sin(theta));
-      pos.push(p.x,p.y,p.z);uv.push(j/sides*path[0][3]*5,length);
-      const k=i*(sides+1)+j;
-      if(i && j<sides)idx.push(k-sides-1,k-sides,k,k,k-sides,k+1);
+      const u=Math.cos(theta),v=Math.sin(theta);
+      const nx=u*right.x+v*forward.x,ny=u*right.y+v*forward.y,nz=u*right.z+v*forward.z;
+      const X=x+nx*R,Z=z+nz*R;
+      const k=out.pos.length/3;
+      out.pos.push(f.origin.x+cs*X+sn*Z,f.origin.y+y+ny*R,f.origin.z-sn*X+cs*Z);
+      out.normal.push(cs*nx+sn*nz,ny,cs*nz-sn*nx);
+      out.uv.push(j/sides*path[0][3]*5/unit,length/unit);
+      const occlusion=.73+.19*ny+.12*Math.min(y,1);
+      out.color.push(shade.r*occlusion,shade.g*occlusion,shade.b*occlusion);
+      if(i&&j<sides)out.indices.push(k-sides-1,k-sides,k,k,k-sides,k+1);
     }
   }
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  geo.setIndex(idx);geo.computeVertexNormals();
-  batch.shape(f,'forestBark',0,0,0,1,1,1,tint,{geometry:geo});
-  geo.dispose();
 }
 function wildOldTree(art,batch,f,r,slot,sector){
   const wet=slot.habitat==='swamp',near=slot.band===0;

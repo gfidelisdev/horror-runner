@@ -298,7 +298,10 @@ class EnvironmentBatch {
       triangles+=out.indices.length/3;
     }
     root.userData.triangles=triangles;root.userData.batches=root.children.length;
-    group.add(root);this.box.dispose();this.foliage.dispose();this.cylinder.dispose();this.cone.dispose();if(this.wildCrown)this.wildCrown.dispose();return root;
+    group.add(root);
+    for(const car of this.parkedCars||[])group.add(car);
+    for(const prop of this.townProps||[])group.add(prop);
+    this.box.dispose();this.foliage.dispose();this.cylinder.dispose();this.cone.dispose();if(this.wildCrown)this.wildCrown.dispose();return root;
   }
 }
 function urbanWindow(add,x,y,w,h,accent,curtains=false){
@@ -325,7 +328,7 @@ function urbanPlant(batch,frame,x,z,r){
   for(let i=0;i<3;i++)batch.shape(frame,'foliage',x+(r()-.5)*.54,h+i*.28,z+(r()-.5)*.5,
     .67+r()*.3,.65+r()*.32,.69+r()*.3,[0x586750,0x718263,0x465747][i],{foliage:true});
 }
-function buildUrbanLot(batch,seg,lot,district) {
+function buildUrbanLot(batch,seg,lot,district,townArt=false) {
   const r=environmentRandom(lot.seed), frame=urbanFrame(seg,lot.s,lot.side,lot.setback);
   const add=(key,x,y,z,w,h,d,tint,rot)=>batch.shape(frame,key,x,y,z,w,h,d,tint,rot);
   const {type,width:w,depth:d,height:h}=lot;
@@ -408,6 +411,7 @@ function buildUrbanLot(batch,seg,lot,district) {
   add('metal',w*.38,h*.07,.09,.22,.10,.14,0x77766e);
   add('concrete',-w*.36,.56,.072,w*.15,.36+r()*.33,.028,0x77786b);
   if(lot.car)buildUrbanCar(batch,seg,lot);
+  if(townArt)buildTownLotDressing(batch,seg,lot);
 }
 function buildUrbanCar(batch,seg,lot){
   // Parked entirely behind the 4m sidewalk edge, never a lane obstacle.
@@ -478,13 +482,12 @@ function buildUrbanGround(seg,g,sp,funnel,roadW,walkW){
     g.add(urbanStrip(seg,sp,u=>side*(size(roadW,u)*.5-.09),.16,.029,'asphalt',0x494b48,'urban-gutter'));
   }
 }
-function buildUrbanStreet(seg,g){
+function buildUrbanStreet(seg,g,townArt=false){
   const layout=planUrbanLots(seg,GOAL), batch=new EnvironmentBatch();
-  for(const lot of layout.lots)buildUrbanLot(batch,seg,lot,layout.district);
+  for(const lot of layout.lots)buildUrbanLot(batch,seg,lot,layout.district,townArt);
   buildUrbanStreetFurniture(batch,seg,layout);
   buildUrbanContactShadows(seg,g,layout.lots.filter(l=>l.type!=='garden').map(l=>({s:l.s,side:l.side,lat:l.setback-.44,width:l.width+.35,depth:2.8})));
   const root=batch.finish(g);
-  for(const car of batch.parkedCars||[])g.add(car);
   root.userData.district=layout.district;root.userData.lots=layout.lots;
   return root;
 }

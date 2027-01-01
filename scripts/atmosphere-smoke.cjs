@@ -159,7 +159,9 @@ module.exports=async function(page,saveImage){
     for(let i=0;i<80;i++){
       update(.016);
       if(![curYaw,camYaw,...P.position.toArray(),...P.quaternion.toArray(),...cam.position.toArray(),...cam.quaternion.toArray()].every(Number.isFinite))
-        throw Error('Invalid view '+i+' camera '+camYaw+' player '+curYaw+' xyz '+cam.position.toArray()+' quat '+cam.quaternion.toArray());
+        throw Error('Invalid view '+i+' camera '+camYaw+' player '+curYaw+' xyz '+cam.position.toArray()+' quat '+cam.quaternion.toArray()+
+          ' segment '+[curSeg.type,segS,curSeg.sample(segS).pos.toArray()]+' motion '+[speed,px,py,phase,camB,shake,FP]+
+          ' player xyz '+P.position.toArray()+' state '+state);
     }
     save('afternoon');
     const street=document.createElement('canvas');street.width=80;street.height=45;
