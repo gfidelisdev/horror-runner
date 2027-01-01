@@ -106,6 +106,8 @@ module.exports=async function finaleSmoke(page,saveImage){
     function checkPit(gap){
       const seg=segs.find(s=>s.finalGap===gap),objects=seg.group.children;
       seg.group.updateMatrixWorld(true);
+      const rim=seg.pitRim;
+      if(!rim?.visible||!rim.geometry.attributes.position.array.every(Number.isFinite))throw Error('Missing fractured rim');
       const eyes=objects.filter(o=>o.name==='finale-pit-vortex');
       const eye=eyes[0];
       if(eyes.length!==1||eye.position.y>-12||eye.geometry.parameters.width<80||
@@ -295,6 +297,9 @@ module.exports=async function finaleSmoke(page,saveImage){
     setView(false);reduceMotion=wasReduced;
     at(2878);frame('12-bank');checkBankCamera();
     at(3134);frame('13-beacon');checkBankCamera();
+    for(const d of [78,2665,3336,3940,3992,4030]){
+      at(d);frame('transition-'+d);
+    }
     at(3375);frame('14-vault');
     at(3708);frame('15-clock');
     at(4120);frame('16-fields');

@@ -310,6 +310,7 @@ function nextFinalPiece(prev,d){
   else if(sector==='exit')buildFinalExit(seg);
   else if(['beach','twist','glass'].includes(sector))buildImpossibleShore(seg);
   else buildSegMesh(seg);
+  if(!fork&&!gap)finalEcotone(seg);
   scene.add(ownTrackRoot(seg.group));
   nextSegDist=d+len;
   if(end)havenSpawned=true;
@@ -413,13 +414,18 @@ function updateFinalRoad(dt){
     if(lead>=-26&&lead<=55)
       vortexFx.amt*=finalSmooth(29,55,lead)+1-finalSmooth(-26,-7,lead);
   }
-  if(dist>=LAST_ROAD.beach-1&&dist<LAST_ROAD.fields){
-    const depth=4.6*finalSmooth(2620,2720,dist);
-    updateFinalOcean(t,0,-1.35-depth,finalPose(dist),0);
-    scene.fog.density=.014;
-    scene.background.setHex(0x655269);
+  // The shore inherits the light at the end of the wave ride. Let the
+  // meadow reclaim the horizon while the vault is still breaking up.
+  if(dist>=LAST_ROAD.beach-1&&dist<LAST_ROAD.fields+64){
+    const inland=finalSmooth(LAST_ROAD.fields-120,LAST_ROAD.fields+48,dist);
+    const dusk=finalSmooth(LAST_ROAD.beach,LAST_ROAD.beach+144,dist);
+    const sea=_tmpColA.setHex(0x716882).lerp(_tmpColB.setHex(0x655269),dusk);
+    scene.background.lerp(sea,1-inland);
     scene.fog.color.copy(scene.background);
-    hemi.intensity=1.24;
+    scene.fog.density+=(.013+.001*dusk-scene.fog.density)*(1-inland);
+    hemi.intensity+=(1.46-.22*dusk-hemi.intensity)*(1-inland);
+    const depth=4.6*finalSmooth(2620,2720,dist)+36*inland*inland;
+    updateFinalOcean(t,0,-1.35-depth,finalPose(dist),0);
   }else if(finalRun.ocean)finalRun.ocean.visible=false;
   if(curSeg.finalBridge){
     const strain=finalSmooth(LAST_ROAD.bridge,LAST_ROAD.drop,dist);
