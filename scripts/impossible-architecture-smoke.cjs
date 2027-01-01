@@ -68,7 +68,11 @@ module.exports = async (page, saveImage) => {
           camB = 1;
           eyeY = fp ? 2.15 : 1.7;
           setView(fp);
-          for (let i=0; i<37; i++) update(1/60);
+          for (let i=0; i<37; i++) {
+            update(1/60);
+            if (camB !== 1 || !Number.isFinite(eyeY) || !Number.isFinite(spiralRoll))
+              throw Error('Invalid camera transition in '+label+' at frame '+(i+1)+': '+[camB,eyeY,spiralRoll]);
+          }
           capture(label);
           const position = runPosition();
           pauseGame();

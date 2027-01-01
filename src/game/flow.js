@@ -47,7 +47,9 @@ function applyLevel(n) {
   }
 }
 
-let beatT = 0, nextHit = 0, nextCrack = 10, crackLeft = 0, spiralRoll = 0;
+let beatT = 0, nextHit = 0, nextCrack = 10, crackLeft = 0;
+// Use the same storage as camB (see state.js).
+var spiralRoll = 0;
 let twistedSpiralLeft = 0, nextTwistedEvent = 8, twistedLastKind = 'crack', twistedComboDone = false;
 const _tmpColA = new THREE.Color(), _tmpColB = new THREE.Color(), _tmpColC = new THREE.Color();
 
