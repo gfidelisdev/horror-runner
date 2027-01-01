@@ -11,7 +11,10 @@ let baseHemi = .75;
 let state = 'title'; // 'title' | 'cutscene' | 'play' | 'dead' | 'win'
 let paused = false;
 let t = 0, dist = 0, dread = .3, speed = 8, best = 0;
-let lane = 1, px = 0, pxVel = 0, py = 0, vy = 0, slide = 0, inv = 0, shake = 0, flash = 0, slow = 0, stumbleT = 0, lastDeathCause = '', camB = 0, deathT = 0;
+// Chromium 134 produced NaN for camB and spiralRoll as top-level let
+// bindings in Jacob. Classic scripts share these via window instead.
+var camB = 0;
+let lane = 1, px = 0, pxVel = 0, py = 0, vy = 0, slide = 0, inv = 0, shake = 0, flash = 0, slow = 0, stumbleT = 0, lastDeathCause = '', deathT = 0;
 let bolt = 0, nextBolt = 4, hb = 0, phase = 0, muted = false, immortal = false;
 // User comfort, accessibility & audio settings (persisted in localStorage)
 let reduceMotion = false;

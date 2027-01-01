@@ -2,7 +2,27 @@
 
 Este arquivo serve para retomar o projeto em outra conversa com ChatGPT, Gemini ou outra ferramenta. Leia primeiro o estado no GitHub. As referências abaixo registram o ponto de partida da Sprint 14.
 
-## Atualização de continuidade · Sprints 14 a 16
+## Atualização de continuidade · Sprint 17
+
+- **Sprint 15 integrada** pelo [PR #54](https://github.com/gfidelisdev/horror-runner/pull/54) em [cb658cf](https://github.com/gfidelisdev/horror-runner/commit/cb658cf50d98bc5cc167bcc4b47fc9d472e1b088). O [PR #55](https://github.com/gfidelisdev/horror-runner/pull/55) integrou o [catálogo de personagens e animações para Meshy](MESHY-CHARACTER-CATALOG.md) em `cb630c6`.
+- **Sprint 16 em revisão no outro chat** pelo [PR #56](https://github.com/gfidelisdev/horror-runner/pull/56), dedicado ao Old One e ao Finale. Preserve a seção dele no fim do guia quando integrar os trabalhos.
+- **Sprint 17 em revisão com Astra** na [branch independente](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-17-impossible-architecture), criada em `cb630c6`. Consulte o [PR e os checks da Sprint 17](https://github.com/gfidelisdev/horror-runner/pulls?q=is%3Apr+head%3Afeat%2Fsprint-17-impossible-architecture). Cada integração depende de autorização própria.
+- **Sprints 18 a 22** seguem propostas na tabela abaixo. A próxima é a do personagem, sujeita à prioridade do responsável.
+
+### Sprint 17 · Arquitetura impossível
+
+Na campanha, `src/track/impossible-architecture.js` repete uma galeria de cinco patamares em perspectiva forçada acima da pista. Em Jacob, a segunda cópia se inverte a partir de 48% do percurso. Na Twisted Wing, duas galerias com pontos de fuga diferentes trocam de orientação entre as repetições. Cada par é fixo, construído com o trecho e descartado com ele. A posição física determina a composição sem consumir sorteios da partida.
+
+Apenas retas comuns de pelo menos 24 m recebem o efeito, fora dos primeiros 48 m, dos últimos 72 m e da entrada das bifurcações. A pista, a câmera, a rotação original das fases, os comandos e as colisões permanecem iguais. Reduzir movimento ou flashes oculta as galerias também nos trechos já carregados.
+
+### Como conferir a Sprint 17
+
+1. No F9, use História, dificuldade normal e seed 62. Inicie `act2_1_jacob` em 1.250 m e `act4_2_twisted` em 1.980 m. Observe as galerias nas duas câmeras e compare com cada opção de conforto durante a pausa. Reinicie para repetir a sequência.
+2. Nas duas fases, vá para a esquerda e cruze a primeira aranha em pé. Repita deslizando a cerca de 5 m dela. O primeiro contato deve causar dano e o segundo deve permitir a passagem. Compare com uma partida clássica, sem galerias.
+3. Rode `node --test tests/impossible-architecture.test.cjs`. Com a preparação da Sprint 14, rode `node scripts/smoke-pages.cjs dreams`. Compare os pares `architecture17-*.png` no grupo `dreams` da CI. O teste usa 960 × 540 em qualidade alta e toque em 390 × 844 em qualidade baixa. Verifica continuidade, colisão, pausa, descarte, reinício e retorno ao menu. Confira também em telefone real.
+4. Na cópia local sem os modelos e o áudio, os três testes novos e o cenário de navegador passaram com as malhas provisórias. A altura livre medida foi de 4,51 m em Jacob e 4,54 m na Twisted Wing. Confira os checks do PR para a execução com todos os recursos. O Trail e o índice local estavam indisponíveis nesta revisão.
+
+## Atualização de continuidade · Sprints 14 a 16 (histórico)
 
 - **Sprint 14 concluída.** O [PR #53](https://github.com/gfidelisdev/horror-runner/pull/53) passou nos checks e foi integrado em [cee605f](https://github.com/gfidelisdev/horror-runner/commit/cee605f8222e1c72f5839b2ef40dd4d13cfa1cdb) com autorização do responsável. O registro da revisão original permanece abaixo.
 - **Sprint 15 em revisão, neste chat com Astra.** A [branch da aranha da campanha](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-15-enemy-behaviors) parte de `cee605f`. Confira o [PR da Sprint 15](https://github.com/gfidelisdev/horror-runner/pulls?q=is%3Apr+head%3Afeat%2Fsprint-15-enemy-behaviors) antes de editar. A mudança se limita à aranha de III.2, ao carregamento do módulo, ao gerador `mkSpider`, aos testes e a este guia. O diretor, as demais criaturas, Cracks, Old One e Finale ficam fora desta entrega.

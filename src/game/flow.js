@@ -47,7 +47,9 @@ function applyLevel(n) {
   }
 }
 
-let beatT = 0, nextHit = 0, nextCrack = 10, crackLeft = 0, spiralRoll = 0;
+let beatT = 0, nextHit = 0, nextCrack = 10, crackLeft = 0;
+// Use the same storage as camB (see state.js).
+var spiralRoll = 0;
 let twistedSpiralLeft = 0, nextTwistedEvent = 8, twistedLastKind = 'crack', twistedComboDone = false;
 const _tmpColA = new THREE.Color(), _tmpColB = new THREE.Color(), _tmpColC = new THREE.Color();
 
@@ -642,6 +644,7 @@ function applySettings() {
   highContrast = safeStorageGet('oldone-high-contrast') === '1';
   screenShakeEnabled = safeStorageGet('oldone-shake') !== '0';
   reduceFlashes = safeStorageGet('oldone-reduce-flashes') === '1';
+  if (typeof syncImpossibleArchitecture === 'function') syncImpossibleArchitecture();
   largeText = safeStorageGet('oldone-large-text') === '1';
   const sv = parseFloat(safeStorageGet('oldone-sfx-vol'));
   if (!isNaN(sv) && sv >= 0 && sv <= 1) sfxVol = sv;
