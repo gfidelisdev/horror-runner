@@ -44,46 +44,58 @@ function buildFinalExit(seg){
 // A continuous dirt surface extends through the junction. Both arms use the
 // same materials as the neighbouring woodland/rural roads. The occupied arm
 // continues away into the fog and never contributes to the playable route.
-function finalGroundStrip(seg,samples,width=86){
-  const mix=wildernessMix(curCfg(),seg.trackStart+seg.len*.5);
+function finalGroundStrip(seg,f,mix){
   const key=mix.rural>.58?'field':'soil';
-  const ground=urbanStrip(seg,samples,0,width,-.095,key,wildGroundTint(mix),'finale-junction-ground');
+  // Tuck both ends under the sloping woodland banks. The surface must
+  // meet the road even where the two meshes have different elevations.
+  const samples=[-4,0,48,64,112].map(s=>({pos:finalPoint(f.origin,0,s<0?-.34:0,s),s,yaw:f.origin.yaw}));
+  const followsY=seg.parent?.finalFork;
+  const ground=urbanStrip(seg,samples,0,154,followsY?-.074:-.095,key,wildGroundTint(mix),'finale-junction-ground');
   if(useWildArt(curCfg()))ground.material=wildMaterials()[key];
   seg.group.add(ground);
-  return mix;
 }
 function finalNaturalPath(seg,samples,mix,name,level=0){
   seg.group.add(urbanStrip(seg,samples,0,9.1,.008+level,'soil',wildVergeTint(mix),name+'-verge'));
   seg.group.add(urbanStrip(seg,samples,0,wildernessRoadWidth(mix),.026+level,'trailDirt',wildRoadTint(mix),name+'-trail'));
 }
-function finalForkPlant(batch,pose,r,mix){
-  const frame={origin:finalPoint(pose,0,-.12),yaw:pose.yaw};
-  if(mix.rural>.65){
-    if(r()<.36)wildTree(batch,frame,r,'woods','farmsteads',true);
-    else if(r()<.52)wildShrub(batch,frame,r);
-    else wildReeds(batch,frame,r,false);
-  }else if(r()<.72)wildTree(batch,frame,r,'woods','broken-forest',r()<.5);
-  else if(r()<.48)wildRock(batch,frame,r,true);
-  else wildShrub(batch,frame,r);
+function finalForkPlant(batch,pose,r,mix,art,near){
+  const frame={origin:finalPoint(pose,0,-.09),yaw:pose.yaw};
+  const rural=mix.rural>.65;
+  if(r()<(rural?.36:.72)){
+    const sector=rural?'farmsteads':'broken-forest';
+    if(art)wildOldTree(art,batch,frame,r,{habitat:'woods',band:near?0:2},sector);
+    else wildTree(batch,frame,r,'woods',sector,!near);
+  }else if(r()<.5)wildShrub(batch,frame,r);
+  else if(rural)wildReeds(batch,frame,r,false);
+  else wildRock(batch,frame,r,true);
 }
 function buildFinalApproach(seg){
   buildWildernessEnvironment(seg,seg.group,seg.samples,seg.samples,curCfg());
 }
 function buildFinalFork(seg,f){
   const mix=wildernessMix(curCfg(),f.d),r=environmentRandom(17371+f.d),batch=new EnvironmentBatch();
-  // Fill the whole wedge between the two ordinary trails with terrain.
-  const ground=Array.from({length:3},(_,i)=>{
-    const p=finalAdvance(f.origin,56*i);
-    return {pos:finalPoint(p),s:56*i,yaw:p.yaw};
-  });
-  finalGroundStrip(seg,ground,154);
+  finalGroundStrip(seg,f,mix);
+  const art=useWildArt(curCfg())?wildArtStart(seg,seg.group,{mix},false):null;
   for(const dir of [-1,1]){
     const samples=finalForkSamples(f,dir);
     const start=seg.group.children.length;
     finalNaturalPath(seg,samples,mix,'finale-arm');
+    const edge=wildernessRoadWidth(mix)*.5+.10;
+    seg.group.add(urbanStrip(seg,samples,-dir*edge,.29,.030,'soil',wildVergeTint(mix).multiplyScalar(.92),'finale-arm-shoulder'));
+    if(art){
+      // Use the same low foliage and leaf litter along both outer banks.
+      const bank=environmentRandom(f.d+dir*109);
+      for(let s=1;s<seg.len;s+=2.6){
+        const pose=finalForkPose(f,s,dir);
+        const frame={origin:finalPoint(pose,-dir*(5.1+bank()),-.09),yaw:pose.yaw};
+        for(let n=0;n<4;n++)wildSpray(art,frame,bank()-.5,-.04,bank()-.5,
+          .7+bank()*1.4,.46+bank()*.52,bank()*Math.PI,mix.rural>.65?3:2,mix.rural>.65?0xa8975c:0x5b7f48);
+        wildSpray(art,frame,0,.04,0,2.8,2.6,bank()*Math.PI,6,0x855933);
+      }
+    }
     for(const mesh of seg.group.children.slice(start)){
       splitJunctionMesh(mesh,f.origin.yaw,finalPoint(f.origin),dir);
-      if(useWildArt(curCfg()))mesh.material=mesh.name.endsWith('-trail')?
+      if(art)mesh.material=mesh.name.endsWith('-trail')?
         wildMaterials().roads[mix.rural>.32?'field':'trailDirt']:wildMaterials().verge;
     }
   }
@@ -94,14 +106,22 @@ function buildFinalFork(seg,f){
   for(let z=6;z<(adjacent?50:108);z+=7.5){
     for(let x=-65;x<=65;x+=8.5){
       const v=finalPoint(f.origin,x+(r()-.5)*4,-.12,z+(r()-.5)*5);
-      if(paths.some(path=>path.some(s=>Math.hypot(s.pos.x-v.x,s.pos.z-v.z)<7.9)))continue;
+      let clearance=Infinity;
+      for(const path of paths)for(const s of path)clearance=Math.min(clearance,Math.hypot(s.pos.x-v.x,s.pos.z-v.z));
+      if(clearance<7.9)continue;
       if(Math.abs(x)<10&&z<31)continue;
       if(r()<.32)continue;
-      finalForkPlant(batch,{x:v.x,z:v.z,yaw:f.origin.yaw},r,mix);
+      finalForkPlant(batch,{x:v.x,z:v.z,yaw:f.origin.yaw},r,mix,art,clearance<16);
     }
   }
-  batch.finish(seg.group,'finale-junction-vegetation');
-  if(useWildArt(curCfg()))wildArtBindMaterials({seg},seg.group);
+  const root=batch.finish(seg.group,'finale-junction-vegetation');
+  if(art){
+    art.scenery=root;
+    wildArtBindMaterials(art,root);
+    wildSprigs(art,art.group);
+    wildBuildContactShadows(art);
+    delete art.points;delete art.tiles;delete art.colors;delete art.shadows;
+  }
 }
 function makeFinalEye(radius){
   const mat=new THREE.ShaderMaterial({

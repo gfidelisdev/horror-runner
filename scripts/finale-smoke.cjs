@@ -34,6 +34,8 @@ module.exports=async function finaleSmoke(page,saveImage){
     const junction=segs.find(s=>s.finalFork===f);
     until(()=>dist>=357);
     if(finalRun.watching||finalVortex(cam)||!junction||junction.next)throw Error('Fork leaked its occupant or continuation');
+    if(!junction.wildArt?.group.getObjectByName('wild-understory'))throw Error('Missing woodland foliage on the Y');
+    frame('02a-before-reveal');
     until(()=>dist>=364);
     if(!finalVortex(cam)||!D.visible)throw Error('Missing Old One');
     const view=cam.position.clone(),fog=scene.fog.density,tint=scene.background.clone(),fov=cam.fov;
