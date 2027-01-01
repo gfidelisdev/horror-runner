@@ -225,7 +225,7 @@ function wildEnhancePBR(mat,shared,cacheKey,opts={}){
         vec4 wWorldPt = modelMatrix * vec4( transformed, 1.0 );
         vWildPos = wWorldPt.xyz;
         vWildNorm = normalize( mat3( modelMatrix ) * objectNormal );`);
-    shader.fragmentShader=`uniform float seconds, pressure, lightLevel;
+    shader.fragmentShader=`uniform float seconds, pressure, lightLevel; uniform vec3 biome;
       varying vec3 vWildPos; varying vec3 vWildNorm;\n`+shader.fragmentShader
       .replace('#include <map_fragment>',`#include <map_fragment>
         float wMacA = sin(vWildPos.x * .11 + sin(vWildPos.z * .09) * 1.4) * cos(vWildPos.z * .13 - vWildPos.x * .07);
@@ -233,6 +233,11 @@ function wildEnhancePBR(mat,shared,cacheKey,opts={}){
         float wMacro = wMacA * .62 + wMacB * .38;
         diffuseColor.rgb *= (1.0 + wMacro * ${macroAmt.toFixed(3)});
         diffuseColor.rgb *= vec3(1.0 + wMacB * .045, 1.0 + wMacA * .035, 1.0 - wMacB * .045);
+        // Broken blue light under trees, green reflected light at the water,
+        // warm grazing light in fields. Reuse the world-space material masks.
+        float wGap = smoothstep(-.27, .58, wMacro);
+        diffuseColor.rgb *= 1.0 + biome.x * vec3(-.05,.04,.18) * wGap
+          + biome.y * vec3(-.09,.09,.075) + biome.z * vec3(.24,.09,-.095);
         ${groundDamp?`
           float wRoot = smoothstep(.95, -.08, vWildPos.y);
           float wMossBand = wRoot * (.45 + .55 * smoothstep(-.2, .55, wMacB));
@@ -253,6 +258,8 @@ function wildEnhancePBR(mat,shared,cacheKey,opts={}){
           float wCanopyLt = sin(wCanopyUv.x * 2.1 + wCanopyUv.y * 1.3 + vWildPos.z * .05) * cos(wCanopyUv.y * 1.2);
           diffuseColor.rgb *= wFalloff * (.66 + .16 * wCanopyLt + .24 * smoothstep(.52, .84, wCanopy));
           diffuseColor.rgb += vec3(.028, .038, .046) * smoothstep(.42, .76, wCanopyLt) * wFalloff;
+          diffuseColor.rgb += wFalloff * (.28 + .72*wGap) *
+            (biome.x*vec3(.022,.042,.061) + biome.y*vec3(.017,.043,.041) + biome.z*vec3(.064,.045,.023));
           ${roadMode===2?`
             float wRut = abs(abs(wRoadP.x + .14 * sin(wRoadP.y * .31) + .05 * sin(wRoadP.y * .73)) - 1.13);
             float wRutMask = 1.0 - smoothstep(.11, .30, wRut);
@@ -367,12 +374,13 @@ function wildAtlas(){
 let wildPalette;
 function wildMaterials(){
   if(wildPalette)return wildPalette;
-  const shared={seconds:{value:0},pressure:{value:0},lightLevel:{value:1},skyTint:{value:new THREE.Color(0x283e3b)}};
+  const shared={biome:{value:new THREE.Vector3()},wind:{value:0},fineWater:{value:0},
+    seconds:{value:0},pressure:{value:0},lightLevel:{value:1},skyTint:{value:new THREE.Color(0x283e3b)}};
   const foliage=new THREE.MeshBasicMaterial({map:wildAtlas(),alphaTest:.37,side:THREE.DoubleSide});
-  foliage.customProgramCacheKey=()=>'wild-foliage-v2';
+  foliage.customProgramCacheKey=()=>'wild-foliage-v3';
   foliage.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared);
-    shader.vertexShader='attribute vec4 sprig; attribute vec3 basePt, tint; uniform float seconds, lightLevel; varying vec3 pigment;\n'+shader.vertexShader
+    shader.vertexShader='attribute vec4 sprig; attribute vec3 basePt, tint; uniform float seconds, lightLevel, wind; uniform vec3 biome; varying vec3 pigment;\n'+shader.vertexShader
       .replace('#include <uv_vertex>',`#include <uv_vertex>
         vUv=(uv+vec2(mod(sprig.w,4.),1.-floor(sprig.w/4.)))*vec2(.25,.5);`)
       .replace('#include <begin_vertex>',`
@@ -386,11 +394,17 @@ function wildMaterials(){
         else {
           transformed.y+=h;
           float wt=sprig.w==5.?1.-uv.y:uv.y;
-          transformed.x+=min(sprig.y,2.)*.067*wt*sin(seconds*1.6+basePt.x*.62+basePt.z*.45);
+          float breeze=sin(seconds*1.6+basePt.x*.62+basePt.z*.45);
+          float front=sin(basePt.x*.22+basePt.z*.14-seconds*1.24);
+          float mask=biome.x+biome.y+biome.z;
+          float sway=breeze*(1.-mask)+wind*(front+.39*breeze);
+          transformed.xz+=min(sprig.y,2.)*.067*wt*vec2(sway,wind*front*.48);
         }
         float vShade=sprig.w>=6.?.92:.42+.74*pow(uv.y,.85);
         vec3 bounceFill=sprig.w>=6.?vec3(.025,.030,.020):vec3(.03,.045,.035)*(1.-uv.y);
-        pigment=(tint*wBreak*vShade+bounceFill)*lightLevel;`);
+        float tip=sprig.w>=6. ? .18 : (sprig.w==5.?1.-uv.y:uv.y);
+        vec3 rim=biome.x*vec3(.095,.18,.23)+biome.y*vec3(.13,.22,.10)+biome.z*vec3(.34,.19,.06);
+        pigment=(tint*wBreak*vShade+bounceFill+rim*tip*tip)*lightLevel;`);
     shader.fragmentShader='varying vec3 pigment;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb*=pigment;');
   };
 
@@ -457,14 +471,15 @@ function wildMaterials(){
   // Schlick Fresnel sky/canopy reflection, shoreline darkening & subtle rings.
   const water=getUrbanPalette().water.clone();
   water.roughness=.24;water.metalness=.14;water.bumpScale=.018;
-  water.customProgramCacheKey=()=>'wild-water-v3';
+  water.customProgramCacheKey=()=>'wild-water-v4';
   water.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared);
-    shader.vertexShader='varying vec3 vWaterPos;\n'+shader.vertexShader
+    shader.vertexShader='attribute float bankDepth; varying float vBank; varying vec3 vWaterPos;\n'+shader.vertexShader
       .replace('#include <project_vertex>',`#include <project_vertex>
+        vBank = bankDepth;
         vWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    shader.fragmentShader=`uniform float seconds, pressure, lightLevel;
-      uniform vec3 skyTint;
+    shader.fragmentShader=`uniform float seconds, pressure, lightLevel; uniform vec3 biome;
+      uniform vec3 skyTint; uniform float fineWater, wind; varying float vBank;
       varying vec3 vWaterPos;\n`+shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
       vec2 wP = vWaterPos.xz;
       vec3 wView = normalize(cameraPosition - vWaterPos);
@@ -476,11 +491,16 @@ function wildMaterials(){
       float wC = cos(wP.x * 5.80 + wP.y * 4.90 - seconds * 2.15) * .32 * wAtten;
       float wTex = texture2D(map, wP * .11 + vec2(seconds * .014, -seconds * .011)).r - .5;
       float wTex2 = texture2D(map, wP * .21 + vec2(-seconds * .018, seconds * .013)).r - .5;
-      vec3 wN = normalize(vec3(
+      vec3 wN = vec3(
         (wB * .095 + wC * .060 + wTex * .18) * (0.45 + 0.55 * wAtten),
         1.0,
         (wA * .105 - wC * .060 + wTex2 * .18) * (0.45 + 0.55 * wAtten)
-      ));
+      );
+      // Sheltered banks damp waves. Exposed channels catch the grass gusts.
+      float wWet = biome.x + biome.y + biome.z;
+      float wMargin = 1.0 - smoothstep(.08,1.45,vBank + wTex*.52);
+      wN.xz *= mix(1.,(.72+.68*wind)*(1.-.58*wMargin),wWet);
+      wN = normalize(wN);
       float wNdotV = clamp(dot(wN, wView), 0.0, 1.0);
       float wFres = 0.08 + 0.92 * pow(1.0 - wNdotV, 3.0);
       // Deep murky swamp absorption vs distorted moonlit sky & dark tree reflections.
@@ -501,11 +521,17 @@ function wildMaterials(){
       float wRad = length(wLoc) * 2.1;
       float wRing = smoothstep(.86, 1.0, cos(30.0 * (wRad - wPhase * .95))) * max(0.0, 1.0 - abs(wRad - wPhase * .95) * 4.5) * (1.0 - wPhase) * wAtten;
       // Damp bank edge shading / subtle organic foam near the shoreline.
-      float wShore = smoothstep(.18, .01, abs(vUv.x - .5) > .48 ? 1.0 - abs(vUv.x - .5) * 2.0 : .5);
+      float wShore = mix(1.-smoothstep(.01,.18,abs(vUv.x-.5)>.48 ? 1.-abs(vUv.x-.5)*2. : .5),wMargin,wWet);
+      wRefl *= 1. + biome.y*vec3(-.18,.17,.12) + biome.z*vec3(.42,.13,-.24);
+      wDeep += biome.y*vec3(.002,.028,.025) + biome.z*vec3(.039,.022,.004);
       vec3 wCol = mix(wDeep, wRefl, wFres * .84);
       wCol += vec3(.40, .54, .52) * wSpec * .52;
       wCol += vec3(.16, .26, .25) * wRing * (.26 + pressure * .26);
       wCol = mix(wCol, wCol * .62 + vec3(.03, .048, .034), wShore * .55);
+      if(fineWater>.5) {
+        float wLace = 1.0-smoothstep(.025,.14,abs(vBank-.34+wTex*.49+wTex2*.23));
+        wCol += vec3(.105,.15,.094)*wLace*wAtten*(.5+.5*wCanopyRefl);
+      }
       outgoingLight = wCol;
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   };
@@ -1138,11 +1164,25 @@ function wildHorizon(){
   protectTrackResources(mesh);wildPalette.skyline=mesh;
   return mesh.clone();
 }
+// Strip UVs tile across both banks. Measure from the inner vertex of
+// each pair so the shoreline follows the bend even as a channel narrows.
+function wildBankDepth(uv,position){
+  const depth=new Float32Array(position.count);
+  for(let i=0;i<depth.length;i+=2){
+    const outer=Math.abs(uv.getX(i))>Math.abs(uv.getX(i+1))?i:i+1;
+    depth[outer]=Math.hypot(position.getX(i+1)-position.getX(i),position.getZ(i+1)-position.getZ(i));
+  }
+  return depth;
+}
 function wildArtStart(seg,g,plan,boardwalk){
   const palette=wildMaterials();
   const terrainMat=plan.mix.rural>.58?palette.field:plan.mix.swamp>.58?palette.wetMud:palette.soil;
   for(const obj of g.children){
-    if(obj.name==='wilderness-water')obj.material=palette.water;
+    if(obj.name==='wilderness-water'){
+      obj.material=palette.water;
+      const geo=obj.geometry, {uv,position}=geo.attributes;
+      geo.setAttribute('bankDepth',new THREE.BufferAttribute(wildBankDepth(uv,position),1));
+    }
     // Wet tracks are shaded directly on the mud instead of overlaying hard strips.
     if(obj.name==='wilderness-rut')obj.visible=false;
     if(obj.name==='wilderness-path')
@@ -1192,10 +1232,17 @@ function wildArtFinish(art,batch,cfg,plan){
   // Release construction arrays. Keep only the live nodes used by the LOD pass.
   delete art.points;delete art.tiles;delete art.colors;delete art.shadows;
 }
-function wildArtFrame(cfg,d){
+function wildSetResponse(u,response){
+  if(response)u.biome.value.set(response.woods,response.swamp,response.rural);
+  else u.biome.value.set(0,0,0);
+  u.wind.value=response?.wind ?? 0;
+  u.fineWater.value=response && adaptiveGraphics.effective!=='low'?1:0;
+}
+function wildArtFrame(cfg,d,response){
   if(!wildPalette)return;
   const low=adaptiveGraphics.effective==='low',u=wildPalette.shared;
-  u.seconds.value=reduceMotion?0:t;
+  wildSetResponse(u,response);
+  u.seconds.value=reduceMotion || (response && reduceFlashes) ? 0 : t;
   u.pressure.value=wildSmooth(.27,.96,dread);
   u.lightLevel.value=Math.min(1.15,.38+hemi.intensity*.50);
   if(scene.background&&scene.background.isColor)u.skyTint.value.copy(scene.background);
