@@ -4,14 +4,14 @@ const fs=require('node:fs'),vm=require('node:vm');
 function road(){
   const ctx=vm.createContext({});
   return vm.runInContext(fs.readFileSync('src/track/finale.js','utf8')+
-    '\n({LAST_ROAD,FINAL_PIT,FINAL_TWIST_END,FINAL_DESCENT,FINAL_BEACH_CHECKPOINT,finalTwistHazard,finalBridgeDeck,finalBeachHeight,finalSurfMotion,finalDescentStage,finalBankOffset,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
+    '\n({LAST_ROAD,FINAL_PIT,FINAL_TWIST_END,FINAL_DESCENT,FINAL_BEACH_CHECKPOINT,finalTwistHazard,finalBridgeDeck,finalBeachHeight,finalSurfMotion,finalDescentStage,finalBankOffset,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed,planFinalForks,planFinalRolls,finalWatcher})',ctx);
 }
 test('all authored beats align with physical segments and the gate is reachable',()=>{
   const {LAST_ROAD:r,finalRoadSection,finalSpawnAllowed}=road();
   for(const d of [...r.forks,...r.gaps,r.bridge,r.drop,r.beach,r.twist,r.glass,r.fields,r.gate]){
     assert.equal(d%24,0);
     if(r.forks.includes(d)||r.gaps.includes(d)){
-      for(let i=-48;i<=48;i+=24)assert.equal(finalSpawnAllowed(d+i),false);
+      for(let i=-48;i<=48;i+=24)assert.equal(finalSpawnAllowed(d+i,r.forks.map(d=>({d}))),false);
     }
   }
   assert.deepEqual([0,150,r.bridge,r.drop,r.beach,r.twist,r.glass,r.fields,5000].map(finalRoadSection),
@@ -27,28 +27,71 @@ test('hole masks leave one or two lanes and only kill at foot contact',()=>{
     }
   }
 });
-test('approach rolls settle before commitment and corkscrew bank is continuous',()=>{
-  const {LAST_ROAD:r,finalBank,finalRoll,finalSpeed}=road();
-  for(const d of r.forks){
-    assert.ok(finalRoll(d-60,false)>0);
-    assert.equal(finalRoll(d-60,true),0);
-    assert.equal(finalRoll(d-31,false),0);
-    assert.equal(finalSpeed(d,43),16);
+function seeded(seed){
+  return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+}
+test('any Y can be occupied, including either or both halves of a consecutive pair',()=>{
+  const {planFinalForks,finalWatcher,finalSpeed,finalSpawnAllowed,finalLayOut,finalRoutePose}=road();
+  const pairs=new Set(),roles=new Set(),random=seeded(819);
+  for(let trial=0;trial<128;trial++){
+    const forks=planFinalForks(random);
+    const alternate=forks.map(f=>({...f,ordinary:!f.ordinary,blocked:-f.blocked}));
+    finalLayOut(forks);finalLayOut(alternate);
+    const count=forks.filter(f=>!f.ordinary).length;
+    assert.ok(count>=3&&count<=5);
+    for(const [i,f] of forks.entries()){
+      assert.equal(f.d%24,0);
+      roles.add([i,f.ordinary].join());
+      if(i&&f.d===forks[i-1].d+72){
+        assert.equal(f.bend,0);
+        pairs.add([i,forks[i-1].ordinary,f.ordinary].join());
+      }
+      assert.equal(finalWatcher(forks,f.d-24.01),undefined);
+      assert.equal(finalWatcher(forks,f.d-24),f.ordinary?undefined:f);
+      assert.equal(finalSpeed(f.d,43,forks),18);
+      for(let d=f.d-96;d<=f.d+72;d+=12){
+        assert.equal(finalSpeed(d,43,forks),finalSpeed(d,43,alternate));
+        assert.equal(finalSpawnAllowed(d,forks),finalSpawnAllowed(d,alternate));
+        assert.deepEqual(finalRoutePose(forks,d),finalRoutePose(alternate,d));
+      }
+    }
   }
-  for(let d=r.twist;d<r.glass;d++){
-    assert.equal(finalRoll(d,false),0);
-    assert.ok(Math.abs(finalBank(d,true))<=.18);
-  }
-  assert.equal(finalBank(r.glass,false),4*Math.PI);
+  assert.equal(roles.size,14);
+  assert.equal(pairs.size,12);
+});
 
+test('rolls cross pits, open road and either kind of Y without predicting the encounter',()=>{
+  const {LAST_ROAD:r,planFinalRolls,planFinalForks,finalRoll,finalBank}=road();
+  const seen=new Set(),random=seeded(537);
+  for(let trial=0;trial<64;trial++){
+    const forks=planFinalForks(random),rolls=planFinalRolls(random);
+    const run={rolls,nextRoll:0},reduced={rolls,nextRoll:0};
+    for(let d=0;d<r.gate;d+=2){
+      const roll=finalRoll(run,d,.1,false);
+      assert.equal(finalRoll(reduced,d,.1,true),0);
+      if(d>=r.bridge&&d<r.fields)assert.equal(roll,0);
+      const f=forks.find(f=>Math.abs(f.d-d)<50);
+      if(f&&d===f.d)seen.add([f.ordinary,!!roll].join());
+      if(!roll)continue;
+      if(r.gaps.some(g=>d>=g&&d<g+24))seen.add('pit');
+      else if(!f)seen.add('road');
+      else if(!f.ordinary&&Math.abs(f.d-d)>30)seen.add(d<f.d?'before':'after');
+    }
+  }
+  assert.equal(seen.size,8);
+  const held={rolls:[{d:384,dir:1,seconds:3}],nextRoll:0};
+  assert.ok(finalRoll(held,384,1,false)>0);
+  assert.equal(finalRoll(held,384,2,false),0);
+  for(let d=r.twist;d<r.glass;d++)assert.ok(Math.abs(finalBank(d,true))<=.18);
+  assert.equal(finalBank(r.glass,false),4*Math.PI);
 });
 
 test('Y junctions lead to separate roads and the selected route remains continuous',()=>{
   const {LAST_ROAD:r,finalForkPose,finalLayOut,finalRoutePose,finalAdvance}=road();
   // Every possible choice of blocked arms preserves the correct world
   // position and heading through the later beach and gate.
-  for(let mask=0;mask<16;mask++){
-    const forks=r.forks.map((d,i)=>({d,blocked:mask&(1<<i)?1:-1}));
+  for(let mask=0;mask<128;mask++){
+    const forks=r.forks.map((d,i)=>({d,done:true,choice:mask&(1<<i)?-1:1,blocked:mask&(1<<i)?1:-1}));
     finalLayOut(forks);
     for(const f of forks){
       const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -138,12 +181,12 @@ test('rotating road has varied, spaced, passable hazards throughout both turns',
 });
 
 test('both ordinary arms, curved approaches and the offshore checkpoint stay connected',()=>{
-  const {LAST_ROAD:r,finalLayOut,finalRoutePose,finalForkPose,finalSurfMotion,FINAL_DESCENT:q}=road();
+  const {LAST_ROAD:r,planFinalForks,finalLayOut,finalRoutePose,finalForkPose,finalSurfMotion,FINAL_DESCENT:q}=road();
   for(let mask=0;mask<128;mask++){
-    const forks=[...r.ordinary,...r.forks].sort((a,b)=>a-b).map((d,i)=>({d,ordinary:r.ordinary.includes(d),blocked:mask&(1<<i)?1:-1}));
+    const forks=planFinalForks(seeded(1739*mask)).map((f,i)=>({...f,done:true,choice:mask&(1<<i)?1:-1}));
     finalLayOut(forks);
     for(const f of forks){
-      const end=finalForkPose(f,72,-f.blocked),after=finalRoutePose(forks,f.d+72);
+      const end=finalForkPose(f,72,f.choice),after=finalRoutePose(forks,f.d+72);
       assert.ok(Math.hypot(end.x-after.x,end.z-after.z)<1e-6);
       for(let d=f.d-72;d<f.d;d++){
         const a=finalRoutePose(forks,d),b=finalRoutePose(forks,d+1);

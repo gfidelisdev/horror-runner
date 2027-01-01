@@ -46,7 +46,10 @@ function buildFinalExit(seg){
 // continues away into the fog and never contributes to the playable route.
 function finalGroundStrip(seg,samples,width=86){
   const mix=wildernessMix(curCfg(),seg.trackStart+seg.len*.5);
-  seg.group.add(urbanStrip(seg,samples,0,width,-.095,mix.rural>.5?'field':'soil',wildGroundTint(mix),'finale-junction-ground'));
+  const key=mix.rural>.58?'field':'soil';
+  const ground=urbanStrip(seg,samples,0,width,-.095,key,wildGroundTint(mix),'finale-junction-ground');
+  if(useWildArt(curCfg()))ground.material=wildMaterials()[key];
+  seg.group.add(ground);
   return mix;
 }
 function finalNaturalPath(seg,samples,mix,name,level=0){
@@ -74,9 +77,8 @@ function buildFinalFork(seg,f){
     return {pos:finalPoint(p),s:56*i,yaw:p.yaw};
   });
   finalGroundStrip(seg,ground,154);
-  const good=finalForkSamples(f,-f.blocked);
-  const bad=finalForkSamples(f,f.blocked);
-  for(const [samples,dir] of [[good,-f.blocked],[bad,f.blocked]]){
+  for(const dir of [-1,1]){
+    const samples=finalForkSamples(f,dir);
     const start=seg.group.children.length;
     finalNaturalPath(seg,samples,mix,'finale-arm');
     for(const mesh of seg.group.children.slice(start)){
@@ -86,11 +88,10 @@ function buildFinalFork(seg,f){
     }
   }
 
-  // The clear central line to the Old One remains visible from the approach.
-  // Plant away from either centreline, and away from the next live segment.
-  const extension=finalForkSamples(f,-f.blocked,112);
-  const paths=[extension,finalForkSamples(f,f.blocked,112)];
-  for(let z=6;z<108;z+=7.5){
+  // Keep the second Y free of trees from the first, whichever arm wins.
+  const adjacent=finalRun.forks.some(next=>next.d===f.d+FINAL_FORK_LENGTH);
+  const paths=[-1,1].map(dir=>finalForkSamples(f,dir,112));
+  for(let z=6;z<(adjacent?50:108);z+=7.5){
     for(let x=-65;x<=65;x+=8.5){
       const v=finalPoint(f.origin,x+(r()-.5)*4,-.12,z+(r()-.5)*5);
       if(paths.some(path=>path.some(s=>Math.hypot(s.pos.x-v.x,s.pos.z-v.z)<7.9)))continue;
@@ -100,6 +101,7 @@ function buildFinalFork(seg,f){
     }
   }
   batch.finish(seg.group,'finale-junction-vegetation');
+  if(useWildArt(curCfg()))wildArtBindMaterials({seg},seg.group);
 }
 function makeFinalEye(radius){
   const mat=new THREE.ShaderMaterial({

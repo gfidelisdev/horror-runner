@@ -28,16 +28,33 @@ module.exports=async function finaleSmoke(page,saveImage){
       frames[label]=R.domElement.toDataURL('image/jpeg',.9);
     }
     at(22);frame('01-exit');
-    at(360);
+    at(342);
     const f=pendingFinalFork(dist);
-    if(!f||!finalVortex(cam)||!D.visible)throw Error('Missing Old One');
+    f.ordinary=false;
+    const junction=segs.find(s=>s.finalFork===f);
+    until(()=>dist>=357);
+    if(finalRun.watching||finalVortex(cam)||!junction||junction.next)throw Error('Fork leaked its occupant or continuation');
+    until(()=>dist>=364);
+    if(!finalVortex(cam)||!D.visible)throw Error('Missing Old One');
+    const view=cam.position.clone(),fog=scene.fog.density,tint=scene.background.clone(),fov=cam.fov;
+    updateFinalRoad(0);
+    if(!view.equals(cam.position)||fog!==scene.fog.density||!tint.equals(scene.background)||fov!==cam.fov)
+      throw Error('Old One changed the approach camera or atmosphere');
     until(()=>dist>=373);
     frame('02-fork');
     chooseBranch(-f.blocked);
     until(()=>finalRun.scene?.kind==='mistake'&&finalRun.scene.age>=1.83);
     frame('03-turn');
     until(()=>video?.endsWith('/absorbed.mp4'));
-    at(350);until(()=>dist>383.9);
+    at(350);
+    const second=pendingFinalFork(dist);
+    second.ordinary=false;
+    if(!chooseBranch(-second.blocked))throw Error('Early input lost');
+    until(()=>finalRun.watching);
+    if(!chooseBranch(second.blocked))throw Error('Could not revise choice on reveal');
+    until(()=>dist>465);
+    if(!second.done||second.choice===second.blocked)throw Error('Revised fork input lost');
+    at(350);finalRun.forks[0].ordinary=false;until(()=>dist>383.9);
     if(!chooseBranch(pendingFinalFork(dist).blocked))throw Error('Late input lost');
     const safe=pendingFinalFork(dist);
     until(()=>dist>453);
@@ -71,7 +88,8 @@ module.exports=async function finaleSmoke(page,saveImage){
     for(const dir of [-1,1]){
       at(858);
       const normal=pendingFinalFork(dist);
-      if(!normal?.ordinary||!chooseBranch(dir))throw Error('No ordinary choice');
+      normal.ordinary=true;
+      if(!chooseBranch(dir))throw Error('No ordinary choice');
       until(()=>dist>962);
       if(!normal.done||Math.abs(curSeg.startYaw-finalForkPose(normal,72,-dir).yaw)>.001)
         throw Error('Ordinary fork did not follow input');
@@ -239,10 +257,14 @@ module.exports=async function finaleSmoke(page,saveImage){
     // Traverse the streamed course without debug warps. Avoid ordinary
     // obstacle damage to isolate the authored hazards and transitions.
     at(0);
+    if(!finalRun.forks.some((f,i,a)=>i&&f.d===a[i-1].d+72))throw Error('Missing consecutive Ys');
     let drops=0;
     for(let step=0;step<8000&&!video;step++){
       const fork=pendingFinalFork(dist);
-      if(fork&&!fork.choice)chooseBranch(fork.blocked);
+      if(fork&&!fork.choice&&dist>=fork.d-16){
+        if(finalRun.watching===fork.ordinary)throw Error('Incorrect encounter at '+fork.d);
+        chooseBranch(fork.ordinary?1:fork.blocked);
+      }
       const gap=finalRun.gaps.find(g=>dist>g.d-36&&dist<g.d+24);
       immortal=!gap;
       if(gap)lane=[0,1,2].find(i=>!(gap.mask&(1<<i)));
