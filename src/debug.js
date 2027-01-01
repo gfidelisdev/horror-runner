@@ -10,10 +10,15 @@ function toggleDebugMenu(force) {
   if (!el) return;
   const show = typeof force === 'boolean' ? force : !el.classList.contains('on');
   if (show) {
+    if (document.querySelector('dialog[open]:not(#gameOverOv):not(#debugOv)')) return;
+    clearTouchGesture();
     populateDebugMenu();
     el.classList.add('on');
+    if (!el.open) el.showModal();
+    $('debugClose').focus();
   } else {
     el.classList.remove('on');
+    if (el.open) el.close();
   }
 }
 
@@ -25,7 +30,7 @@ function debugLevelIndex(id, fallback = 0) {
   return fallback;
 }
 
-function debugPrepLevel(lvIdOrIdx, offset = 0) {
+function debugPrepLevel(lvIdOrIdx, offset = 0, seed, chapter = null) {
   toggleDebugMenu(false);
   if (paused && typeof resumeGame === 'function') resumeGame();
   if (typeof hideGameOverScreen === 'function') hideGameOverScreen();
@@ -38,9 +43,9 @@ function debugPrepLevel(lvIdOrIdx, offset = 0) {
   if (document.activeElement) document.activeElement.blur();
   audio();
   const idx = typeof lvIdOrIdx === 'string' ? debugLevelIndex(lvIdOrIdx, 0) : lvIdOrIdx;
-  prepareStoryRun(null);
+  prepareStoryRun(chapter);
   applyLevel(idx);
-  reset(offset);
+  reset(offset, { seed, debug: true });
   $('ov').classList.add('off');
   $('cutscene').classList.remove('on');
   $('turnHint').classList.remove('on');
@@ -172,9 +177,10 @@ function populateDebugMenu() {
   const cTxt = $('debugTextBtns');
   if (!c3d || !cTxt) return;
   const pt = typeof getLang === 'function' ? getLang() === 'pt-BR' : true;
-  if ($('debugTitle')) $('debugTitle').textContent = pt ? 'Modo Debug · Cutscenes (F9)' : 'Debug Mode · Cutscenes (F9)';
+  if ($('debugTitle')) $('debugTitle').textContent = pt ? 'Modo Debug (F9)' : 'Debug Mode (F9)';
   if ($('debugClose')) $('debugClose').textContent = pt ? 'Fechar' : 'Close';
 
+  populateEncounterTools(pt);
   const items3d = [
     ['last_exit',pt?'Final · Portões abertos':'Finale · Open gates'],
     ['last_fork',pt?'Final · Bifurcação':'Finale · Fork'],
@@ -224,3 +230,90 @@ function populateDebugMenu() {
   }
 }
 
+
+// Capture only numeric bounds for reachable obstacles. Never serialize live
+// Three objects, cyclic graph links, browser storage or arbitrary settings.
+function debugSnapshot() {
+  const round = n => +n.toFixed(2);
+  const boxes = obs.map(o => ({o, ahead:segDistFromPlayer(o.seg, o.s)}))
+    .filter(({o,ahead}) => !o.hit && ahead >= -1 && ahead <= 90)
+    .sort((a,b) => a.ahead - b.ahead).slice(0, 6)
+    .map(({o,ahead}) => ({
+      ahead:round(ahead), x:round(o.x), halfWidth:o.hw, halfDepth:o.hd,
+      bottom:o.yb, top:o.yt, kind:o.kind || 'obstacle'
+    }));
+  return {
+    state, physical:round(runPosition()), score:round(dist), lane, x:round(px), y:round(py),
+    speed:round(speed), dread:round(dread), view:FP ? '1P' : '3P', immortal,
+    section:curSeg?.lastSection || curSeg?.type || null, death:lastDeathCause, boxes
+  };
+}
+
+function populateEncounterTools(pt) {
+  const tr = (br,en) => pt ? br : en;
+  const level = $('debugLevel'), offset = $('debugOffset'), seed = $('debugSeed');
+  const style = $('debugStyle'), json = $('debugJson'), status = $('debugStatus');
+  const levels = LVC.filter(c => !c.editorLevel && !c.customMapUrl);
+  const current = runTrace && state !== 'title' && levels.includes(curCfg()) ? runTrace : null;
+  const snapshot = current && debugSnapshot();
+  $('debugEncounterTitle').textContent = tr('Testar encontro · sem salvar progresso','Test encounter · progress not saved');
+  $('debugLevelLabel').textContent = tr('Fase','Level');
+  $('debugOffsetLabel').textContent = tr('Início da pista (m)','Track offset (m)');
+  $('debugStyleLabel').textContent = tr('Modo','Mode');
+  $('debugRandom').textContent = tr('Nova seed','New seed');
+  $('debugStart').textContent = tr('Iniciar teste','Start test');
+  $('debugExport').textContent = tr('Exportar partida atual','Export current run');
+  $('debugImport').textContent = tr('Iniciar do JSON','Start from JSON');
+  $('debugJsonLabel').textContent = tr('JSON · copie ou cole aqui. As ações são apenas para consulta.',
+    'JSON · copy or paste here. Actions are for reference only.');
+  level.replaceChildren(...levels.map(c => new Option(c.id, c.id)));
+  level.value = current?.level || levels[0].id;
+  style.replaceChildren(new Option(tr('Clássico','Classic'),'classic'),new Option(tr('História','Story'),'story'));
+  style.value = current?.chapter ? 'story' : 'classic';
+  const selected = () => levels.find(c => c.id === level.value);
+  level.onchange = () => {
+    offset.max = encounterMaxOffset(selected());
+    offset.value = 0;
+    offset.disabled = offset.max === '0';
+  };
+  level.onchange();
+  offset.value = current?.offset ?? 0;
+  seed.value = current?.seed ?? freshRunSeed();
+  $('debugRandom').onclick = () => { seed.value = freshRunSeed(); };
+  status.textContent = '';
+  $('debugExport').disabled = !current;
+  $('debugExport').onclick = () => {
+    json.value = JSON.stringify({...current, snapshot});
+    json.focus();
+    json.select();
+    status.textContent = tr('JSON selecionado. Copie para compartilhar.','JSON selected. Copy to share.');
+  };
+  $('debugSnapshot').textContent = current ? [
+    current.level + ' · ' + current.difficulty + ' · seed ' + current.seed + ' · ' + snapshot.state,
+    tr('Pista','Track') + ' ' + snapshot.physical + ' m · ' + tr('pontuação','score') + ' ' + snapshot.score +
+      ' · ' + snapshot.speed + ' m/s · ' + snapshot.view + ' · x ' + snapshot.x + ' · y ' + snapshot.y,
+    tr('Ações','Actions') + ' ' + current.actions.length + (current.truncated ? '+' : '') +
+      ' · ' + tr('Última causa','Last cause') + ' ' + (snapshot.death || '—'),
+    ...snapshot.boxes.map(b => '+' + b.ahead + ' m · ' + b.kind + ' · x ' + b.x + ' ± ' + b.halfWidth +
+      ' · y ' + b.bottom + '…' + b.top + ' · z ± ' + b.halfDepth)
+  ].join('\n') : '';
+  function launch(text) {
+    let params;
+    try { params = parseEncounter(text, levels, difficultyMode); }
+    catch (error) {
+      status.textContent = error.message === 'difficulty'
+        ? tr('Ajuste a dificuldade para a mesma do JSON.','Match the difficulty in the JSON first.')
+        : tr('Confira o JSON, a fase, a distância e a seed.','Check the JSON, level, offset and seed.');
+      return;
+    }
+    debugPrepLevel(params.level, params.offset, params.seed, params.chapter);
+    state = 'play';
+    syncHudVisibility();
+  }
+  $('debugStart').onclick = () => {
+    if (!offset.reportValidity() || !seed.reportValidity()) return;
+    launch(JSON.stringify({version:1, level:level.value, offset:Number(offset.value), seed:Number(seed.value),
+      chapter:style.value === 'story' ? encounterChapter(selected()) : null, difficulty:difficultyMode}));
+  };
+  $('debugImport').onclick = () => launch(json.value);
+}

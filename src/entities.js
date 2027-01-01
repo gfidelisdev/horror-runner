@@ -2304,6 +2304,7 @@ function mkFallenLog(seg, s, x) {
 }
 
 function mkSpider(seg, s, x) {
+  const rnd = runRandom.enemies;
   const isFinale = typeof curCfg === 'function' && curCfg().biome === 'act4_finale';
   const g = new THREE.Group(), sp = new THREE.Group(), w = weird(), ph = rnd() * 6, sc = 1 + w * .8, per = 4 + Math.floor(w * 3);
   const bd = new THREE.Mesh(gSph, mSpider); bd.scale.set(.5, .4, .55);
@@ -2319,7 +2320,7 @@ function mkSpider(seg, s, x) {
     hw: .6 * sc, hd: .55, yb: 1, yt: 2,
     pacingBounds:{x,hw:.6*sc,yb:1.3-.4*sc,yt:2.5+.35*sc},
     upd(o, dt, ds) {
-      const tt = performance.now() / 1000;
+      const tt = t;
       let y;
       if (isFinale && ds < 28 && ds > -4) {
         // Sudden silk-line drop ambush right into player height in Finale.
@@ -2335,6 +2336,7 @@ function mkSpider(seg, s, x) {
 }
 
 function mkSnake(seg, s, tx) {
+  const rnd = runRandom.enemies;
   const isFinale = typeof curCfg === 'function' && curCfg().biome === 'act4_finale';
   const g = new THREE.Group(), w = weird(), sd = rnd() < .5 ? -1 : 1, md = -sd, N = 9 + Math.floor(w * 7), sg = [], hx = md * (N - 1) / 2 * .3;
   for (let i = 0; i < N; i++) {
@@ -2352,14 +2354,14 @@ function mkSnake(seg, s, tx) {
       if (!o.go && ds < (isFinale ? 48 : 45)) {
         o.go = 1;
         const curLX = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
-        o.tx = isFinale && rnd() < .82 ? curLX : tx;
+        o.tx = isFinale && runRandom.reactions() < .82 ? curLX : tx;
         o.vx = (o.tx - o.x) / Math.max(isFinale ? .34 : .6, (ds - (isFinale ? 3 : 0)) / Math.max(speed, isFinale ? 10 : 6));
       }
       const targetX = o.tx !== undefined ? o.tx : tx;
       if (o.go && Math.sign(targetX - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
       if (isFinale && o.go && ds < 22 && ds > 3 && o.s > 1.5) o.s = Math.max(1.5, o.s - 3.6 * dt);
       placeOnSeg(o.m, o.seg, o.s, o.x);
-      const tt = performance.now() / 1000;
+      const tt = t;
       for (const sp of sg) sp.position.z = Math.sin(tt * (isFinale ? 14 : 9) - sp.userData.i * .8) * (isFinale ? .24 : .18);
     }
   });
@@ -2414,6 +2416,7 @@ function encounterShadow(g,kind){
 
 // Madhouse & Courtyard Staff (uses monster_nurse, surgeon, and mad doctor GLBs)
 function mkStaff(seg, s, tx, kind = 'doc') {
+  const rnd = runRandom.enemies;
   const isFinale = typeof curCfg === 'function' && curCfg().biome === 'act4_finale';
   const isDoc = kind === 'doc' || kind === 'tentdoc', isTent = kind === 'tentdoc', isNurse = kind === 'nurse';
   const g = new THREE.Group();
@@ -2443,14 +2446,14 @@ function mkStaff(seg, s, tx, kind = 'doc') {
     pendingEnemy:pending,
     hw: isTent ? .7 : .55, hd: .55, yb: 0, yt: 2.15,
     upd(o, dt, ds) {
-      const tt = performance.now() / 1000;
+      const tt = t;
       if (o.frostTarget===undefined && lunge && !o.go && ds < (isFinale ? 42 : 38)) {
         o.go = 1;
         const curLX = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
-        o.tx = isFinale && rnd() < .85 ? curLX : tx;
+        o.tx = isFinale && runRandom.reactions() < .85 ? curLX : tx;
         o.vx = (o.tx - o.x) / Math.max(isFinale ? .28 : .5, (ds - (isFinale ? 4 : 0)) / Math.max(speed, isFinale ? 10 : 6));
       }
-      if (isFinale && o.go && !o.feint && ds < 16 && ds > 7.5 && rnd() < .65) {
+      if (isFinale && o.go && !o.feint && ds < 16 && ds > 7.5 && runRandom.reactions() < .65) {
         o.feint = 1;
         o.tx = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
         o.vx = (o.tx - o.x) * 4.4;
@@ -2513,6 +2516,7 @@ function mkFenceBar(seg, s, x) {
 }
 
 function mkChainHook(seg, s, x, swinging = false) {
+  const rnd = runRandom.enemies;
   const isTwisted = curCfg().biome === 'twisted';
   // Pivot at ceiling (y = 6.5) so the rusted chain & torture hook swing naturally like a pendulum
   const root = new THREE.Group();
@@ -2577,7 +2581,9 @@ function mkClothesline(seg, s) {
 }
 
 function fireWeapon() {
+  const rnd = runRandom.weapon;
   if (state !== 'play' || !curCfg().hasWeapon || weaponCooldown > 0) return false;
+  recordRunAction('shoot');
   weaponCooldown = .42 + rnd() * .14;
   weaponRecoil = 1.0;
   muzzleT = .075;
@@ -2689,6 +2695,7 @@ function updateWeapon(dt) {
 }
 
 function mkBully(seg, s, tx, forceClassic = false) {
+  const rnd = runRandom.enemies;
   // ~42% chance to spawn the more aggressive Malachai bully (jump-in + punch attack), keeping classic delinquent_teen too
   if (!forceClassic && typeof ASSETS !== 'undefined' && ASSETS.bully_malachai && rnd() < 0.42) {
     mkMalachaiBully(seg, s, tx);
@@ -2720,7 +2727,7 @@ function mkBully(seg, s, tx, forceClassic = false) {
         o.m.position.y += (o.y || 0) + .12;
         return;
       }
-      const tt = performance.now() / 1000;
+      const tt = t;
       const aggr = !!curCfg().hasWeapon;
       if (o.frostTarget===undefined && !o.go && ds < (aggr ? 32 : 28)) {
         o.go = 1;
@@ -2759,6 +2766,7 @@ function mkBully(seg, s, tx, forceClassic = false) {
 
 // Aggressive bully variant (Malachai): leaps into the player's path (Jump clip), punches (Punch clip), collapses when shot (Dying clip)
 function mkMalachaiBully(seg, s, tx) {
+  const rnd = runRandom.enemies;
   const g = new THREE.Group();
   const model = cloneAsset('bully_malachai', 1.0, 'Jump') || cloneAsset('delinquent_teen', 1.0);
   let actJump = null, actPunch = null, actDying = null;
@@ -2873,6 +2881,7 @@ function mkMalachaiBully(seg, s, tx) {
 
 // Fast, unpredictable reflex-dodge scenario monster (monstro_lowpoly.glb)
 function mkMonster(seg, s, tx) {
+  const rnd = runRandom.enemies;
   const isFinale = typeof curCfg === 'function' && curCfg().biome === 'act4_finale';
   const g = new THREE.Group();
   let monModel = cloneAsset('monster_stalker', 1.0);
@@ -2887,19 +2896,19 @@ function mkMonster(seg, s, tx) {
     pendingEnemy:monModel?null:pendingEnemy(g,['monster_stalker'],model=>{monModel=model;}),
     hw: .68, hd: .58, yb: 0, yt: 2.2,
     upd(o, dt, ds) {
-      const tt = performance.now() / 1000;
+      const tt = t;
       if (o.frostTarget===undefined && !o.go && ds < (isFinale ? 35 : 27)) {
         o.go = 1;
         // Targets player's current lane unpredictably for reflex dodge
         const curLX = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
-        o.tx = rnd() < (isFinale ? .92 : .7) ? curLX : tx;
+        o.tx = runRandom.reactions() < (isFinale ? .92 : .7) ? curLX : tx;
         o.vx = (o.tx - o.x) / Math.max(isFinale ? .18 : .20, (ds - (isFinale ? 4.5 : 3)) / Math.max(speed, 10));
         o.vy = isFinale ? 8.4 : 6.8;
         o.y = 0;
       }
       if (o.go) {
         // Sudden unpredictable feint/correction mid-attack (stops before ds < 7.5 so late dodge stays fair)
-        if (!o.feint && ds < (isFinale ? 17 : 12) && (!isFinale || ds > 7.5) && rnd() < (isFinale ? .78 : .35)) {
+        if (!o.feint && ds < (isFinale ? 17 : 12) && (!isFinale || ds > 7.5) && runRandom.reactions() < (isFinale ? .78 : .35)) {
           o.feint = 1;
           o.tx = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
           o.vx = (o.tx - o.x) * (isFinale ? 5.2 : 4.2);
@@ -2968,6 +2977,7 @@ const _mStrapCloth = new THREE.MeshStandardMaterial({ color: 0xd2cab6, emissive:
 
 // 1) Celestial gate that morphs into a barred asylum door as heavenHell rises; opens/closes to a bell rhythm in Hell
 function mkCelestialGate(seg, s, x, y) {
+  const rnd = runRandom.enemies;
   const g = new THREE.Group();
   const sp = typeof getFlightSprites === 'function' ? getFlightSprites() : null;
   if (sp && sp.gate && typeof curCfg === 'function' && curCfg().flight) {
@@ -2981,7 +2991,7 @@ function mkCelestialGate(seg, s, x, y) {
       kind: 'celestial_gate', hw: 1.95, hd: .50, yb: y - 1.25, yt: y + 1.25, lastBell: 0,
       upd(o, dt, ds) {
         const h = typeof heavenHell !== 'undefined' ? heavenHell : 0;
-        const tt = performance.now() / 1000;
+        const tt = t;
         // Tint from warm ivory/gold in Paradise to ominous crimson-gray in Hell
         if (gMat) gMat.color.setRGB(lerp(1.0, 0.72, h), lerp(0.98, 0.36, h), lerp(0.94, 0.34, h));
         if (h > 0.55) {
@@ -3025,7 +3035,7 @@ function mkCelestialGate(seg, s, x, y) {
     kind: 'celestial_gate', hw: 1.95, hd: .50, yb: y - 1.25, yt: y + 1.25, lastBell: 0,
     upd(o, dt, ds) {
       const h = typeof heavenHell !== 'undefined' ? heavenHell : 0;
-      const tt = performance.now() / 1000;
+      const tt = t;
       if (h > 0.55) {
         const cyc = 0.5 + 0.5 * Math.sin(tt * 2.4 + ph);
         leafL.rotation.y = cyc * 1.15;
@@ -3075,6 +3085,7 @@ function mkSkyWall(seg, s, x, y) {
 
 // 3) Slowly rotating floating hospital bed with loose sheets & dangling restraint straps
 function mkFloatingBed(seg, s, x, y) {
+  const rnd = runRandom.enemies;
   const g = new THREE.Group();
   const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, .18, 1.35), _mAsylumIron);
   const matt = new THREE.Mesh(new THREE.BoxGeometry(2.45, .28, 1.22), mBone); matt.position.y = .22;
@@ -3095,7 +3106,7 @@ function mkFloatingBed(seg, s, x, y) {
   addObs(g, seg, s, x, {
     kind: 'floating_bed', hw: 1.35, hd: .75, yb: y - .35, yt: y + .80,
     upd(o, dt) {
-      const tt = performance.now() / 1000;
+      const tt = t;
       o.m.rotation.z = Math.sin(tt * 0.75 + ph) * 0.28;
       o.m.rotation.x = Math.cos(tt * 0.62 + ph) * 0.22;
       for (let i = 0; i < straps.length; i++) straps[i].rotation.x = Math.sin(tt * 3.8 + ph + i) * 0.35;
@@ -3198,6 +3209,7 @@ function mkMedCloud(seg, s, x, y) {
 
 // 6) Asylum bell whose swinging clapper emits shockwave rings pushing the player downward
 function mkAsylumBell(seg, s, x, y) {
+  const rnd = runRandom.enemies;
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.ConeGeometry(.78, 1.35, 10, 1, true), _mBrassBell);
   body.position.y = .25;
@@ -3216,7 +3228,7 @@ function mkAsylumBell(seg, s, x, y) {
   addObs(g, seg, s, x, {
     kind: 'asylum_bell', hw: .85, hd: .75, yb: y - .55, yt: y + .95, lastToll: 0,
     upd(o, dt, ds) {
-      const tt = performance.now() / 1000;
+      const tt = t;
       const swing = Math.sin(tt * 3.1 + ph);
       o.m.rotation.z = swing * 0.34;
       clapper.position.x = -swing * 0.24;
@@ -3308,6 +3320,7 @@ function mkOrderlyHand(seg, s, x) {
 }
 
 function mkImp(seg, s, tx, ty) {
+  const rnd = runRandom.enemies;
   const g = new THREE.Group();
   const sp = typeof getFlightSprites === 'function' ? getFlightSprites() : null;
   let wL = null, wR = null, impSpr = null;
@@ -3338,7 +3351,7 @@ function mkImp(seg, s, tx, ty) {
     kind: 'imp', hw: .68, hd: .60, yb: ty - .6, yt: ty + .65,
     curX: tx, curY: ty, warned: false, locked: false,
     upd(o, dt, ds) {
-      const tt = performance.now() / 1000;
+      const tt = t;
       const stepDt = Math.min(0.05, dt || 0.016);
       if (typeof FLIGHT_FX !== 'undefined' && ds > -3 && ds < 26) {
         FLIGHT_FX.impNearFrame++;
@@ -3375,6 +3388,7 @@ function mkImp(seg, s, tx, ty) {
 const _mCopUni = new THREE.MeshStandardMaterial({ color: 0x1a2844, roughness: .85, flatShading: true });
 const _mCopBadge = new THREE.MeshBasicMaterial({ color: 0xf0c850 });
 function mkPatrolCop(seg, s, x) {
+  const rnd = runRandom.enemies;
   const g = new THREE.Group();
   const tr = new THREE.Mesh(new THREE.BoxGeometry(.72, 1.02, .4), _mCopUni); tr.position.y = 1.22;
   const hd = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mBone); hd.position.y = 1.9;
@@ -3551,6 +3565,7 @@ function validateSegObstacles(seg, segLanes) {
 }
 
 function spawnOnSeg(seg) {
+  const rnd = runRandom.obstacles;
   if (seg.type === 'haven' || seg.type === 'turn' || seg.type === 'fork' || seg.type === 'yfork' || seg.type === 'sideexit' || seg.type === 'plaza') return;
   if (seg.special === 'school_gate' || seg.special === 'school_courtyard' || seg.special === 'school_start' || seg.special === 'clearing' || seg.special === 'clearing_entry') return;
   const rawBiome = curCfg().biome;

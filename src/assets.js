@@ -305,7 +305,7 @@ function loadExtraAsset(key, def, onDone) {
 function pickAsset(keys, scaleMult = 1) {
   const avail = keys.filter(k => ASSETS[k]);
   if (!avail.length) return null;
-  return cloneAsset(avail[Math.floor(rnd() * avail.length)], scaleMult);
+  return cloneAsset(avail[Math.floor(rnd('scenery') * avail.length)], scaleMult);
 }
 
 function assetLoadingStats() {

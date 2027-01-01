@@ -192,6 +192,7 @@ function getCollectedFragments() {
 }
 
 function collectFragment(fragId) {
+  if (debugRun) return false;
   const frag = NARRATIVE_FRAGMENTS.find(f => f.id === fragId);
   if (!frag) return false;
   const set = new Set(getCollectedFragments());
@@ -239,7 +240,7 @@ function assignForkChoices(seg) {
   if (!seg || seg.forkChoices) return seg && seg.forkChoices;
   const pair = FORK_PAIRS[_forkPairIdx % FORK_PAIRS.length];
   _forkPairIdx++;
-  const flip = Math.random() < 0.5;
+  const flip = rnd('route') < 0.5;
   const leftId = flip ? pair[1] : pair[0];
   const rightId = flip ? pair[0] : pair[1];
   seg.forkChoices = {
@@ -385,7 +386,7 @@ function resetForkState(preserveRoute = false) {
   if ($('tutBanner') && (!TUT || !TUT.activeKey)) $('tutBanner').classList.remove('on');
   activeForkStretch = null;
   pendingFragmentRewards = [];
-  if (!preserveRoute) routeMemory = { risk: 0, flight: 0 };
+  if (!preserveRoute) { routeMemory = { risk: 0, flight: 0 }; _forkPairIdx = 0; }
   _hesitateWhisperT = 0;
   setHesitationUI(false);
   syncRouteHud();

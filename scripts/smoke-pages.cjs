@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 (async () => {
   const suite=process.argv[2]||'all';
-  const suites=['startup','atmosphere','act-one','classics','madhouse-art','calling-art','shutter','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','asylum-assets','response-assets','town-assets'];
+  const suites=['startup','atmosphere','act-one','classics','madhouse-art','calling-art','shutter','finale','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','asylum-assets','response-assets','town-assets'];
   assert.ok(suite==='all'||suites.includes(suite),'Unknown smoke suite: '+suite);
   const enabled=name=>suite==='all'||suite===name;
   const root = path.resolve(__dirname, '../dist');
@@ -38,7 +38,11 @@ const { chromium } = require('playwright');
       page.on('framenavigated',f=>{if(f===page.mainFrame())console.log('Browser navigation:',f.url());});
       if(seed!==null)await page.addInitScript(seed=>{
         let x=seed>>>0;
-        window.__pacingSetSeed=value=>{x=value>>>0;};
+        window.__pacingSetSeed=value=>{
+          x=value>>>0;
+          // Some matrix fixtures build segments directly, without a run reset.
+          runRandom=createRunRandom(x);
+        };
         Math.random=()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296);
       },seed);
     // No CDN availability dependency in CI; serve byte-equivalent pinned Three scripts.
@@ -593,7 +597,16 @@ const { chromium } = require('playwright');
     if(enabled('shutter')){
       await fresh(12502);
       await require('./shutter-comparison.cjs')(page,evidenceDir,saveImage);
-      await require("./finale-smoke.cjs")(page,saveImage);
+    }
+    if(enabled('finale')){
+      await fresh(13013);
+      assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameReady),'true');
+      await page.evaluate(()=>new Promise(resolve=>{
+        const frame=window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame=()=>0;
+        frame(()=>resolve());
+      }));
+      await require('./finale-smoke.cjs')(page,saveImage);
     }
     if(enabled('dreams')){
     console.log('Smoke suite: dreams');

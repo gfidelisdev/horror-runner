@@ -8,7 +8,7 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ctext y='8.5' font-size='9'%3E%F0%9F%91%81%3C/text%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles/main.css?v=steps1">
+  <link rel="stylesheet" href="styles/main.css?v=run13">
 </head>
 
 <body>
@@ -324,18 +324,37 @@
     <button id="credCloseBtn" type="button" class="primary" autofocus>Fechar</button>
   </dialog>
 
-  <div id="debugOv">
+  <dialog id="debugOv" aria-labelledby="debugTitle" closedby="none">
     <div class="debug-box">
       <div class="debug-head">
         <h2 id="debugTitle">Modo Debug · Cutscenes (F9)</h2>
         <button id="debugClose" type="button">Fechar</button>
       </div>
+      <section id="debugEncounter" aria-labelledby="debugEncounterTitle">
+        <h3 id="debugEncounterTitle"></h3>
+        <div class="debug-grid">
+          <label><span id="debugLevelLabel"></span><select id="debugLevel"></select></label>
+          <label><span id="debugOffsetLabel"></span><input id="debugOffset" type="number" min="0" step="any" required></label>
+          <label>Seed<input id="debugSeed" type="number" min="0" max="4294967295" required></label>
+          <label><span id="debugStyleLabel"></span><select id="debugStyle"></select></label>
+        </div>
+        <div class="debug-grid">
+          <button id="debugStart" type="button"></button>
+          <button id="debugRandom" type="button"></button>
+          <button id="debugExport" type="button"></button>
+          <button id="debugImport" type="button"></button>
+        </div>
+        <label for="debugJson" id="debugJsonLabel"></label>
+        <textarea id="debugJson" rows="2" maxlength="262144" spellcheck="false"></textarea>
+        <div id="debugStatus" role="status"></div>
+        <pre id="debugSnapshot"></pre>
+      </section>
       <div class="menu-label">3D Cutscenes</div>
       <div id="debug3dBtns" class="debug-grid"></div>
       <div class="menu-label">Narrative Text Cutscenes</div>
       <div id="debugTextBtns" class="debug-grid"></div>
     </div>
-  </div>
+  </dialog>
 
   <script type="application/json" id="game-script-manifest">
 [
@@ -365,7 +384,10 @@
     "src": "src/game/resources.js?v=1"
   },
   {
-    "src": "src/state.js?v=dusk7"
+    "src": "src/game/runs.js?v=13"
+  },
+  {
+    "src": "src/state.js?v=run13"
   },
   {
     "src": "src/textures.js?v=sprint2"
@@ -377,7 +399,7 @@
     "src": "src/game/horror.js?v=finaleCoast1"
   },
   {
-    "src": "src/game/sprint.js?v=frost4b2"
+    "src": "src/game/sprint.js?v=run13"
   },
   {
     "src": "src/game/pacing.js?v=finaleCoast1"
@@ -386,7 +408,7 @@
     "src": "src/game/vortex.js?v=return1"
   },
   {
-    "src": "src/assets.js?v=town1"
+    "src": "src/assets.js?v=run13"
   },
   {
     "src": "src/model-loader.js?v=sprint4"
@@ -398,7 +420,7 @@
     "src": "src/game/soundscape.js?v=bridge-surf1"
   },
   {
-    "src": "src/scenery.js?v=sprint2"
+    "src": "src/scenery.js?v=run13"
   },
   {
     "src": "src/track/geometry.js?v=dusk4"
@@ -446,7 +468,7 @@
     "src": "src/track/finale-art.js?v=return1"
   },
   {
-    "src": "src/track/finale.js?v=erosion1"
+    "src": "src/track/finale.js?v=run13"
   },
   {
     "src": "src/track/finale-world.js?v=erosion1"
@@ -458,16 +480,16 @@
     "src": "src/track/fall-art.js?v=undertow1"
   },
   {
-    "src": "src/track/meshes.js?v=finaleCoast1"
+    "src": "src/track/meshes.js?v=run13"
   },
   {
-    "src": "src/track/graph.js?v=sprint2"
+    "src": "src/track/graph.js?v=run13"
   },
   {
-    "src": "src/track.js?v=finaleForks2"
+    "src": "src/track.js?v=run13"
   },
   {
-    "src": "src/entities.js?v=finaleCoast1"
+    "src": "src/entities.js?v=run13"
   },
   {
     "src": "src/track/flight-art.js?v=judgment1"
@@ -476,7 +498,7 @@
     "src": "src/track/flight-judgment.js?v=2"
   },
   {
-    "src": "src/flight.js?v=judgment1"
+    "src": "src/flight.js?v=run13"
   },
   {
     "src": "src/cutscenes.js?v=frost4b2"
@@ -485,31 +507,31 @@
     "src": "src/track/freefall-water.js?v=score1"
   },
   {
-    "src": "src/freefall.js?v=natural-y1"
+    "src": "src/freefall.js?v=run13-y1"
   },
   {
     "src": "src/ending.js?v=score1"
   },
   {
-    "src": "src/debug.js?v=frost4b2"
+    "src": "src/debug.js?v=run13"
   },
   {
-    "src": "src/tutorial.js?v=sprint1"
+    "src": "src/tutorial.js?v=run13"
   },
   {
-    "src": "src/forks.js?v=4b1"
+    "src": "src/forks.js?v=run13"
   },
   {
     "src": "src/game/performance.js?v=sprint3"
   },
   {
-    "src": "src/game/flow.js?v=bridge-surf1"
+    "src": "src/game/flow.js?v=run13-surf1"
   },
   {
-    "src": "src/game/input.js?v=moors1"
+    "src": "src/game/input.js?v=run13"
   },
   {
-    "src": "src/main.js?v=moors1"
+    "src": "src/main.js?v=run13"
   },
   {
     "src": "src/game/custom-loader.js?v=sprint1",

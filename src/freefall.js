@@ -1162,6 +1162,7 @@ function playFFHitSfx() {
 }
 
 function spawnFFObstacle(p = 0, aimed = false) {
+  const rnd = runRandom.obstacles;
   const [kind,scale,radius] = FF_DEBRIS[Math.floor(rnd()*FF_DEBRIS.length)];
   const mesh = fallProp(kind);
   mesh.scale.setScalar(scale);
@@ -1241,10 +1242,10 @@ function triggerFFTumble(fromHit = true, offset = 0) {
     }
   }
   // Short secondary jolt. The axial roll persists independently until input.
-  const dir = rnd() < 0.5 ? 1 : -1;
-  FF.tumbleVP = fromHit ? (3.2 + rnd() * 1.1) : (4.4 + rnd() * 1.2);
-  FF.tumbleVR = dir * (2.6 + rnd() * 1.2);
-  FF.tumbleVY = -dir * (1.2 + rnd() * 0.7);
+  const dir = rnd('obstacles') < 0.5 ? 1 : -1;
+  FF.tumbleVP = fromHit ? (3.2 + rnd('obstacles') * 1.1) : (4.4 + rnd('obstacles') * 1.2);
+  FF.tumbleVR = dir * (2.6 + rnd('obstacles') * 1.2);
+  FF.tumbleVY = -dir * (1.2 + rnd('obstacles') * 0.7);
   FF.tumbleRecoverT = fromHit ? 1.45 : 2.1;
 
   // On one of the sky-glances, briefly reveal the barely-perceptible Ancient One silhouette in front of the sun
@@ -1492,15 +1493,15 @@ function updateFFFall(dt, play) {
     if (p < 0.91) {
       FF.spawnTimer -= dt;
       if (FF.spawnTimer <= 0) {
-        const aimed = p > 0.28 && rnd() < lerp(0.25, 0.68, p);
+        const aimed = p > 0.28 && rnd('obstacles') < lerp(0.25, 0.68, p);
         spawnFFObstacle(p, aimed);
-        if (p > 0.30 && rnd() < lerp(0.22, 0.78, (p - 0.30) / 0.61)) {
+        if (p > 0.30 && rnd('obstacles') < lerp(0.22, 0.78, (p - 0.30) / 0.61)) {
           spawnFFObstacle(p, false);
         }
-        if (p > 0.68 && rnd() < 0.42) {
+        if (p > 0.68 && rnd('obstacles') < 0.42) {
           spawnFFObstacle(p, true);
         }
-        FF.spawnTimer = lerp(0.84, 0.25, Math.pow(p, 1.15)) + rnd() * lerp(0.20, 0.09, p);
+        FF.spawnTimer = lerp(0.84, 0.25, Math.pow(p, 1.15)) + rnd('obstacles') * lerp(0.20, 0.09, p);
       }
     }
 

@@ -72,6 +72,7 @@ function showTutPrompt(key, duration = 3.2) {
 }
 
 function updateTutorial(dt) {
+  if (debugRun) return;
   const el = $('tutBanner');
   if (!el) return;
   const cfg = typeof curCfg === 'function' ? curCfg() : null;

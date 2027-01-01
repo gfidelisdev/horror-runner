@@ -2,7 +2,7 @@
 function nextSegType() {
   // Score distance can include ring rewards; only physical path distance can end a stage.
   if (nextSegDist >= GOAL || (curCfg().biome !== 'alley' && dist >= GOAL - 24)) return 'haven';
-  const rawBiome = curCfg().biome, r = rnd();
+  const rawBiome = curCfg().biome, r = rnd('route');
   const biome = resolveBiome(rawBiome, nextSegDist);
   if (biome === 'woods' || biome === 'swamp' || biome === 'rural') {
     // Natural biomes: no sharp 90-degree corners; use smooth 90-degree bends and angled y-forks
@@ -139,7 +139,7 @@ function spawnNextFrom(prev) {
 
   if (!forced) {
     if (tp === 'turn' || tp === 'sideexit' || tp === 'smooth_turn') {
-      const pref = Math.abs(curY) > .35 ? -Math.sign(curY) : (rnd() < .5 ? 1 : -1);
+      const pref = Math.abs(curY) > .35 ? -Math.sign(curY) : (rnd('route') < .5 ? 1 : -1);
       const ang = Math.PI / 2;
       let chosen = 0;
       if (canPlaceDir(pref, ang)) chosen = pref;
@@ -166,14 +166,14 @@ function spawnNextFrom(prev) {
         else tp = 'straight';
       }
     } else if (tp === 'curve') {
-      const pref = Math.abs(curY) > .35 ? -Math.sign(curY) : (rnd() < .5 ? -1 : 1);
-      const mag = curCfg().freeRoam ? (.42 + rnd() * .48) : (.28 + rnd() * .22);
+      const pref = Math.abs(curY) > .35 ? -Math.sign(curY) : (rnd('route') < .5 ? -1 : 1);
+      const mag = curCfg().freeRoam ? (.42 + rnd('route') * .48) : (.28 + rnd('route') * .22);
       if (curCfg().freeRoam) opts.len = 36;
       if (Math.abs(normYaw(curY + pref * mag)) <= MAX_YAW) opts.dYaw = pref * mag;
       else if (Math.abs(normYaw(curY - pref * mag)) <= MAX_YAW) opts.dYaw = -pref * mag;
       else tp = 'straight';
     } else if (tp === 'hill') {
-      opts.hillH = curCfg().spiralGravity ? (rnd() < .5 ? -1 : 1) * (2.4 + rnd() * 1.1) : (rnd() < .5 ? -1 : 1) * (1.0 + rnd() * 1.1);
+      opts.hillH = curCfg().spiralGravity ? (rnd('route') < .5 ? -1 : 1) * (2.4 + rnd('route') * 1.1) : (rnd('route') < .5 ? -1 : 1) * (1.0 + rnd('route') * 1.1);
     } else if (tp === 'stairs') {
       opts.dy = -4.5;
     }

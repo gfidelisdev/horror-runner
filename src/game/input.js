@@ -36,6 +36,7 @@ function chooseBranch(d) {
   // d = -1 for LEFT, +1 for RIGHT
   if (state !== 'play' || !curSeg) return false;
   const mods = getActiveMods();
+  recordRunAction(d < 0 ? 'branch-left' : 'branch-right');
   const effD = mods.invertLR ? -d : d;
   if(typeof finalRun!=='undefined'&&finalRun)return selectFinalFork(-effD);
   if(curCfg().biome==='dream_frost')return chooseSchoolRoute(effD);
@@ -61,15 +62,17 @@ function chooseBranch(d) {
 // Lane change ONLY — never intercepted or blocked by junctions
 const dodge = d => {
   if (state !== 'play') return;
+  recordRunAction(d < 0 ? 'left' : 'right');
   const maxIdx = getSegLanes(curSeg).length - 1;
   lane = Math.max(0, Math.min(maxIdx, lane + d));
 };
 
-const jump = () => { if (state === 'play' && py < .01) { vy = 9.2; slide = 0; } };
-const duck = () => { if (state !== 'play') return; if (py > .01) vy = -16; else slide = .8; };
+const jump = () => { if (state === 'play' && py < .01) { recordRunAction('jump'); vy = 9.2; slide = 0; } };
+const duck = () => { if (state !== 'play') return; recordRunAction('duck'); if (py > .01) vy = -16; else slide = .8; };
 
 function setView(v) {
   if(state==='final_scene')return;
+  if (FP !== v) recordRunAction(v ? 'first-person' : 'third-person');
   FP = v;
   updatePlayerAppearance(activePlayerForm);
   $('vw').textContent = typeof tUI === 'function' ? tUI(v ? 'viewFirst' : 'viewThird') : ('View: ' + (v ? 'first person' : 'third person'));
@@ -224,6 +227,7 @@ if ($('fragCloseBtn') && _fragDlg) {
 }
 if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
 if (typeof applySettings === 'function') applySettings();
+$('debugOv').addEventListener('cancel', e => { e.preventDefault(); toggleDebugMenu(false); });
 if ($('debugClose')) $('debugClose').onclick = () => { if (typeof toggleDebugMenu === 'function') toggleDebugMenu(false); };
 if ($('btnResume')) $('btnResume').onclick = () => resumeGame();
 if ($('btnImmortalPause')) $('btnImmortalPause').onclick = e => { if (typeof setImmortalMode === 'function') setImmortalMode(); e.currentTarget.blur(); };
@@ -285,12 +289,6 @@ addEventListener('keydown', e => {
   if (document.documentElement.dataset.gameReady !== 'true') return;
   if (typeof setInputMode === 'function') setInputMode('kb');
   const k = e.key;
-  if (curCfg().flight && typeof setHeavenHellDebug === 'function') {
-    if (k === '7') { setHeavenHellDebug(0); return; }
-    if (k === '8') { setHeavenHellDebug(0.5); return; }
-    if (k === '9') { setHeavenHellDebug(1); return; }
-    if (k === '0') { setHeavenHellDebug(null); return; }
-  }
   if (k === 'F9') {
     e.preventDefault();
     if (typeof toggleDebugMenu === 'function') toggleDebugMenu();
@@ -299,6 +297,12 @@ addEventListener('keydown', e => {
   if (typeof isDebugOpen === 'function' && isDebugOpen()) {
     if (k === 'Escape') { e.preventDefault(); toggleDebugMenu(false); }
     return;
+  }
+  if (curCfg().flight && typeof setHeavenHellDebug === 'function') {
+    if (k === '7') { setHeavenHellDebug(0); return; }
+    if (k === '8') { setHeavenHellDebug(0.5); return; }
+    if (k === '9') { setHeavenHellDebug(1); return; }
+    if (k === '0') { setHeavenHellDebug(null); return; }
   }
   if (k === 'Escape') {
     if (state === 'cutscene' && $('csMenuBtn') && $('csMenuBtn').style.display !== 'none') {
@@ -503,7 +507,7 @@ function clearTouchGesture() {
   touchGesture = null;
 }
 function touchCanPlay() {
-  return state === 'play' && !paused;
+  return state === 'play' && !paused && !(typeof isDebugOpen === 'function' && isDebugOpen());
 }
 // Read the live touch independently of keyboard/gamepad keys. A held finger
 // remains active when the player transitions from sinking to swimming to the surface.

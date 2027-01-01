@@ -256,6 +256,7 @@ function clearFinalRoad(){
   $('turnHint')?.classList.remove('on');
 }
 function initFinalRoad(offset){
+  const rnd = runRandom.route;
   const masks=[1,4,2,6,5,3];
   const saved=offset===checkpointSnapshot?.distance&&checkpointSnapshot?.finalRoad;
   finalRun={
