@@ -58,6 +58,7 @@ function update(dt) {
   if (typeof updateForkStretch === 'function') updateForkStretch(dt);
   updateRunSound(dt);
   if (paused || state === 'video_cutscene') {
+    clearSchoolControls();
     syncHorrorCue(null);
     if (typeof stopFlightAudio === 'function') stopFlightAudio();
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
@@ -381,6 +382,7 @@ function update(dt) {
     if (play && dist >= GOAL && curSeg.type !== 'haven' && !havenSpawned) ensureTrackAhead();
   }
 
+  if(play && curSeg?.frostFork)advanceSchoolFork(curSeg);
   const maxSegsKeep = cfg.freeRoam ? 20 : 14;
   pruneTrackSegments(maxSegsKeep);
 
@@ -428,7 +430,8 @@ function update(dt) {
       if(finalRun.scene){updateFinalScene(0);return;}
     }
     for (let i = obs.length - 1; i >= 0; i--) {
-      const o = obs[i], ds = segDistFromPlayer(o.seg, o.s);
+      const o = obs[i];
+      let ds = segDistFromPlayer(o.seg, o.s);
       const graph = cfg.graphMap || cfg.editorLevel;
       if (o.seg.deadStub || (!cfg.freeRoam && (ds < -10 || (graph && ds === Infinity)))) {
         releaseTrackRoot(o.m);
@@ -436,7 +439,7 @@ function update(dt) {
         if (graph && o.seg !== curSeg) resetGraphSpawnIfEmpty(o.seg);
         continue;
       }
-      if(o.frostTarget!==undefined)updateFrostEnemy(o,ds);
+      if(o.frostTarget!==undefined)ds=updateFrostEnemy(o,ds,dt);
       else if (o.upd) o.upd(o, dt, ds);
       if (cfg.freeRoam) {
         // Oriented bounding box (OBB) 3D collision in obstacle's segment frame so cars, crates, and crouch shortcuts work accurately
@@ -972,6 +975,7 @@ function update(dt) {
     }
     const camTitlePos = sm.pos.clone().addScaledVector(cr, 2.5).addScaledVector(cf, 6.5).add(new THREE.Vector3(0, 2.3, 0));
     const lookPlay = sm.pos.clone().addScaledVector(cr, lxOff).addScaledVector(cf, FP ? 13 : 9).add(new THREE.Vector3(0, lyOff, 0));
+    if(cfg.biome==='dream_frost')schoolCamera(curSeg,segS,camPlayPos,lookPlay);
     // Reveal the portal during the non-interactive final skid. The normal
     // running camera remains unchanged, including during the approach.
     if(cfg.biome==='act3_calling'&&state==='skid_turn'){
@@ -1061,7 +1065,10 @@ function update(dt) {
   if (typeof vortexFx !== 'undefined' && (curCfg().pursuer !== 'eldritch' || (state !== 'play' && state !== 'title' && state !== 'absorbed'))) {
     vortexFx.amt = 0;
   }
-  if (curSeg && (curSeg.type === 'fork' || curSeg.type === 'yfork') && play && segS >= 1.5 && segS < (curSeg.type === 'yfork' ? 13.5 : 15.5) && !curSeg.chosen) {
+  const schoolJunction=play && cfg.biome==='dream_frost' && schoolApproach();
+  if(!schoolJunction)clearSchoolControls();
+  if(schoolJunction)schoolControls(schoolJunction);
+  else if (curSeg && (curSeg.type === 'fork' || curSeg.type === 'yfork') && play && segS >= 1.5 && segS < (curSeg.type === 'yfork' ? 13.5 : 15.5) && !curSeg.chosen) {
     const fz = $('forkTouchZones');
     if (fz) {
       fz.classList.add('on');

@@ -1,4 +1,4 @@
-// Frosted Glass follows one physical route, even where the return overlaps the school.
+// All school routes use the same distance markers and converge at the fountain.
 const FROST = Object.freeze({garden:240, school:1080, loop:1536, back:1632, cell:2184});
 function frostDistance(seg,s,goal){
   return Math.max(0,Math.min(goal,seg.trackStart+s));
@@ -60,12 +60,21 @@ function nextFrostSegment(prev, distance) {
   const piece = frostPiece(d);
   const seg = makeSeg(piece.type, prev ? prev.endPos : new THREE.Vector3(), prev ? prev.endYaw : 0,
     {...piece, parent:prev, trackStart:d, noMesh:true});
+  seg.schoolRoute=prev?.schoolRoute || 'ground';
+  seg.frostFork=d>=trackStartOffset ? schoolForkAt(d,seg.schoolRoute) : 0;
+  seg.flightSteps=schoolFlightAt(d,seg.schoolRoute);
+  if(seg.flightSteps){
+    for(const sample of seg.samples)sample.pos.y+=schoolRise(sample.s);
+    seg.endPos.copy(seg.samples.at(-1).pos);
+  }
   // Register the tile after its warning and route decals have joined the group.
   buildFrost(seg);
   seg.frostIndex=prev?.frostIndex??0;
   nextSegDist = d + seg.len;
   if (piece.type === 'haven') havenSpawned = true;
-  if (d >= trackStartOffset + 40) spawnOnSeg(seg);
+  // Keep the approach free while the player reads the two doors.
+  if (d >= trackStartOffset + 40 && !seg.frostFork && !schoolForkAt(d+24,seg.schoolRoute)
+      && d!==SCHOOL.lobby+24) spawnOnSeg(seg);
   scene.add(ownTrackRoot(seg.group));
   return seg;
 }
@@ -248,6 +257,7 @@ function updateFrost(d) {
     (returning ? seg.trackStart >= FROST.loop : seg.trackStart < FROST.back);
   for(const seg of segs) {
     seg.group.visible=visible(seg);
+    if(seg.overhead)seg.overhead.visible=d<seg.trackStart+seg.len;
     if(seg.warning)updateFrostWarning(seg.warning,d);
     const m=seg.memory;
     if(!m || !seg.group.visible || Math.abs(d-m.distance)>68) continue;
@@ -306,6 +316,32 @@ function frostGarden(seg,batch,add,rand) {
         part('timber',0,4.54,j*1.38-1,8.8,.15,.27,0x50645a);
         part('paving',0,.015,j*1.38-1,7.7,.018,.39,0x887f65,{ry:-.12});
       }
+    }
+  }
+  // The old glasshouse gives way to a brick cloister before the school.
+  const glasshouse=bay>=8 && bay<=12, cloister=bay>=24 && bay<=28;
+  if(glasshouse || cloister){
+    for(let i=0;i<6;i++){
+      const frame=urbanFrameAt(seg.sample(2+4*i));
+      const span=(...args)=>batch.shape(frame,...args);
+      for(const k of [-1,1]){
+        if(glasshouse){
+          span('metal',k*4.56,2.28,0,.17,4.56,.17,0x28463e);
+          span('metal',k*4.56,4.56,0,.22,.17,4.42,0x28463e);
+          span('metal',k*2.28,5.63,0,5.13,.15,.16,0x28463e,{rz:-k*.44});
+          span('glass',k*2.28,5.72,0,4.99,.08,3.77,0x729d95,{rz:-k*.44});
+          span('metal',k*3.64,4.48,0,.034,1.19,.034,0x3b443a);
+          span('brick',k*3.64,3.88,0,.58,.33,.58,0x9f513c,{cylinder:true});
+          span('forestLeaf',k*3.64,4.12,0,.47,.29,.47,0x498055,{crown:true});
+        }else{
+          span('brick',k*4.64,2.37,0,.78,4.74,.78,0x925639);
+          span('plaster',k*4.64,3.69,0,1.17,.28,1.17,0xe1ceac);
+          span('brick',k*4.64,4.56,0,.94,.85,4.61,0x88442e);
+          for(const a of [-1,1])span('brick',k*4.64,3.71,a*.98,.72,.58,2.33,0x88442e,{rx:a*-.6});
+        }
+      }
+      if(glasshouse)span('metal',0,6.66,0,.25,.25,4.24,0x28463e);
+      else span('timber',0,4.9,0,9.4,.27,.32,0x533d2c);
     }
   }
   // Keep the path, lawns and edging attached to the streamed tile so
@@ -424,19 +460,35 @@ function buildFrost(seg) {
   const frame=urbanFrameAt(seg.sample(seg.len/2));
   const add=(...args)=>batch.shape(frame,...args);
   const rand=environmentRandom(environmentSeed(420,Math.round(seg.trackStart)));
-  if(sector==='garden') frostGarden(seg,batch,add,rand);
+  if(seg.frostFork)schoolLobby(seg,batch,add);
+  else if(seg.flightSteps)schoolStairs(seg,add,batch);
+  else if(sector==='school' && seg.schoolRoute==='upper' && seg.trackStart<SCHOOL.exit)schoolGallery(seg,add);
+  else if(sector==='garden') frostGarden(seg,batch,add,rand);
   else if(sector==='loop') frostRoundabout(seg,add,rand);
   else if(sector==='cell') frostCell(seg,batch,add);
   else frostHall(seg,batch,add,sector==='school',sector==='return');
+  if(seg.trackStart===SCHOOL.exit){
+    seg.overhead=new THREE.Group();
+    seg.group.add(seg.overhead);
+    frostLabel(seg.overhead,urbanFrameAt(seg.sample(21)),LANG==='pt-BR'?'SAÍDA':'EXIT',4.03,.3,4.08,.98);
+  }
   batch.finish(seg.group,'frost-'+sector);
 }
 
 // Each slot is an encounter accepted by the speed-aware spacing planner.
 // The first three teach the window, the low amber rail and the high blue rail.
-const FROST_BEATS=['enemy','jump','duck','passage','jump','duck','enemy','passage','duck','jump'];
-function frostBeat(index,side){
-  const action=FROST_BEATS[index%FROST_BEATS.length];
-  return {action,safe:side*2.4,target:index%FROST_BEATS.length===6?-side*2.4:0};
+// Change both the order and the kind of threat between wings. A split
+// leaves the middle open. A hurdle or a lintel also permits a lane change.
+const FROST_BEATS=[
+  'enemy','jump','duck','passage','enemy','split','hurdle','duck',
+  'enemy','lintel','jump','split','passage','enemy','hurdle','jump',
+  'enemy','duck','lintel','passage','split','enemy','jump','hurdle',
+  'duck','enemy','passage','jump','enemy','lintel','split','duck'
+];
+function frostBeat(index,side,wing=0){
+  const i=(index+wing)%FROST_BEATS.length;
+  const action=FROST_BEATS[i];
+  return {action,safe:action==='split'?0:side*2.4,target:i%3===1?-side*2.4:0};
 }
 
 // A blurred profile and a palm pressed to the inner pane. The glass and
@@ -444,7 +496,7 @@ function frostBeat(index,side){
 let frostShadow;
 function frostWarning(seg,s){
   const pane=seg.parent;
-  if(!pane || frostSector(pane.trackStart)!==frostSector(seg.trackStart))return;
+  if(!pane || pane.flightSteps || pane.frostFork || frostSector(pane.trackStart)!==frostSector(seg.trackStart))return;
   if(!frostShadow){
     const c=document.createElement('canvas');c.width=192;c.height=256;
     const ctx=c.getContext('2d');
@@ -492,6 +544,17 @@ function updateFrostWarning(w,d){
 }
 function frostGuide(seg,s,x){
   const batch=new EnvironmentBatch(),frame=urbanFrameAt(seg.sample(s-3.3));
+  if(seg.flightSteps){
+    // Lay the marker over successive treads, not inside the staircase.
+    for(let i=0;i<5;i++){
+      const step=Math.max(0,Math.min(31,Math.floor((s-4-2)/.625)-i));
+      const tread=urbanFrameAt(seg.sample(2+(step+1)*.625));
+      batch.shape(tread,'lightPanel',x,.02,.32,1.65-i*.22,.02,.46,0x398481);
+    }
+    batch.finish(seg.group,'frost-safe');
+    seg.frostSafe=x;
+    return;
+  }
   // A dark wedge in the projected light points through the open lane.
   for(let i=0;i<4;i++){
     batch.shape(frame,'lightPanel',x,.034,i*.89,1.6-i*.24,.01,.84,0x335954);
@@ -548,9 +611,70 @@ function frostBarrier(seg,s,x,action,sector){
   batch.finish(g,'frost-'+action);
   addObs(g,seg,s,x,{hw,hd,yb,yt,kind:'frost_'+action});
 }
+// Partial-width obstacles offer two solutions: change lanes or perform
+// the indicated move. Keep the actual occupied width in the pacing planner.
+function frostSideObstacle(seg,s,x,action,sector){
+  const group=new THREE.Group(),batch=new EnvironmentBatch();
+  const frame={origin:new THREE.Vector3(),yaw:0};
+  const add=(...args)=>batch.shape(frame,...args);
+  const yard=sector==='garden',school=sector==='school';
+  const trim=0x213a3e,bronze=0xba8153,clay=0x874838;
+  let hw=2.24,yb=0,yt=.86;
+  if(action==='split'){
+    hw=.99;yt=2.8;
+    if(yard){
+      // Paired stone urns with clipped yews leave a narrow central gap.
+      add('brick',0,.42,0,1.75,.84,.84,clay);
+      add('plaster',0,.87,0,1.94,.16,.91,0xbaad86);
+      add('forestBark',0,1.3,0,.27,.86,.27,bronze);
+      add('forestLeaf',0,1.99,0,.93,.89,.56,0x405530,{crown:true});
+    }else{
+      // A pair of open lockers or medicine cabinets.
+      add('metal',0,1.39,0,1.93,2.78,.56,trim);
+      for(let i=0;i<4;i++){
+        add('timber',0,.22+i*.59,.33,1.77,.08,.24,bronze);
+        for(let n=0;n<4;n++)add(school?'tile':'glass',-.62+n*.4,.45+i*.59,.33,
+          school?.31:.18,.41,.16,(i+n)%2?clay:0xb1ac80,{cylinder:!school});
+      }
+      add('metal',.81*Math.sign(x),1.38,.49,.31,2.65,.11,0x557876,{ry:Math.sign(x)*.48});
+    }
+    add('lightPanel',0,1.07,.56,1.89,.1,.04,0xefa878);
+  }else if(action==='hurdle'){
+    if(yard){
+      add('forestBark',0,.4,0,.8,4.45,.8,0x563427,{cylinder:true,rz:Math.PI/2});
+      for(let i=0;i<6;i++)add('foliage',i*.7-1.75,.69,0,.38,.17,.36,0x516632,{foliage:true});
+    }else{
+      // Rollaway bed or overturned desk with a stack of fallen books.
+      for(const k of [-1,1]){
+        add('metal',k*1.83,.32,0,.15,.59,.16,trim);
+        add('metal',k*1.83,.15,.11,.3,.22,.3,trim,{cylinder:true,rx:1.57});
+      }
+      add(school?'timber':'metal',0,.51,0,4.44,.23,.78,school?clay:trim);
+      if(!school)add('plaster',0,.73,0,4.32,.24,.73,0xb5bcae);
+      else for(let n=0;n<7;n++)add('tile',-1.8+n*.61,.73,0,.55,.21,.55,n%2?trim:bronze,{ry:n*.14});
+    }
+    add('lightPanel',0,.58,.415,4.42,.09,.03,0xffbd52);
+  }else{
+    yb=1.14;yt=3.1;
+    for(const k of [-1,1])add('metal',k*1.87,3.44,0,.07,2.25,.07,trim);
+    if(yard){
+      add('timber',0,2.68,0,4.43,.36,.46,0x553832);
+      for(let n=0;n<11;n++)add('forestLeaf',-2+n*.4,2,0,.28,.83,.29,0x3f582b,{crown:true});
+    }else{
+      add('timber',0,2.13,0,4.46,1.89,.23,bronze);
+      add(school?'tile':'glass',0,2.13,.13,4.24,1.71,.1,trim);
+      if(school)frostClock(add,2.2,.22,.66);
+      else for(const k of [-1,1])add('lightPanel',0,2.2,.21,.29,1.08,.06,clay,{rz:k>0?1.57:0});
+    }
+    add('lightPanel',0,1.19,.39,4.44,.1,.07,0x87dfe9);
+  }
+  batch.finish(group,'frost-'+action);
+  addObs(group,seg,s,x,{hw,hd:.49,yb,yt,kind:'frost_'+action});
+}
 function spawnFrostEncounter(seg,s,side){
   const sector=frostSector(seg.trackStart);
-  const {action,safe,target}=frostBeat(seg.frostIndex++,side);
+  const wing=seg.flightSteps?11:seg.schoolRoute==='upper' && sector==='school'?6:0;
+  const {action,safe,target}=frostBeat(seg.frostIndex++,side,wing);
   seg.frostAction=action;
   if(action==='enemy'){
     if(sector==='school')mkBully(seg,s,target,true);
@@ -558,8 +682,16 @@ function spawnFrostEncounter(seg,s,side){
     else mkStaff(seg,s,target,sector==='return'?'tentdoc':'nurse');
     const enemy=obs[obs.length-1];
     enemy.frostTarget=target;
-    enemy.frostSide=sector==='return'?-1:1;
-    if(sector!=='garden')frostWarning(seg,s);
+    enemy.frostSide=sector==='return'?-1:sector==='garden'?side:1;
+    enemy.attack=sector==='garden'?'pounce':sector==='school'?'feint':sector==='return'?'pursuit':'charge';
+    enemy.impactS=s;
+    if(sector!=='garden' && !seg.flightSteps)frostWarning(seg,s);
+    frostGuide(seg,s,safe);
+  }else if(action==='split'){
+    for(const x of [-2.4,2.4])frostSideObstacle(seg,s,x,action,sector);
+    frostGuide(seg,s,0);
+  }else if(action==='hurdle'||action==='lintel'){
+    frostSideObstacle(seg,s,-safe*.5,action,sector);
     frostGuide(seg,s,safe);
   }else if(action==='passage'){
     frostBarrier(seg,s,-safe*.5,action,sector);
@@ -573,11 +705,35 @@ function frostEnemyX(side,target,ds){
   const progress=dreamSmooth(0,1,(37-ds)/15);
   return side*3.38*(1-progress)+target*progress;
 }
-function updateFrostEnemy(o,ds){
-  if(ds>68 || ds< -5)return;
-  o.x=frostEnemyX(o.frostSide,o.frostTarget,ds);
-  placeOnSeg(o.m,o.seg,o.s,o.x);
-  if(!reduceMotion)o.m.rotation.z=.045*Math.sin(t*9);
+function updateFrostEnemy(o,ds,dt){
+  // Always measure from the planned contact, even while the actor closes
+  // the distance. At contact the rendered body and collision box coincide.
+  const ahead=ds-(o.s-o.impactS);
+  if(ahead>68 || ahead< -5)return ds;
+  const jump=o.attack==='pounce',feint=o.attack==='feint';
+  if(!o.aimed && ahead<=36){
+    o.aimed=true;
+    const wanted=LANES[lane];
+    if(o.attack!=='charge' && wanted!==o.seg.frostSafe)o.frostTarget=wanted;
+    if(feint && typeof playBullyTauntSfx==='function')playBullyTauntSfx();
+  }
+  const swing=dreamSmooth(22,29,ahead)*(1-dreamSmooth(29,37,ahead));
+  const strike=dreamSmooth(1,6,ahead)*(1-dreamSmooth(6,13,ahead));
+  const advance=dreamSmooth(1,jump?14:24,ahead);
+  o.x=frostEnemyX(o.frostSide,o.frostTarget,ahead);
+  if(feint)o.x-=o.frostSide*1.8*swing;
+  o.s=o.impactS+Math.min(o.seg.len-o.impactS-.25,jump?4.5:5.8)*advance;
+  const distance=ahead+o.s-o.impactS;
+  // Retain the model's own arm, leg and tentacle animation. Its generic
+  // steering is disabled for this chapter to protect the marked lane.
+  o.upd(o,dt,distance);
+  if(!reduceMotion){
+    o.m.rotation.y-=o.frostSide*(feint?.52:.32)*swing;
+    o.m.rotation.z=o.frostSide*.19*swing+.052*Math.sin(t*14);
+    o.m.rotation.x=(jump?.45:.29)*strike-.09*swing;
+    o.m.position.y+=jump?1.12*strike:feint?.4*swing:.07*Math.abs(Math.sin(t*13));
+  }
+  return distance;
 }
 
 // Share the existing adaptive-resolution scene target. UI is drawn separately.

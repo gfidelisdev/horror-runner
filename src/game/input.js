@@ -38,6 +38,7 @@ function chooseBranch(d) {
   const mods = getActiveMods();
   const effD = mods.invertLR ? -d : d;
   if(typeof finalRun!=='undefined'&&finalRun)return selectFinalFork(-effD);
+  if(curCfg().biome==='dream_frost')return chooseSchoolRoute(effD);
   if (curCfg().graphMap) {
     const targetSeg = (curSeg.isIntersection && curSeg.exits) ? curSeg
       : (curSeg.exits && curSeg.exits.straight && curSeg.exits.straight.isIntersection) ? curSeg.exits.straight

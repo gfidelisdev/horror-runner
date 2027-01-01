@@ -1761,3 +1761,18 @@ body.large-text #horrorCue { font-size: 18px; }
   font: 600 .85rem system-ui, sans-serif;
 }
 #frostNotice[data-kind="hit"] { color: #ffbaa5; background: #3b1615ef; }
+
+#forkTouchZones.school button {
+  max-width: 43vw;
+  padding: 9px 12px;
+  background: #102225ed;
+}
+#forkTouchZones.school button::after {
+  content: attr(data-route);
+  display: block;
+  font: 600 clamp(.8rem, 2.8vw, 1rem) system-ui, sans-serif;
+}
+#forkTouchZones.school button.chosen {
+  background: #49351eee;
+  box-shadow: 0 0 0 2px var(--amber);
+}

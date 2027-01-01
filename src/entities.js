@@ -2306,7 +2306,7 @@ function mkStaff(seg, s, tx, kind = 'doc') {
     hw: isTent ? .7 : .55, hd: .55, yb: 0, yt: 2.15,
     upd(o, dt, ds) {
       const tt = performance.now() / 1000;
-      if (lunge && !o.go && ds < 38) { o.go = 1; o.vx = (tx - o.x) / Math.max(.5, ds / Math.max(speed, 6)); }
+      if (o.frostTarget===undefined && lunge && !o.go && ds < 38) { o.go = 1; o.vx = (tx - o.x) / Math.max(.5, ds / Math.max(speed, 6)); }
       if (o.go && Math.sign(tx - o.x) === Math.sign(o.vx)) o.x += o.vx * dt;
       placeOnSeg(o.m, o.seg, o.s, o.x);
       if (docModel) {
@@ -2570,7 +2570,7 @@ function mkBully(seg, s, tx, forceClassic = false) {
       }
       const tt = performance.now() / 1000;
       const aggr = !!curCfg().hasWeapon;
-      if (!o.go && ds < (aggr ? 32 : 28)) {
+      if (o.frostTarget===undefined && !o.go && ds < (aggr ? 32 : 28)) {
         o.go = 1;
         if (typeof playBullyTauntSfx === 'function') playBullyTauntSfx();
         const aimX = aggr ? px : tx;
@@ -2735,7 +2735,7 @@ function mkMonster(seg, s, tx) {
     hw: .68, hd: .58, yb: 0, yt: 2.2,
     upd(o, dt, ds) {
       const tt = performance.now() / 1000;
-      if (!o.go && ds < 27) {
+      if (o.frostTarget===undefined && !o.go && ds < 27) {
         o.go = 1;
         // Targets player's current lane unpredictably for reflex dodge
         const curLX = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];

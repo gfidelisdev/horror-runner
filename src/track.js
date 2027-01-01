@@ -204,6 +204,7 @@ function ensureTrackAhead() {
   let tail = curSeg, hops = 0;
   // Walk the active path itself (never rely solely on global havenSpawned, which can belong to a discarded branch!)
   while (hops < 8 && tail.type !== 'haven') {
+    if(tail.frostFork && !tail.chosen)break;
     if (tail.type === 'turn') {
       if (!tail.branches) spawnNextFrom(tail);
       if (!tail.branches || !tail.branches[tail.turnDir]) break;

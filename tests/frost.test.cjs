@@ -1,9 +1,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const api=vm.runInNewContext(['config','track/dream-environment','track/frost','game/pacing','game/sprint'].map(name=>
+const api=vm.runInNewContext(['config','track/dream-environment','track/frost-school','track/frost','game/pacing','game/sprint'].map(name=>
   fs.readFileSync(path.join(__dirname,'../src/'+name+'.js'),'utf8')).join('\n')+
-  '\n;({LVC,frostPiece,frostSector,frostCanSpawn,physicalRunnerTargetSpeed,frostAtExit,frostDistance,frostEnemyX,frostBeat,runnerPacingSpec,planRunnerEncounter,DIFFICULTY_PRESETS})');
+  '\n;({LVC,schoolRise,schoolForkAt,schoolFlightAt,frostPiece,frostSector,frostCanSpawn,physicalRunnerTargetSpeed,frostAtExit,frostDistance,frostEnemyX,frostBeat,runnerPacingSpec,planRunnerEncounter,DIFFICULTY_PRESETS})');
 const {frostPiece,frostSector,frostCanSpawn,LVC}=api;
 test('Frosted Glass has an uninterrupted straight school and a reachable cell at 2.2 km',()=>{
   assert.equal(LVC[7].next,16);
@@ -78,5 +78,40 @@ test('a continuous low rail, suspended gate and partition keep a playable route 
       assert.ok(options.every(o=>o.action===action));
       if(action==='stand')assert.deepEqual(Array.from(options,o=>o.x),[-2.4]);
     }
+  }
+});
+
+test('school forks are optional and all three paths reach the roundabout',()=>{
+  assert.equal(api.schoolForkAt(1152,'ground'),1);
+  assert.equal(api.schoolForkAt(1272,'ground'),0);
+  assert.equal(api.schoolForkAt(1272,'upper'),-1);
+  for(const [route,expected] of [['ground',0],['upper',6],['tower',60]]){
+    let elevation=0;
+    for(let d=1080;d<1536;d+=24){
+      const path=d<1296 && route==='tower'?'upper':route;
+      if(api.schoolFlightAt(d,path))elevation+=api.schoolRise(24);
+    }
+    assert.equal(elevation,expected);
+    assert.equal(api.schoolFlightAt(1512,route),false);
+  }
+  assert.deepEqual([0,2,12,22,24].map(api.schoolRise),[0,0,3,6,6]);
+});
+
+test('partial obstacles support evasion or a timed move, paired cabinets leave the middle clear',()=>{
+  const actions=new Set(Array.from({length:32},(_,i)=>api.frostBeat(i,1).action));
+  assert.equal(actions.size,7);
+  for(const preset of Object.values(api.DIFFICULTY_PRESETS)){
+    const spec=api.runnerPacingSpec(LVC[16],{distance:1360,preset});
+    for(const side of [-1,1]){
+      for(const [yb,yt,move] of [[0,.86,'jump'],[1.14,3.1,'duck']]){
+        const plan=api.planRunnerEncounter([{s:12,hd:.49,hw:2.24,x:side*-1.2,yb,yt}],[-2.4,0,2.4],spec);
+        assert.equal(plan.removed.length,0);
+        assert.ok(plan.rows[0].options.every(o=>o.action===(o.x===side*2.4?'stand':move)));
+      }
+    }
+    const pair=[-2.4,2.4].map(x=>({s:12,hd:.49,hw:.99,x,yb:0,yt:2.8}));
+    const plan=api.planRunnerEncounter(pair,[-2.4,0,2.4],spec);
+    assert.equal(plan.removed.length,0);
+    assert.deepEqual(Array.from(plan.rows[0].options,o=>o.x),[0]);
   }
 });
