@@ -28,42 +28,72 @@ module.exports=async function finaleSmoke(page,saveImage){
       frames[label]=R.domElement.toDataURL('image/jpeg',.9);
     }
     at(22);frame('01-exit');
-    at(342);
-    const f=pendingFinalFork(dist);
-    f.ordinary=false;
-    const junction=segs.find(s=>s.finalFork===f);
-    until(()=>dist>=357);
-    if(finalRun.watching||finalVortex(cam)||!junction||junction.next)throw Error('Fork leaked its occupant or continuation');
+    // Set the fixture before streaming the junction. No actor is injected
+    // once the road has been built.
+    const originalPlan=planFinalForks;
+    function approach(ordinary=false,blocked=1){
+      planFinalForks=random=>{
+        const forks=originalPlan(random);
+        Object.assign(forks[0],{ordinary,blocked,bend:1.62});
+        return forks;
+      };
+      try{at(340);}finally{planFinalForks=originalPlan;}
+      return finalRun.forks[0];
+    }
+    const f=approach(),junction=segs.find(s=>s.finalFork===f);
+    const watcher=junction.finalWatcher,position=watcher.body.position.clone();
+    if(!watcher.body.visible||!watcher.eye.material.depthTest||junction.next)throw Error('Missing stationary encounter');
     if(!junction.wildArt?.group.getObjectByName('wild-understory'))throw Error('Missing woodland foliage on the Y');
+    function behindBank(){
+      junction.group.updateMatrixWorld(true);
+      const bank=junction.group.getObjectByName('finale-cutbank');
+      const ray=new THREE.Raycaster();
+      for(const point of [position.clone().setY(4),watcher.eye.position]){
+        const delta=point.clone().sub(cam.position);
+        ray.far=delta.length();ray.set(cam.position,delta.normalize());
+        if(!ray.intersectObject(bank,true).length)return false;
+      }
+      return true;
+    }
+    if(!behindBank())throw Error('Old One visible through bend');
     frame('02a-before-reveal');
-    until(()=>dist>=364);
-    if(!finalVortex(cam)||!D.visible)throw Error('Missing Old One');
+    until(()=>dist>=363);
+    if(pendingFinalFork(dist)||chooseBranch(1)||$('forkTouchZones').classList.contains('on'))
+      throw Error('Premature fork controls');
+    until(()=>dist>=367);
+    if(behindBank()||!watcher.body.visible||!watcher.body.position.equals(position)||
+       !watcher.eye.visible||!$('forkTouchZones').classList.contains('on'))throw Error('Encounter not readable at decision');
     const view=cam.position.clone(),fog=scene.fog.density,tint=scene.background.clone(),fov=cam.fov;
     updateFinalRoad(0);
     if(!view.equals(cam.position)||fog!==scene.fog.density||!tint.equals(scene.background)||fov!==cam.fov)
       throw Error('Old One changed the approach camera or atmosphere');
     until(()=>dist>=373);
     frame('02-fork');
-    chooseBranch(-f.blocked);
-    until(()=>finalRun.scene?.kind==='mistake'&&finalRun.scene.age>=1.83);
+    // No input is fatal. The cinematic must begin on the crossing frame.
+    until(()=>finalRun.scene?.kind==='mistake',24);
+    if(!f.done||f.choice!==f.blocked||watcher.body.visible||watcher.eye.visible)
+      throw Error('Timeout failed to commit or duplicated the capture rig');
+    until(()=>finalRun.scene.age>=1.83);
     frame('03-turn');
     until(()=>video?.endsWith('/absorbed.mp4'));
-    at(350);
-    const second=pendingFinalFork(dist);
-    second.ordinary=false;
-    if(!chooseBranch(-second.blocked))throw Error('Early input lost');
-    until(()=>finalRun.watching);
-    if(!chooseBranch(second.blocked))throw Error('Could not revise choice on reveal');
-    until(()=>dist>465);
-    if(!second.done||second.choice===second.blocked)throw Error('Revised fork input lost');
-    at(350);finalRun.forks[0].ordinary=false;until(()=>dist>383.9);
-    if(!chooseBranch(pendingFinalFork(dist).blocked))throw Error('Late input lost');
-    const safe=pendingFinalFork(dist);
+    const wrong=approach(false,-1);
+    until(()=>dist>=369);
+    if(!chooseBranch(-wrong.blocked))throw Error('Explicit mistake lost');
+    until(()=>finalRun.scene?.kind==='mistake',30);
+    const second=approach(false,-1);
+    until(()=>dist>=367);
+    if(!chooseBranch(-second.blocked))throw Error('Initial input lost');
+    until(()=>dist>=382);
+    if(!chooseBranch(second.blocked))throw Error('Could not revise choice');
     until(()=>dist>453);
     frame('02b-safe-turn');
     until(()=>dist>465);
-    if(Math.abs(curSeg.startYaw-finalForkPose(safe,72,-safe.blocked).yaw)>.0001)
-      throw Error('Safe route returned to original heading');
+    if(!second.done||second.choice===second.blocked||
+      Math.abs(curSeg.startYaw-finalForkPose(second,72,-second.blocked).yaw)>.0001)
+      throw Error('Safe route lost late input or heading');
+    const empty=approach(true);
+    until(()=>dist>390);
+    if(!empty.done||!empty.choice||state!=='play')throw Error('Passive ordinary choice stalled');
     // Test the floor itself, not just the collision masks. The ray through a
     // broken lane must hit only the distant disk; an intact lane and both
     // banks must physically occlude it, independent of shader clipping.
@@ -88,10 +118,20 @@ module.exports=async function finaleSmoke(page,saveImage){
       }
     }
     for(const dir of [-1,1]){
-      at(858);
+      planFinalForks=random=>{
+        const forks=originalPlan(random);
+        Object.assign(forks[1],{ordinary:true,pair:dir===1?'T':'Y'});
+        Object.assign(forks[2],{d:960,bend:0,ordinary:false,blocked:dir});
+        return forks;
+      };
+      try{at(858);}finally{planFinalForks=originalPlan;}
+      until(()=>dist>=871);
       const normal=pendingFinalFork(dist);
-      normal.ordinary=true;
       if(!chooseBranch(dir))throw Error('No ordinary choice');
+      until(()=>dist>=943);
+      const next=pendingFinalFork(dist);
+      if(!next||next.choice||next.ordinary||!chooseBranch(next.blocked))throw Error('Second fork lost input');
+      frame('02c-'+normal.pair+'-to-Y');
       until(()=>dist>962);
       if(!normal.done||Math.abs(curSeg.startYaw-finalForkPose(normal,72,-dir).yaw)>.001)
         throw Error('Ordinary fork did not follow input');
@@ -264,7 +304,7 @@ module.exports=async function finaleSmoke(page,saveImage){
     for(let step=0;step<8000&&!video;step++){
       const fork=pendingFinalFork(dist);
       if(fork&&!fork.choice&&dist>=fork.d-16){
-        if(finalRun.watching===fork.ordinary)throw Error('Incorrect encounter at '+fork.d);
+        if(!!segs.find(s=>s.finalFork===fork)?.finalWatcher===fork.ordinary)throw Error('Incorrect encounter at '+fork.d);
         chooseBranch(fork.ordinary?1:fork.blocked);
       }
       const gap=finalRun.gaps.find(g=>dist>g.d-36&&dist<g.d+24);

@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 function road(){
   const ctx=vm.createContext({});
   return vm.runInContext(fs.readFileSync('src/track/finale.js','utf8')+
-    '\n({LAST_ROAD,FINAL_PIT,FINAL_TWIST_END,FINAL_DESCENT,FINAL_BEACH_CHECKPOINT,finalTwistHazard,finalBridgeDeck,finalBeachHeight,finalSurfMotion,finalDescentStage,finalBankOffset,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed,planFinalForks,planFinalRolls,finalWatcher})',ctx);
+    '\n({LAST_ROAD,FINAL_PIT,FINAL_TWIST_END,FINAL_DESCENT,FINAL_BEACH_CHECKPOINT,finalTwistHazard,finalBridgeDeck,finalBeachHeight,finalSurfMotion,finalDescentStage,finalBankOffset,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed,planFinalForks,planFinalRolls,pendingFinalFork,finalMovement})',ctx);
 }
 test('all authored beats align with physical segments and the gate is reachable',()=>{
   const {LAST_ROAD:r,finalRoadSection,finalSpawnAllowed}=road();
@@ -31,8 +31,8 @@ function seeded(seed){
   return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
 }
 test('any Y can be occupied, including either or both halves of a consecutive pair',()=>{
-  const {planFinalForks,finalWatcher,finalSpeed,finalSpawnAllowed,finalLayOut,finalRoutePose}=road();
-  const pairs=new Set(),roles=new Set(),random=seeded(819);
+  const {planFinalForks,pendingFinalFork,finalSpeed,finalSpawnAllowed,finalLayOut,finalRoutePose}=road();
+  const pairs=new Set(),shapes=new Set(),roles=new Set(),random=seeded(819);
   for(let trial=0;trial<128;trial++){
     const forks=planFinalForks(random);
     const alternate=forks.map(f=>({...f,ordinary:!f.ordinary,blocked:-f.blocked}));
@@ -44,10 +44,14 @@ test('any Y can be occupied, including either or both halves of a consecutive pa
       roles.add([i,f.ordinary].join());
       if(i&&f.d===forks[i-1].d+72){
         assert.equal(f.bend,0);
-        pairs.add([i,forks[i-1].ordinary,f.ordinary].join());
-      }
-      assert.equal(finalWatcher(forks,f.d-24.01),undefined);
-      assert.equal(finalWatcher(forks,f.d-24),f.ordinary?undefined:f);
+        const prev=forks[i-1];
+        shapes.add(prev.pair);
+        pairs.add([i,prev.ordinary,f.ordinary].join());
+      }else assert.ok(Math.abs(f.bend)>=1.48);
+      assert.equal(pendingFinalFork(f.d-18.01,forks),undefined);
+      assert.equal(pendingFinalFork(f.d-18,forks),f);
+      assert.equal(pendingFinalFork(f.d-.01,forks),f);
+      assert.equal(pendingFinalFork(f.d,forks),undefined);
       assert.equal(finalSpeed(f.d,43,forks),18);
       for(let d=f.d-96;d<=f.d+72;d+=12){
         assert.equal(finalSpeed(d,43,forks),finalSpeed(d,43,alternate));
@@ -58,6 +62,24 @@ test('any Y can be occupied, including either or both halves of a consecutive pa
   }
   assert.equal(roles.size,14);
   assert.equal(pairs.size,12);
+  assert.deepEqual(shapes,new Set(['T','Y']));
+});
+
+test('missing the deadline commits the occupied side once, even across a long frame',()=>{
+  for(const blocked of [-1,1]){
+    const f={d:384,choice:0,blocked,ordinary:false};
+    const shots=[];
+    const ctx=vm.createContext({f,beginFinalScene:(kind,hazard)=>shots.push([kind,hazard])});
+    const move=vm.runInContext(fs.readFileSync('src/track/finale.js','utf8')+
+      '\nfinalRun={forks:[f]};finalMovement',ctx);
+    assert.equal(move(383,.8),.8);
+    assert.equal(f.choice,0);
+    assert.equal(move(383.8,.95),0);
+    assert.equal(f.choice,blocked);
+    assert.equal(f.done,true);
+    move(383.8,.95);
+    assert.deepEqual(shots,[['mistake',f]]);
+  }
 });
 
 test('rolls cross pits, open road and either kind of Y without predicting the encounter',()=>{

@@ -72,9 +72,62 @@ function finalForkPlant(batch,pose,r,mix,art,near){
 function buildFinalApproach(seg){
   buildWildernessEnvironment(seg,seg.group,seg.samples,seg.samples,curCfg());
 }
+// The body and head belong to the road, independently of the pursuer.
+// The world-space portal depth-tests against scenery, unlike the fullscreen
+// absorption effect, which would otherwise shine through the inside bank.
+function buildFinalWatcher(seg,f){
+  const pose=finalForkPose(f,FINAL_WATCH_POSITION,f.blocked);
+  const body=cloneAsset('old_one_vortex',1,'Idle')||new THREE.Group();
+  body.name='finale-old-one';
+  body.position.copy(finalPoint(pose));
+  body.rotation.y=pose.yaw;
+  let portal=null;
+  body.traverse(o=>{if(o.isBone&&o.name==='Portal')portal=o;});
+  const anchor=portal||new THREE.Object3D();
+  if(portal)portal.scale.setScalar(.0001);
+  else{
+    anchor.position.y=11;body.add(anchor);
+    if(!body.userData.assetKey){
+      const torso=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),mBlack);
+      torso.scale.set(3.2,5.8,2.4);torso.position.y=5;body.add(torso);
+      for(let i=0;i<8;i++){
+        const leg=new THREE.Mesh(new THREE.ConeGeometry(.9,6,8),mBlack);
+        const a=i*Math.PI/4;
+        leg.position.set(Math.sin(a)*3,1.25,Math.cos(a)*3);
+        leg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+          new THREE.Vector3(-Math.sin(a),.55,-Math.cos(a)).normalize());
+        body.add(leg);
+      }
+    }
+  }
+  const eye=makeFinalEye(3.6);
+  eye.name='finale-watcher-portal';
+  seg.group.add(body,eye);
+  anchor.getWorldPosition(eye.position);
+  seg.finalWatcher={body,anchor,portal,eye};
+}
+// A continuous rock face on the inside of the bend cuts the sightline.
+// Build it on every approach, including empty ones. Its near edge stays
+// outside the verge and its uneven crest rises above the portal's sightline.
+function buildFinalCutbank(seg,poseAt,side,from,to){
+  const batch=new EnvironmentBatch(),r=environmentRandom(4017+seg.trackStart+side);
+  for(let s=from;s<=to;s+=2.5){
+    const p=poseAt(s),h=10.5+r()*3.4;
+    const frame={origin:finalPoint(p,-side*(8.1+r()*.45)),yaw:p.yaw};
+    batch.shape(frame,'stoneRough',0,h*.42,0,3.35,h*.6,3.5,0x48514a,{crown:true});
+    batch.shape(frame,'stoneRough',0,h*.43,0,4.6,h,4.4,0x343d39);
+    batch.shape(frame,'forestLeaf',0,h*.94,0,3.6,2.7,3.5,0x354d32,{crown:true});
+    if(r()<.68)wildRock(batch,{origin:finalPoint(p,-side*6.3),yaw:p.yaw},r);
+  }
+  const root=batch.finish(seg.group,'finale-cutbank');
+  if(useWildArt(curCfg()))wildArtBindMaterials({seg},root);
+}
 function buildFinalFork(seg,f){
   const mix=wildernessMix(curCfg(),f.d),r=environmentRandom(17371+f.d),batch=new EnvironmentBatch();
   finalGroundStrip(seg,f,mix);
+  if(!f.ordinary)buildFinalWatcher(seg,f);
+  if(f.bend)buildFinalCutbank(seg,s=>finalPose(f.d+s),Math.sign(f.bend),-51,-21);
+  if(f.pair)for(const dir of [-1,1])buildFinalCutbank(seg,s=>finalForkPose(f,s,dir),-dir,26,51);
   const art=useWildArt(curCfg())?wildArtStart(seg,seg.group,{mix},false):null;
   for(const dir of [-1,1]){
     const samples=finalForkSamples(f,dir);
@@ -101,9 +154,9 @@ function buildFinalFork(seg,f){
   }
 
   // Keep the second Y free of trees from the first, whichever arm wins.
-  const adjacent=finalRun.forks.some(next=>next.d===f.d+FINAL_FORK_LENGTH);
+  const adjacent=!!f.pair;
   const paths=[-1,1].map(dir=>finalForkSamples(f,dir,112));
-  for(let z=6;z<(adjacent?50:108);z+=7.5){
+  for(let z=6;z<(adjacent?31:108);z+=7.5){
     for(let x=-65;x<=65;x+=8.5){
       const v=finalPoint(f.origin,x+(r()-.5)*4,-.12,z+(r()-.5)*5);
       let clearance=Infinity;
