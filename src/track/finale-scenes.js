@@ -1,5 +1,5 @@
 // Short real-time shots. No wall-clock callbacks or Free Fall session state.
-function updateFinalOcean(time,amount,height,z,waveHeight,waveZ=0){
+function updateFinalOcean(time,amount,height,pose,waveHeight,waveS=0){
   if(!finalRun.ocean){
     const ocean=new THREE.Mesh(fallOceanGrid(),createFallOceanMaterial(flightNoise()));
     scene.add(ownTrackRoot(ocean));
@@ -7,21 +7,25 @@ function updateFinalOcean(time,amount,height,z,waveHeight,waveZ=0){
   }
   const ocean=finalRun.ocean,u=ocean.material.uniforms;
   ocean.visible=true;
-  ocean.position.set(0,height,z);
+  ocean.position.copy(finalPoint(pose,0,height));
+  ocean.rotation.y=pose.yaw;
   u.uTime.value=time;
   u.uFlow.value=time*(reduceMotion?.4:2.4);
   u.uVortex.value=amount;
-  u.uVortexCenter.value.set(0,z);
+  u.uVortexCenter.value.set(pose.x,pose.z);
   u.uVortexRad.value=46;
   u.uWaveAmp.value=.46;
   u.uEldritch.value=amount*.57;
   u.uFogColor.value.copy(scene.background);
   u.uFogDensity.value=scene.fog.density*.72;
-  u.uBreaker.value.set(waveZ,waveHeight);
+  const forward=finalPoint(pose,0,0,waveS);
+  u.uBreakerDir.value.set(Math.sin(pose.yaw),Math.cos(pose.yaw));
+  u.uBreaker.value.set(forward.x*u.uBreakerDir.value.x+forward.z*u.uBreakerDir.value.y,waveHeight);
 }
 function beginFinalScene(kind,hazard){
   state='final_scene';
   finalRun.scene={kind,hazard,age:0,from:P.position.clone(),fp:FP};
+  if(kind==='pit')finalRun.scene.from=finalPoint(finalPose(dist),px,py);
   FP=false;
   updatePlayerAppearance();
   runnerSprint.cancel();
@@ -49,6 +53,7 @@ function endFinalScene(){
   const shot=finalRun.scene;
   if(!shot)return;
   FP=shot.fp;
+  if(curCfg().id==='act4_finale')D.visible=true;
   updatePlayerAppearance();
   P.rotation.set(0,0,0,'XYZ');
   P.scale.setScalar(1);
@@ -69,7 +74,7 @@ function updateFinalScene(dt){
       playerPoseAxes();
       for(const side of ['Left','Right']){
         const w=Math.sin(8*a)*(side==='Left'?1:-1);
-        aimPlayerSegment(b,side+'Arm',side+'ForeArm',84+w*35,false,.95,side==='Left'?-1:1);
+        aimPlayerSegment(b,side+'Arm',side+'ForeArm',84+w*35,false,.95,side==='Left'?-42:42);
         aimPlayerSegment(b,side+'ForeArm',side+'Hand',135+w*30,false,.9);
         aimPlayerSegment(b,side+'UpLeg',side+'Leg',17+w*23,false,.74);
       }
@@ -83,8 +88,9 @@ function updateFinalScene(dt){
     const held=finalSmooth(.72,1.42,a);
     P.rotation.x=-held*.64;
     P.position.y=-held*.21;
-    cam.position.set(px+1.45,2.57,-dist+6-2.6*held);
-    cam.lookAt(px,1.35,-dist-.32);
+    const road=finalPose(dist);
+    cam.position.copy(finalPoint(road,px+1.45,2.57,-6+2.6*held));
+    cam.lookAt(finalPoint(road,px,1.35,.32));
     if(a>=3.1){endFinalScene();playWinEndingVideo(LV);}
   }
   skyGroup.position.copy(cam.position);
@@ -92,30 +98,37 @@ function updateFinalScene(dt){
 function finalWrongWay({age:a,hazard:f,from},dt){
   const flee=finalSmooth(1.22,2.22,a),caught=finalSmooth(2,3.29,a);
   const s=20*finalSmooth(-.25,1.28,a)-6*flee;
-  const x=finalForkOffset(s,f.blocked)+from.x*(1-finalSmooth(0,.8,a));
-  const z=-f.d-s;
-  const monsterX=finalForkOffset(29,f.blocked);
-  finalOldOne(monsterX,0,-f.d-29+flee*5,Math.atan2(x-monsterX,29-s),dt);
+  const road=finalForkPose(f,s,f.blocked),monster=finalForkPose(f,29-flee*5,f.blocked);
+  const start=finalPoint(road).lerp(from,1-finalSmooth(0,.8,a));
+  finalOldOne(monster.x,0,monster.z,monster.yaw,dt);
   const center=vortexModel?.userData.bones?.Portal?.getWorldPosition(new THREE.Vector3())||
-    new THREE.Vector3(monsterX,10,-f.d-24);
-  P.position.set(x,0,z).lerp(center,caught);
-  P.rotation.set(-.27*caught,f.blocked*(.28+2.91*finalSmooth(1,1.56,a)),caught*1.7);
+    finalPoint(monster,0,10);
+  P.position.copy(start).lerp(center,caught);
+  P.rotation.set(-.27*caught,road.yaw+Math.PI*finalSmooth(1,1.56,a),caught*1.7);
   P.scale.setScalar(1-.98*caught);
-  cam.position.set(x+f.blocked*2.2,2.8+3*caught,z+6.5+6*caught);
-  cam.lookAt(P.position.x,1.85+P.position.y,P.position.z-3);
+  cam.position.copy(finalPoint(road,f.blocked*2.2,2.8+3*caught,-6.5-6*caught));
+  cam.lookAt(P.position.clone().add(new THREE.Vector3(0,1.85,0)).addScaledVector(fwdVec(road.yaw),3));
   if(a>=3.32)die(null,'pursuer_caught');
 }
 function finalSink({age:a,from,hazard}){
-  const p=finalSmooth(0,1.48,a);
-  const x=Math.round(from.x/2.4)*2.4,z=-hazard.d-12;
-  P.position.copy(from).lerp(new THREE.Vector3(x,-1.15,z),p);
-  P.rotation.set(-1.4*p,reduceMotion?0:p*6.28,1.2*p);
-  P.scale.setScalar(1-.99*p);
-  cam.position.set(x,6.7,from.z+4-p*9);
-  cam.lookAt(x,-.8,P.position.z-2);
-  if(a>=1.55)die(null,'pursuer_caught');
+  const road=finalPose(hazard.d),delta=from.clone().sub(finalPoint(road));
+  const x=delta.dot(rightVec(road.yaw)),s=delta.dot(fwdVec(road.yaw));
+  const fall=Math.min(1,a/2.45),pull=finalSmooth(.64,2.45,a);
+  const center=finalPoint(road,0,-FINAL_PIT.depth,12);
+  const height=from.y-FINAL_PIT.depth*fall**1.55;
+  P.position.copy(finalPoint(road,x*(1-pull),height,s+(12-s)*pull));
+  P.rotation.set(-.4-1.1*pull,road.yaw+(reduceMotion?0:pull*5.3),.76*pull);
+  P.scale.setScalar(1-.98*finalSmooth(1.85,2.45,a));
+  // Follow through the actual opening, then look down into the cavern.
+  // No lateral motion across the road until both body and camera clear it.
+  const through=finalSmooth(.25,1.18,a),chase=finalSmooth(1.05,2.4,a);
+  const camX=x*(1-chase)+.7*chase;
+  const camS=s+Math.max(.6,1.9*(1-through))+(12-s)*chase;
+  cam.position.copy(finalPoint(road,camX,height+3.8-1.2*through,camS));
+  cam.lookAt(P.position.clone().lerp(center,.14+.26*pull));
+  if(a>=2.58)die(null,'pursuer_caught');
 }
-function finalSpray(a,z,ridge,waveZ){
+function finalSpray(a,pose,ridge,waveS){
   const surf=finalRun.surf;
   surf.visible=a>=5.17&&a<=9.75;
   if(!surf.visible)return;
@@ -124,14 +137,15 @@ function finalSpray(a,z,ridge,waveZ){
     const p=(a*1.64+i*.618)%1,angle=i*2.4;
     const splash=a<5.98,rad=.64+4*p;
     const x=splash?rad*Math.cos(angle):32*Math.sin(angle);
-    pos.setXYZ(i,x,-1.2+11*p*(1-p)+(splash?0:ridge),
-      splash?z+rad*Math.sin(angle):waveZ-ridge*.48+Math.sin(.18*x)+2*p);
+    const pos3=finalPoint(pose,x,-1.2+11*p*(1-p)+(splash?0:ridge),
+      splash?-rad*Math.sin(angle):waveS+ridge*.48-Math.sin(.18*x)-2*p);
+    pos.setXYZ(i,pos3.x,pos3.y,pos3.z);
   }
   pos.needsUpdate=true;
   surf.material.opacity=.82*(1-finalSmooth(9,9.75,a));
 }
 function finalDescent({age:a,from},dt){
-  const z=-LAST_ROAD.drop,impact=5.2;
+  const road=finalPose(LAST_ROAD.drop),impact=5.2;
   const fall=Math.min(1,a/impact),abyss=1-finalSmooth(1.42,3.74,a);
   const whirl=finalSmooth(.8,2.61,a)*(1-finalSmooth(3.21,4.92,a));
   // Translate the sea upward as the camera dives. By impact the beach and
@@ -139,14 +153,14 @@ function finalDescent({age:a,from},dt){
   const depth=121*(1-fall*fall);
   const lift=finalSmooth(7.22,9.54,a);
   const wave=10.2*finalSmooth(5.78,7.12,a)*(1-finalSmooth(7.73,9.38,a));
-  const waveZ=z+29-(a-5.6)*14.2;
+  const waveS=-29+(a-5.6)*14.2;
   scene.background.setHex(0x180f27).lerp(_tmpColC.setHex(0x716882),1-abyss);
   scene.fog.color.copy(scene.background);
   scene.fog.density=.004+.009*fall;
   hemi.intensity=1.46;
-  updateFinalOcean(t,whirl,-1.35-depth*.83,z,wave,waveZ);
+  updateFinalOcean(t,whirl,-1.35-depth*.83,road,wave,waveS);
   const eye=finalRun.eye;
-  eye.position.set(0,1-depth*.83,z);
+  eye.position.copy(finalPoint(road,0,1-depth*.83));
   eye.material.uniforms.gain.value=abyss;
   eye.visible=abyss>0;
   const surface=a>4.9;
@@ -155,34 +169,35 @@ function finalDescent({age:a,from},dt){
     if(seg.lastSection==='fall')updateBrokenRoad(seg,dist,a*1.68);
   }
   for(const o of [...obs,...sigs])o.m.visible=surface&&o.seg.trackStart>=LAST_ROAD.beach;
-  finalSpray(a,z,wave,waveZ);
+  finalSpray(a,road,wave,waveS);
   if(a<impact){
     const dive=finalSmooth(.06,1.09,a);
-    P.position.set(from.x*(1-dive),-fall*fall*20.57,z-1.65*dive);
+    P.position.copy(finalPoint(road,px*(1-dive),-fall*fall*20.57,1.65*dive));
     // Keep both the falling body and the closing funnel in frame.
     P.position.y+=20.57*fall**5;
-    P.rotation.set(-1.5*dive,reduceMotion?0:.47*Math.sin(a*2),.36*dive*Math.sin(a*4));
-    cam.position.set(1.33*dive,P.position.y+3+4*dive,z+6.2-6*dive);
-    cam.lookAt(0,P.position.y+.4-3*dive,z-3.06);
+    P.rotation.set(-1.5*dive,road.yaw+(reduceMotion?0:.47*Math.sin(a*2)),.36*dive*Math.sin(a*4));
+    cam.position.copy(finalPoint(road,1.33*dive,P.position.y+3+4*dive,-6.2+6*dive));
+    cam.lookAt(finalPoint(road,0,P.position.y+.4-3*dive,3.06));
   }else if(a<7.5){
-    P.position.set(0,-2.34+.28*Math.cos(a*5),z);
-    P.rotation.set(-.44,Math.PI,.16);
-    cam.position.set(2,.51,z-5);
-    cam.lookAt(0,1.15+wave*.19,z+4);
+    P.position.copy(finalPoint(road,0,-2.34+.28*Math.cos(a*5)));
+    P.rotation.set(-.44,road.yaw+Math.PI,.16);
+    cam.position.copy(finalPoint(road,2,.51,5));
+    cam.lookAt(finalPoint(road,0,1.15+wave*.19,-4));
   }else if(a<9.54){
     const arc=Math.sin(Math.PI*lift);
-    P.position.set(0,-2.2*(1-lift)+10.4*arc+.27*lift,z-36*lift);
-    P.rotation.set(-1.53*lift,Math.PI,reduceMotion?0:Math.PI*2*lift);
-    cam.position.set(7.1,3+7*arc,P.position.z-6);
-    cam.lookAt(0,P.position.y+1,P.position.z);
+    P.position.copy(finalPoint(road,0,-2.2*(1-lift)+10.4*arc+.27*lift,36*lift));
+    P.rotation.set(-1.53*lift,road.yaw+Math.PI,reduceMotion?0:Math.PI*2*lift);
+    cam.position.copy(finalPoint(road,7.1,3+7*arc,36*lift+6));
+    cam.lookAt(P.position.clone().add(new THREE.Vector3(0,1,0)));
   }else{
     const stand=finalSmooth(9.94,11.4,a),turn=finalSmooth(12.52,14.02,a);
     const angle=Math.PI*(1-turn);
-    P.position.set(0,.27*(1-stand),z-36);
-    P.rotation.set(-1.53*(1-stand),angle,0);
-    finalOldOne(0,-7+5*stand,z-1-14*finalSmooth(9.5,14,a),Math.PI,dt);
-    cam.position.set(6.2*Math.sin(angle)+1.6*(1-turn),1.52+1.78*turn,z-36+6.2*Math.cos(angle));
-    cam.lookAt(0,2.83-1.43*turn,z-36-6*Math.cos(angle));
+    P.position.copy(finalPoint(road,0,.27*(1-stand),36));
+    P.rotation.set(-1.53*(1-stand),road.yaw+angle,0);
+    const old=finalPoint(road,0,-7+5*stand,1+14*finalSmooth(9.5,14,a));
+    finalOldOne(old.x,old.y,old.z,road.yaw+Math.PI,dt);
+    cam.position.copy(finalPoint(road,6.2*Math.sin(angle)+1.6*(1-turn),1.52+1.78*turn,36-6.2*Math.cos(angle)));
+    cam.lookAt(finalPoint(road,0,2.83-1.43*turn,36+6*Math.cos(angle)));
     if(a>=14.04)resumeFinalBeach();
   }
 }
@@ -196,7 +211,7 @@ function resumeFinalBeach(){
   releaseTrackRoot(finalRun.surf);releaseTrackRoot(finalRun.eye);
   finalRun.surf=finalRun.eye=null;
   endFinalScene();
-  setTrackYaw(0);camB=1;
+  setTrackYaw(finalPose(dist).yaw);camB=1;
   state='play';
   ensureTrackAhead();
   syncHudVisibility();

@@ -373,8 +373,9 @@ function updateRunSound(dt) {
     const {age,kind}=finalRun.scene;
     const fall=kind==='descent';
     const stage=fall?(age<3?'fall':age<5.2?'surface_vortex':age<5.9?'sink':'surface_swim'):'';
-    scene={score:'finale',bed:fall?'sea':kind==='capture'?'ward':'deep',stage,
-      events:[],intensity:age<8?.9:.45,wet:fall&&age>5.2&&age<8?1:0};
+    const bed=fall?(stage==='fall'?'wind':'sea'):kind==='capture'?'ward':'deep';
+    scene={score:'finale',bed,stage,drop:stage==='fall'?age/3:null,
+      events:[],intensity:age<8?.9:.45,wet:stage==='surface_vortex'?1-finalSmooth(3.21,4.92,age):0};
   }
   if (state === 'ending_bed' && cfg.id === 'act4_finale') {
     scene = {score:'hospital',bed:'ward',stage:'ice',events:[],intensity:0,wet:0};

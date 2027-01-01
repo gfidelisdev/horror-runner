@@ -69,6 +69,7 @@ const jump = () => { if (state === 'play' && py < .01) { vy = 9.2; slide = 0; } 
 const duck = () => { if (state !== 'play') return; if (py > .01) vy = -16; else slide = .8; };
 
 function setView(v) {
+  if(state==='final_scene')return;
   FP = v;
   updatePlayerAppearance(activePlayerForm);
   $('vw').textContent = typeof tUI === 'function' ? tUI(v ? 'viewFirst' : 'viewThird') : ('View: ' + (v ? 'first person' : 'third person'));

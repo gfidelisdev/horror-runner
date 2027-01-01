@@ -1,5 +1,5 @@
-// One physical timeline for scenery, input and foot contact. Branches split
-// for 72 m and rejoin with zero lateral velocity at both ends.
+// The authored beats use physical route distance. Each Y permanently changes
+// the heading of the surviving road. The other road is scenery only.
 const LAST_ROAD = Object.freeze({
   forks:[384,1080,1824,4440], gaps:[720,1344,1512,2112,2208],
   drop:2304, beach:2328, twist:2712, glass:3360, fields:4008, gate:4992
@@ -18,14 +18,53 @@ function finalSmooth(a,b,d){
   const x=Math.min(1,Math.max(0,(d-a)/(b-a)));
   return x*x*(3-2*x);
 }
-function finalForkOffset(s,dir){
-  return -dir*10*Math.sin(Math.PI*s/72)**2;
+const FINAL_TWIST_END=3312;
+const FINAL_FORK_LENGTH=72;
+const FINAL_FORK_TURN=18;
+const FINAL_FORK_ANGLE=Math.PI*.205;
+// Pure planar pose helpers, also used by the geometry and the cinematics.
+function finalAdvance(p,s,yawDelta=0){
+  const yaw=p.yaw+yawDelta;
+  if(Math.abs(yawDelta)<1e-9)return {
+    x:p.x-Math.sin(p.yaw)*s,z:p.z-Math.cos(p.yaw)*s,yaw
+  };
+  const r=s/yawDelta;
+  return {x:p.x+r*(Math.cos(yaw)-Math.cos(p.yaw)),
+    z:p.z-r*(Math.sin(yaw)-Math.sin(p.yaw)),yaw};
 }
-function finalForkSamples(d,dir){
-  return Array.from({length:49},(_,i)=>{
-    const s=i*1.5;
-    return {pos:new THREE.Vector3(finalForkOffset(s,dir),0,-d-s),s,
-      yaw:Math.atan(dir*10*Math.PI/72*Math.sin(2*Math.PI*s/72))};
+function finalForkPose(f,s,dir){
+  const turn=Math.min(FINAL_FORK_TURN,Math.max(0,s));
+  const angle=dir*FINAL_FORK_ANGLE*turn/FINAL_FORK_TURN;
+  return finalAdvance(finalAdvance(f.origin,turn,angle),s-turn);
+}
+function finalLayOut(forks){
+  let pose={x:0,z:0,yaw:0},at=0;
+  for(const fork of forks){
+    fork.origin=finalAdvance(pose,fork.d-at);
+    pose=finalForkPose(fork,FINAL_FORK_LENGTH,-fork.blocked);
+    at=fork.d+FINAL_FORK_LENGTH;
+  }
+}
+function finalRoutePose(forks,d){
+  let pose={x:0,z:0,yaw:0},at=0;
+  for(const fork of forks){
+    if(d<fork.d)break;
+    if(d<fork.d+FINAL_FORK_LENGTH)return finalForkPose(fork,d-fork.d,-fork.blocked);
+    pose=finalForkPose(fork,FINAL_FORK_LENGTH,-fork.blocked);
+    at=fork.d+FINAL_FORK_LENGTH;
+  }
+  return finalAdvance(pose,d-at);
+}
+function finalPose(d){return finalRoutePose(finalRun.forks,d);}
+function finalPoint(p,x=0,y=0,forward=0){
+  return new THREE.Vector3(p.x+Math.cos(p.yaw)*x-Math.sin(p.yaw)*forward,y,
+    p.z-Math.sin(p.yaw)*x-Math.cos(p.yaw)*forward);
+}
+function finalForkSamples(f,dir,len=FINAL_FORK_LENGTH){
+  const count=Math.ceil(len/1.5);
+  return Array.from({length:count+1},(_,i)=>{
+    const s=i*len/count,p=finalForkPose(f,s,dir);
+    return {pos:finalPoint(p),s,yaw:p.yaw};
   });
 }
 function finalRoll(d,comfort){
@@ -36,9 +75,52 @@ function finalRoll(d,comfort){
   return 0;
 }
 function finalBank(d,comfort){
-  const u=finalSmooth(LAST_ROAD.twist,3312,d);
+  const u=finalSmooth(LAST_ROAD.twist,FINAL_TWIST_END,d);
   if(comfort)return Math.sin(u*4*Math.PI)*.18;
   return 4*Math.PI*u;
+}
+// A shared local cross-section: lateral position, height and the local
+// surface normal follow the corkscrew independently of the world horizon.
+function finalBankOffset(d,x,y,comfort){
+  const a=finalBank(d,comfort),c=Math.cos(a),s=Math.sin(a);
+  return {x:c*x-s*y,y:s*x+c*y};
+}
+function finalBankedPoint(d,x,y,comfort=reduceMotion){
+  const p=finalBankOffset(d,x,y,comfort);
+  return finalPoint(finalPose(d),p.x,p.y);
+}
+function finalRoadUp(d){
+  const road=finalPose(d);
+  const a=finalBank(d,reduceMotion);
+  return new THREE.Vector3(-Math.sin(a)*Math.cos(road.yaw),Math.cos(a),Math.sin(a)*Math.sin(road.yaw));
+}
+function followFinalBankCamera(){
+  // Sample the bank at BOTH the camera and its look-ahead position, not
+  // only at the runner. The local up vector prevents lookAt from flipping
+  // the camera back towards world-up at 90/180 degrees.
+  const back=FP?.2:-6.2,look=FP?13:9;
+  const height=FP?eyeY+py:3.3+py*.3;
+  const targetHeight=FP?eyeY+py-.52:1.4+py*.3;
+  cam.position.copy(finalBankedPoint(dist+back,px*(FP?1:.55),height));
+  const target=finalBankedPoint(dist+look,px*(FP?.85:.3),targetHeight);
+  const originalUp=cam.up.clone();
+  cam.up.copy(finalRoadUp(dist));
+  cam.lookAt(target);
+  // Only the resulting orientation is banked; other cameras and shots
+  // must continue to use their own normal world-up conventions.
+  cam.up.copy(originalUp);
+}
+// One aperture across the road, one much larger vortex far beneath it.
+const FINAL_PIT=Object.freeze({depth:14,radius:92,halfWidth:3.6,laneWidth:2.4});
+function finalPitSpans(mask){
+  const spans=[];
+  for(let i=0;i<3;){
+    if(!(mask&(1<<i))){i++;continue;}
+    const left=-FINAL_PIT.halfWidth+i*FINAL_PIT.laneWidth;
+    do{i++;}while(i<3&&(mask&(1<<i)));
+    spans.push({left,right:-FINAL_PIT.halfWidth+i*FINAL_PIT.laneWidth});
+  }
+  return spans;
 }
 function finalLaneFalls(mask,x,y){
   const laneIndex=Math.max(0,Math.min(2,Math.round(x/2.4)+1));
@@ -78,6 +160,7 @@ function initFinalRoad(offset){
   finalRun={forks:LAST_ROAD.forks.map((d,i)=>({d,blocked:i<2?(i?-first:first):rnd()<.5?-1:1,choice:0})),
     gaps:LAST_ROAD.gaps.map((d,i)=>({d,mask:masks[(i<2?0:3)+Math.floor(rnd()*3)]})),
     scene:null,watching:false};
+  finalLayOut(finalRun.forks);
   // A debug start inside a hazard backs up to its readable approach.
   for(const h of [...finalRun.forks,...finalRun.gaps]){
     if(offset>=h.d-12&&offset<h.d+(h.blocked?72:24))offset=h.d-58;
@@ -100,13 +183,15 @@ function nextFinalPiece(prev,d){
   const gap=finalRun.gaps.find(g=>g.d===d);
   const end=d===LAST_ROAD.gate;
   const sector=finalRoadSection(d);
-  const len=fork?72:end?(5000-d)/.52:24;
-  const seg=makeSeg(end?'haven':'straight',new THREE.Vector3(0,0,-d),0,{
-    trackStart:d,len,parent:prev,samples:fork?finalForkSamples(d,-fork.blocked):null,noMesh:true
+  const len=fork?FINAL_FORK_LENGTH:end?(5000-d)/.52:24;
+  const pose=finalPose(d);
+  const seg=makeSeg(end?'haven':'straight',finalPoint(pose),pose.yaw,{
+    trackStart:d,len,parent:prev,samples:fork?finalForkSamples(fork,-fork.blocked):null,noMesh:true
   });
   seg.finalFork=fork;seg.finalGap=gap;seg.lastSection=sector;
   if(fork)buildFinalFork(seg,fork);
   else if(gap||sector==='fall')buildBrokenRoad(seg,gap?.mask||7);
+  else if(finalRun.forks.some(f=>d>=f.d-48&&d<f.d||d>=f.d+72&&d<f.d+96))buildFinalApproach(seg);
   else if(sector==='exit')buildFinalExit(seg);
   else if(['beach','twist','glass'].includes(sector))buildImpossibleShore(seg);
   else buildSegMesh(seg);
@@ -201,33 +286,33 @@ function updateFinalRoad(dt){
   finalRun.watching=false;
   const f=finalRun.forks.find(f=>dist>=f.d-85&&dist<f.d+34);
   if(f){
-    const x=finalForkOffset(29,f.blocked);
-    finalOldOne(x,0,-f.d-29,Math.atan2(-x,29),dt);
+    const monster=finalForkPose(f,29,f.blocked);
+    finalOldOne(monster.x,0,monster.z,monster.yaw,dt);
     scene.fog.density=Math.min(scene.fog.density,.012);
     // Keep both branches and their occupant in the portrait field of view.
     if(!f.done){
       const u=finalSmooth(f.d-82,f.d-38,dist);
       const framing=cam.aspect<.85?Math.min(20,9/cam.aspect):0;
-      const z=cam.position.z+u*(framing+(FP?5:1));
-      cam.position.set(cam.position.x*(1-u),cam.position.y+(FP?2.2:1.1)*u,z);
-      cam.lookAt(0,2.1+u*2,-f.d-24);
+      const approach=finalPose(dist);
+      const framePos=finalPoint(approach,0,cam.position.y+(FP?2.2:1.1)*u,-(FP?5:6)-u*framing);
+      cam.position.lerp(framePos,u);
+      const target=finalPoint(f.origin,0,2.1+u*2,22);
+      cam.lookAt(target);
     }
   }
   if(dist>=LAST_ROAD.beach-1&&dist<LAST_ROAD.fields){
     const depth=4.6*finalSmooth(2620,2720,dist);
-    updateFinalOcean(t,0,-1.35-depth,-dist,0);
+    updateFinalOcean(t,0,-1.35-depth,finalPose(dist),0);
     scene.fog.density=.014;
     scene.background.setHex(0x655269);
     scene.fog.color.copy(scene.background);
     hemi.intensity=1.24;
   }else if(finalRun.ocean)finalRun.ocean.visible=false;
-  if(dist>=LAST_ROAD.twist&&dist<=3312){
-    const a=finalBank(dist,reduceMotion),c=Math.cos(a),s=Math.sin(a);
-    P.position.set(c*px-s*py,s*px+c*py,-dist);
-    P.rotation.order='ZXY';P.rotation.z=a;
-    // The horizon stays level. The camera follows the centre of the road.
-    cam.position.set(FP?c*px-s*(py+eyeY):0,FP?s*px+c*(py+eyeY):3.2,-dist+(FP?-.2:6.2));
-    cam.lookAt(0,FP?0:1,-dist-12);
+  if(dist>=LAST_ROAD.twist&&dist<=FINAL_TWIST_END){
+    const road=finalPose(dist),a=finalBank(dist,reduceMotion);
+    P.position.copy(finalBankedPoint(dist,px,py));
+    P.rotation.set(0,road.yaw,a,'YXZ');
+    followFinalBankCamera();
     vortexFx.amt=0;
   }
   const roll=finalRoll(dist,reduceMotion);

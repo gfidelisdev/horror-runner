@@ -1,6 +1,6 @@
 // All scenery is owned by its segment, including the unusable half of a fork.
 function finalBatch(seg,build){
-  const b=new EnvironmentBatch(),frame={origin:new THREE.Vector3(0,0,-seg.trackStart),yaw:0};
+  const b=new EnvironmentBatch(),frame={origin:seg.startPos.clone(),yaw:seg.startYaw};
   build((...args)=>b.shape(frame,...args),environmentRandom(8811+seg.trackStart));
   b.finish(seg.group,'Finale · '+seg.lastSection);
 }
@@ -41,29 +41,68 @@ function buildFinalExit(seg){
     if(d===24)callingDial(add,0,7.3,-17.9,1.16,0xffcd88);
   });
 }
-function buildFinalFork(seg,f){
-  for(const dir of [1,-1]){
-    const path=finalForkSamples(f.d,dir),bad=dir===f.blocked;
-    const light=bad?0xff503c:0xbefdeb;
-    const strip=(offset,width,y,key,tint)=>seg.group.add(urbanStrip(seg,path,offset,width,y+(bad?.012:0),key,tint,'Fork'));
-    strip(0,7.35,0,'crackedTile',bad?0x9a685e:0x99afb0);
-    strip(-dir*3.55,.12,.03,'lightPanel',light);
-    finalBatch(seg,add=>{
-      for(let s=4;s<72;s+=6){
-        const x=finalForkOffset(s,dir)-dir*3.7;
-        add('rustedMetal',x,-3,-s,.22,8,.22,0x41333c);
-        add('lightPanel',x,1.06,-s,.27,.3,.27,light);
-        if(s%12===4)add('stoneRough',x-dir*5,-6,-s,3,7,3,0x62516a,{crown:true,rz:dir*.24});
-      }
-      for(const side of [-1,1]){
-        const x=-dir*10+side*4;
-        add('brick',x,1,-36,1,11,1.5,0x755956);
-        add('saltStone',x,6.6,-36,1.5,.45,1.9,0xc4aa8c);
-        add('lightPanel',x,3.9,-35.17,.23,4,.2,light);
-        add('terrazzo',x-side*2,8,-36,.48,5.3,1,0x988273,{rz:side*.94});
-      }
-    });
+// A continuous dirt surface extends through the junction. Both arms use the
+// same materials as the neighbouring woodland/rural roads. The occupied arm
+// continues away into the fog and never contributes to the playable route.
+function finalGroundStrip(seg,samples,width=86){
+  const mix=wildernessMix(curCfg(),seg.trackStart+seg.len*.5);
+  seg.group.add(urbanStrip(seg,samples,0,width,-.095,mix.rural>.5?'field':'soil',wildGroundTint(mix),'finale-junction-ground'));
+  return mix;
+}
+function finalNaturalPath(seg,samples,mix,name,level=0){
+  seg.group.add(urbanStrip(seg,samples,0,9.1,.008+level,'soil',wildVergeTint(mix),name+'-verge'));
+  seg.group.add(urbanStrip(seg,samples,0,wildernessRoadWidth(mix),.026+level,'trailDirt',wildRoadTint(mix),name+'-trail'));
+}
+function finalForkPlant(batch,pose,r,mix){
+  const frame={origin:finalPoint(pose,0,-.12),yaw:pose.yaw};
+  if(mix.rural>.65){
+    if(r()<.36)wildTree(batch,frame,r,'woods','farmsteads',true);
+    else if(r()<.52)wildShrub(batch,frame,r);
+    else wildReeds(batch,frame,r,false);
+  }else if(r()<.72)wildTree(batch,frame,r,'woods','broken-forest',r()<.5);
+  else if(r()<.48)wildRock(batch,frame,r,true);
+  else wildShrub(batch,frame,r);
+}
+function buildFinalApproach(seg){
+  const mix=finalGroundStrip(seg,seg.samples);
+  finalNaturalPath(seg,seg.samples,mix,'finale-approach');
+  const batch=new EnvironmentBatch(),r=environmentRandom(2187+seg.trackStart);
+  for(const side of [-1,1])for(const lat of [8.4,15,23]){
+    for(let s0=3;s0<seg.len;s0+=8){
+      const at=seg.sample(s0);
+      const p=at.pos.clone().addScaledVector(at.right,side*(lat+r()*3));
+      finalForkPlant(batch,{x:p.x,z:p.z,yaw:at.yaw},r,mix);
+    }
   }
+  batch.finish(seg.group,'finale-junction-approach');
+}
+function buildFinalFork(seg,f){
+  const mix=wildernessMix(curCfg(),f.d),r=environmentRandom(17371+f.d),batch=new EnvironmentBatch();
+  // Fill the whole wedge between the two ordinary trails with terrain.
+  const ground=Array.from({length:3},(_,i)=>{
+    const p=finalAdvance(f.origin,56*i);
+    return {pos:finalPoint(p),s:56*i,yaw:p.yaw};
+  });
+  finalGroundStrip(seg,ground,154);
+  const good=finalForkSamples(f,-f.blocked);
+  const bad=finalForkSamples(f,f.blocked,108);
+  finalNaturalPath(seg,good,mix,'finale-safe');
+  finalNaturalPath(seg,bad,mix,'finale-occupied',.002);
+
+  // The clear central line to the Old One remains visible from the approach.
+  // Plant away from either centreline, and away from the next live segment.
+  const extension=finalForkSamples(f,-f.blocked,112);
+  const paths=[extension,bad];
+  for(let z=6;z<108;z+=7.5){
+    for(let x=-65;x<=65;x+=8.5){
+      const v=finalPoint(f.origin,x+(r()-.5)*4,-.12,z+(r()-.5)*5);
+      if(paths.some(path=>path.some(s=>Math.hypot(s.pos.x-v.x,s.pos.z-v.z)<7.9)))continue;
+      if(Math.abs(x)<10&&z<31)continue;
+      if(r()<.32)continue;
+      finalForkPlant(batch,{x:v.x,z:v.z,yaw:f.origin.yaw},r,mix);
+    }
+  }
+  batch.finish(seg.group,'finale-junction-vegetation');
 }
 function makeFinalEye(radius){
   const mat=new THREE.ShaderMaterial({
@@ -89,33 +128,130 @@ function makeFinalEye(radius){
   m.onBeforeRender=()=>{mat.uniforms.clock.value=t*(reduceMotion?.3:1.61);};
   return m;
 }
+// Unlike the eye in the mandatory descent, this is a single circular
+// body beneath a real opening. Project each fragment's sightline back to
+// the running plane: the vortex cannot shine through intact road or terrain,
+// even where other streamed segments don't have a continuous ground mesh.
+function makeFinalPitEye(seg,mask){
+  const road=finalPose(seg.trackStart),{depth,radius,halfWidth,laneWidth}=FINAL_PIT;
+  const mat=new THREE.ShaderMaterial({
+    side:THREE.DoubleSide,
+    uniforms:{
+      clock:{value:0},opening:{value:finalPoint(road,0,.025)},
+      right:{value:new THREE.Vector2(Math.cos(road.yaw),-Math.sin(road.yaw))},
+      forward:{value:new THREE.Vector2(-Math.sin(road.yaw),-Math.cos(road.yaw))},
+      holes:{value:new THREE.Vector3(mask&1?1:0,mask&2?1:0,mask&4?1:0)},
+      dimensions:{value:new THREE.Vector3(halfWidth,laneWidth,seg.len)},
+      reveal:{value:0}
+    },
+    vertexShader:`varying vec2 plane; varying vec3 worldPos;
+      void main(){
+        plane=uv*2.-1.;
+        worldPos=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying vec2 plane; varying vec3 worldPos;
+      uniform float clock,reveal;
+      uniform vec3 opening,holes,dimensions;
+      uniform vec2 right,forward;
+      void main(){
+        if(reveal<.5||cameraPosition.y>opening.y){
+          if(cameraPosition.y<=opening.y)discard;
+          float q=(cameraPosition.y-opening.y)/(cameraPosition.y-worldPos.y);
+          vec2 hit=mix(cameraPosition.xz,worldPos.xz,q)-opening.xz;
+          float x=dot(hit,right),z=dot(hit,forward);
+          if(abs(x)>dimensions.x||z<0.||z>dimensions.z)discard;
+          float hole=x<-.5*dimensions.y?holes.x:(x<.5*dimensions.y?holes.y:holes.z);
+          if(hole<.5)discard;
+        }
+        float r=length(plane);
+        if(r>1.)discard;
+        float a=atan(plane.y,plane.x)+5.2*log(.065+r)-clock;
+        float arms=.5+.5*cos(4.*a+1.7*sin(3.*a+clock)+2.5*sin(r*19.));
+        float wisps=pow(.5+.5*cos(19.*a+8.*sin(r*13.-clock)),5.);
+        float gas=smoothstep(.055,.17,r)*(1.-smoothstep(.5,.98,r));
+        float rim=exp(-abs(r-.16)*37.);
+        float corona=exp(-abs(r-.31)*10.);
+        vec3 col=vec3(.012,.005,.024)+gas*(vec3(.14,.028,.37)*(.25+1.8*arms)+
+          vec3(.31,.105,.68)*wisps*arms)+rim*vec3(.88,.48,.92)*(.55+.45*arms)+
+          corona*vec3(.15,.045,.3)*arms;
+        col*=smoothstep(.022,.075,r);
+        gl_FragColor=vec4(col,1.);
+      }`
+  });
+  const eye=new THREE.Mesh(new THREE.PlaneGeometry(radius*2,radius*2),mat);
+  eye.name='finale-pit-vortex';
+  eye.rotation.x=-Math.PI/2;
+  eye.position.copy(finalPoint(road,0,-depth,seg.len*.5));
+  eye.onBeforeRender=()=>{
+    mat.uniforms.clock.value=t*(reduceMotion?.25:1.05);
+    mat.uniforms.reveal.value=finalRun?.scene?.kind==='pit'&&finalRun.scene.hazard===seg.finalGap?1:0;
+  };
+  return eye;
+}
+// Jagged cross-section with layers of freshly broken earth and rock. The
+// top edge follows the exact collision boundary; the lower face opens OUT
+// into the cavern, rather than making a narrow walled shaft to the vortex.
+function finalPitLip(seg,x,z,dx,dz,nx,nz,r){
+  const p=[],uv=[],colors=[],indices=[],road=finalPose(seg.trackStart);
+  const length=Math.hypot(dx,dz),steps=Math.ceil(length/.86);
+  const soil=new THREE.Color(0x554551),stone=new THREE.Color(0x2d2338),abyss=new THREE.Color(0x100c19);
+  for(let j=0;j<=steps;j++){
+    const f=j/steps,xx=x+dx*f,zz=z+dz*f;
+    const depth=.34+r()*.42,broken=1.4+r()*1.7;
+    for(const [out,y,c] of [[0,.026,soil], [.06+r()*.14,-depth,stone], [.55+r()*.9,-broken,abyss]]){
+      const v=finalPoint(road,xx+nx*out,y,zz+nz*out);
+      p.push(v.x,v.y,v.z);uv.push(f*length*.34,y*.34);
+      colors.push(c.r,c.g,c.b);
+    }
+    if(j<steps)for(let k=0;k<2;k++){
+      const a=j*3+k,b=a+3;indices.push(a,b,a+1,b,b+1,a+1);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  for(const [name,data,n] of [['position',p,3],['uv',uv,2],['color',colors,3]])
+    g.setAttribute(name,new THREE.Float32BufferAttribute(data,n));
+  g.setIndex(indices);g.computeVertexNormals();
+  const mat=getUrbanPalette().stoneRough.clone();mat.side=THREE.DoubleSide;
+  const m=new THREE.Mesh(g,mat);m.name='finale-pit-lip';seg.group.add(m);
+}
+function buildFinalPit(seg,mask,r){
+  const {halfWidth}=FINAL_PIT,cfg=curCfg(),mix=wildernessMix(cfg,seg.trackStart+seg.len*.5);
+  for(const side of [-1,1]){
+    const center=side*(43+halfWidth)*.5,width=43-halfWidth;
+    seg.group.add(urbanStrip(seg,seg.samples,center,width,.008,'soil',wildGroundTint(mix),'finale-pit-bank'));
+    seg.group.add(urbanStrip(seg,seg.samples,side*(halfWidth+.475),.95,.026,'soil',wildVergeTint(mix),'finale-pit-shoulder'));
+  }
+  for(let i=0;i<3;i++)if(!(mask&(1<<i))){
+    seg.group.add(urbanStrip(seg,seg.samples,LANES[i],2.4,.026,'trailDirt',wildRoadTint(mix),'finale-pit-solid'));
+  }
+  for(const {left,right} of finalPitSpans(mask)){
+    finalPitLip(seg,left,0,0,seg.len,-1,0,r);
+    finalPitLip(seg,right,0,0,seg.len,1,0,r);
+    finalPitLip(seg,left,0,right-left,0,0,-1,r);
+    finalPitLip(seg,left,seg.len,right-left,0,0,1,r);
+  }
+  const batch=new EnvironmentBatch();
+  for(const side of [-1,1])for(let z=3;z<seg.len;z+=5){
+    const v=finalPoint(finalPose(seg.trackStart),side*(7+r()*4),-.1,z);
+    finalForkPlant(batch,{x:v.x,z:v.z,yaw:seg.startYaw},r,mix);
+  }
+  batch.finish(seg.group,'finale-pit-vegetation');
+  seg.group.add(makeFinalPitEye(seg,mask));
+}
 function buildBrokenRoad(seg,mask){
   const r=environmentRandom(seg.trackStart),fragments=[];
   const shape=new THREE.BufferGeometry();
   shape.setAttribute('position',new THREE.Float32BufferAttribute([-1.2,0,-1.5,1.2,0,-1.5,-1.2,0,1.5],3));
   shape.computeVertexNormals();
-  const shards=new THREE.InstancedMesh(shape,new THREE.MeshLambertMaterial({color:0xb394a6,side:THREE.DoubleSide}),48);
+  const shards=new THREE.InstancedMesh(shape,new THREE.MeshLambertMaterial({color:0x776c64,side:THREE.DoubleSide}),48);
   shards.frustumCulled=false;
-  finalBatch(seg,add=>{
-    for(let i=0;i<3;i++){
-      const x=LANES[i];
-      if(mask&(1<<i)){
-        for(let j=0;j<8;j++)for(let k=0;k<2;k++)fragments.push({x,z:-seg.trackStart-j*3-1.5,k,delay:r()*.39,spin:(r()-.5)*9});
-        if(mask!==7){
-          const eye=makeFinalEye(1.85);
-          eye.scale.y=6.75;
-          eye.position.set(x,-1.08,-seg.trackStart-12);
-          seg.group.add(eye);
-          add('metal',x,-1.6,-12,2.4,.16,24,0x080319);
-        }
-      }else{
-        add('crackedTile',x,-.28,-12,2.4,.56,24,0xb7b3a0);
-        for(const side of [-1,1])add('lightPanel',x+side*1.13,.01,-12,.071,.025,24,0x8bffdf);
-        for(let j=0;j<6;j++)for(const side of [-1,1])
-          add('lightPanel',x+side*.28,.012,-2-j*4,.08,.02,.81,0xd4ffe2,{ry:side*.79});
-      }
-    }
-  });
+  for(let i=0;i<3;i++){
+    if(!(mask&(1<<i)))continue;
+    const x=LANES[i];
+    for(let j=0;j<8;j++)for(let k=0;k<2;k++)fragments.push({x,z:-seg.trackStart-j*3-1.5,k,delay:r()*.39,spin:(r()-.5)*9});
+  }
+  if(mask!==7)buildFinalPit(seg,mask,r);
   shards.count=fragments.length;
   seg.group.add(shards);
   seg.fracture={fragments,shards,object:new THREE.Object3D()};
@@ -128,8 +264,8 @@ function updateBrokenRoad(seg,d,collapse=0){
   if(p>0&&!seg.cracked){seg.cracked=true;thump(.48);}
   for(const [i,f] of fragments.entries()){
     const u=Math.max(0,p-f.delay);
-    object.position.set(f.x+u*f.spin*.17,.007-13*u*u,f.z+u*f.spin);
-    object.rotation.set(f.spin*u,f.k*Math.PI+u*.9,u*3);
+    object.position.copy(finalPoint(finalPose(seg.trackStart),f.x+u*f.spin*.17,.029-13*u*u,-f.z-seg.trackStart-u*f.spin));
+    object.rotation.set(f.spin*u,seg.startYaw+f.k*Math.PI+u*.9,u*3,'YXZ');
     object.updateMatrix();
     shards.setMatrixAt(i,object.matrix);
   }
@@ -139,10 +275,11 @@ function updateBrokenRoad(seg,d,collapse=0){
 function finalRibbon(seg,x,w,lift,key,tint){
   const pos=[],uv=[],indices=[],colors=[],col=new THREE.Color(tint);
   for(let i=0;i<=24;i++){
-    const d=seg.trackStart+i,a=finalBank(d,reduceMotion),c=Math.cos(a),s=Math.sin(a);
+    const d=seg.trackStart+i;
     for(const side of [-1,1]){
       const u=x+side*w*.5;
-      pos.push(c*u-s*lift,s*u+c*lift,-d);
+      const p=finalBankedPoint(d,u,lift);
+      pos.push(p.x,p.y,p.z);
       uv.push(u*.31,d*.31);
       colors.push(col.r,col.g,col.b);
     }
@@ -154,7 +291,7 @@ function finalRibbon(seg,x,w,lift,key,tint){
   geo.setIndex(indices);geo.computeVertexNormals();
   const mat=getUrbanPalette()[key].clone();
   mat.side=THREE.DoubleSide;
-  seg.group.add(new THREE.Mesh(geo,mat));
+  const mesh=new THREE.Mesh(geo,mat);seg.group.add(mesh);return mesh;
 }
 function buildImpossibleShore(seg){
   const d=seg.trackStart,r=environmentRandom(d),g=seg.group;
@@ -162,16 +299,15 @@ function buildImpossibleShore(seg){
   if(glass){
     const pane=new THREE.Mesh(new THREE.PlaneGeometry(7.4,24),new THREE.MeshPhongMaterial({
       color:0x8ddfff,emissive:0x163c56,opacity:.39,transparent:true,shininess:104,side:THREE.DoubleSide,depthWrite:false}));
-    pane.rotation.x=-Math.PI/2;pane.position.set(0,0,-d-12);g.add(pane);
+    pane.rotation.set(-Math.PI/2,seg.startYaw,0,'YXZ');pane.position.copy(finalPoint(finalPose(d+12)));g.add(pane);
     seg.choir=[];
   }else{
-    finalRibbon(seg,0,7.4,0,beach?'trailDirt':'marble',beach?0xffce96:0xc39c9b);
+    finalRibbon(seg,0,7.4,0,beach?'trailDirt':'marble',beach?0xffce96:0xc39c9b).name='finale-ribbon-floor';
     if(!beach){
       for(const side of [-1,1])finalRibbon(seg,side*1.2,.047,.014,'lightPanel',0xe9be9a);
-      const lat=LANES[Math.floor(d/48)%3],angle=finalBank(d+12,reduceMotion);
+      const lat=LANES[Math.floor(d/48)%3];
       const ring=new THREE.Mesh(gRing,mSig);
-      ring.position.set(lat,1.15,0).applyAxisAngle(new THREE.Vector3(0,0,1),angle);
-      ring.position.z=-d-12;
+      ring.position.copy(finalBankedPoint(d+12,lat,1.15));
       scene.add(ownTrackRoot(ring));sigs.push({m:ring,seg,s:12,x:lat});
     }
   }
@@ -215,8 +351,8 @@ function buildImpossibleShore(seg){
         const dark=side===1;
         const actor=flightActor(new THREE.Group(),dark);
         actor.scale.setScalar(3.45);
-        actor.rotation.z=Math.PI+side*.21;
-        actor.position.set(side*2.47,5.87,-d-(dark?15:5));
+        actor.rotation.set(0,seg.startYaw,Math.PI+side*.21,'YXZ');
+        actor.position.copy(finalPoint(finalPose(d),side*2.47,5.87,dark?15:5));
         g.add(actor);seg.choir.push(actor);
         add('lightPanel',side*2.47,-2.26,-12,.21,.18,24,dark?0xff6041:0x88caee);
       }
@@ -226,7 +362,7 @@ function buildImpossibleShore(seg){
     const tower=new THREE.Group(),b=new EnvironmentBatch();
     shutterBeacon(b,tower,{origin:new THREE.Vector3(),yaw:0},r);
     b.finish(tower,'Inverted lighthouse');
-    tower.position.set(d%5?-10:10,18,-d-12);
-    tower.rotation.z=Math.PI;g.add(tower);
+    tower.position.copy(finalPoint(finalPose(d),d%5?-10:10,18,12));
+    tower.rotation.set(0,seg.startYaw,Math.PI,'YXZ');g.add(tower);
   }
 }
