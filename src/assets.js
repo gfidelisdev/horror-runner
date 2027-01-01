@@ -65,6 +65,10 @@ function levelAssetPlan(cfg = {}, catalog = ASSET_DEFS) {
   add(essential, [player[cfg.charForm] || 'mc_adult']);
   if (cfg.pursuer === 'eldritch' || cfg.freefall || cfg.endingOnWin) add(essential, ['old_one_vortex','tentacle_head']);
   if(cfg.biome==='act3_calling')add(essential,['old_one_vortex']);
+  if (cfg.pursuer === 'police') add(essential, ['mc_adult','vehicle_police']);
+  if (cfg.captureOnWin) add(essential, ['mc_adult','vehicle_ambulance']);
+  if (['alley','street','city_to_woods','act3_swamp_rural','act3_calling','act4_finale'].includes(cfg.biome) || cfg.editorLevel) add(scenery, ['vehicle_sedan']);
+  if (cfg.hasWeapon || cfg.biome === 'street') add(essential, ['vehicle_police']);
   if (cfg.pursuer === 'gang' || cfg.hasWeapon || cfg.freefall || ['street','alley','dream_shutter','dream_cracks'].includes(cfg.biome)) add(essential, ['delinquent_teen','bully_malachai']);
   if (cfg.biome === 'dream_frost') add(essential, ['monster_stalker','delinquent_teen','bully_malachai']);
   if (cfg.hasWeapon) add(essential, ['compact_rifle','monster_stalker']);
@@ -222,6 +226,7 @@ function readCatalogAsset(key) {
         ASSET_ANIMS[key] = gltf.animations || [];
         refreshTrackEnemies(key);
         if(key.startsWith('asylum_') && typeof refreshAsylumDressing==='function')refreshAsylumDressing(key);
+        if (key.startsWith('vehicle_')) refreshEmergencyVehicles(key);
         if (/^(mc_|compact_rifle|old_one_vortex|tentacle_head|delinquent_teen|mad_doctor|surgeon|monster_nurse)/.test(key)) {
           if (typeof refreshEntityModels === 'function') refreshEntityModels();
           if (typeof FF !== 'undefined' && FF.active && typeof attachFFModels === 'function') attachFFModels();
@@ -338,6 +343,7 @@ function waitingForOpeningEnemies(now){
   if(openingEpoch!==trackEpoch){
     openingEpoch=trackEpoch;
     const keys=new Set();
+    if(curCfg().pursuer==='police')keys.add('mc_adult');
     if(curCfg().pursuer==='gang')keys.add('delinquent_teen');
     if(curCfg().pursuer==='eldritch')keys.add('old_one_vortex');
     for(const o of obs){
@@ -362,4 +368,50 @@ function waitingForOpeningEnemies(now){
   setLoadingProgress(10+85*(1-waiting.length/missing.length),
     getLang()==='pt-BR'?'Preparando personagens…':'Loading characters…',true);
   return true;
+}
+
+// All vehicle consumers use the same late-upgrade path, including the school
+// cinematic and already-generated track segments. Keep fallback resources
+// attached (hidden) until their owning track root is released.
+const emergencyVehicleMaterials=new Map();
+function upgradeEmergencyVehicle(root, key) {
+  if (root.userData.vehicleKey !== key || root.userData.vehicleModel || !ASSETS[key]) return false;
+  const model = cloneAsset(key);
+  if (!model) return false;
+  model.name = key + '-glb';
+  model.traverse(o=>{
+    if(!o.isMesh)return;
+    const tint=m=>{
+      if(emergencyVehicleMaterials.has(m))return emergencyVehicleMaterials.get(m);
+      const copy=m.clone();copy.color.setHex(0xb8bec1);copy.roughness=.7;copy.metalness=.12;
+      protectTrackResources(copy);emergencyVehicleMaterials.set(m,copy);return copy;
+    };
+    o.material=Array.isArray(o.material)?o.material.map(tint):tint(o.material);
+  });
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const dimensions = root.userData.vehicleDimensions;
+  model.scale.multiply(new THREE.Vector3(dimensions[0]/size.x, dimensions[1]/size.y, dimensions[2]/size.z));
+  model.rotation.y = root.userData.vehicleYaw || 0;
+  root.add(model);
+  root.userData.vehicleModel = true;
+  root.children.find(child=>child.name==='vehicle-fallback').visible = false;
+  return true;
+}
+function emergencyVehicle(key, fallback, dimensions, yaw=0) {
+  const root = new THREE.Group();
+  root.name = key;
+  root.userData.vehicleKey = key;
+  root.userData.vehicleDimensions = dimensions;
+  root.userData.vehicleYaw = yaw;
+  fallback.name = 'vehicle-fallback';
+  root.add(fallback);
+  upgradeEmergencyVehicle(root,key);
+  return root;
+}
+function refreshEmergencyVehicles(key) {
+  if (typeof scene === 'undefined') return;
+  const pending = [];
+  scene.traverse(o=>{if(o.userData.vehicleKey===key&&!o.userData.vehicleModel)pending.push(o);});
+  for (const root of pending) upgradeEmergencyVehicle(root,key);
 }

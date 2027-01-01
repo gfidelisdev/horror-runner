@@ -26,7 +26,7 @@ jobs:
       matrix:
         include:
           - group: core
-            suites: startup alley actors calling pacing
+            suites: startup alley actors calling pacing response-assets
           - group: environments
             suites: urban madhouse wilderness
           - group: atmosphere
