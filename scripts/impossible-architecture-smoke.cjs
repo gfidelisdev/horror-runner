@@ -8,8 +8,12 @@ module.exports = async (page, saveImage) => {
     window.requestAnimationFrame = () => 0;
     raf(() => resolve());
   }));
-  await page.evaluate(() => Promise.all(['mc_boy','mc_straitjacket'].map(key =>
-    assetQueue.request(key,0,true))));
+  await page.evaluate(async () => {
+    // Finish pending title work before stepping the two chapters synchronously.
+    await assetFocusPromise;
+    assetFullPreload = true;
+    for (const key of ['mc_boy','mc_straitjacket']) await assetQueue.request(key,0,true);
+  });
   for (const mobile of [false, true]) {
     await page.setViewportSize(mobile ? {width:390, height:844} : {width:960, height:540});
     const results = await page.evaluate(mobile => {
@@ -30,6 +34,9 @@ module.exports = async (page, saveImage) => {
       const gallery = seg => seg.group.getObjectByName('impossible-architecture');
       function capture(label) {
         R.render(scene,cam);
+        const pose = [...cam.position.toArray(), ...cam.quaternion.toArray(), cam.fov];
+        console.log('[smoke] ' + JSON.stringify({label,pose,metres:runPosition(),calls:R.info.render.calls}));
+        if (!pose.every(Number.isFinite)) throw Error('Invalid camera in ' + label);
         frames[label] = R.domElement.toDataURL('image/png');
       }
       for (const [level,chapter,offset,name] of [
@@ -53,7 +60,13 @@ module.exports = async (page, saveImage) => {
           const label = name + (fp ? '-1p' : '-3p');
           const o = obs[0];
           if (segDistFromPlayer(o.seg,o.s) !== 24 || !gallery(o.seg)) throw Error('Unexpected encounter');
+          // Start from a clean view, independent of title loading time and
+          // the previous chapter's roll. The real update sets the camera.
+          cam.position.set(0,0,0);
+          cam.up.set(0,1,0);
+          cam.quaternion.identity();
           camB = 1;
+          eyeY = fp ? 2.15 : 1.7;
           setView(fp);
           for (let i=0; i<37; i++) update(1/60);
           capture(label);
@@ -98,7 +111,9 @@ module.exports = async (page, saveImage) => {
     },mobile);
     for (const [label,img] of Object.entries(results.frames)) {
       saveImage('architecture17-' + (mobile ? 'mobile-' : '') + label + '.png', img);
-      if (!label.endsWith('-comfort')) assert.ok(img !== results.frames[label+'-comfort']);
+    }
+    for (const [label,img] of Object.entries(results.frames)) {
+      if (!label.endsWith('-comfort')) assert.ok(img !== results.frames[label+'-comfort'], label);
     }
     console.log('Ward galleries:',JSON.stringify(results.encounters));
     for (const {name,cases:[stand,slide]} of results.encounters) {
