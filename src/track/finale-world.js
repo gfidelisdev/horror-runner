@@ -275,10 +275,10 @@ function updateBrokenRoad(seg,d,collapse=0){
 function finalRibbon(seg,x,w,lift,key,tint){
   const pos=[],uv=[],indices=[],colors=[],col=new THREE.Color(tint);
   for(let i=0;i<=24;i++){
-    const d=seg.trackStart+i,a=finalBank(d,reduceMotion),c=Math.cos(a),s=Math.sin(a);
+    const d=seg.trackStart+i;
     for(const side of [-1,1]){
       const u=x+side*w*.5;
-      const p=finalPoint(finalPose(d),c*u-s*lift,s*u+c*lift);
+      const p=finalBankedPoint(d,u,lift);
       pos.push(p.x,p.y,p.z);
       uv.push(u*.31,d*.31);
       colors.push(col.r,col.g,col.b);
@@ -291,7 +291,7 @@ function finalRibbon(seg,x,w,lift,key,tint){
   geo.setIndex(indices);geo.computeVertexNormals();
   const mat=getUrbanPalette()[key].clone();
   mat.side=THREE.DoubleSide;
-  seg.group.add(new THREE.Mesh(geo,mat));
+  const mesh=new THREE.Mesh(geo,mat);seg.group.add(mesh);return mesh;
 }
 function buildImpossibleShore(seg){
   const d=seg.trackStart,r=environmentRandom(d),g=seg.group;
@@ -302,12 +302,12 @@ function buildImpossibleShore(seg){
     pane.rotation.set(-Math.PI/2,seg.startYaw,0,'YXZ');pane.position.copy(finalPoint(finalPose(d+12)));g.add(pane);
     seg.choir=[];
   }else{
-    finalRibbon(seg,0,7.4,0,beach?'trailDirt':'marble',beach?0xffce96:0xc39c9b);
+    finalRibbon(seg,0,7.4,0,beach?'trailDirt':'marble',beach?0xffce96:0xc39c9b).name='finale-ribbon-floor';
     if(!beach){
       for(const side of [-1,1])finalRibbon(seg,side*1.2,.047,.014,'lightPanel',0xe9be9a);
-      const lat=LANES[Math.floor(d/48)%3],angle=finalBank(d+12,reduceMotion);
+      const lat=LANES[Math.floor(d/48)%3];
       const ring=new THREE.Mesh(gRing,mSig);
-      ring.position.copy(finalPoint(finalPose(d+12),Math.cos(angle)*lat-Math.sin(angle)*1.15,Math.sin(angle)*lat+Math.cos(angle)*1.15));
+      ring.position.copy(finalBankedPoint(d+12,lat,1.15));
       scene.add(ownTrackRoot(ring));sigs.push({m:ring,seg,s:12,x:lat});
     }
   }

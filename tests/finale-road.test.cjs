@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 function road(){
   const ctx=vm.createContext({});
   return vm.runInContext(fs.readFileSync('src/track/finale.js','utf8')+
-    '\n({LAST_ROAD,FINAL_PIT,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
+    '\n({LAST_ROAD,FINAL_PIT,FINAL_TWIST_END,finalBankOffset,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
 }
 test('all authored beats align with physical segments and the gate is reachable',()=>{
   const {LAST_ROAD:r,finalRoadSection,finalSpawnAllowed}=road();
@@ -27,7 +27,7 @@ test('hole masks leave one or two lanes and only kill at foot contact',()=>{
     }
   }
 });
-test('approach rolls settle before commitment and the corkscrew banks the road alone',()=>{
+test('approach rolls settle before commitment and corkscrew bank is continuous',()=>{
   const {LAST_ROAD:r,finalBank,finalRoll,finalSpeed}=road();
   for(const d of r.forks){
     assert.ok(finalRoll(d-60,false)>0);
@@ -83,5 +83,19 @@ test('a single shared deep vortex serves contiguous or separate apertures',()=>{
     for(const s of spans){
       assert.ok(s.left>=-p.halfWidth&&s.right<=p.halfWidth&&s.right>s.left);
     }
+  }
+});
+
+test('banked cross sections keep camera height perpendicular to the road through two inversions',()=>{
+  const {LAST_ROAD:r,FINAL_TWIST_END:end,finalBankOffset,finalBank}=road();
+  for(const comfort of [false,true])for(let d=r.twist-12;d<=end+12;d+=1){
+    const up=finalBankOffset(d,0,1,comfort),right=finalBankOffset(d,1,0,comfort);
+    assert.ok(Math.abs(Math.hypot(up.x,up.y)-1)<1e-10);
+    assert.ok(Math.abs(up.x*right.x+up.y*right.y)<1e-10);
+    for(const x of [-2.4,0,2.4]){
+      const floor=finalBankOffset(d,x,0,comfort),eye=finalBankOffset(d,x,3.3,comfort);
+      assert.ok(Math.abs((eye.x-floor.x)*up.x+(eye.y-floor.y)*up.y-3.3)<1e-10);
+    }
+    if(!comfort && Math.cos(finalBank(d,comfort))<-.99)assert.ok(up.y<-.99);
   }
 });

@@ -18,6 +18,7 @@ function finalSmooth(a,b,d){
   const x=Math.min(1,Math.max(0,(d-a)/(b-a)));
   return x*x*(3-2*x);
 }
+const FINAL_TWIST_END=3312;
 const FINAL_FORK_LENGTH=72;
 const FINAL_FORK_TURN=18;
 const FINAL_FORK_ANGLE=Math.PI*.205;
@@ -74,9 +75,40 @@ function finalRoll(d,comfort){
   return 0;
 }
 function finalBank(d,comfort){
-  const u=finalSmooth(LAST_ROAD.twist,3312,d);
+  const u=finalSmooth(LAST_ROAD.twist,FINAL_TWIST_END,d);
   if(comfort)return Math.sin(u*4*Math.PI)*.18;
   return 4*Math.PI*u;
+}
+// A shared local cross-section: lateral position, height and the local
+// surface normal follow the corkscrew independently of the world horizon.
+function finalBankOffset(d,x,y,comfort){
+  const a=finalBank(d,comfort),c=Math.cos(a),s=Math.sin(a);
+  return {x:c*x-s*y,y:s*x+c*y};
+}
+function finalBankedPoint(d,x,y,comfort=reduceMotion){
+  const p=finalBankOffset(d,x,y,comfort);
+  return finalPoint(finalPose(d),p.x,p.y);
+}
+function finalRoadUp(d){
+  const road=finalPose(d);
+  const a=finalBank(d,reduceMotion);
+  return new THREE.Vector3(-Math.sin(a)*Math.cos(road.yaw),Math.cos(a),Math.sin(a)*Math.sin(road.yaw));
+}
+function followFinalBankCamera(){
+  // Sample the bank at BOTH the camera and its look-ahead position, not
+  // only at the runner. The local up vector prevents lookAt from flipping
+  // the camera back towards world-up at 90/180 degrees.
+  const back=FP?.2:-6.2,look=FP?13:9;
+  const height=FP?eyeY+py:3.3+py*.3;
+  const targetHeight=FP?eyeY+py-.52:1.4+py*.3;
+  cam.position.copy(finalBankedPoint(dist+back,px*(FP?1:.55),height));
+  const target=finalBankedPoint(dist+look,px*(FP?.85:.3),targetHeight);
+  const originalUp=cam.up.clone();
+  cam.up.copy(finalRoadUp(dist));
+  cam.lookAt(target);
+  // Only the resulting orientation is banked; other cameras and shots
+  // must continue to use their own normal world-up conventions.
+  cam.up.copy(originalUp);
 }
 // One aperture across the road, one much larger vortex far beneath it.
 const FINAL_PIT=Object.freeze({depth:14,radius:92,halfWidth:3.6,laneWidth:2.4});
@@ -276,15 +308,11 @@ function updateFinalRoad(dt){
     scene.fog.color.copy(scene.background);
     hemi.intensity=1.24;
   }else if(finalRun.ocean)finalRun.ocean.visible=false;
-  if(dist>=LAST_ROAD.twist&&dist<=3312){
-    const a=finalBank(dist,reduceMotion),c=Math.cos(a),s=Math.sin(a);
-    const road=finalPose(dist),lat=c*px-s*py,height=s*px+c*py;
-    P.position.copy(finalPoint(road,lat,height));
-    // Apply bank in track space; do not roll the camera or the horizon.
-    P.rotation.order='YXZ';P.rotation.set(0,road.yaw,a);
-    const eye=FP?eyeY:3.2;
-    cam.position.copy(finalPoint(road,c*px-s*(py+eye),s*px+c*(py+eye),FP?.2:-6.2));
-    cam.lookAt(finalPoint(road,lat,height+(FP?0:Math.cos(a)*.8),FP?12:3.5));
+  if(dist>=LAST_ROAD.twist&&dist<=FINAL_TWIST_END){
+    const road=finalPose(dist),a=finalBank(dist,reduceMotion);
+    P.position.copy(finalBankedPoint(dist,px,py));
+    P.rotation.set(0,road.yaw,a,'YXZ');
+    followFinalBankCamera();
     vortexFx.amt=0;
   }
   const roll=finalRoll(dist,reduceMotion);

@@ -102,9 +102,61 @@ module.exports=async function finaleSmoke(page,saveImage){
     // next visible frame without forcing visibility or skipping model checks.
     if(inv>0 && !P.visible)until(()=>P.visible,5);
     frame('11-beach');
-    at(2878);frame('12-bank');
-    if(P.position.distanceTo(finalPoint(finalPose(dist),Math.cos(finalBank(dist,reduceMotion))*px-Math.sin(finalBank(dist,reduceMotion))*py,Math.sin(finalBank(dist,reduceMotion))*px+Math.cos(finalBank(dist,reduceMotion))*py))>.01)throw Error('Bank pose detached');
-    at(3134);frame('13-beacon');
+    // Assert the real rendered camera respects the rotating surface normal
+    // and cannot hide the runner behind the two-sided ribbon. Check both
+    // views, all three lanes, jumps and both exact upside-down positions.
+    function checkBankCamera(){
+      const up=finalRoadUp(dist);
+      cam.updateMatrixWorld(true);
+      const viewUp=new THREE.Vector3(0,1,0).transformDirection(cam.matrixWorld);
+      if(viewUp.dot(up)<.93)throw Error('Camera lost track up at '+dist);
+      if(cam.up.distanceTo(new THREE.Vector3(0,1,0))>1e-6)throw Error('Camera up leaked to other scenes');
+      const p=finalBankedPoint(dist,px,py);
+      if(P.position.distanceTo(p)>.01)throw Error('Bank pose detached');
+      const camD=dist+(FP?.2:-6.2),base=finalBankedPoint(camD,0,0);
+      if(cam.position.clone().sub(base).dot(finalRoadUp(camD))<.6)
+        throw Error('Camera below road at '+dist);
+      if(FP)return;
+      const chest=p.clone().addScaledVector(up,1.2);
+      const projected=chest.clone().project(cam);
+      if(Math.abs(projected.x)>.95||Math.abs(projected.y)>.95||Math.abs(projected.z)>1)
+        throw Error('Runner out of frame at '+dist);
+      const delta=chest.clone().sub(cam.position),ray=new THREE.Raycaster(cam.position,delta.clone().normalize(),0,delta.length()-.1);
+      const floors=segs.flatMap(s=>s.group.children.filter(o=>o.name==='finale-ribbon-floor'));
+      if(ray.intersectObjects(floors,false).length)throw Error('Road hides player at '+dist);
+    }
+    function inversion(turn){
+      let d=LAST_ROAD.twist;
+      while(finalBank(d,false)<turn*Math.PI)d+=.5;
+      return d;
+    }
+    const wasReduced=reduceMotion;
+    reduceMotion=false;
+    for(const fp of [false,true]){
+      setView(fp);
+      at(LAST_ROAD.twist-8);immortal=true;
+      let nextCapture=0;
+      const captures=[inversion(.5),inversion(1),inversion(2),inversion(3),inversion(3.5)];
+      for(let step=0;dist<FINAL_TWIST_END+1&&step<2000;step++){
+        if(step%36===0)lane=(lane+1)%3;
+        if(step%129===0)jump();
+        update(.04);
+        if(dist>=LAST_ROAD.twist&&dist<=FINAL_TWIST_END){
+          if(step%4===0)checkBankCamera();
+          if(nextCapture<captures.length&&dist>=captures[nextCapture]){
+            checkBankCamera();
+            const label='12-bank-'+(fp?'fp':'tp')+'-'+nextCapture;
+            if(fp){renderMainFrame();frames[label]=R.domElement.toDataURL('image/jpeg',.9);}
+            else frame(label);
+            nextCapture++;
+          }
+        }
+      }
+      if(dist<FINAL_TWIST_END||nextCapture!==captures.length)throw Error('Incomplete bank test '+dist);
+    }
+    setView(false);reduceMotion=wasReduced;
+    at(2878);frame('12-bank');checkBankCamera();
+    at(3134);frame('13-beacon');checkBankCamera();
     at(3375);frame('14-vault');
     at(3708);frame('15-clock');
     at(4120);frame('16-fields');
@@ -137,5 +189,5 @@ module.exports=async function finaleSmoke(page,saveImage){
   });
   for(const [name,data] of Object.entries(frames))saveImage('last-'+name+'.jpg',data);
   assert.deepEqual(errors,[]);
-  console.log('Finale: deep apertures, two deaths, escape, ocean, glass vault and gate capture verified');
+  console.log('Finale: deep apertures, two deaths, escape, ocean, banked camera (both views), glass vault and gate capture verified');
 };
