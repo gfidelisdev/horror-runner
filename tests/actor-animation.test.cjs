@@ -211,3 +211,17 @@ test('sprint drives opposite arms and knees with a continuous, bounded cadence',
   for(const k of Object.keys(first))assert.ok(Math.abs(last[k]-first[k])<.01);
   assert.ok(run('sprintCadence(24)>sprintCadence(12) && sprintCadence(55)<=2.65'));
 });
+
+test('police support foot moves backwards exactly by patrol displacement while swing clears the ground',()=>{
+  const {run}=context();
+  for(const stride of [1.2,1.6,2]){
+    const start=plain(run(`policeStep(.15,${stride},1)`));
+    const end=plain(run(`policeStep(.2,${stride},1)`));
+    assert.ok(start.planted&&end.planted);
+    assert.ok(Math.abs(end.forward-start.forward+.05*stride)<1e-10);
+    const swing=plain(run(`policeStep(.75,${stride},1)`));
+    assert.ok(!swing.planted&&swing.lift>.2);
+    assert.ok(Math.abs(plain(run(`policeStep(.5,${stride},1)`)).forward+stride/4)<1e-10);
+    assert.ok(Math.abs(plain(run(`policeStep(1,${stride},1)`)).forward-stride/4)<1e-10);
+  }
+});

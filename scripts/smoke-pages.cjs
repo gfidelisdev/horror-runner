@@ -1104,16 +1104,49 @@ const { chromium } = require('playwright');
         cruiser.position.set(-2.4,0,-2.0);ambulance.position.set(2.3,0,-2);
         cruiser.rotation.y=-.5;ambulance.rotation.y=.5;
         review.add(cop,orderly,cruiser,ambulance);
+        // One street patrol stride on the real skinned GLB. A planted
+        // ankle must stay at the same world position as the actor advances.
+        const gait=[];
+        for(const yaw of [0,Math.PI/2,-Math.PI/2]){
+          cop.rotation.y=yaw;cop.position.set(0,0,0);
+          cop.userData.responseCycle=0;cop.userData.actorAnimation.reset();
+          const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+          const b=cop.userData.rigBones;
+          let previous=null, contacts=0, worstSlide=0, worstHeight=0, highestSwing=0;
+          for(let i=0;i<180;i++){
+            cop.position.addScaledVector(forward,2.7/60);
+            updateResponseStaff(cop,1/60,true,2.7);
+            const cycle=cop.userData.responseCycle;
+            const sample=['Left','Right'].map((side,j)=>{
+              const phase=(cycle+j*.5)%1;
+              const foot=b[side+'Foot'].bone.getWorldPosition(new THREE.Vector3());
+              return {phase,foot};
+            });
+            for(let j=0;j<2;j++){
+              const {phase,foot}=sample[j];
+              if(phase>.08&&phase<.42&&previous&&previous[j].phase<phase&&previous[j].phase>.08){
+                contacts++;
+                worstSlide=Math.max(worstSlide,foot.distanceTo(previous[j].foot));
+                worstHeight=Math.max(worstHeight,Math.abs(foot.y-.092));
+              }
+              highestSwing=Math.max(highestSwing,foot.y);
+            }
+            previous=sample;
+          }
+          gait.push({yaw,contacts,worstSlide,worstHeight,highestSwing});
+        }
+        cop.rotation.y=0;cop.position.set(-1.8,0,1.6);
         updateResponseStaff(cop,.05,true,13);updateResponseStaff(orderly,.05,false,0,.65);
         const reviewCam=new THREE.PerspectiveCamera(46,R.domElement.width/R.domElement.height,.1,60);
         reviewCam.position.set(7,4.4,10);reviewCam.lookAt(0,1.1,-.6);
         R.info.reset();R.render(review,reviewCam);
-        return {loaded,boxes,officers,orderly:!!gateOrderlyModel?.userData.actorAnimation,picture:R.domElement.toDataURL('image/png')};
+        return {loaded,boxes,officers,gait,orderly:!!gateOrderlyModel?.userData.actorAnimation,picture:R.domElement.toDataURL('image/png')};
       });
       saveImage('emergency-vehicles-staff.png',results.picture);delete results.picture;
       assert.ok(results.loaded.every(x=>x==='ready'),JSON.stringify(results));
       assert.ok(results.boxes.every(box=>box&&box.every(n=>n>0&&Number.isFinite(n))));
       assert.ok(results.officers.every(c=>c.rigged&&!c.fallback)&&results.orderly,JSON.stringify(results));
+      assert.ok(results.gait.every(g=>g.contacts>60&&g.worstSlide<.025&&g.worstHeight<.025&&g.highestSwing>.16),JSON.stringify(results.gait));
       console.log('Response assets:',JSON.stringify(results));
     }
     if(enabled('actors')){
