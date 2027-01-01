@@ -212,9 +212,16 @@ module.exports=async function compareShutter(page,dir,saveImage){
     for(let i=0;i<400 && state==='play';i++)update(.05);
     if(state==='play')throw Error('Center lane still automatic '+dist);
     result.idleDeath=dist;
-    function traverse(retry){
+    function traverse(retry,route="ground"){
       const seen=new Set();
       for(let i=0;i<5100 && state==='play';i++){
+        const fork=schoolApproach();
+        if(fork && !fork.schoolChoice && route!=='ground' && fork.trackStart-dist<34){
+          if(!$('forkTouchZones').classList.contains('school'))throw Error('Missing school controls');
+          if(fork.frostFork===1)$('forkTouchR').click();
+          else if(!chooseBranch(route==='tower'?-1:1))throw Error('Missing upper landing');
+          if(!fork.schoolChoice)throw Error('Lost school choice');
+        }
         const next=obs.find(o=>!o.hit && (o.seg.trackStart+o.s-dist)>0);
         if(next){
           const seg=next.seg,action=seg.frostAction,ds=seg.trackStart+next.s-dist;
@@ -232,6 +239,21 @@ module.exports=async function compareShutter(page,dir,saveImage){
         }
         update(.05);
         if(stumbleT>0)throw Error('Unavoidable hit at '+dist+' '+next?.seg.frostAction);
+        if(curSeg.trackStart===1536 && !result[route]){
+          const h=curSeg.startPos.y;
+          const expected={ground:0,upper:6,tower:60}[route];
+          if(curSeg.schoolRoute!==route || Math.abs(h-expected)>.01)throw Error('Wrong school exit '+[route,curSeg.schoolRoute,h]);
+          result[route]=h;
+          take('rotunda-'+route);
+        }
+        if(route==='tower'){
+          for(const [key,m] of [['lobby',1156],['first-flight',1181],['library',1210],['landing',1277],['stairs',1326],['six',1436],['exit',1503]]){
+            if(dist>=m && !photos[key]){
+              take(key);
+              if(key==='stairs'){setView(true);update(.016);take('stairs-fp');setView(false);}
+            }
+          }
+        }
         if(!retry && !photos.warning && segs.some(seg=>seg.warning?.mesh.visible && seg.warning.mesh.material.opacity>.8)){
           take('warning');setView(true);take('warning-fp');setView(false);
         }
@@ -257,7 +279,10 @@ module.exports=async function compareShutter(page,dir,saveImage){
     retryRun(16,true);
     result.resume=dist;
     if(dist!==1100 || curSeg.trackStart+segS!==1100)throw Error('Wrong retry '+dist);
-    result.retryFinish=traverse(true);
+    result.retryFinish=traverse(true,'tower');
+    retryRun(16,true);
+    result.galleryFinish=traverse(true,'upper');
+    if(result.tower!==60 || result.upper!==6 || result.ground!==0)throw Error('School bypass');
     exitToMenu();LANG=saved.lang;checkpointsEnabled=saved.checkpoints;difficultyMode=saved.mode;
     return {result,photos};
   });

@@ -1,4 +1,4 @@
-// Frosted Glass follows one physical route, even where the return overlaps the school.
+// All school routes use the same distance markers and converge at the fountain.
 const FROST = Object.freeze({garden:240, school:1080, loop:1536, back:1632, cell:2184});
 function frostDistance(seg,s,goal){
   return Math.max(0,Math.min(goal,seg.trackStart+s));
@@ -60,12 +60,21 @@ function nextFrostSegment(prev, distance) {
   const piece = frostPiece(d);
   const seg = makeSeg(piece.type, prev ? prev.endPos : new THREE.Vector3(), prev ? prev.endYaw : 0,
     {...piece, parent:prev, trackStart:d, noMesh:true});
+  seg.schoolRoute=prev?.schoolRoute || 'ground';
+  seg.frostFork=d>=trackStartOffset ? schoolForkAt(d,seg.schoolRoute) : 0;
+  seg.flightSteps=schoolFlightAt(d,seg.schoolRoute);
+  if(seg.flightSteps){
+    for(const sample of seg.samples)sample.pos.y+=schoolRise(sample.s);
+    seg.endPos.copy(seg.samples.at(-1).pos);
+  }
   // Register the tile after its warning and route decals have joined the group.
   buildFrost(seg);
   seg.frostIndex=prev?.frostIndex??0;
   nextSegDist = d + seg.len;
   if (piece.type === 'haven') havenSpawned = true;
-  if (d >= trackStartOffset + 40) spawnOnSeg(seg);
+  // Keep the approach free while the player reads the two doors.
+  if (d >= trackStartOffset + 40 && !seg.frostFork && !schoolForkAt(d+24,seg.schoolRoute)
+      && d!==SCHOOL.lobby+24) spawnOnSeg(seg);
   scene.add(ownTrackRoot(seg.group));
   return seg;
 }
@@ -424,10 +433,16 @@ function buildFrost(seg) {
   const frame=urbanFrameAt(seg.sample(seg.len/2));
   const add=(...args)=>batch.shape(frame,...args);
   const rand=environmentRandom(environmentSeed(420,Math.round(seg.trackStart)));
-  if(sector==='garden') frostGarden(seg,batch,add,rand);
+  if(seg.frostFork)schoolLobby(seg,batch,add);
+  else if(seg.flightSteps)schoolStairs(seg,add);
+  else if(sector==='school' && seg.schoolRoute==='upper' && seg.trackStart<SCHOOL.exit)schoolGallery(seg,add);
+  else if(sector==='garden') frostGarden(seg,batch,add,rand);
   else if(sector==='loop') frostRoundabout(seg,add,rand);
   else if(sector==='cell') frostCell(seg,batch,add);
   else frostHall(seg,batch,add,sector==='school',sector==='return');
+  if(seg.trackStart===SCHOOL.exit){
+    frostLabel(seg.group,urbanFrameAt(seg.sample(21)),LANG==='pt-BR'?'SAÍDA':'EXIT',4.03,.3,4.08,.98);
+  }
   batch.finish(seg.group,'frost-'+sector);
 }
 
@@ -444,7 +459,7 @@ function frostBeat(index,side){
 let frostShadow;
 function frostWarning(seg,s){
   const pane=seg.parent;
-  if(!pane || frostSector(pane.trackStart)!==frostSector(seg.trackStart))return;
+  if(!pane || pane.flightSteps || pane.frostFork || frostSector(pane.trackStart)!==frostSector(seg.trackStart))return;
   if(!frostShadow){
     const c=document.createElement('canvas');c.width=192;c.height=256;
     const ctx=c.getContext('2d');
@@ -492,6 +507,17 @@ function updateFrostWarning(w,d){
 }
 function frostGuide(seg,s,x){
   const batch=new EnvironmentBatch(),frame=urbanFrameAt(seg.sample(s-3.3));
+  if(seg.flightSteps){
+    // Lay the marker over successive treads, not inside the staircase.
+    for(let i=0;i<5;i++){
+      const step=Math.max(0,Math.min(31,Math.floor((s-4-2)/.625)-i));
+      const tread=urbanFrameAt(seg.sample(2+(step+1)*.625));
+      batch.shape(tread,'lightPanel',x,.02,.32,1.65-i*.22,.02,.46,0x398481);
+    }
+    batch.finish(seg.group,'frost-safe');
+    seg.frostSafe=x;
+    return;
+  }
   // A dark wedge in the projected light points through the open lane.
   for(let i=0;i<4;i++){
     batch.shape(frame,'lightPanel',x,.034,i*.89,1.6-i*.24,.01,.84,0x335954);
@@ -559,7 +585,7 @@ function spawnFrostEncounter(seg,s,side){
     const enemy=obs[obs.length-1];
     enemy.frostTarget=target;
     enemy.frostSide=sector==='return'?-1:1;
-    if(sector!=='garden')frostWarning(seg,s);
+    if(sector!=='garden' && !seg.flightSteps)frostWarning(seg,s);
     frostGuide(seg,s,safe);
   }else if(action==='passage'){
     frostBarrier(seg,s,-safe*.5,action,sector);
