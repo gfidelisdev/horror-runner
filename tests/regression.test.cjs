@@ -398,3 +398,68 @@ test('the new ward occupies II.3, Classic retains its own slot and finale stays 
   c.run('startAct4Finale()');
   assert.equal(c.run('LV'),13);
 });
+
+test('immortal mode can be toggled from settings and pause UI on mobile and persists safely', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('id="setImmortal"'));
+  assert.ok(html.includes('id="pauseHudBtn"'));
+  assert.ok(html.includes('id="btnImmortalPause"'));
+
+  const c = storyContext();
+  c.run(`
+    document.body = { classList: { toggle() {} } };
+    globalThis.gfxQuality = 'auto'; globalThis.touchSens = 1; globalThis.muted = false;
+    globalThis.paused = false; globalThis.sfxVol = 1; globalThis.musicVol = 1;
+    globalThis.difficultyMode = 'normal'; globalThis.checkpointsEnabled = true;
+    globalThis.reduceMotion = false; globalThis.highContrast = false;
+    globalThis.screenShakeEnabled = true; globalThis.reduceFlashes = false; globalThis.largeText = false;
+    const mkBtn = () => {
+      const attrs = {}, cls = new Set();
+      return { style: {}, checked: false, textContent: '', attrs,
+        setAttribute(k, v) { attrs[k] = v; },
+        classList: { toggle(k, on) { if (on) cls.add(k); else cls.delete(k); }, has: k => cls.has(k) } };
+    };
+    globalThis.__immEl = mkBtn();
+    globalThis.__chkEl = mkBtn();
+    globalThis.__pauseEl = mkBtn();
+    const orig$ = $;
+    $ = id => {
+      if (id === 'immBadge') return __immEl;
+      if (id === 'setImmortal') return __chkEl;
+      if (id === 'btnImmortalPause') return __pauseEl;
+      const el = orig$(id);
+      if (el && !el.setAttribute) el.setAttribute = () => {};
+      if (el && !el.dataset) el.dataset = {};
+      return el;
+    };
+    dread = 0.75;
+    applySettings();
+  `);
+  assert.equal(c.run('immortal'), false);
+  assert.equal(c.run('dread'), 0.75);
+  assert.equal(c.run('__chkEl.checked'), false);
+  assert.equal(c.run('__immEl.style.display'), 'none');
+  assert.equal(c.run('__pauseEl.attrs["aria-pressed"]'), 'false');
+
+  assert.equal(c.run('setImmortalMode(true)'), true);
+  assert.equal(c.run('immortal'), true);
+  assert.equal(c.run('dread'), 0.2);
+  assert.equal(c.run('localStorage.getItem("oldone-immortal")'), '1');
+  assert.equal(c.run('__chkEl.checked'), true);
+  assert.equal(c.run('__immEl.style.display'), '');
+  assert.equal(c.run('__pauseEl.attrs["aria-pressed"]'), 'true');
+  assert.equal(c.run('__pauseEl.classList.has("immortal-on")'), true);
+
+  // Re-applying settings restores persisted immortal state.
+  c.run('immortal = false; dread = 0.6; applySettings();');
+  assert.equal(c.run('immortal'), true);
+  assert.equal(c.run('dread'), 0.2);
+
+  // Toggling off disables immortal mode cleanly.
+  assert.equal(c.run('setImmortalMode(false)'), false);
+  assert.equal(c.run('immortal'), false);
+  assert.equal(c.run('localStorage.getItem("oldone-immortal")'), '0');
+  assert.equal(c.run('__chkEl.checked'), false);
+  assert.equal(c.run('__immEl.style.display'), 'none');
+  assert.equal(c.run('__pauseEl.attrs["aria-pressed"]'), 'false');
+});

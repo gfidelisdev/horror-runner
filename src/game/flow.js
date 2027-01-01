@@ -563,6 +563,30 @@ function toggleMute(force) {
   syncMuteUI();
 }
 
+function syncImmortalUI() {
+  const active = !!immortal;
+  const immEl = $('immBadge');
+  if (immEl) immEl.style.display = active ? '' : 'none';
+  const chk = $('setImmortal');
+  if (chk) chk.checked = active;
+  const btn = $('btnImmortalPause');
+  if (btn) {
+    btn.textContent = typeof tUI === 'function'
+      ? tUI(active ? 'btnImmortalOn' : 'btnImmortalOff')
+      : (active ? 'Modo imortal: ATIVADO' : 'Modo imortal: desativado');
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.classList.toggle('immortal-on', active);
+  }
+}
+
+function setImmortalMode(force) {
+  immortal = typeof force === 'boolean' ? force : !immortal;
+  if (immortal && typeof dread === 'number') dread = Math.min(dread, .2);
+  safeStorageSet('oldone-immortal', immortal ? '1' : '0');
+  syncImmortalUI();
+  return immortal;
+}
+
 function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function safeStorageSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
 function safeStorageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -617,6 +641,8 @@ function applySettings() {
   const dm = safeStorageGet('oldone-diff');
   if (dm === 'story' || dm === 'normal' || dm === 'nightmare') difficultyMode = dm;
   checkpointsEnabled = safeStorageGet('oldone-checkpoints') !== '0';
+  immortal = safeStorageGet('oldone-immortal') === '1';
+  if (immortal && typeof dread === 'number') dread = Math.min(dread, .2);
 
   if (typeof applyGraphicsQuality === 'function') applyGraphicsQuality(gfxQuality);
   document.body.classList.toggle('high-contrast', !!highContrast);
@@ -637,6 +663,7 @@ function applySettings() {
   if ($('setDiff')) $('setDiff').value = difficultyMode;
   if ($('setCheckpoints')) $('setCheckpoints').checked = checkpointsEnabled;
   syncMuteUI();
+  syncImmortalUI();
   syncStoryProgressUI();
   if (typeof syncMenuRecords === 'function') syncMenuRecords();
 }
@@ -761,6 +788,7 @@ function pauseGame() {
     ps.textContent = (lbl && dst) ? `${lbl}: ${dst}` : dst;
   }
   if ($('pauseOv')) $('pauseOv').classList.add('on');
+  syncImmortalUI();
   syncHudVisibility();
 }
 

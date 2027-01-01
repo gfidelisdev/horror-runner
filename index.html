@@ -66,6 +66,8 @@
         <button id="vw" type="button">View: third person</button>
         <button id="muteHudBtn" class="mute-btn" type="button" aria-pressed="false"
           aria-label="Alternar som">🔊</button>
+        <button id="pauseHudBtn" class="util-btn" type="button"
+          aria-label="Pausar">⏸</button>
       </div>
       <span id="immBadge"
         style="display:none;color:var(--sigil);font-style:normal;font-size:.8rem;letter-spacing:.12em;margin-top:4px">IMMORTAL
@@ -201,6 +203,7 @@
     <p id="pauseSub">Pressione Esc ou Start para continuar.</p>
     <div class="pause-btns">
       <button id="btnResume" class="primary">Continuar</button>
+      <button id="btnImmortalPause" type="button" aria-pressed="false">Modo imortal: desativado</button>
       <button id="btnRestartPause">Reiniciar fase</button>
       <button id="btnExitGame">Sair do Jogo</button>
     </div>
@@ -263,6 +266,10 @@
     <div class="set-row">
       <label id="setCheckpointsLabel" for="setCheckpoints">Checkpoints (&gt;2 km)</label>
       <input id="setCheckpoints" type="checkbox" checked>
+    </div>
+    <div class="set-row">
+      <label id="setImmortalLabel" for="setImmortal">Modo imortal (testes)</label>
+      <input id="setImmortal" type="checkbox">
     </div>
     <div class="set-row">
       <label id="setReduceMotionLabel" for="setReduceMotion">Reduzir movimento</label>
