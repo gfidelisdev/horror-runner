@@ -98,6 +98,10 @@ function soundScene(cfg, meters, fall) {
     scene.step=meters<2712?'mud':'shoe';
     scene.events=meters<3360?['wind']:['scream','skitter'];
   }
+  if (cfg.id!=='act4_finale' && !cfg.freeRoam && !cfg.flight && !cfg.freefall) {
+    scene.space = biome==='alley' ? SOUND_SPACES.alley :
+      scene.bed==='sea' || scene.bed==='wind' ? SOUND_SPACES.coast : SOUND_SPACES[scene.bed];
+  }
   return scene;
 }
 
@@ -129,10 +133,53 @@ function wardLines(lang) {
   ];
 }
 
+// Environmental one-shots only. Distances are in world metres. A single
+// early reflection suggests hard surfaces without a convolver or feedback.
+const SOUND_SPACES = {
+  ward:   {side:4.8, reach:14, wall:5.5, delay:.032, reflection:.19},
+  alley:  {side:4,   reach:17, wall:4.65, delay:.048, reflection:.13},
+  street: {side:8,   reach:24, wall:0, delay:.074, reflection:.08},
+  woods:  {side:10,  reach:26, wall:0, delay:0, reflection:0},
+  swamp:  {side:8,   reach:18, wall:0, delay:0, reflection:0},
+  coast:  {side:11,  reach:32, wall:0, delay:0, reflection:0}
+};
+
+function soundListener(space) {
+  const {pos,right,fwd}=curSeg.sample(segS);
+  return {x:pos.x+right.x*px, z:pos.z+right.z*px, right, fwd,
+    offset:px, width:space===SOUND_SPACES.alley ? alleyWallHalfWidth(curSeg,segS/curSeg.len) : 0};
+}
+
+// Anchor on the current tangent, never on a future segment or an enemy.
+// Passing the source, changing lanes and turning all change the apparent bearing.
+function ambientAnchor(space, listener, pan) {
+  const side=Math.sign(pan)*space.side, ahead=space.reach*(.5+Math.abs(pan));
+  return {space,
+    x:listener.x+side*listener.right.x+ahead*listener.fwd.x,
+    z:listener.z+side*listener.right.z+ahead*listener.fwd.z};
+}
+
+function ambientMix(anchor, listener, hush) {
+  const {space}=anchor, dx=anchor.x-listener.x, dz=anchor.z-listener.z;
+  const distance=Math.hypot(dx,dz);
+  const lateral=dx*listener.right.x+dz*listener.right.z;
+  const behind=Math.max(0,-(dx*listener.fwd.x+dz*listener.fwd.z))/Math.max(1,distance);
+  // Approximate obstruction by the corridor wall in the listener's frame.
+  // Smooth the edge over four metres. Open terrain never invents a wall.
+  const wall=listener.width || space.wall;
+  const blocked=wall ? Math.min(1,Math.max(0,(Math.abs(lateral+(listener.offset || 0))-wall)/4)) : 0;
+  const near=1/(1+(distance/space.reach)**2);
+  return {
+    pan:.88*lateral/Math.max(distance,2)*(1-.65*blocked),
+    gain:near*(1-.65*blocked)*(1-.25*behind)*(1-hush),
+    cutoff:Math.round((2200+12500*near)*(1-.78*blocked)*(1-.35*behind)*(1-.55*hush))
+  };
+}
+
 class RunSoundscape {
   constructor(ctx, output) {
     this.ctx = ctx;
-    this.random = environmentRandom(Date.now());
+    this.random = environmentRandom(0);
     this.music = ctx.createGain();
     this.effects = ctx.createGain();
     this.room = ctx.createBiquadFilter();
@@ -144,12 +191,24 @@ class RunSoundscape {
     this.buffers = new Map();
     this.loops = new Map();
     this.shots = new Set();
+    this.spatial = new Map();
+    this.fading = new Set();
+    this.peak = 0;
     this.targets = new WeakMap();
     this.previous = {};
     this.stride = -1;
     this.cooldown = 0;
     this.duck = 0;
     this.nextHunter = 0;
+  }
+
+  counts() {
+    return {loops:this.loops.size, fading:this.fading.size, shots:this.shots.size,
+      spatial:this.spatial.size, peak:this.peak};
+  }
+
+  measure() {
+    this.peak=Math.max(this.peak,this.loops.size+this.fading.size+this.shots.size);
   }
 
   // Only the current scene and a few upcoming cues are retained. A late
@@ -192,10 +251,11 @@ class RunSoundscape {
       amp.gain.value = 0;
       source.connect(amp);
       amp.connect(bus);
-      source.onended = () => { source.disconnect(); amp.disconnect(); };
+      source.onended = () => { this.fading.delete(source); source.disconnect(); amp.disconnect(); };
       source.start();
       track = {source, amp};
       this.loops.set(name,track);
+      this.measure();
     }
     this.target(track.amp.gain,volume,volume ? .32 : .085);
   }
@@ -203,6 +263,7 @@ class RunSoundscape {
   retire(name, time) {
     const {source,amp} = this.loops.get(name);
     this.target(amp.gain,0,time);
+    this.fading.add(source);
     source.stop(this.ctx.currentTime + time*6);
     this.loops.delete(name);
   }
@@ -210,6 +271,9 @@ class RunSoundscape {
   stopShots() {
     for (const source of this.shots) source.stop();
     this.shots.clear();
+    this.listener=null;
+    this.spatial.clear();
+    this.duck = 0;
   }
 
   stop() {
@@ -224,26 +288,63 @@ class RunSoundscape {
     this.stride = -1;
   }
 
-  shot(name, volume, pan=0, rate=1) {
-    if (!this.scene || this.sleeping || this.shots.size >= 7) return false;
+  position(sound, listener, hush, initial=false) {
+    const mix=ambientMix(sound.anchor,listener,hush);
+    const set=(param,value)=>{
+      if (initial) param.value=value;
+      else this.target(param,value,.045);
+    };
+    set(sound.amp.gain,sound.volume*mix.gain);
+    set(sound.filter.frequency,mix.cutoff);
+    if (sound.panner) set(sound.panner.pan,mix.pan);
+  }
+
+  shot(name, volume, pan=0, rate=1, anchor=null) {
+    // Leave the last two slots available for steps, dialogue and warnings.
+    if (!this.scene || this.sleeping || this.shots.size >= (anchor ? 5 : 7)) return false;
     const buffer = this.load(name);
     if (!buffer) return false;
     const source = this.ctx.createBufferSource(), amp = this.ctx.createGain();
-    const panner = this.ctx.createStereoPanner?.();
+    const destination=this.ctx.destination;
+    const mono=destination?.channelCount===1 || destination?.maxChannelCount===1;
+    const panner=mono ? null : this.ctx.createStereoPanner?.();
     source.buffer = buffer;
     source.playbackRate.value = rate;
-    amp.gain.value = volume;
-    source.connect(amp);
-    if (panner) {
-      panner.pan.value = pan;
-      amp.connect(panner);
-      panner.connect(this.effects);
-    } else amp.connect(this.effects);
+    const output=panner || this.effects;
+    let filter,delay,echo;
+    if (anchor) {
+      filter=this.ctx.createBiquadFilter();
+      filter.type='lowpass';
+      filter.Q.value=-.5;
+      source.connect(filter);
+      filter.connect(amp);
+      const sound={anchor,volume,amp,filter,panner};
+      this.position(sound,this.listener,this.hush,true);
+      this.spatial.set(source,sound);
+      const {space}=anchor;
+      if (space.reflection && this.ctx.createDelay) {
+        delay=this.ctx.createDelay(.1);
+        echo=this.ctx.createGain();
+        delay.delayTime.value=space.delay;
+        echo.gain.value=space.reflection;
+        amp.connect(delay);
+        delay.connect(echo);
+        echo.connect(output);
+      }
+    } else {
+      source.connect(amp);
+      amp.gain.value=volume;
+      if (panner) panner.pan.value=pan;
+    }
+    amp.connect(output);
+    if (panner) panner.connect(this.effects);
     source.onended = () => {
       this.shots.delete(source);
-      source.disconnect(); amp.disconnect(); panner?.disconnect();
+      this.spatial.delete(source);
+      for (const node of [source,amp,panner,filter,delay,echo]) node?.disconnect();
     };
     this.shots.add(source);
+    this.measure();
     source.start();
     return true;
   }
@@ -296,19 +397,31 @@ class RunSoundscape {
 
   event(scene, balance) {
     const kind = scene.events[this.eventIndex % scene.events.length];
-    const pan = (this.eventIndex%2 ? 1 : -1)*(.34 + this.random()*.49);
     const voice = kind === 'voice';
     const name = voice ? this.lines[this.lineIndex % this.lines.length] : kind;
+    // A pending decode must not spend random draws or suppress a warning.
+    // Only a later simulation tick in this same scene can play the clip.
+    if (!this.load(name) && !this.buffers.get(name)?.failed) {
+      this.untilEvent=.5;
+      return;
+    }
+    const pan = (this.eventIndex%2 ? 1 : -1)*(.34 + this.random()*.49);
     const distant = scene.score === 'yard' || scene.score === 'glass';
     const level = voice ? .37 : kind === 'scream' ? .16 : kind === 'owl' ? .20 : .14;
     const rate = voice ? 1 : .88 + this.random()*.2;
-    if (kind === 'howl' || kind === 'skitter') this.nextHunter = 14;
-    if (!this.shot(name,level*(distant ? .64 : 1)*(.82 + .42*balance.threat),pan,rate)
+    // Dialogue and explicit warnings retain their original level and routing.
+    const spatial=scene.space && this.listener && !voice && kind!=='siren';
+    const anchor=spatial ? ambientAnchor(scene.space,this.listener,pan) : null;
+    if (!this.shot(name,level*(distant ? .64 : 1)*(.82 + .42*balance.threat),pan,rate,anchor)
         && !this.buffers.get(name)?.failed) {
       this.untilEvent = .5;
       return;
     }
-    if (voice) { this.lineIndex++; this.duck = this.buffers.get(name)?.buffer?.duration || 5; }
+    if ((kind==='howl' || kind==='skitter') && this.buffers.get(name)?.buffer) this.nextHunter=14;
+    if (voice) {
+      this.lineIndex++;
+      this.duck=this.buffers.get(name)?.buffer?.duration || 0;
+    }
     this.eventIndex++;
     this.untilEvent = 14 + this.random()*9 - balance.tension*5;
   }
@@ -316,6 +429,11 @@ class RunSoundscape {
   update(dt, scene, params) {
     if (this.epoch !== params.epoch || !scene) {
       if (this.scene) this.stop();
+      if (this.epoch !== params.epoch) {
+        this.random=environmentRandom((params.seed ?? 0)^0x19ad10);
+        this.previous={};
+        this.peak=this.fading.size;
+      }
       this.epoch = params.epoch;
       if (!scene) return;
     }
@@ -344,6 +462,12 @@ class RunSoundscape {
     if (scene.rain) this.loop('rain',mix.rain*room,this.room);
     if (scene.stage === 'surface_vortex') this.loop('vortex',mix.vortex,this.room);
     if (this.sleeping) return;
+    this.hush=scene.space ? params.hush || 0 : 0;
+    const due=scene.events.length && this.untilEvent<=dt && !params.deferAmbient;
+    this.listener=scene.space && (this.spatial.size || due) ? params.listen?.(scene.space) : null;
+    if (this.listener) {
+      for (const sound of this.spatial.values()) this.position(sound,this.listener,this.hush);
+    }
     this.nextHunter = Math.max(0,this.nextHunter-dt);
     if (scene.hunter && mix.threat >= .7 && !this.nextHunter && !this.duck && this.untilEvent > 4) {
       // Keep the warnings legible. The closer the pursuer, the less
@@ -372,7 +496,9 @@ let runSound = null;
 function updateRunSound(dt) {
   if (!AC || !AC.decodeAudioData || typeof fetch !== 'function') return;
   const cfg = curCfg();
-  let scene = state === 'play' && soundScene(cfg,dist,cfg.freefall ? FF : null);
+  const meters=state==='play' && activeStoryChapterId && !cfg.flight && !cfg.freefall && !cfg.freeRoam &&
+    cfg.id!=='act4_finale' ? runPosition() : dist;
+  let scene = state === 'play' && soundScene(cfg,meters,cfg.freefall ? FF : null);
   if(state==='final_scene'){
     const {age,kind}=finalRun.scene,fall=kind==='descent';
     const phase=fall?finalDescentStage(age):'';
@@ -391,7 +517,7 @@ function updateRunSound(dt) {
   const director=state==='play' ? horrorDirector : null;
   runSound.update(dt,scene,{
     hush:director?.hush, deferAmbient:director?.deferAmbient,
-    epoch:runEpoch, lang:LANG, fear:dread, quiet:muted || paused,
+    listen:soundListener, seed:runTrace?.seed, epoch:runEpoch, lang:LANG, fear:dread, quiet:muted || paused,
     music:musicVol, effects:sfxVol, phase, grounded:py < .01 && speed > .5, crouching
   });
   // Retain the original drone for uncovered scenarios and on a missing score.

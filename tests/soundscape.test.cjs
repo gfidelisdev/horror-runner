@@ -138,3 +138,136 @@ test('director quiets the room and score, defers ambience, preserves warnings an
   for(let i=0;i<42;i++)mix.update(.05,s,p);
   assert.equal(mix.eventIndex,1);
 });
+
+function spatialFixture(index=7,channels=2) {
+  const ctx=fakeContext();
+  ctx.destination={channelCount:channels};
+  ctx.createStereoPanner=()=>({...ctx.createGain(),pan:{value:0,setTargetAtTime(v){this.value=v;}}});
+  ctx.createDelay=()=>({...ctx.createGain(),delayTime:{value:0}});
+  const mix=new RunSoundscape(ctx,{});
+  const listener={x:0,z:0,right:{x:1,z:0},fwd:{x:0,z:-1}};
+  const scene=at(index);
+  const p={epoch:1,seed:19,lang:'pt-BR',fear:.4,music:.8,effects:.55,phase:0,listen:()=>listener};
+  const tick=(changes={})=>mix.update(.05,scene,{...p,...changes});
+  const ready=async()=>{
+    tick();
+    await Promise.all([...mix.buffers.values()].map(slot=>slot.ready));
+    mix.untilEvent=0;
+    tick();
+  };
+  return {mix,listener,scene,tick,ready};
+}
+
+test('stationary scene source approaches, passes, and becomes muffled around a corridor bend',async()=>{
+  const {mix,listener,tick,ready}=spatialFixture();
+  await ready();
+  const [sound]=mix.spatial.values();
+  const {anchor,filter,amp,panner}=sound;
+  const start=amp.gain.value;
+  assert.ok(panner.pan.value<0);
+  listener.z=anchor.z;
+  tick();
+  assert.ok(amp.gain.value>start);
+  listener.z=anchor.z-16;
+  tick();
+  const clear=amp.gain.value, cutoff=filter.frequency.value;
+  listener.right={x:0,z:1};listener.fwd={x:1,z:0};
+  tick();
+  assert.ok(panner.pan.value>0 && amp.gain.value<clear && filter.frequency.value<cutoff);
+  const occluded=amp.gain.value;
+  tick({hush:.84,deferAmbient:true});
+  assert.ok(amp.gain.value<occluded*.17);
+  tick();
+  assert.equal(amp.gain.value,occluded);
+  const [source]=mix.spatial.keys();
+  source.onended();
+  assert.equal(mix.counts().spatial,0);
+});
+
+test('mono and stereo share attenuation, mute and pause discard spatial shots, retry repeats placement',async()=>{
+  for(const channels of [1,2]){
+    const {mix,tick,ready,scene}=spatialFixture(0,channels);
+    await ready();
+    const [sound]=mix.spatial.values();
+    assert.equal(!!sound.panner,channels===2);
+    assert.ok(sound.amp.gain.value>0);
+    assert.equal(sound.anchor.space.wall,0);
+    const [old]=mix.spatial.keys();
+    tick({quiet:true});
+    assert.ok(old.stopped);
+    assert.equal(mix.spatial.size,0);
+    assert.equal(mix.effects.gain.value+mix.music.gain.value,0);
+    tick({effects:0});
+    assert.equal(mix.music.gain.value,.8);
+    assert.equal(mix.effects.gain.value,0);
+    tick({epoch:2});
+    await Promise.all([...mix.buffers.values()].map(s=>s.ready));
+    mix.untilEvent=0;
+    tick({epoch:2});
+    const [replay]=mix.spatial.values();
+    assert.deepEqual(replay.anchor,sound.anchor);
+    old.onended();
+    assert.equal(mix.spatial.size,1);
+    mix.update(.05,at(1),{epoch:2,effects:1,music:1,phase:0,lang:'en-US'});
+    assert.equal(mix.spatial.size,0);
+    assert.notEqual(scene.bed,mix.scene.bed);
+  }
+});
+
+test('dialogue and warning paths bypass spatial filters, ambient shots leave headroom and report peaks',async()=>{
+  const {mix,ready,scene,tick}=spatialFixture(1);
+  scene.hunter='stalker';
+  await ready();
+  assert.equal(mix.spatial.size,0);
+  const [voice]=mix.shots;
+  mix.untilEvent=0;
+  tick();
+  const [sound]=mix.spatial.values();
+  assert.ok(sound.anchor.space.reflection>0);
+  for(let i=0;i<3;i++)assert.ok(mix.shot('door',.1,0,1,sound.anchor));
+  assert.equal(mix.shot('door',.1,0,1,sound.anchor),false);
+  assert.ok(mix.shot('stalker',.2));
+  assert.ok(mix.shot('shoe0',.2));
+  assert.equal(mix.shot('door',.1),false);
+  assert.equal(mix.counts().peak,10);
+  assert.equal(mix.counts().spatial,4);
+  tick({hush:.84,deferAmbient:true});
+  assert.ok(mix.shots.has(voice)&&!voice.stopped);
+  mix.stop();
+  assert.equal(mix.spatial.size+mix.shots.size,0);
+  assert.equal(mix.fading.size,3);
+  for(const source of mix.fading)source.onended();
+  assert.equal(mix.counts().fading,0);
+});
+
+test('Finale never requests listener data, even at a junction or on beach retry',async()=>{
+  for(const d of [0,366,384,888,2328,2340,4248,4440]){
+    const {mix,scene,ready}=spatialFixture(13);
+    Object.assign(scene,at(13,d));
+    assert.equal(scene.space,undefined);
+    await ready();
+    assert.equal(mix.spatial.size,0);
+    assert.equal(mix.listener,null);
+  }
+  for(const i of [9,14,15])assert.equal(at(i).space,undefined);
+  assert.equal(at(10),null);
+});
+
+test('a late ambient decode after a chapter change cannot create an emitter or duck the new room',async()=>{
+  const {mix,tick}=spatialFixture();
+  let release;
+  const decoded=new Promise(resolve=>{release=resolve;});
+  mix.ctx.decodeAudioData=async data=>data.endsWith('/door.mp3') ? decoded : data;
+  tick();
+  const loading=mix.buffers.get('door').ready;
+  mix.eventIndex=1;
+  mix.untilEvent=0;
+  tick();
+  assert.equal(mix.shots.size,0);
+  assert.equal(mix.eventIndex,1);
+  mix.update(.05,at(0),{epoch:2,effects:.8,music:.6,phase:0,lang:'en-US'});
+  release({duration:2});
+  await loading;
+  assert.equal(mix.buffers.has('door'),false);
+  assert.equal(mix.shots.size+mix.spatial.size+mix.duck,0);
+});
