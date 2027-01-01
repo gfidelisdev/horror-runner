@@ -1,5 +1,7 @@
 # Horror Runner · Guia de continuidade das Sprints 13 a 22
 
+> **Continuidade após a Sprint 21** · Consulte o [roadmap das Sprints 22 a 32](ROADMAP-22-32.md). A próxima etapa prevista é a otimização em celulares. Os registros abaixo preservam o estado de cada entrega na época da revisão.
+
 Este arquivo serve para retomar o projeto em outra conversa com ChatGPT, Gemini ou outra ferramenta. Leia primeiro o estado no GitHub. As referências abaixo registram o ponto de partida da Sprint 14.
 
 ## Sprint 21 · Luz, vegetação e água
