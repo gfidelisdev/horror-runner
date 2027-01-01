@@ -238,9 +238,11 @@ function finalDescent(shot,dt){
   const surface=a>=q.impact;
   scene.background.setHex(0x180f27).lerp(_tmpColC.setHex(0x716882),1-abyss);
   scene.fog.color.copy(scene.background);
-  scene.fog.density=.004+.009*fall;
+  scene.fog.density=.004+.009*fall-.007*finalSmooth(3,5,a)+.007*finalSmooth(q.carried,q.landing,a);
   hemi.intensity=1.46;
   updateFinalOcean(t,whirl,-1.35-depth,road,wave,waveS);
+  // Keep the dense central ocean grid around the moving crest.
+  if(surface)finalRun.ocean.position.copy(finalPoint(road,0,-1.35-depth,sourceS));
   const ocean=finalRun.ocean.material.uniforms;
   ocean.uCoast.value.set(road.x,road.z,0);
   const eye=finalRun.eye;
@@ -281,25 +283,26 @@ function finalDescent(shot,dt){
     cam.lookAt(finalPoint(road,0,w.y-.2,1.75));
   }else if(a<q.landing){
     const w=finalWaterAt(road,0,sourceS,wave,waveS);
-    const s=Math.min(36,w.s),ground=s>=24?finalBeachHeight(LAST_ROAD.drop+s): -100;
-    const shore=finalSmooth(31,36,s);
+    const s=Math.min(132,w.s),ground=s>=120?finalBeachHeight(LAST_ROAD.drop+s-96): -100;
+    const shore=finalSmooth(124,132,s);
     const height=Math.max(w.y-.16,ground+.065);
     const pitch=-1.43-.08*ride;
     P.position.copy(finalPoint(road,0,height,s));
     P.rotation.set(pitch,road.yaw,reduceMotion?0:.12*Math.sin((a-q.surface)*Math.PI*1.64)*(1-ride)+.065*ride*Math.sin(a*5));
     finaleSwimPose(shot,dt,road,1-ride,wave,waveS);
-    const side=finalSmooth(q.wave-1,q.wave+1.5,a);
-    const cx=2.93+4.0*side,cs=s-3.4+6.2*side;
+    const side=finalSmooth(q.wave-.8,q.catch,a);
+    const coastView=finalSmooth(q.carried,q.carried+1.5,a)*(1-finalSmooth(q.landing-2,q.landing,a));
+    const cx=2.93+4.0*side,cs=s-3.4+6.2*side-9*coastView;
     const cw=finalWaterAt(road,cx,cs,wave,waveS);
     const camY=Math.max(height+1.75,cw.y+1.35,1.65*shore);
     cam.position.copy(finalPoint(road,cx,camY,cs));
-    cam.lookAt(finalPoint(road,0,height+.4,s+.9));
+    cam.lookAt(finalPoint(road,0,height+.4,s+.9+8*coastView));
     finalSpray(shot,road,wave,waveS,w);
     return;
   }else{
     const stand=finalSmooth(q.landing+.28,q.stand,a),turn=finalSmooth(q.stand+.7,q.escape-.12,a);
     const angle=Math.PI*(1-turn),body=finalSmooth(q.landing,q.stand,a);
-    P.position.copy(finalPoint(road,0,.065*(1-stand),FINAL_BEACH_CHECKPOINT-LAST_ROAD.drop));
+    P.position.copy(finalPoint(road,0,.065*(1-stand),132));
     // First brace hands and draw a knee under the body, then stand and
     // turn to look at the monster. The player stays on the sand.
     const pitch=-1.51*(1-stand);
@@ -314,13 +317,13 @@ function finalDescent(shot,dt){
         aimPlayerSegment(b,side+'Leg',side+'Foot',-74*body,false,1-stand);
       }
     }
-    const old=finalPoint(road,0,-7+5*stand,1+14*finalSmooth(q.landing,q.escape,a));
+    const old=finalPoint(road,0,-7+5*stand,97+14*finalSmooth(q.landing,q.escape,a));
     finalOldOne(old.x,old.y,old.z,road.yaw+Math.PI,dt);
     const reveal=finalSmooth(q.landing,q.stand,a);
     const camX=(6.93*(1-reveal)+1.6*reveal)*(1-turn)+6.2*Math.sin(angle);
-    const camS=36+(2.8*(1-reveal)+6.2*reveal)*(1-turn)-6.2*turn;
+    const camS=132+(2.8*(1-reveal)+6.2*reveal)*(1-turn)-6.2*turn;
     cam.position.copy(finalPoint(road,camX,1.82+1.48*turn,camS));
-    cam.lookAt(finalPoint(road,0,.465+2.36*reveal-1.43*turn,36+(.9-6.9*reveal)*(1-turn)+6*turn));
+    cam.lookAt(finalPoint(road,0,.465+2.36*reveal-1.43*turn,132+(.9-6.9*reveal)*(1-turn)+6*turn));
     if(a>=q.escape)resumeFinalBeach();
   }
   if(finalRun.surf)finalSpray(shot,road,wave,waveS,null);

@@ -1,7 +1,7 @@
 // The authored beats use physical route distance. Each Y permanently changes
 // the heading of the surviving road. The other road is scenery only.
 const LAST_ROAD = Object.freeze({
-  forks:[384,1080,1824,4440], gaps:[720,1344,1512,2112,2208],
+  ordinary:[888,1656,4248], forks:[384,1080,1824,4440], gaps:[720,1344,1512,2112,2208],
   bridge:2280, drop:2304, beach:2328, twist:2712, glass:3360, fields:4008, gate:4992
 });
 let finalRun=null;
@@ -30,8 +30,8 @@ function finalTwistHazard(d){
 }
 const FINAL_BEACH_CHECKPOINT=LAST_ROAD.beach+12;
 const FINAL_DESCENT=Object.freeze({
-  release:.42, impact:5.2, surface:6.12, wave:11.65,
-  catch:14.1, carried:15.35, landing:18.45, stand:20.05, escape:22.45
+  release:.42, impact:5.2, surface:6.12, wave:13.12,
+  catch:15.12, carried:16.55, landing:23.45, stand:25.35, escape:27.75
 });
 function finalBridgeDeck(d){
   const u=Math.min(1,Math.max(0,(d-LAST_ROAD.bridge)/(LAST_ROAD.beach-LAST_ROAD.bridge)));
@@ -49,15 +49,19 @@ function finalDescentStage(a){
 function finalSurfMotion(a){
   const q=FINAL_DESCENT;
   const swimS=1.65+1.58*Math.max(0,a-q.surface);
-  const waveS=-16+8.8*Math.max(0,a-q.wave);
-  const wave=7.6*finalSmooth(q.wave,13.55,a)*(1-finalSmooth(16.1,q.landing,a));
+  const contact=1.65+1.58*(q.catch-q.surface);
+  const u=Math.min(1,Math.max(0,(a-q.catch)/(q.landing-q.catch)));
+  // Hermite runout matches swimming velocity at contact and stops on sand.
+  const sourceS=a<q.catch?swimS:contact+(132-contact)*u*u*(3-2*u)+
+    1.58*(q.landing-q.catch)*u*(1-u)*(1-u);
+  const waveS=sourceS-2.1-28*(1-finalSmooth(q.wave,q.catch,a));
+  const wave=8.4*finalSmooth(q.wave,q.catch,a)*(1-finalSmooth(q.landing-2.6,q.landing,a));
   const ride=finalSmooth(q.catch,q.carried,a);
-  const sourceS=Math.min(36,swimS+(Math.max(swimS,waveS+4.4)-swimS)*ride);
   return {sourceS,waveS,wave,ride};
 }
 function captureFinalRoadCheckpoint(){
   if(!finalRun)return null;
-  return {forks:finalRun.forks.map(({d,blocked,choice,done})=>({d,blocked,choice,done:!!done})),
+  return {forks:finalRun.forks.map(({d,blocked,choice,done,ordinary})=>({d,blocked,choice,ordinary,done:!!done})),
     gaps:finalRun.gaps.map(({d,mask})=>({d,mask}))};
 }
 const FINAL_FORK_LENGTH=72;
@@ -78,10 +82,21 @@ function finalForkPose(f,s,dir){
   const angle=dir*FINAL_FORK_ANGLE*turn/FINAL_FORK_TURN;
   return finalAdvance(finalAdvance(f.origin,turn,angle),s-turn);
 }
+// A bend upstream of the later decisions hides the split behind the trees.
+// Its direction is independent of the occupied side.
+function finalApproachPose(pose,at,d,fork){
+  const water=d>=LAST_ROAD.beach&&at<LAST_ROAD.beach?96:0;
+  const bend=fork&&!fork.ordinary&&fork.d>384&&d>fork.d-72;
+  if(!bend)return finalAdvance(pose,d-at+water);
+  const start=finalAdvance(pose,fork.d-72-at+water);
+  const length=Math.min(48,d-fork.d+72);
+  const arc=finalAdvance(start,length,(fork.d===1824?-.84:.84)*length/48);
+  return finalAdvance(arc,Math.max(0,d-fork.d+24));
+}
 function finalLayOut(forks){
   let pose={x:0,z:0,yaw:0},at=0;
   for(const fork of forks){
-    fork.origin=finalAdvance(pose,fork.d-at);
+    fork.origin=finalApproachPose(pose,at,fork.d,fork);
     pose=finalForkPose(fork,FINAL_FORK_LENGTH,-fork.blocked);
     at=fork.d+FINAL_FORK_LENGTH;
   }
@@ -89,12 +104,12 @@ function finalLayOut(forks){
 function finalRoutePose(forks,d){
   let pose={x:0,z:0,yaw:0},at=0;
   for(const fork of forks){
-    if(d<fork.d)break;
+    if(d<fork.d)return finalApproachPose(pose,at,d,fork);
     if(d<fork.d+FINAL_FORK_LENGTH)return finalForkPose(fork,d-fork.d,-fork.blocked);
     pose=finalForkPose(fork,FINAL_FORK_LENGTH,-fork.blocked);
     at=fork.d+FINAL_FORK_LENGTH;
   }
-  return finalAdvance(pose,d-at);
+  return finalApproachPose(pose,at,d,null);
 }
 function finalPose(d){return finalRoutePose(finalRun.forks,d);}
 function finalPoint(p,x=0,y=0,forward=0){
@@ -169,11 +184,13 @@ function finalLaneFalls(mask,x,y){
 }
 function finalSpawnAllowed(d){
   if(d<96||d>=4896||d>=2256&&d<2448||d>=2640&&d<3384)return false;
+  if(LAST_ROAD.ordinary.some(f=>d>=f-72&&d<f+96))return false;
   if(LAST_ROAD.forks.some(f=>d>=f-144&&d<f+120))return false;
   return !LAST_ROAD.gaps.some(g=>d>=g-72&&d<g+72);
 }
 function finalSpeed(d,target){
   const cap=(start,end,v)=>v+(target-v)*(1-finalSmooth(start-38,start,d)*(1-finalSmooth(end,end+24,d)));
+  for(const f of LAST_ROAD.ordinary)if(d>=f-100&&d<f+72)target=Math.min(target,cap(f-60,f+48,19));
   for(const f of LAST_ROAD.forks)if(d>=f-140&&d<f+96)return Math.min(target,cap(f-102,f+72,16));
   for(const g of LAST_ROAD.gaps)if(d>=g-86&&d<g+48)return Math.min(target,cap(g-48,g+24,18));
   if(d>2256&&d<2424)return Math.min(17,target);
@@ -198,7 +215,8 @@ function clearFinalRoad(){
 function initFinalRoad(offset){
   const masks=[1,4,2,6,5,3];
   const first=rnd()<.5?1:-1;
-  finalRun={forks:LAST_ROAD.forks.map((d,i)=>({d,blocked:i<2?(i?-first:first):rnd()<.5?-1:1,choice:0})),
+  finalRun={forks:[...LAST_ROAD.forks,...LAST_ROAD.ordinary].sort((a,b)=>a-b).map(d=>({
+    d,ordinary:LAST_ROAD.ordinary.includes(d),blocked:d===384?first:rnd()<.5?-1:1,choice:0})),
     gaps:LAST_ROAD.gaps.map((d,i)=>({d,mask:masks[(i<2?0:3)+Math.floor(rnd()*3)]})),
     scene:null,watching:false};
   const saved=offset===checkpointSnapshot?.distance&&checkpointSnapshot?.finalRoad;
@@ -232,8 +250,13 @@ function nextFinalPiece(prev,d){
   const sector=finalRoadSection(d);
   const len=sector==='fall'?LAST_ROAD.beach-d:fork?FINAL_FORK_LENGTH:end?(5000-d)/.52:24;
   const pose=finalPose(d);
+  const bend=LAST_ROAD.forks.some(v=>v>384&&d>=v-72&&d<v-24);
+  const arc=bend?Array.from({length:17},(_,i)=>{
+    const s=len*i/16,p=finalPose(d+s);
+    return {pos:finalPoint(p),yaw:p.yaw,s};
+  }):null;
   const seg=makeSeg(end?'haven':'straight',finalPoint(pose),pose.yaw,{
-    trackStart:d,len,parent:prev,samples:fork?finalForkSamples(fork,-fork.blocked):null,noMesh:true
+    trackStart:d,len,parent:prev,samples:fork?finalForkSamples(fork,-fork.blocked):arc,noMesh:true
   });
   seg.finalFork=fork;seg.finalGap=gap;seg.lastSection=sector;
   if(fork)buildFinalFork(seg,fork);
@@ -272,7 +295,7 @@ function finalPrompts(){
   if(!active)return;
   if(f){
     if(!f.cued){f.cued=true;playForkAppearSfx();}
-    th.textContent=(LANG==='pt-BR'?'Fuja do Antigo':'Evade the Old One')+
+    th.textContent=(LANG==='pt-BR'?'Escolha o caminho':'Choose a path')+
       '   '+(f.choice===1?'[← Q]':'← Q')+'     '+(f.choice===-1?'[E →]':'E →');
     $('forkTouchL').classList.toggle('chosen',f.choice===1);
     $('forkTouchR').classList.toggle('chosen',f.choice===-1);
@@ -288,6 +311,16 @@ function finalMovement(d,mv,dt){
       return Math.max(0,f.d-d-.02);
     }
     f.done=true;
+    if(f.ordinary){
+      // The segment sampler closes over its samples array. Keep that identity.
+      f.blocked=-f.choice;
+      finalLayOut(finalRun.forks);
+      const seg=segs.find(s=>s.finalFork===f),points=finalForkSamples(f,f.choice);
+      seg.samples.splice(0,seg.samples.length,...points);
+      seg.endPos.copy(points.at(-1).pos);seg.endYaw=points.at(-1).yaw;
+      ensureTrackAhead();
+      continue;
+    }
     if(f.choice===f.blocked){
       beginFinalScene('mistake',f);
       return 0;
@@ -333,16 +366,21 @@ function finalVortex(camera){
   return projectedPortal(camera,{body:D,anchor,radius:1.9,model:!!portal},
     reduceMotion?.66:.96,portal?null:D.position.clone().add(new THREE.Vector3(0,11,0)));
 }
+function finalRevealDistance(f,v){
+  const authored=({384:85,1080:42,1824:36,4440:31})[f.d]||36;
+  return Math.max(authored,Math.max(16,v)*1.8);
+}
 function updateFinalRoad(dt){
   finalRun.watching=false;
-  const f=finalRun.forks.find(f=>dist>=f.d-85&&dist<f.d+34);
+  const f=finalRun.forks.find(f=>!f.ordinary&&dist>=f.d-finalRevealDistance(f,speed)&&dist<f.d+34);
+  if(!f&&finalRun.forks.some(h=>dist>=h.d-95&&dist<h.d+34))D.visible=false;
   if(f){
     const monster=finalForkPose(f,29,f.blocked);
     finalOldOne(monster.x,0,monster.z,monster.yaw,dt);
     scene.fog.density=Math.min(scene.fog.density,.012);
     // Keep both branches and their occupant in the portrait field of view.
     if(!f.done){
-      const u=finalSmooth(f.d-82,f.d-38,dist);
+      const u=finalSmooth(f.d-finalRevealDistance(f,speed),f.d-14,dist);
       const framing=cam.aspect<.85?Math.min(20,9/cam.aspect):0;
       const approach=finalPose(dist);
       const framePos=finalPoint(approach,0,cam.position.y+(FP?2.2:1.1)*u,-(FP?5:6)-u*framing);
@@ -360,7 +398,10 @@ function updateFinalRoad(dt){
     hemi.intensity=1.24;
   }else if(finalRun.ocean)finalRun.ocean.visible=false;
   if(curSeg.finalBridge){
-    const dip=finalBridgeDeck(dist);
+    const strain=finalSmooth(LAST_ROAD.bridge,LAST_ROAD.drop,dist);
+    const tremor=reduceMotion?0:strain*strain*.065*Math.sin(t*22);
+    curSeg.finalBridge.root.position.y=tremor;
+    const dip=finalBridgeDeck(dist)+tremor;
     P.position.y+=dip;
     cam.position.y+=dip;
   }

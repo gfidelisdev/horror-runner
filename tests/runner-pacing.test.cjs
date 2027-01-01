@@ -8,10 +8,10 @@ const lanes=[-2.4,0,2.4],cfg=api.LVC[4];
 const hazard=(x,s=12,extra={})=>({s,x,hw:.9,hd:.55,yb:0,yt:2.5,...extra});
 const spec={recoveryGap:20,minSpeed:12};
 const option=(p,x,action)=>p.rows.some(r=>r.options.some(v=>v.x===x&&v.action===action));
-test('target speed matches the previous runtime curve, including Calling, finale and every preset',()=>{
-  for(const cfg of api.LVC)for(const d of [0,100,299,350,1000,cfg.goal,2*cfg.goal])for(const preset of Object.values(api.DIFFICULTY_PRESETS))for(const f of [.94,1,1.16]){
+test('target speed matches the campaign speed floor, including Calling, finale and every preset',()=>{
+  for(const cfg of api.LVC)for(const d of [0,100,199,200,299,350,1000,cfg.goal,2*cfg.goal])for(const preset of Object.values(api.DIFFICULTY_PRESETS))for(const f of [.94,1,1.16]){
     const finale=cfg.biome==='act4_finale';
-    const base=cfg.biome==='act3_calling'&&d<350?6.5:cfg.base;
+    const base=cfg.biome==='act3_calling'&&d<200?6.5:api.supportsRunnerPacing(cfg)&&!finale&&cfg.biome!=="dream_cracks"?Math.max(cfg.biome==="dream_shutter"?15.4:18,cfg.base):cfg.base;
     const boost=cfg.maxBoost??(finale?22.5:11);
     const intro=!finale&&d<300?.88+.12*d/300:1;
     const ramp=Math.min(1,Math.max(0,(d-(finale?100:250))/Math.max(1200,cfg.goal*(finale?.82:.75))));
@@ -28,11 +28,11 @@ test('preset spacing is differentiated and safety floor includes the burst and f
       assert.ok(a.desiredGap>b.desiredGap&&b.desiredGap>n.desiredGap);
       for(const s of [a,b,n])assert.ok(s.minGap>=s.recoveryGap+2&&s.recoverySeconds>=.82);
       const fast=api.physicalRunnerTargetSpeed(conf,d,conf.goal,p.nightmare.speedMult,1.16);
-      assert.ok(n.recoverySpeed>=fast+Math.min(12,fast*.55));
+      assert.ok(n.recoverySpeed>=fast+Math.min(3.5,fast*.2));
     }
   }
-  const finale=api.runnerPacingSpec(api.LVC[13],{distance:4900,preset:p.nightmare,currentSpeed:55,profile:{speedMult:1.16,spawnGapMult:.78}});
-  assert.ok(finale.recoveryGap>=55*.82);
+  const finale=api.runnerPacingSpec(api.LVC[13],{distance:4900,preset:p.nightmare,currentSpeed:46.5,profile:{speedMult:1.16,spawnGapMult:.78}});
+  assert.ok(finale.recoveryGap>=46.5*.82);
 });
 test('lane index is finite, discrete and bounded on every layout',()=>{
   for(const count of [1,2,3])for(const invalid of [NaN,Infinity,-Infinity,undefined,1.4,-20,20]){

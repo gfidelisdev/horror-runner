@@ -3518,14 +3518,14 @@ function spawnOnSeg(seg) {
   if (seg.special === 'school_gate' || seg.special === 'school_courtyard' || seg.special === 'school_start' || seg.special === 'clearing' || seg.special === 'clearing_entry') return;
   const rawBiome = curCfg().biome;
   if (rawBiome === 'dream_frost' && !frostCanSpawn(seg.trackStart)) return;
-  // Act III.1 starts as a peaceful walk on a city street with zero hazards for first 350 m
+  // Act III.1 starts as a peaceful walk on a city street with zero hazards for first 200 m
   const d = seg.type === 'graph' ? Math.max(dist + seg.len, nextSegDist) : (seg.trackStart ?? nextSegDist) + seg.len;
-  if (rawBiome === 'act3_calling' && d < 350) return;
+  if (rawBiome === 'act3_calling' && d < 200) return;
 
   const cfg=curCfg(), procedural=supportsRunnerPacing(cfg);
   let s = seg.isBranchStart ? seg.len * .68 : seg.len * .5;
   let center=(seg.trackStart ?? nextSegDist)+s;
-  if(procedural&&rawBiome==='act3_calling'&&center<350)return;
+  if(procedural&&rawBiome==='act3_calling'&&center<200)return;
   const isFinale=rawBiome==='act4_finale';
   const fProf=(typeof activeForkStretch!=='undefined'&&activeForkStretch&&activeForkStretch.profile)||null;
   const preset=getDifficultyPreset();
@@ -3540,7 +3540,7 @@ function spawnOnSeg(seg) {
       s=offset;center=seg.trackStart+s;spec=specAt(center);
       if(runnerCanSpawn(seg,center,spec))break;
     }
-    if(rawBiome==='act3_calling'&&center<350)return;
+    if(rawBiome==='act3_calling'&&center<200)return;
   }
   const earlyPhase=spec?spec.early:(d<(isFinale?120:300));
   const diffFrac=spec?spec.fraction:Math.min(1,Math.max(0,(d-(isFinale?120:300))/(isFinale?2600:1400)));

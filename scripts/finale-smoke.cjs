@@ -68,6 +68,14 @@ module.exports=async function finaleSmoke(page,saveImage){
           throw Error('Incorrect pit floor at '+[gap.d,x,gap.mask]);
       }
     }
+    for(const dir of [-1,1]){
+      at(858);
+      const normal=pendingFinalFork(dist);
+      if(!normal?.ordinary||!chooseBranch(dir))throw Error('No ordinary choice');
+      until(()=>dist>962);
+      if(!normal.done||Math.abs(curSeg.startYaw-finalForkPose(normal,72,-dir).yaw)>.001)
+        throw Error('Ordinary fork did not follow input');
+    }
     at(693);
     const bad=[0,1,2].find(i=>finalRun.gaps[0].mask&(1<<i));
     checkPit(finalRun.gaps[0]);
@@ -105,7 +113,7 @@ module.exports=async function finaleSmoke(page,saveImage){
     if(bridge.finalBridge.halves[0].rotation.x>=-.1||bridge.finalBridge.halves[1].rotation.x<=.1)
       throw Error('Bridge halves did not separate');
     let genuineSwim=0,prevSwimS=null,contactCount=0,ridgeSeen=0;
-    for(const [age,label] of [[1.6,'06-eye'],[3.75,'07-sea'],[5.45,'07b-impact'],[7.6,'07c-swim'],[10.9,'07d-swim'],[13.6,'08-wave'],[15.7,'09-carry'],[17.65,'09b-wash'],[20.6,'10-hunt']]){
+    for(const [age,label] of [[1.6,'06-eye'],[3.75,'07-sea'],[5.45,'07b-impact'],[7.6,'07c-swim'],[10.9,'07d-swim'],[13.6,'08-wave'],[15.7,'09-carry'],[19.5,'09b-carry'],[23.1,'09c-wash'],[25.9,'10-hunt']]){
       for(let i=0;finalRun.scene?.age<age&&i<800;i++){
         const prior=finalRun.scene.age;
         update(.04);
@@ -121,7 +129,7 @@ module.exports=async function finaleSmoke(page,saveImage){
         if(a>=FINAL_DESCENT.surface&&a<FINAL_DESCENT.landing){
           const motion=finalSurfMotion(a),water=finalWaterAt(finalPose(LAST_ROAD.drop),0,motion.sourceS,motion.wave,motion.waveS);
           const road=finalPose(LAST_ROAD.drop),s=P.position.clone().sub(finalPoint(road)).dot(fwdVec(road.yaw));
-          const floor=s>=24?finalBeachHeight(LAST_ROAD.drop+s):-100;
+          const floor=s>=120?finalBeachHeight(LAST_ROAD.drop+s-96):-100;
           ridgeSeen=Math.max(ridgeSeen,water.ridge);
           if(P.position.y>Math.max(water.y,floor)+.14||P.position.y<Math.max(water.y-.16,floor+.065)-.04)
             throw Error('Swimmer detached from surface at '+a);
@@ -131,7 +139,7 @@ module.exports=async function finaleSmoke(page,saveImage){
       frame(label);
       if(age>5.2&&finalRun.ocean.material.uniforms.uVortex.value!==0)throw Error('Funnel still active');
     }
-    if(genuineSwim<5||contactCount<4||ridgeSeen<2)throw Error('Missing swim time, hand contact or wave '+[genuineSwim,contactCount,ridgeSeen]);
+    if(genuineSwim<6||contactCount<4||ridgeSeen<2)throw Error('Missing swim time, hand contact or wave '+[genuineSwim,contactCount,ridgeSeen]);
     until(()=>state==='play');
     if(dist!==FINAL_BEACH_CHECKPOINT||curSeg.lastSection!=='beach'||FF.active||_checkpointDist!==dist)
       throw Error('Incorrect beach handoff/checkpoint');

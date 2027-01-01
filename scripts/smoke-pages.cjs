@@ -1388,7 +1388,7 @@ const { chromium } = require('playwright');
             const spec=runnerPacingSpec(cfg,{distance:center,score:dist,currentSpeed:speed,preset:getDifficultyPreset(),profile});
             const allowed=runnerCanSpawn({pacingAnchor:before},center,spec);
             const generated=obs.filter(o=>o.seg===seg);
-            if(cfg.biome==='act3_calling'&&center<350){
+            if(cfg.biome==='act3_calling'&&center<200){
               if(generated.length)result.invalid++;
               result.protectedIntro++;
             }
