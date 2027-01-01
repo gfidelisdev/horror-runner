@@ -615,6 +615,7 @@ function refreshEntityModels() {
       }
     }
   }
+  refreshResponseStaff();
   if (typeof refreshFinaleStaffModels === 'function') refreshFinaleStaffModels();
 }
 
@@ -632,10 +633,10 @@ const cops = [-1.6, 1.6].map((cx, i) => {
   const cap = new THREE.Mesh(new THREE.BoxGeometry(.38, .14, .42), mBlack); cap.position.set(0, 2.08, -.04);
   const legL = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legL.geometry.translate(0, -.32, 0); legL.position.set(-.16, .65, 0);
   const legR = new THREE.Mesh(new THREE.BoxGeometry(.2, .65, .22), mBlack); legR.geometry.translate(0, -.32, 0); legR.position.set(.16, .65, 0);
-  cg.add(tr, hd, cap, legL, legR);
+  const fb=new THREE.Group(); fb.add(tr, hd, cap, legL, legR); cg.add(fb);
   cg.position.set(cx, 0, i === 0 ? -.5 : .4);
   policeGroup.add(cg);
-  return { g: cg, legL, legR, cx, ph: i * 1.5 };
+  return { g: cg, fb, model:null, legL, legR, cx, ph: i * 1.5 };
 });
 
 // Mode D: Jacob's Ladder / Clinical Shadow Pursuer (Act II)
@@ -652,6 +653,113 @@ for (const a of [wsArmL, wsArmR]) {
   a.add(m, h);
 }
 wardShadowGroup.add(wsBody, wsHead, wsArmL, wsArmR);
+const gateOrderly = new THREE.Group();
+gateOrderly.visible=false; D.add(gateOrderly);
+let gateOrderlyModel=null;
+
+// Adapt the project's own refined, skinned humanoid rather than publishing
+// third-party characters whose storefront license prohibits redistribution.
+const responseUniformMaterials=new Map(), responseUniformDetails=new Map();
+function makeResponseStaff(role, variant=0) {
+  const model=cloneAsset('mc_adult',role==='police'?1.03:1.01,'Idle',{role:'player'});
+  if(!model)return null;
+  model.name=role==='police'?'rigged-police-officer':'rigged-gate-orderly';
+  model.rotation.y=Math.PI;
+  const navy=variant?0x263445:0x1b2535;
+  const colors=role==='police'?{jacket:navy,hood:navy,tee:0x35455a,jeans:0x1b2430,shoe:0x1a1b1b,belt:0x222322,leather:0x222322,cord:navy,skin:variant?0x987760:0xbc967b,hair:0x34332f,beard:0x423b34,freckle:variant?0x987760:0xbc967b}:
+    {jacket:0xb4c3bc,hood:0xb4c3bc,tee:0xc9d0c5,jeans:0x8a9a93,shoe:0x363f3d,belt:0x65706a,leather:0x7b8884,cord:0xb4c3bc,skin:0xbfa891,hair:0x4b4940,beard:0xbfa891,freckle:0xbfa891};
+  model.traverse(o=>{
+    if(!o.isMesh)return;
+    const recolor=m=>{
+      if(!(m.name in colors))return m;
+      const key=role+variant+m.name;
+      if(responseUniformMaterials.has(key))return responseUniformMaterials.get(key);
+      const copy=m.clone();copy.color.setHex(colors[m.name]);
+      if(['hood','cord','beard','freckle'].includes(m.name)&&role==='orderly')copy.visible=false;
+      if(['hood','cord'].includes(m.name)&&role==='police')copy.visible=false;
+      responseUniformMaterials.set(key,copy);protectTrackResources(copy);return copy;
+    };
+    o.material=Array.isArray(o.material)?o.material.map(recolor):recolor(o.material);
+  });
+  const bones=model.userData.rigBones;
+  const head=bones.Head?.bone, chest=bones.Spine2?.bone;
+  const detail=(parent,geometry,color,x,y,z)=>{
+    const key=role+variant+':'+x+':'+y+':'+z;
+    let part=responseUniformDetails.get(key);
+    if(!part){
+      part={geometry,material:new THREE.MeshStandardMaterial({color,roughness:.78})};
+      responseUniformDetails.set(key,part);protectTrackResources([part.geometry,part.material]);
+    }else geometry.dispose();
+    const m=new THREE.Mesh(part.geometry,part.material);
+    m.position.set(x,y,z);parent.add(m);return m;
+  };
+  if(role==='police'&&head){
+    const cap=detail(head,new THREE.CylinderGeometry(.157,.162,.09,20),navy,0,.245,-.012);cap.scale.z=.91;
+    const band=detail(head,new THREE.CylinderGeometry(.162,.162,.027,20),0x111820,0,.202,-.012);band.scale.z=.91;
+    const brim=detail(head,new THREE.SphereGeometry(.15,20,8),0x171b22,0,.19,.099);brim.scale.set(.99,.12,.67);
+    detail(head,new THREE.BoxGeometry(.045,.034,.013),0xb5a175,0,.24,.131);
+  }
+  if(chest){
+    detail(chest,new THREE.BoxGeometry(.052,.068,.012),role==='police'?0xb2a079:0xdce3dc,-.105,.015,.12);
+    detail(chest,new THREE.BoxGeometry(.076,.023,.012),role==='police'?0x929d9e:0x59776e,.105,.015,.12);
+    if(role==='police'){
+      detail(chest,new THREE.BoxGeometry(.055,.095,.041),0x24292f,.16,.03,.086);
+      detail(chest,new THREE.CylinderGeometry(.007,.007,.10,8),0x24292f,.16,.115,.086);
+    }
+  }
+  return model;
+}
+function refreshResponseStaff(){
+  for(const [i,c] of cops.entries())if(!c.model){
+    const m=makeResponseStaff('police',i);
+    if(m){c.model=m;c.g.add(m);c.fb.visible=false;}
+  }
+  if(!gateOrderlyModel){
+    gateOrderlyModel=makeResponseStaff('orderly');
+    if(gateOrderlyModel){gateOrderlyModel.rotation.y=0;gateOrderly.add(gateOrderlyModel);}
+  }
+}
+function updateResponseStaff(model,dt,moving,speed,reach=0){
+  if(!model)return;
+  const ctrl=model.userData.actorAnimation;
+  if(!ctrl)return;
+  ctrl.update(dt,moving?'run':'idle',moving?speed:0);
+  if(moving&&!ctrl.clips.run){
+    // The source rig has Walk, not Run. Use the existing game's stride
+    // curves and world-space targeting on this actor (not the player).
+    model.userData.responseCycle=((model.userData.responseCycle||0)+dt*sprintCadence(speed))%1;
+    const cycle=model.userData.responseCycle;
+    const b=ctrl.pose.bones;
+    model.updateWorldMatrix(true,false);
+    _poseForward.set(0,0,1).transformDirection(model.matrixWorld);
+    _poseUp.set(0,1,0).transformDirection(model.matrixWorld);
+    _poseRight.set(-1,0,0).transformDirection(model.matrixWorld);
+    const running=speed>9,w=running?.75:.4;
+    aimPlayerSegment(b,'Spine','Spine1',running?19:10,true,w);
+    aimPlayerSegment(b,'Spine1','Spine2',running?23:12,true,w);
+    aimPlayerSegment(b,'Spine2','Neck',running?18:10,true,w);
+    for(const side of ['Left','Right']){
+      const k=sprintStride(cycle+(side==='Left'?0:.5)),out=side==='Left'?-1:1;
+      aimPlayerSegment(b,side+'UpLeg',side+'Leg',k.thigh,false,w);
+      aimPlayerSegment(b,side+'Leg',side+'Foot',k.shin,false,w);
+      aimPlayerSegment(b,side+'Arm',side+'ForeArm',k.arm,false,w,out*9);
+      aimPlayerSegment(b,side+'ForeArm',side+'Hand',k.forearm,false,w,-out*5);
+    }
+  }
+  if(!moving&&reach>0){
+    // Reach for the protagonist in the character's own world orientation.
+    const b=ctrl.pose.bones;
+    model.updateWorldMatrix(true,false);
+    _poseForward.set(0,0,1).transformDirection(model.matrixWorld);
+    _poseUp.set(0,1,0).transformDirection(model.matrixWorld);
+    _poseRight.set(-1,0,0).transformDirection(model.matrixWorld);
+    for(const side of ['Left','Right']){
+      const out=side==='Left'?-1:1;
+      aimPlayerSegment(b,side+'Arm',side+'ForeArm',65,false,reach*.86,out*12);
+      aimPlayerSegment(b,side+'ForeArm',side+'Hand',91,false,reach*.94,-out*5);
+    }
+  }
+}
 
 function setPursuerMode(mode) {
   D.visible = mode !== 'none';
@@ -659,6 +767,7 @@ function setPursuerMode(mode) {
   gangGroup.visible = mode === 'gang';
   policeGroup.visible = mode === 'police';
   wardShadowGroup.visible = mode === 'ward_shadow';
+  gateOrderly.visible = false;
 }
 
 function updatePursuer(sm, dt) {
@@ -720,6 +829,8 @@ function updatePursuer(sm, dt) {
       c.g.rotation.y = fc.yaw;
       c.legL.rotation.x = Math.sin(tt * copCadence + c.ph) * (copExhausted ? .48 : .72);
       c.legR.rotation.x = -Math.sin(tt * copCadence + c.ph) * (copExhausted ? .48 : .72);
+      if(c.model)c.model.rotation.y=Math.PI;
+      updateResponseStaff(c.model,dt,chaseActive,copSpd);
     }
     avgX /= cops.length; avgZ /= cops.length;
     sirenRed.position.set(avgX - 2.2, sm.pos.y + 3.2, avgZ);
@@ -756,6 +867,8 @@ function updatePursuer(sm, dt) {
       c.g.rotation.y = (targetX - c.g.position.x) * .25;
       c.legL.rotation.x = Math.sin(tt * cad + c.ph) * .72;
       c.legR.rotation.x = -Math.sin(tt * cad + c.ph) * .72;
+      if(c.model)c.model.rotation.y=Math.PI;
+      updateResponseStaff(c.model,dt,state==='play',14+dread*4);
     }
   } else if (curCfg().pursuer === 'ward_shadow') {
     const reach = lerp(.8, 4.8, dread);
@@ -1658,7 +1771,7 @@ function updateCh2Static(sm, bt, dt) {
 }
 
 // Explicit 3D arrest sequence at the end of Chapter 3
-function updateArrest(sm, at) {
+function updateArrest(sm, at, dt=.016) {
   const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
   D.visible = true;
   eldritchGroup.visible = false;
@@ -1676,17 +1789,20 @@ function updateArrest(sm, at) {
     c.g.rotation.y = i === 0 ? .7 : -.7;
     c.legL.rotation.x = approach < 1 ? Math.sin(tt * 12 + c.ph) * .6 : 0;
     c.legR.rotation.x = approach < 1 ? -Math.sin(tt * 12 + c.ph) * .6 : 0;
+    if(c.model)c.model.rotation.y=0;
+    updateResponseStaff(c.model,dt,approach<1,8,approach);
   }
 }
 
 // Explicit 3D Madhouse gate capture (Act III.2)
-function updateCapture(sm, ct) {
+function updateCapture(sm, ct, dt=.016) {
   const pWorld = sm.pos.clone().addScaledVector(sm.right, px);
   D.visible = true;
   eldritchGroup.visible = false;
   gangGroup.visible = false;
   policeGroup.visible = false;
-  wardShadowGroup.visible = true;
+  wardShadowGroup.visible = !gateOrderlyModel;
+  gateOrderly.visible = !!gateOrderlyModel;
   D.position.set(pWorld.x, pWorld.y, pWorld.z);
   D.rotation.y = curYaw;
   const ap = Math.min(1, ct / .7);
@@ -1694,6 +1810,8 @@ function updateCapture(sm, ct) {
   wsArmL.scale.z = 1.6;
   wsArmR.scale.z = 1.6;
   wsHead.rotation.z = Math.sin(ct * 18) * .4;
+  gateOrderly.position.copy(wardShadowGroup.position);
+  updateResponseStaff(gateOrderlyModel,dt,ap<1,7,ap);
 }
 
 // Explicit 3D Absorption Ending (losing the Final Chapter to The Old One)
@@ -1708,6 +1826,7 @@ function updateAbsorbed(sm, at, dt = .016) {
   gangGroup.visible = false;
   policeGroup.visible = false;
   wardShadowGroup.visible = false;
+  gateOrderly.visible = false;
   if (vortexFaceModel) vortexFaceModel.visible = false;
 
   // Place the towering Ancient One directly ahead of the player, facing back toward them
@@ -2770,7 +2889,8 @@ function mkCar(seg, s, x) {
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.85, .85, 3.2), mStone); body.position.y = .62;
   const cab = new THREE.Mesh(new THREE.BoxGeometry(1.55, .62, 1.65), mBlack); cab.position.set(0, 1.32, -.15);
   g.add(body, cab);
-  addObs(g, seg, s, x, { hw: .95, hd: 1.5, yb: 0, yt: 1.65 });
+  const car=emergencyVehicle('vehicle_sedan',g,[1.85,1.65,3.2]);
+  addObs(car, seg, s, x, { hw: .95, hd: 1.5, yb: 0, yt: 1.65 });
 }
 
 function mkCloud(seg, s, x) {
@@ -3230,11 +3350,16 @@ function mkPatrolCop(seg, s, x) {
   const flashBeam = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.8, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: .28, side: THREE.DoubleSide }));
   flashBeam.rotation.x = -Math.PI / 2;
   flashBeam.position.set(.45, 1.25, 1.1);
-  g.add(tr, hd, cap, badge, legL, legR, armL, armR, flashBeam);
+  const fallback=new THREE.Group();fallback.add(tr,hd,cap,badge,legL,legR,armL,armR,flashBeam);g.add(fallback);
+  let model=null;
+  const upgrade=()=>{if(model)return true;model=makeResponseStaff('police',x>0?1:0);
+    if(!model)return false;model.rotation.y=0;g.add(model);fallback.visible=false;return true;};
+  upgrade();
   const dirInit = x >= 0 ? -1 : 1;
   const ph = rnd() * 6.28;
   const spd = 2.25 + rnd() * 1.1;
   addObs(g, seg, s, x, {
+    pendingEnemy:model?null:{keys:['mc_adult'],upgrade},
     kind: 'patrol_cop', hw: .55, hd: .55, yb: 0, yt: 2.15, dir: dirInit, ph, spd, locked: false, targetX: x,
     upd(o, dt, ds) {
       let moveX = 0;
@@ -3269,6 +3394,7 @@ function mkPatrolCop(seg, s, x) {
       armL.rotation.x = lunging ? -1.35 : -Math.sin(runPh) * amp * .75;
       armR.rotation.x = lunging ? -1.35 : Math.sin(runPh) * amp * .75;
       o.m.position.y += Math.abs(Math.sin(runPh)) * (amp * .1);
+      updateResponseStaff(model,dt,Math.abs(moveX)>.2&&!lunging,lunging?9:5,lunging?1:0);
     }
   });
 }

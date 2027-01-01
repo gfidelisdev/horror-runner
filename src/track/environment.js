@@ -413,7 +413,9 @@ function buildUrbanCar(batch,seg,lot){
   // Parked entirely behind the 4m sidewalk edge, never a lane obstacle.
   const frame=urbanFrame(seg,lot.s,lot.side,4.98);
   const r=environmentRandom(lot.seed^0xa5612c), paint=[0x707e80,0x887b64,0x596976,0x897d75][Math.floor(r()*4)];
-  const add=(...args)=>batch.shape(frame,...args);
+  const fallback=new THREE.Group(), carBatch=new EnvironmentBatch();
+  const localFrame={origin:new THREE.Vector3(),yaw:-Math.PI/2};
+  const add=(...args)=>carBatch.shape(localFrame,...args);
   add('metal',0,.53,0,3.75,.62,1.55,paint);
   add('metal',-.12,.99,-.02,1.96,.48,1.38,paint);
   add('glass',-.12,1.00,.70,1.65,.32,.055,0x34434d);
@@ -427,6 +429,10 @@ function buildUrbanCar(batch,seg,lot){
     add('metal',x,.40,0,.14,.18,1.59,0x565b59);
     for(const z of [-.55,.55])add('glass',x,.70,z,.09,.20,.30,x>0?0xc3bc9f:0x824a3d);
   }
+  carBatch.finish(fallback,'parked-car-fallback');
+  const vehicle=emergencyVehicle('vehicle_sedan',fallback,[1.55,1.23,3.75]);
+  vehicle.position.copy(frame.origin);vehicle.rotation.y=frame.yaw+Math.PI/2;
+  (batch.parkedCars ||= []).push(vehicle);
 }
 function buildUrbanStreetFurniture(batch,seg,layout){
   if(layout.junction||seg.isBranchStart||seg.type==='curve')return;
@@ -478,6 +484,7 @@ function buildUrbanStreet(seg,g){
   buildUrbanStreetFurniture(batch,seg,layout);
   buildUrbanContactShadows(seg,g,layout.lots.filter(l=>l.type!=='garden').map(l=>({s:l.s,side:l.side,lat:l.setback-.44,width:l.width+.35,depth:2.8})));
   const root=batch.finish(g);
+  for(const car of batch.parkedCars||[])g.add(car);
   root.userData.district=layout.district;root.userData.lots=layout.lots;
   return root;
 }

@@ -722,8 +722,8 @@ function update(dt) {
   if (typeof updateWeapon === 'function') updateWeapon(dt);
   if (state === 'beatdown') updateBeatdown(sm, beatT);
   else if (state === 'ch2_static') updateCh2Static(sm, beatT, dt);
-  else if (state === 'arrest') updateArrest(sm, beatT);
-  else if (state === 'capture') updateCapture(sm, beatT);
+  else if (state === 'arrest') updateArrest(sm, beatT, dt);
+  else if (state === 'capture') updateCapture(sm, beatT, dt);
   else if (state === 'finale_capture') updateFinaleCapture(sm, beatT);
   else if (state === 'ending_bed') {
     if (typeof updateEndingSequence === 'function') updateEndingSequence(beatT, dt);
