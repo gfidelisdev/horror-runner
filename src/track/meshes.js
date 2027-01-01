@@ -576,6 +576,9 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
         g.add(new THREE.Mesh(ribbonGeo(armSp, roadWY, biome === 'woods' ? .025 : .02), roadMatY));
       }
       for(const mesh of g.children.slice(firstArm)){
+        if(wilderness&&useWildArt(curCfg())&&mesh.name==='wild-arm-path'&&typeof wildWidenPathStrip==='function'){
+          wildWidenPathStrip(mesh,1.36);
+        }
         splitJunctionMesh(mesh,seg.startYaw,smStart.pos,dir);
         if(wilderness&&useWildArt(curCfg())){
           const mix=wildernessMix(curCfg(),seg.trackStart+10);

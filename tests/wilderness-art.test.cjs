@@ -71,3 +71,42 @@ test('reused repository CC0 props referenced by WILD_KIT_URLS are valid glTF 2.0
     assert.equal(data.readUInt32LE(4),2);
   }
 });
+
+test('organic trail edges widen dirt strips symmetrically and feather without hard shoulder seams',()=>{
+  const src=fs.readFileSync(path.join(__dirname,'..','src/track/wilderness-art.js'),'utf8');
+  const start=src.indexOf('function wildWidenPathStrip');
+  const end=src.indexOf('\nfunction wildArtStart',start);
+  assert.ok(start>=0&&end>start,'wildWidenPathStrip must be defined');
+  const ctx=vm.createContext({});
+  vm.runInContext(src.slice(start,end),ctx);
+  const posArr=[-2.6,0.026,0, 2.6,0.026,0, -2.7,0.026,-10, 2.7,0.026,-10];
+  const uvArr=[-0.65,0, 0.65,0, -0.675,2.5, 0.675,2.5];
+  let sphereComputed=false;
+  const mesh={
+    geometry:{
+      attributes:{
+        position:{
+          count:4,
+          getX:i=>posArr[i*3], getY:i=>posArr[i*3+1], getZ:i=>posArr[i*3+2],
+          setXYZ:(i,x,y,z)=>{posArr[i*3]=x;posArr[i*3+1]=y;posArr[i*3+2]=z;}
+        },
+        uv:{
+          count:4,
+          getX:i=>uvArr[i*2],
+          setX:(i,x)=>{uvArr[i*2]=x;}
+        }
+      },
+      computeBoundingSphere(){sphereComputed=true;}
+    }
+  };
+  ctx.wildWidenPathStrip(mesh,1.44);
+  assert.equal(sphereComputed,true);
+  assert.ok(Math.abs(posArr[0]+2.6*1.44)<1e-6);
+  assert.ok(Math.abs(posArr[3]-2.6*1.44)<1e-6);
+  assert.ok(Math.abs(uvArr[0]*4-posArr[0])<1e-6,'uv.x*4 must remain exact lateral meters');
+  assert.ok(Math.abs(uvArr[2]*4-posArr[3])<1e-6,'uv.x*4 must remain exact lateral meters');
+  assert.match(src,/transparent:true,depthWrite:false/);
+  assert.match(src,/if\(obj\.name==='wilderness-shoulder'\)\{\s*if\(!boardwalk\)obj\.visible=false;/);
+  assert.match(src,/diffuseColor\.a \*= wEdgeAlpha;/);
+});
+

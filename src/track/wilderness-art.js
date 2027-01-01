@@ -244,20 +244,38 @@ function wildEnhancePBR(mat,shared,cacheKey,opts={}){
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.58, .69, .54), wMossBand * .52);
         `:''}
         ${vergeMode?`
-          float wPatch = smoothstep(-.35, .55, wMacA + wMacB * .5);
-          float wVergeEdge = smoothstep(.18, .48, abs(vUv.x - .5));
-          diffuseColor.rgb *= (.76 + .20 * wPatch) * (1.0 - wVergeEdge * .26);
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.82, .76, .66), smoothstep(.15, .75, wMacB) * .32);
+          float wVLat = abs(vUv.x) * 4.0;
+          float wVSide = vUv.x < 0.0 ? -1.0 : 1.0;
+          float wVMeander = sin(vWildPos.z * .21 + wVSide * 1.73 + vWildPos.x * .14) * .34
+            + sin(vWildPos.z * .63 - wVSide * 2.41 + vWildPos.x * .47) * .20
+            + wMacB * .32;
+          float wPatch = smoothstep(-.38, .56, wMacA + wMacB * .55);
+          // Dead-grass / leaf-litter transition belt near the trail fading organically into outer biome ground.
+          float wDeadZone = (1.0 - smoothstep(2.65, 4.35, wVLat - wVMeander)) * smoothstep(1.35, 2.35, wVLat - wVMeander * .6);
+          vec3 wDeadCol = biome.z * vec3(.33, .28, .16) + biome.x * vec3(.21, .19, .13) + biome.y * vec3(.17, .21, .15);
+          vec3 wOuterCol = biome.z * vec3(.29, .26, .15) + biome.x * vec3(.14, .20, .13) + biome.y * vec3(.14, .20, .16);
+          float wOuterBlend = smoothstep(3.05, 4.45, wVLat - wVMeander * .5);
+          diffuseColor.rgb *= (.78 + .24 * wPatch);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * .52, wDeadCol, .66 + biome.z * .18), wDeadZone * (.56 + .36 * wPatch));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * .68, wOuterCol, .48 + biome.z * .28), wOuterBlend * (.58 + biome.z * .24));
         `:''}
         ${roadMode>0?`
           vec2 wRoadP = vUv * 4.0;
+          float wRoadSide = vUv.x < 0.0 ? -1.0 : 1.0;
+          float wLat = abs(wRoadP.x);
           vec2 wCanopyUv = wRoadP + vec2(sin(wRoadP.y * 1.66 + wRoadP.x), cos(wRoadP.x * 2.6 - wRoadP.y * .55)) * .47;
           float wCanopy = texture2D(map, wCanopyUv * .108).r;
-          float wEdgeWiggle = sin(vWildPos.z * .37 + vWildPos.x * .21) * .22 + wCanopy * .55;
-          float wFalloff = 1.0 - .34 * smoothstep(1.38, 2.75, abs(wRoadP.x) + wEdgeWiggle - .42);
+          float wFineEdge = texture2D(map, vWildPos.xz * .23 + vec2(wRoadSide * .37, .19)).r;
+          // Asymmetric multi-frequency meander so left & right trail edges weave naturally through dead grass and litter.
+          float wMeander = sin(vWildPos.z * .21 + wRoadSide * 1.73 + vWildPos.x * .14) * .38
+            + sin(vWildPos.z * .63 - wRoadSide * 2.41 + vWildPos.x * .47) * .22
+            + cos(vWildPos.z * 1.55 + vWildPos.x * 1.18 + wRoadSide * .91) * .11
+            + (wCanopy - .5) * .62 + (wFineEdge - .5) * .38;
+          float wTrailEdge = 2.08 + biome.z * .16 - biome.y * .10 + wMeander;
+          float wFalloff = 1.0 - .32 * smoothstep(wTrailEdge - .85, wTrailEdge + .45, wLat);
           float wCanopyLt = sin(wCanopyUv.x * 2.1 + wCanopyUv.y * 1.3 + vWildPos.z * .05) * cos(wCanopyUv.y * 1.2);
-          diffuseColor.rgb *= wFalloff * (.66 + .16 * wCanopyLt + .24 * smoothstep(.52, .84, wCanopy));
-          diffuseColor.rgb += vec3(.028, .038, .046) * smoothstep(.42, .76, wCanopyLt) * wFalloff;
+          diffuseColor.rgb *= wFalloff * (.68 + .15 * wCanopyLt + .22 * smoothstep(.50, .84, wCanopy));
+          diffuseColor.rgb += vec3(.026, .036, .044) * smoothstep(.42, .76, wCanopyLt) * wFalloff;
           diffuseColor.rgb += wFalloff * (.28 + .72*wGap) *
             (biome.x*vec3(.022,.042,.061) + biome.y*vec3(.017,.043,.041) + biome.z*vec3(.064,.045,.023));
           ${roadMode===2?`
@@ -267,7 +285,20 @@ function wildEnhancePBR(mat,shared,cacheKey,opts={}){
             float wWet = smoothstep(.18, .78, sin(wRoadP.y * .72 + vWildPos.z * .07) + .35 * cos(wRoadP.x * 5.2) + wMacB * .55);
             diffuseColor.rgb *= 1.0 - wRutMask * (.16 + .20 * wTread + .24 * wWet);
             diffuseColor.rgb += vec3(.048, .060, .068) * wWet * wRutMask;
+            // Rural dirt tracks often keep a broken strip of crushed dead grass along the center crown between ruts.
+            float wCenterNoise = smoothstep(-.18, .48, wMacB * .65 + (wFineEdge - .42) * 1.15);
+            float wCenterCrown = biome.z * (1.0 - smoothstep(.16, .70 + .18 * sin(vWildPos.z * .43), wLat)) * wCenterNoise;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .30, .18) * (.80 + .30 * wFineEdge), wCenterCrown * .68);
           `:''}
+          // Dead-grass / dry-thatch / forest-litter transition fringe before the path dissolves into the verge.
+          float wDeadMask = smoothstep(wTrailEdge - .62, wTrailEdge + .22, wLat);
+          vec3 wEdgeTint = biome.z * vec3(.38, .33, .19) + biome.x * vec3(.23, .20, .13) + biome.y * vec3(.18, .22, .16);
+          float wTuftBreak = smoothstep(.28, .78, wFineEdge * .7 + wMacB * .35 + .22);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * .62, wEdgeTint, .72), wDeadMask * (.55 + .40 * wTuftBreak));
+          // Organic feathered alpha fade well inside the widened strip boundary so no straight geometric edge is ever visible.
+          float wEdgeAlpha = 1.0 - smoothstep(wTrailEdge - .06, wTrailEdge + .72, wLat);
+          wEdgeAlpha *= 1.0 - smoothstep(3.20, 3.65, wLat);
+          diffuseColor.a *= wEdgeAlpha;
         `:''}`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         float wRghMac = sin(vWildPos.x * .23 + vWildPos.z * .19) * cos(vWildPos.z * .14 - vWildPos.x * .11);
@@ -276,7 +307,10 @@ function wildEnhancePBR(mat,shared,cacheKey,opts={}){
           vec2 wRP2 = vUv * 4.0;
           float wRut2 = abs(abs(wRP2.x + .14 * sin(wRP2.y * .31) + .05 * sin(wRP2.y * .73)) - 1.13);
           float wPuddle = (1.0 - smoothstep(.08, .32, wRut2)) * smoothstep(.24, .78, sin(wRP2.y * .72 + vWildPos.z * .07) + .35 * cos(wRP2.x * 5.2));
-          roughnessFactor = mix(roughnessFactor, .34, wPuddle * .75);
+          roughnessFactor = mix(roughnessFactor, .34, wPuddle * (.75 - biome.z * .38));
+          // Matte dry roughness along dead-grass edges and rural center crown.
+          roughnessFactor = mix(roughnessFactor, .97, smoothstep(1.65, 2.55, abs(wRP2.x)) * .88);
+          roughnessFactor = mix(roughnessFactor, .97, biome.z * (1.0 - smoothstep(.18, .72, abs(wRP2.x))) * .85);
         `:''}`)
       .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
         vec3 wN = normalize(vWildNorm);
@@ -462,7 +496,8 @@ function wildMaterials(){
     const road=new THREE.MeshStandardMaterial({
       color:0xffffff,vertexColors:true,map:maps.map,normalMap:maps.normalMap,
       normalScale:new THREE.Vector2(.58,.58),roughnessMap:maps.roughnessMap,
-      roughness:key==='trailDirt'?.96:.92,metalness:key==='trailDirt'?0:.03
+      roughness:key==='trailDirt'?.96:.92,metalness:key==='trailDirt'?0:.03,
+      transparent:true,depthWrite:false
     });
     roads[key]=wildEnhancePBR(road,shared,'road-'+key,{roadMode:key==='trailDirt'?1:2,bounceAmt:.15,macroAmt:.14});
   }
@@ -742,8 +777,10 @@ function wildBank(art,batch,cfg,plan,side){
         const high=1.25+r()*.86;
         wildSpray(art,f,r()*4-2,-.28,-1-j*1.7,4.8,high,r()*3.14,3,j%2?0x9e8552:0x847f49);
       }
-      // Verge grass tufts breaking up the straight shoulder transition.
-      if(r()<.65)wildSpray(art,f,r()*1.4-.7,-.06,1.18+r()*.32,1.65+r()*.8,.68+r()*.42,r()*3.14,3,0x8e834e);
+      // Stepped intermediate thatch bridging tall meadow grass down into the trail verge.
+      for(let j=0;j<2;j++){
+        wildSpray(art,f,r()*2.2-1.1,-.14,.85+r()*.85,1.85+r()*.9,.58+r()*.46,r()*3.14,3,j?0x8a7945:0x9c8850);
+      }
     }else{
       if(r()<.78)wildSpray(art,f,0,.037,1.25+r()*.98,1.2+r()*2.1,2.4,r()*6,6,0x8d5b31);
       if(r()<.65)wildSpray(art,f,0,-.12,1.17,2.7,1.02,r()*3,2,0x527846);
@@ -752,6 +789,34 @@ function wildBank(art,batch,cfg,plan,side){
         batch.shape(f,'stoneRough',x,h*.34,.54,.056,h,.06,0xd7bf97,{cylinder:true});
         batch.shape(f,'stoneRough',x,h*.84,.54,h*.45,.062,h*.45,0xb5592e,{foliage:true});
       }
+    }
+  }
+  // Organic trail-edge encroachment: irregular dead-grass tufts, dry thatch, and fallen
+  // leaf litter weaving along the meandering shoulder (strictly outside playable lanes).
+  const edgeSteps=Math.max(4,Math.ceil(span/1.65));
+  for(let i=0;i<edgeSteps;i++){
+    const s=plan.from+(i+.15+r()*.70)*span/edgeSteps;
+    const mix=wildernessMix(cfg,d+s),wet=r()<mix.swamp,rural=!wet&&r()<mix.rural;
+    const meander=Math.sin((d+s)*.21+side*1.73)*.36+Math.sin((d+s)*.63-side*2.41)*.20;
+    const lat=Math.max(2.58,2.92+meander+(r()-.35)*.82);
+    if(wet&&mix.swamp>.82&&Math.sin((d+s)*.31+side*1.92)>.03)continue;
+    const f=urbanFrame(seg,s,side,lat);
+    if(rural){
+      // Low crushed/dead straw tufts invading the worn dirt shoulder.
+      const w=.95+r()*1.15,h=.26+r()*.36;
+      wildSpray(art,f,r()*1.1-.55,-.05,r()*.45-.22,w,h,r()*3.14,3,r()<.55?0x887645:0x73673c);
+      if(r()<.68)wildSpray(art,f,r()*1.2-.6,.036,.35+r()*.55,1.25+r()*1.1,1.35+r()*1.1,r()*6.28,6,r()<.5?0x766439:0x625634);
+      if(r()<.55)wildSpray(art,f,r()*1.4-.7,-.09,-.75-r()*.65,1.55+r()*.95,.46+r()*.42,r()*3.14,3,0x94834c);
+    }else if(!wet){
+      // Forest floor: fallen leaf carpets and low dead-grass/fern clusters creeping onto the trail margin.
+      if(r()<.85)wildSpray(art,f,r()*1.2-.6,.036,.25+r()*.65,1.35+r()*1.25,1.45+r()*1.2,r()*6.28,6,r()<.5?0x754d2b:0x5d4528);
+      if(r()<.78){
+        const deadTuft=r()<.55;
+        wildSpray(art,f,r()*1.1-.55,-.06,r()*.45-.25,.95+r()*1.15,.24+r()*.34,r()*3.14,deadTuft?3:2,deadTuft?0x6e623d:0x4b683e);
+      }
+      if(r()<.50)wildSpray(art,f,r()*1.3-.65,-.09,-.72-r()*.62,1.5+r()*1.0,.44+r()*.36,r()*3.14,2,0x49663d);
+    }else if(r()<.60){
+      wildSpray(art,f,r()*1.0-.5,-.07,r()*.4-.2,1.0+r()*.95,.30+r()*.36,r()*3.14,4,0x5f7044);
     }
   }
   const s=plan.from+span*(.18+.64*r());
@@ -1174,6 +1239,26 @@ function wildBankDepth(uv,position){
   }
   return depth;
 }
+// Widen non-boardwalk dirt trail strips symmetrically while preserving world-scale
+// UVs (abs(uv.x)*4 == meters) so the shader can alpha-feather organically well inside the mesh.
+function wildWidenPathStrip(mesh, factor = 1.44){
+  const pos = mesh.geometry.attributes.position, uv = mesh.geometry.attributes.uv;
+  if(!pos || !uv || pos.count < 2) return;
+  for(let i = 0; i < pos.count; i += 2){
+    const mx = (pos.getX(i) + pos.getX(i + 1)) * .5;
+    const my = (pos.getY(i) + pos.getY(i + 1)) * .5;
+    const mz = (pos.getZ(i) + pos.getZ(i + 1)) * .5;
+    const mu = (uv.getX(i) + uv.getX(i + 1)) * .5;
+    for(let k = 0; k < 2; k++){
+      const idx = i + k;
+      pos.setXYZ(idx, mx + (pos.getX(idx) - mx) * factor, my + (pos.getY(idx) - my) * factor, mz + (pos.getZ(idx) - mz) * factor);
+      uv.setX(idx, mu + (uv.getX(idx) - mu) * factor);
+    }
+  }
+  pos.needsUpdate = true;
+  uv.needsUpdate = true;
+  mesh.geometry.computeBoundingSphere();
+}
 function wildArtStart(seg,g,plan,boardwalk){
   const palette=wildMaterials();
   const terrainMat=plan.mix.rural>.58?palette.field:plan.mix.swamp>.58?palette.wetMud:palette.soil;
@@ -1183,11 +1268,17 @@ function wildArtStart(seg,g,plan,boardwalk){
       const geo=obj.geometry, {uv,position}=geo.attributes;
       geo.setAttribute('bankDepth',new THREE.BufferAttribute(wildBankDepth(uv,position),1));
     }
-    // Wet tracks are shaded directly on the mud instead of overlaying hard strips.
+    // Wet tracks and straight curb shoulders are replaced by the organic feathered edge shader.
     if(obj.name==='wilderness-rut')obj.visible=false;
-    if(obj.name==='wilderness-path')
+    if(obj.name==='wilderness-shoulder'){
+      if(!boardwalk)obj.visible=false;
+      else obj.material=palette.verge;
+    }
+    if(obj.name==='wilderness-path'){
       obj.material=boardwalk?palette.plank:palette.roads[plan.mix.rural>.32?'field':plan.mix.swamp>.62?'wetMud':'trailDirt'];
-    if(obj.name==='wilderness-verge'||obj.name==='wilderness-shoulder')
+      if(!boardwalk)wildWidenPathStrip(obj,1.44);
+    }
+    if(obj.name==='wilderness-verge')
       obj.material=palette.verge;
     if(obj.name==='wilderness-terrain'||obj.name==='wilderness-ground-base')
       obj.material=terrainMat;
