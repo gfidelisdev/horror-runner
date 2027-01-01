@@ -96,3 +96,22 @@ test('school forks are optional and all three paths reach the roundabout',()=>{
   }
   assert.deepEqual([0,2,12,22,24].map(api.schoolRise),[0,0,3,6,6]);
 });
+
+test('partial obstacles support evasion or a timed move, paired cabinets leave the middle clear',()=>{
+  const actions=new Set(Array.from({length:32},(_,i)=>api.frostBeat(i,1).action));
+  assert.equal(actions.size,7);
+  for(const preset of Object.values(api.DIFFICULTY_PRESETS)){
+    const spec=api.runnerPacingSpec(LVC[16],{distance:1360,preset});
+    for(const side of [-1,1]){
+      for(const [yb,yt,move] of [[0,.86,'jump'],[1.14,3.1,'duck']]){
+        const plan=api.planRunnerEncounter([{s:12,hd:.49,hw:2.24,x:side*-1.2,yb,yt}],[-2.4,0,2.4],spec);
+        assert.equal(plan.removed.length,0);
+        assert.ok(plan.rows[0].options.every(o=>o.action===(o.x===side*2.4?'stand':move)));
+      }
+    }
+    const pair=[-2.4,2.4].map(x=>({s:12,hd:.49,hw:.99,x,yb:0,yt:2.8}));
+    const plan=api.planRunnerEncounter(pair,[-2.4,0,2.4],spec);
+    assert.equal(plan.removed.length,0);
+    assert.deepEqual(Array.from(plan.rows[0].options,o=>o.x),[0]);
+  }
+});

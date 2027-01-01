@@ -429,7 +429,8 @@ function update(dt) {
       if(finalRun.scene){updateFinalScene(0);return;}
     }
     for (let i = obs.length - 1; i >= 0; i--) {
-      const o = obs[i], ds = segDistFromPlayer(o.seg, o.s);
+      const o = obs[i];
+      let ds = segDistFromPlayer(o.seg, o.s);
       const graph = cfg.graphMap || cfg.editorLevel;
       if (o.seg.deadStub || (!cfg.freeRoam && (ds < -10 || (graph && ds === Infinity)))) {
         releaseTrackRoot(o.m);
@@ -437,7 +438,7 @@ function update(dt) {
         if (graph && o.seg !== curSeg) resetGraphSpawnIfEmpty(o.seg);
         continue;
       }
-      if(o.frostTarget!==undefined)updateFrostEnemy(o,ds);
+      if(o.frostTarget!==undefined)ds=updateFrostEnemy(o,ds,dt);
       else if (o.upd) o.upd(o, dt, ds);
       if (cfg.freeRoam) {
         // Oriented bounding box (OBB) 3D collision in obstacle's segment frame so cars, crates, and crouch shortcuts work accurately

@@ -225,8 +225,8 @@ module.exports=async function compareShutter(page,dir,saveImage){
         const next=obs.find(o=>!o.hit && (o.seg.trackStart+o.s-dist)>0);
         if(next){
           const seg=next.seg,action=seg.frostAction,ds=seg.trackStart+next.s-dist;
-          if(!seen.has(next)&&ds<18){
-            seen.add(next);
+          if(!seen.has(seg)&&ds<18){
+            seen.add(seg);
             if(!retry)result.counts[action]=(result.counts[action]||0)+1;
           }
           if(ds<15 && seg.frostSafe!=null){
@@ -239,7 +239,14 @@ module.exports=async function compareShutter(page,dir,saveImage){
         }
         update(.05);
         if(stumbleT>0)throw Error('Unavoidable hit at '+dist+' '+next?.seg.frostAction);
-        if(curSeg.trackStart===1536 && !result[route]){
+        if(curSeg.parent?.overhead?.visible)throw Error('Camera blocked by a passed doorway');
+        if(!retry && !photos.greenhouse && dist>=442)take('greenhouse');
+        if(!retry && !photos.cloister && dist>=827)take('cloister');
+        if(next?.attack && next.seg.trackStart+next.impactS-dist<6 && !photos[next.attack]){
+          if(next.x===next.seg.frostSafe || next.s<=next.impactS)throw Error('Invalid charge '+next.attack);
+          take(next.attack);
+        }
+        if(curSeg.trackStart===1536 && result[route]===undefined){
           const h=curSeg.startPos.y;
           const expected={ground:0,upper:6,tower:60}[route];
           if(curSeg.schoolRoute!==route || Math.abs(h-expected)>.01)throw Error('Wrong school exit '+[route,curSeg.schoolRoute,h]);
@@ -288,7 +295,7 @@ module.exports=async function compareShutter(page,dir,saveImage){
   });
   console.log('Frost route',JSON.stringify(route.result));
   for(const [key,data] of Object.entries(route.photos))saveImage('frost-'+key+'.jpg',data);
-  for(const action of ['enemy','jump','duck','passage'])assert.ok(route.result.counts[action]>=4,action);
+  for(const action of ['enemy','jump','duck','passage','hurdle','lintel','split'])assert.ok(route.result.counts[action]>=3,action);
   assert.ok(route.photos.warning && route.photos.arcade);
   assert.deepEqual(errors,[]);
   assert.equal(result.initial.roots,result.after.roots);

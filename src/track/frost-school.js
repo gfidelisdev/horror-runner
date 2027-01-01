@@ -84,7 +84,7 @@ function schoolCamera(seg,s,eye,look){
   const height=at=>at<0 && seg.parent ? seg.parent.sample(seg.parent.len+at).pos.y :
     at>seg.len && seg.next ? seg.next.sample(at-seg.len).pos.y : seg.sample(at).pos.y;
   const floor=height(s);
-  if(!FP)eye.y+=(height(s-6.2)-floor)*.65;
+  if(!FP)eye.y+=height(s-6.2)-floor;
   look.y+=height(s+(FP?13:9))-floor;
 }
 function schoolLobby(seg,batch,add){
@@ -104,6 +104,12 @@ function schoolLobby(seg,batch,add){
       add('timber',center,5.78,z,19.2,.22,.3,green);
     }
   }
+  // Set the crosspieces apart from the floor, which must stay visible
+  // beneath the chase camera for a few metres after crossing the threshold.
+  const overhead=new EnvironmentBatch();
+  seg.overhead=new THREE.Group();
+  seg.group.add(seg.overhead);
+  const mid=urbanFrameAt(seg.sample(12));
   seg.doors=[];
   const exit=urbanFrameAt(seg.sample(24));
   for(const alt of [0,1]){
@@ -124,11 +130,34 @@ function schoolLobby(seg,batch,add){
     }
     gate.finish(root,'school-doors');
     seg.group.add(root);seg.doors.push(root);
-    add('timber',x,5,-11.86,8.72,2,.32,green);
-    const label=names[alt===(dir===1?1:0)?1:0];
-    frostLabel(seg.group,frame,(alt?'↑  ':'')+label.toUpperCase(),4.88,.34,4.7,1.17);
+    overhead.shape(mid,'timber',x,5,-11.86,8.72,2,.32,green);
+    const label=names[(alt?dir:-dir)>0?1:0];
+    frostLabel(seg.overhead,frame,(alt?'↑  ':'')+label.toUpperCase(),4.88,.34,4.7,1.17);
   }
-  frostClock(add,4.74,-11.49,.58);
+  overhead.finish(seg.overhead,'lintels');
+  frostClock(add,3.24,-11.49,.6);
+  frostPlant(add,center,0,-10.88,1.16);
+  for(const side of [-1,1]){
+    const edge=center+side*8.94;
+    for(const z of [-6,0,6]){
+      add('timber',edge,1.47,z,.73,2.94,4.2,0x633d2b);
+      add('glass',edge-side*.38,1.72,z,.05,1.98,3.9,0x233f46);
+      for(const dz of [-1.25,0,1.25]){
+        const x=edge-side*.51;
+        add('metal',x,1.07,z+dz,.48,.34,.51,brass);
+        add('metal',x,1.48,z+dz,.11,.53,.11,brass);
+        add('metal',x,1.87,z+dz,.56,.59,.56,brass,{cylinder:true});
+      }
+      add('lightPanel',edge-side*.55,2.59,z,.11,.1,3.8,0xffdea5);
+    }
+    for(const z of [-9,-3,3,9]){
+      const x=center+side*6.14;
+      add('timber',x,5.56,z,1.84,.12,.14,brass);
+      add('tile',x,4.41,z,1.55,2.25,.07,side===dir?0x87362b:green);
+      add('tile',x,3.49,z+.05,1.54,.12,.05,brass);
+      add('metal',x,4.5,z+.06,.61,.61,.06,brass,{rz:.785});
+    }
+  }
 }
 function schoolStairs(seg,add){
   const stage=(seg.trackStart-1296)/24;
@@ -156,12 +185,16 @@ function schoolStairs(seg,add){
     }
   }
   add('plaster',0,6.6,0,9,.21,25.1,0x756b5c,{rx:Math.atan(.25)});
-  add('timber',0,7.9,-10.8,9,1.42,.35,trim);
+  seg.overhead=new THREE.Group();
+  seg.group.add(seg.overhead);
+  const crossbar=new EnvironmentBatch();
+  crossbar.shape(urbanFrameAt(seg.sample(12)),'timber',0,7.9,-10.8,9,1.42,.35,trim);
+  crossbar.finish(seg.overhead,'floor-number');
   const pt=LANG==='pt-BR';
   // A floor number that refuses to advance, then the impossible exit.
   const number=Math.min(6,count);
   const text=count===10?(pt?'SAÍDA':'EXIT'):(pt?'PISO  ':'FLOOR  ')+number;
-  frostLabel(seg.group,urbanFrameAt(seg.sample(23)),text,4.85,.45,4.32,1.08);
+  frostLabel(seg.overhead,urbanFrameAt(seg.sample(23)),text,4.85,.45,4.32,1.08);
   if(late)frostPlane(add,1.85,3.8,-3,.9);
 }
 function schoolGallery(seg,add){
