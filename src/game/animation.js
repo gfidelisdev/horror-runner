@@ -143,7 +143,7 @@ class ActorAnimationController {
     // Duck is a torso overlay over the unchanged gait, never a sliding clip.
     const gait = speed < .45 ? this.clips.idle : speed < 5.5
       ? this.clips.walk || this.clips.run : this.clips.run || this.clips.walk || this.clips.sprint;
-    if (state === 'duck' || (state === 'land' && !this.clips.land)) {
+    if (state === 'duck' || (state === 'land' && !this.clips.land) || (state === 'stumble' && !this.clips.stumble)) {
       return {clip:gait || null,native:!!gait,hold:false};
     }
     let clip = this.clips[state];
@@ -209,9 +209,10 @@ class ActorAnimationController {
     }
     if (action) {
       const oneShot = plan.native && this.clips[state] === plan.clip && ACTOR_ONESHOTS.has(state);
-      const locomotion = (['walk','run','sprint'].includes(state) || (['duck','land'].includes(state) && plan.clip !== this.clips[state] && speed >= .45));
+      const locomotion = (['walk','run','sprint'].includes(state) || (['duck','land','stumble'].includes(state) && plan.clip !== this.clips[state] && speed >= .45));
+      const cadenceMult = state === 'stumble' && plan.clip !== this.clips.stumble ? .84 : 1;
       action.setEffectiveTimeScale(plan.hold ? 0 : locomotion
-        ? Math.max(.45,Math.min(2.4,speed / (state === 'walk' || (['duck','land'].includes(state) && speed < 5.5) ? 5 : 8.5)))
+        ? Math.max(.45,Math.min(2.4,speed / (state === 'walk' || (['duck','land','stumble'].includes(state) && speed < 5.5) ? 5 : 8.5) * cadenceMult))
         : oneShot && state === 'jump' ? Math.max(.25,Math.min(3,plan.clip.duration/.68)) : 1);
       if (this.transition) {
         const tr = this.transition;
@@ -370,6 +371,14 @@ function playerLateralDodgeKinematics(lateralVel, airborne=false) {
   };
 }
 
+// Exact continuous-time exponential damping factor: stepping at 20, 30, 60 or 120 FPS
+// converges to the same pose over any elapsed simulation interval.
+function actorDampFactor(rate, dt) {
+  const r = Math.max(0, actorNumber(rate));
+  const s = Math.max(0, Math.min(.1, actorNumber(dt)));
+  return r <= 0 || s <= 0 ? 0 : 1 - Math.exp(-r * s);
+}
+
 // Smooth cornering, fork-branching and free-roam turning anticipation.
 function playerTurnKinematics(yawDelta, dt, prevBlend=0) {
   let dYaw = actorNumber(yawDelta);
@@ -379,7 +388,7 @@ function playerTurnKinematics(yawDelta, dt, prevBlend=0) {
   while (dYaw < -Math.PI) dYaw += Math.PI * 2;
   const rate = safeDt > 1e-4 ? Math.max(-6, Math.min(6, dYaw / safeDt)) : 0;
   const target = Math.max(-1, Math.min(1, rate / 2.4));
-  blend += (target - blend) * Math.min(1, safeDt * 11);
+  blend += (target - blend) * actorDampFactor(11, safeDt);
   if (Math.abs(blend) < .015) return {active:false,blend:Math.abs(blend)<1e-4?0:blend,headYaw:0,neckYaw:0,spineYaw:0,spineRoll:0};
   return {
     active: true,
@@ -388,6 +397,192 @@ function playerTurnKinematics(yawDelta, dt, prevBlend=0) {
     neckYaw: blend * 10,
     spineYaw: blend * 12,
     spineRoll: -blend * 6.5
+  };
+}
+
+// Bounded vertical hip adjustment so the lowest planted foot rests cleanly on the
+// track surface without floating or clipping. Never modifies collision hitboxes.
+function computeFootGroundAdjust(samples, targetLift=0) {
+  if (!Array.isArray(samples) || !samples.length) return 0;
+  let minClear = Infinity;
+  for (const s of samples) {
+    if (!s || !Number.isFinite(s.height)) continue;
+    const sole = s.isToe ? .038 : .092;
+    minClear = Math.min(minClear, s.height - sole);
+  }
+  if (!Number.isFinite(minClear)) return 0;
+  const lift = actorNumber(targetLift);
+  return Math.max(-.18, Math.min(.14, lift - minClear));
+}
+
+// Landing weight state: tracks peak downward velocity while airborne and drives
+// a deterministic, frame-rate-independent compression and spring-back curve on touchdown.
+function createPlayerLandingState() {
+  return {impact:0, elapsed:0, duration:.28, prevPy:0, minVy:0};
+}
+function stepPlayerLandingState(state, dt, height, velocity) {
+  const s = state || createPlayerLandingState();
+  const safeDt = Math.max(0, Math.min(.1, actorNumber(dt)));
+  const pyNow = Math.max(0, actorNumber(height));
+  const vyNow = actorNumber(velocity);
+  if (pyNow > .045) {
+    s.minVy = Math.min(s.minVy, Math.max(-14, vyNow));
+    s.impact = 0;
+    s.elapsed = 0;
+  } else if (s.prevPy > .045 && pyNow <= .02) {
+    const impactSpeed = Math.max(Math.abs(s.minVy), Math.abs(vyNow), 3.8);
+    const intensity = Math.max(.35, Math.min(1, (impactSpeed - 2.2) / 7.2));
+    s.impact = intensity;
+    s.duration = .20 + .14 * intensity;
+    s.elapsed = Math.min(s.duration * .99, safeDt);
+    s.minVy = 0;
+  } else if (s.impact > 0) {
+    s.elapsed += safeDt;
+    if (s.elapsed >= s.duration) {
+      s.impact = 0;
+      s.elapsed = 0;
+    }
+  }
+  s.prevPy = pyNow;
+  return s;
+}
+function playerLandingKinematics(state, comfort=false) {
+  const s = state || createPlayerLandingState();
+  if (!(s.impact > 0) || !(s.duration > 1e-4) || s.elapsed >= s.duration) {
+    return {active:false, amount:0, hipDropFrac:0, torsoPitch:0, headPitch:0, armOut:0, armBack:0, strideBlend:0};
+  }
+  const u = Math.max(0, Math.min(1, s.elapsed / s.duration));
+  const peak = .22;
+  const env = u < peak
+    ? Math.pow(u / peak, .65)
+    : .5 + .5 * Math.cos(Math.PI * (u - peak) / (1 - peak));
+  const amount = s.impact * env;
+  if (amount <= .01) {
+    return {active:false, amount:0, hipDropFrac:0, torsoPitch:0, headPitch:0, armOut:0, armBack:0, strideBlend:0};
+  }
+  const scale = comfort ? .58 : 1;
+  return {
+    active: true,
+    amount,
+    hipDropFrac: amount * .115 * scale,
+    torsoPitch: amount * 19 * scale,
+    headPitch: amount * 8 * scale,
+    armOut: amount * 20 * scale,
+    armBack: amount * 16 * scale,
+    strideBlend: u < .35 ? amount * (1 - u / .35) * .45 : 0
+  };
+}
+
+// Frame-rate-independent lateral dodge smoothing with weight-plant settle on lane arrival.
+function createPlayerDodgeState() {
+  return {vel:0, prevVel:0, settle:0, settleDir:0};
+}
+function stepPlayerDodgeState(state, dt, lateralVel, airborne=false) {
+  const s = state || createPlayerDodgeState();
+  const safeDt = Math.max(0, Math.min(.1, actorNumber(dt)));
+  const target = actorNumber(lateralVel);
+  const accel = Math.abs(target) > Math.abs(s.vel);
+  s.vel += (target - s.vel) * actorDampFactor(accel ? 18 : 12, safeDt);
+  if (Math.abs(target) < .05 && Math.abs(s.vel) < .04) s.vel = 0;
+  if (!airborne && Math.abs(s.prevVel) > 2.4 && Math.abs(target) < Math.abs(s.prevVel) * .55) {
+    const strength = Math.min(1, Math.abs(s.prevVel) / 10.5);
+    if (strength > s.settle) {
+      s.settle = strength;
+      s.settleDir = Math.sign(s.prevVel);
+    }
+  }
+  if (airborne) s.settle = 0;
+  else if (s.settle > 0) {
+    s.settle *= Math.exp(-9.5 * safeDt);
+    if (s.settle < .015) { s.settle = 0; s.settleDir = 0; }
+  }
+  s.prevVel = target;
+  return s;
+}
+function playerDodgePoseKinematics(state, airborne=false, comfort=false) {
+  const s = state || createPlayerDodgeState();
+  const base = playerLateralDodgeKinematics(s.vel, airborne);
+  const scale = comfort ? .55 : 1;
+  const settle = airborne ? 0 : Math.max(0, Math.min(1, actorNumber(s.settle)));
+  if (!base.active && settle < .02) {
+    return {...base, active:false, plantDropFrac:0, counterRoll:0, settle:0};
+  }
+  const leanMag = Math.min(1, Math.abs(actorNumber(s.vel)) / 10.5);
+  return {
+    ...base,
+    active: true,
+    spineRoll: base.spineRoll * scale,
+    headRoll: base.headRoll * scale,
+    headYaw: base.headYaw * scale,
+    leadAbduct: base.leadAbduct * scale,
+    trailAbduct: base.trailAbduct * scale,
+    armOut: base.armOut * scale,
+    plantDropFrac: airborne ? 0 : (leanMag * .032 + settle * .042) * scale,
+    counterRoll: airborne ? 0 : -actorNumber(s.settleDir) * settle * 5.5 * scale,
+    settle
+  };
+}
+
+// Continuous three-stage impact reaction (recoil -> off-balance stagger -> smooth recovery)
+// driven directly by the deterministic stumbleT countdown (4.2 -> 0), without altering hit timing.
+function playerImpactKinematics(stumbleT, phaseTime=0, comfort=false) {
+  const st = actorNumber(stumbleT);
+  const pt = actorNumber(phaseTime);
+  if (st <= 1.8 || st > 4.25) {
+    return {active:false, phase:'none', intensity:0, hipDropFrac:0, torsoPitch:0, spineRoll:0, spineYaw:0, headPitch:0, armFlare:0};
+  }
+  const age = Math.max(0, 4.2 - st);
+  const swayScale = comfort ? .45 : 1;
+  const smooth = (a, b, x) => {
+    const u = Math.max(0, Math.min(1, (x - a) / Math.max(1e-6, b - a)));
+    return u * u * (3 - 2 * u);
+  };
+  if (age <= .28) {
+    const u = age / .28;
+    const jolt = Math.sin(Math.PI * Math.pow(u, .65));
+    const handoff = smooth(.14, .28, age);
+    return {
+      active: true,
+      phase: 'recoil',
+      intensity: Math.max(jolt, handoff),
+      hipDropFrac: (.085 * jolt + .055 * handoff) * (comfort ? .68 : 1),
+      torsoPitch: -14 * jolt * (1 - handoff) + 20 * handoff,
+      spineRoll: (-14 * jolt * (1 - handoff) + Math.sin(pt * 11) * 9 * handoff) * swayScale,
+      spineYaw: 15 * jolt * (1 - handoff) * swayScale,
+      headPitch: (-12 * jolt * (1 - handoff) + 8 * handoff) * swayScale,
+      armFlare: (32 * jolt * (1 - handoff) + 22 * handoff) * swayScale
+    };
+  }
+  if (age <= 1.10) {
+    const u = (age - .28) / .82;
+    const amp = 1 - .45 * u;
+    return {
+      active: true,
+      phase: 'stagger',
+      intensity: amp,
+      hipDropFrac: .055 * amp * (comfort ? .68 : 1),
+      torsoPitch: 20 * amp,
+      spineRoll: Math.sin(pt * 11) * 9 * amp * swayScale,
+      spineYaw: Math.cos(pt * 7.5) * 6 * amp * swayScale,
+      headPitch: 8 * amp * swayScale,
+      armFlare: 22 * amp * swayScale
+    };
+  }
+  const rec = .5 + .5 * Math.cos(Math.PI * Math.min(1, (age - 1.10) / 1.30));
+  const amp = .55 * rec;
+  if (amp <= .01) {
+    return {active:false, phase:'none', intensity:0, hipDropFrac:0, torsoPitch:0, spineRoll:0, spineYaw:0, headPitch:0, armFlare:0};
+  }
+  return {
+    active: true,
+    phase: 'recovery',
+    intensity: amp,
+    hipDropFrac: .055 * amp * (comfort ? .68 : 1),
+    torsoPitch: 20 * amp,
+    spineRoll: Math.sin(pt * 11) * 9 * amp * swayScale,
+    spineYaw: Math.cos(pt * 7.5) * 6 * amp * swayScale,
+    headPitch: 8 * amp * swayScale,
+    armFlare: 22 * amp * swayScale
   };
 }
 

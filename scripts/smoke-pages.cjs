@@ -1137,13 +1137,16 @@ const { chromium } = require('playwright');
       sprintCamera.position.y+=.2;
       sprintCamera.zoom=.88;
       sprintCamera.updateProjectionMatrix();
-      let panel=0;const poseSignatures=[];
+      let panel=0;const poseSignatures=[],reactionSignatures=[];
       const sprintSheet=document.createElement('canvas');sprintSheet.width=960;sprintSheet.height=1320;
       const sprintPaint=sprintSheet.getContext('2d');
       sprintPaint.fillStyle='#222a2f';sprintPaint.fillRect(0,0,960,1320);
-      function capture(label,sprintPanel=null){
-        if(sprintPanel===null&&(activePlayerForm!=='boy'||panel>=6))return;
-        const dest=sprintPanel===null?paint:sprintPaint,slot=sprintPanel??panel;
+      const reactionSheet=document.createElement('canvas');reactionSheet.width=960;reactionSheet.height=660;
+      const reactionPaint=reactionSheet.getContext('2d');
+      reactionPaint.fillStyle='#222a2f';reactionPaint.fillRect(0,0,960,660);
+      function capture(label,sprintPanel=null,isReaction=false){
+        if(!isReaction&&sprintPanel===null&&(activePlayerForm!=='boy'||panel>=6))return;
+        const dest=isReaction?reactionPaint:sprintPanel===null?paint:sprintPaint,slot=sprintPanel??panel;
         const model=activePlayerModel,parent=model.parent;
         try{
           reviewScene.add(model);
@@ -1155,9 +1158,10 @@ const { chromium } = require('playwright');
           dest.drawImage(source,(source.width-crop)/2,0,crop,source.height,x,y,320,300);
           const pixels=dest.getImageData(x,y,320,300).data;
           let hash=0;for(let i=0;i<pixels.length;i+=20)hash=Math.imul(hash^pixels[i],16777619);
-          if(sprintPanel===null)poseSignatures.push(hash);
+          if(isReaction)reactionSignatures.push(hash);
+          else if(sprintPanel===null)poseSignatures.push(hash);
           dest.font='16px sans-serif';dest.fillStyle='#eff2f4';dest.fillText(label,x+12,y+320);
-          if(sprintPanel===null)panel++;
+          if(!isReaction&&sprintPanel===null)panel++;
         }finally{parent.add(model);P.updateMatrixWorld(true);}
       }
       const oldFP = FP;
@@ -1265,20 +1269,88 @@ const { chromium } = require('playwright');
         sprint.state=actor.stats().state;
         for(let i=0;i<20;i++)animatePlayerFrame(1/60,0,{speed:12,py:0,vy:0,stumble:0,sprint:false});
         sprint.blendAfter=sprintBlend;
-        results.push({form,run,duck,sprint,continuity,duckMotion,footDrift,lateralDrift,kneeCorrection,minFlex,maxFlex,meanFlexIncrease:flexIncrease/64,kneeStep,torsoPitch,headDrop,hipDrop,air,jump,land,recovered:actor.stats(),finite,atRest,atRun,invalidJump,motion:{phase,t,speed,pxVel,stumbleT}});
+        const recovered=actor.stats();
+        // Sprint 18: foot grounding, landing absorption, lateral dodge, impact/recovery and multi-FPS check.
+        const footClear=()=>{
+          let min=Infinity;
+          for(const name of ['LeftToe','RightToe','LeftFoot','RightFoot']){
+            if(!b[name])continue;
+            const y=point(name)[1]-(name.endsWith('Toe')?.038:.092);
+            if(y<min)min=y;
+          }
+          return min;
+        };
+        const runClearance=Math.abs(footClear());
+        // Capture Sprint 18 reaction contact sheet on the adult protagonist rig.
+        const captureReaction=(label,slot)=>{
+          if(form!=='adult')return;
+          capture(label,slot,true);
+        };
+        captureReaction('Grounded Run',0);
+        // Landing absorption (from py=1.5, vy=-8.8 -> touchdown)
+        animatePlayerFrame(1/60,0,{py:1.5,vy:-8.8,speed:12,stumble:0,pxVel:0});
+        animatePlayerFrame(1/60,0,{py:.35,vy:-8.8,speed:12,stumble:0,pxVel:0});
+        for(let i=0;i<4;i++)animatePlayerFrame(1/60,0,{py:0,vy:0,speed:12,stumble:0,pxVel:0});
+        const landedHipY=point('Hips')[1];
+        const landFootClear=Math.abs(footClear());
+        captureReaction('Land Impact',1);
+        actor.pose.restoreClean();
+        groundPlayerFeet(b,0,1);
+        const landHipDrop=point('Hips')[1]-landedHipY;
+        for(let i=0;i<22;i++)animatePlayerFrame(1/60,0,{py:0,vy:0,speed:12,stumble:0,pxVel:0});
+        // Lateral dodge lean + plant settle
+        for(let i=0;i<9;i++)animatePlayerFrame(1/60,0,{py:0,vy:0,speed:12,stumble:0,pxVel:9.5});
+        const dodgeSpineX=point('Spine2')[0]-point('Hips')[0];
+        captureReaction('Dodge Lean',2);
+        animatePlayerFrame(1/60,0,{py:0,vy:0,speed:12,stumble:0,pxVel:0});
+        const dodgeSettle=_dodgeState.settle;
+        for(let i=0;i<24;i++)animatePlayerFrame(1/60,0,{py:0,vy:0,speed:12,stumble:0,pxVel:0});
+        // Impact recoil -> stagger -> smooth recovery (locomotion gait keeps running!)
+        animatePlayerFrame(1/60,0,{py:0,vy:0,speed:10,stumble:4.11,pxVel:0});
+        const recoilStat=actor.stats();
+        const recoilSpineZ=point('Spine2')[2]-point('Hips')[2];
+        captureReaction('Hit Recoil',3);
+        animatePlayerFrame(1/60,0,{py:0,vy:0,speed:10,stumble:3.55,pxVel:0});
+        const staggerSpineZ=point('Spine2')[2]-point('Hips')[2];
+        captureReaction('Hit Stagger',4);
+        animatePlayerFrame(1/60,0,{py:0,vy:0,speed:12,stumble:2.45,pxVel:0});
+        const recoverSpineZ=point('Spine2')[2]-point('Hips')[2];
+        captureReaction('Hit Recovery',5);
+        // Multi-FPS check (20 FPS vs 60 FPS landing dip at t=0.10s)
+        const measureLandAt=(fps)=>{
+          resetActorAnimations();
+          const step=1/fps;
+          animatePlayerFrame(step,0,{py:1.4,vy:-8.8,speed:12,stumble:0,pxVel:0});
+          animatePlayerFrame(step,0,{py:0,vy:-8.8,speed:12,stumble:0,pxVel:0});
+          for(let i=1;i<Math.round(.10*fps);i++)animatePlayerFrame(step,0,{py:0,vy:0,speed:12,stumble:0,pxVel:0});
+          return point('Hips')[1];
+        };
+        const fpsDiff=Math.abs(measureLandAt(20)-measureLandAt(60));
+        const sprint18Invalid=invalid().length;
+        results.push({form,run,duck,sprint,continuity,duckMotion,footDrift,lateralDrift,kneeCorrection,minFlex,maxFlex,meanFlexIncrease:flexIncrease/64,kneeStep,torsoPitch,headDrop,hipDrop,air,jump,land,recovered,finite,atRest,atRun,invalidJump,sprint18:{runClearance,landHipDrop,landFootClear,dodgeSpineX,dodgeSettle,recoilState:recoilStat.state,recoilNative:recoilStat.native,recoilSpineZ,staggerSpineZ,recoverSpineZ,fpsDiff,invalid:sprint18Invalid},motion:{phase,t,speed,pxVel,stumbleT}});
       }
       FP = oldFP;
       exitToMenu();
-      return {loads,before,results,poseSignatures,sprintSheet:sprintSheet.toDataURL('image/png'),sheet:sheet.toDataURL('image/png')};
+      return {loads,before,results,poseSignatures,reactionSignatures,sprintSheet:sprintSheet.toDataURL('image/png'),sheet:sheet.toDataURL('image/png'),reactionSheet:reactionSheet.toDataURL('image/png')};
     },actorLoads);
     saveImage('protagonist-sprint.png',actors.sprintSheet);delete actors.sprintSheet;
     saveImage('protagonist-poses.png',actors.sheet);delete actors.sheet;
+    saveImage('character18-reactions.png',actors.reactionSheet);delete actors.reactionSheet;
     console.log('Actor animation smoke:', JSON.stringify(actors));
     assert.equal(new Set(actors.poseSignatures).size,6,'All captured poses must be visually distinct');
+    assert.equal(new Set(actors.reactionSignatures).size,6,'All Sprint 18 reaction poses must be visually distinct');
     assert.deepEqual(actors.loads, ['ready','ready','ready','ready','ready']);
     assert.ok(actors.before.pursuer.bones > 0);
     for (const entry of actors.results) {
       assert.equal(entry.missing,undefined,JSON.stringify(entry));
+      const s18=entry.sprint18;
+      assert.equal(s18.invalid,0,JSON.stringify(s18));
+      assert.ok(s18.runClearance<.045,'Foot must stay grounded during run: '+JSON.stringify(s18));
+      assert.ok(s18.landHipDrop>.025&&s18.landFootClear<.045,'Landing must absorb weight with grounded feet: '+JSON.stringify(s18));
+      assert.ok(Math.abs(s18.dodgeSpineX)>.02&&s18.dodgeSettle>.4,'Lateral dodge must lean and settle: '+JSON.stringify(s18));
+      assert.equal(s18.recoilState,'stumble');
+      assert.equal(s18.recoilNative,true,'Stumble must keep gait alive instead of freezing');
+      assert.ok(s18.fpsDiff<.045,'20 FPS and 60 FPS landing poses must converge: '+JSON.stringify(s18));
       const sprint=entry.sprint;
       assert.equal(sprint.state,'sprint');
       assert.ok(sprint.push && sprint.drive && sprint.minGap<-.32 && sprint.maxGap>.32 && sprint.lean>.09,JSON.stringify(entry));

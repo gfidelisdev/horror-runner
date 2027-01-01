@@ -103,3 +103,29 @@ A faixa e a profundidade de colisão continuam fixas. A animação e os limites 
 2. Repita em pé e deslizando sob as presas para comparar o contato. Em outra tentativa, saia da direita antes da decisão e volte depois que ela começar a subir. Por fim, troque de faixa depois que ela iniciar o ataque. A aranha deve permanecer na direita.
 3. Repita com toque, qualidade baixa, as duas câmeras, redução de movimento, pausa e reinício. Confira a retomada do checkpoint de 1.600 m. Em telefone real, confira também a visibilidade das presas e o tempo disponível para o gesto.
 4. Execute `node --test tests/swamp-spider.test.cjs tests/runner-pacing.test.cjs`. Com o build completo e o navegador preparados como na Sprint 14, rode `node scripts/smoke-pages.cjs wilderness`. No grupo `environments` da CI, compare as capturas `spider15-approach.png`, `spider15-stand.png`, `spider15-slide.png` e `spider15-early.png`. A simulação usa toque em 390 × 844. Sem os modelos locais, a verificação visual usa as malhas provisórias do jogo.
+
+## Sprint 18 · Personagem
+
+Implementada em branch independente (`feat/sprint-18-character`) a partir de `master`, sem sobreposição com os inimigos convencionais, Old One/Finale (Sprint 16) ou arquitetura impossível (Sprint 17). A entrega se concentra em `src/game/animation.js`, na seção do protagonista de `src/entities.js`, nas transições de pose de `src/main.js`, na suíte `tests/character-kinematics.test.cjs`, no bloco `actors` de `scripts/smoke-pages.cjs` e neste guia.
+
+- **Apoio dos pés e peso**: adicionados `computeFootGroundAdjust` e `groundPlayerFeet` para manter o pé mais baixo apoiado no solo durante locomoção rígida (`idle`, `walk`, `run`, `land`, `stumble`) e sprint, removendo o deslocamento vertical artificial (`runBob` / `stepLift`) quando há malha com esqueleto (mantendo o fallback primitivo). O agachamento (`duck`) preserva intacta a solução sagital `lowerRunningHips` / `sagittalDuckKnee`.
+- **Transições independentes de taxa de quadros**: `actorDampFactor(rate, dt)` (`1 - exp(-rate * dt)`) substitui a interpolação linear dependente de FPS em `playerTurnKinematics`, `crouchBlend`, `P.scale.y`, `P.rotation.x` e na esquiva lateral, garantindo convergência consistente entre 20, 30, 60 e 120 FPS.
+- **Pouso com absorção de peso**: `stepPlayerLandingState`, `playerLandingKinematics` e `applyPlayerLandingPose` medem a velocidade vertical de queda e aplicam compressão proporcional nos joelhos (mantendo os pés plantados), inclinação de tronco e contrapeso dos braços, com retorno elástico suave.
+- **Esquiva lateral com acomodação**: `stepPlayerDodgeState` e `playerDodgePoseKinematics` amortecem a inclinação lateral e acrescentam um assentamento de peso (`settle`, `plantDropFrac`, `counterRoll`) na chegada à faixa alvo, permanecendo inertes em linha reta e sem apoio de solo no ar.
+- **Impacto, cambaleio e recuperação contínua**: `ActorAnimationController` mantém a marcha ativa durante `stumble` (sem congelar em `Idle`) e `playerImpactKinematics` / `applyPlayerImpactPose` conduzem três fases contínuas (`recoil` → `stagger` → `recovery`) ligadas a `stumbleT` (`4.2 → 1.8 s`), sem trancos na transição de `3.1 s` e respeitando `reduceMotion`.
+- **Contratos preservados**: comandos, hitboxes (`bot = py`, `top = py + (slide > 0 ? .75 : 1.9)`), tempos de invulnerabilidade (`inv = 1.5`), duração de `stumbleT = 4.2`, física de salto/deslizamento, câmeras em 1ª/3ª pessoa, idiomas e modos especiais continuam inalterados.
+
+### Como reproduzir e validar
+
+```sh
+node --test tests/character-kinematics.test.cjs tests/actor-animation.test.cjs
+node --test tests/*.test.cjs
+node scripts/validate-refined-meshes.cjs assets/pessoas --require-originals
+node scripts/build-pages.cjs
+node scripts/smoke-pages.cjs actors startup pacing
+```
+
+- Na campanha (por exemplo, `ch1_alley` em 3ª pessoa), teste corrida contínua, saltos altos e baixos, trocas rápidas de faixa (no chão e no ar), agachamento e colisão leve com obstáculo observando recuo, cambaleio e recuperação suave.
+- Repita com `Reduzir movimento` ativo, em 1ª pessoa, pausa, reinício e retomada de checkpoint.
+- A suíte `actors` valida os quatro esqueletos (`mc_boy`, `mc_adult`, `mc_hat`, `mc_straitjacket`), mede apoio dos pés (`runClearance < 0.045`), absorção de pouso (`landHipDrop > 0.025`), esquiva com assentamento, continuidade em `stumble`, convergência entre 20 FPS e 60 FPS (`fpsDiff < 0.045`) e gera `artifacts/playtest/character18-reactions.png` junto a `protagonist-poses.png` e `protagonist-sprint.png`.
+
