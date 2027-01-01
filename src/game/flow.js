@@ -141,17 +141,18 @@ let _checkpointDist = 0;
 let checkpointSnapshot = null;
 
 function supportsCheckpoint(cfg) {
-  return !cfg.endingOnWin && !cfg.freefall && !cfg.freeRoam && !cfg.editorLevel && !cfg.graphMap && !cfg.customMapUrl;
+  return (!cfg.endingOnWin || cfg.id==='act4_finale') && !cfg.freefall && !cfg.freeRoam && !cfg.editorLevel && !cfg.graphMap && !cfg.customMapUrl;
 }
 
-function captureRunCheckpoint() {
+function captureRunCheckpoint(distance=Math.floor(GOAL * .5)) {
   _checkpointLv = LV;
-  _checkpointDist = Math.floor(GOAL * .5);
+  _checkpointDist = distance;
   checkpointSnapshot = {
     distance: _checkpointDist,
     timeLeft,
     route: typeof captureForkCheckpoint === 'function' ? captureForkCheckpoint() : null
   };
+  if(typeof finalRun!=='undefined'&&finalRun)checkpointSnapshot.finalRoad=captureFinalRoadCheckpoint();
 }
 function clearRunCheckpoint() {
   _checkpointLv = -1;

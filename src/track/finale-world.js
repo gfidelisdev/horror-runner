@@ -271,6 +271,115 @@ function updateBrokenRoad(seg,d,collapse=0){
   }
   shards.instanceMatrix.needsUpdate=true;
 }
+// Full suspended span: two plank decks, load-bearing cable curves, hangers,
+// towers and rock anchors. Each half pivots at its own anchorage as the
+// centre fails. All parts are attached to the streamed bridge segment.
+function buildFinalBridge(seg){
+  const len=seg.len,road=finalPose(seg.trackStart),r=environmentRandom(46311);
+  const root=new THREE.Group();root.name='finale-suspension-bridge';
+  root.position.copy(finalPoint(road));root.rotation.y=road.yaw;
+  seg.group.add(root);
+  const frame={origin:new THREE.Vector3(),yaw:0};
+  const fixed=new EnvironmentBatch(),halves=[],cables=[];
+  for(const end of [0,len]){
+    const z=-end,dir=end===0?1:-1;
+    for(const side of [-1,1]){
+      const x=side*4.05;
+      fixed.shape(frame,'stoneRough',x,-4.6,z,3.2,9.3,3.8,0x666767,{crown:true});
+      fixed.shape(frame,'saltStone',x,.35,z,1.35,.7,1.72,0x7b7770);
+      fixed.shape(frame,'plank',x,3.45,z,.66,6.2,.66,0x8f6b4b);
+      fixed.shape(frame,'rustedMetal',x,5.9,z,.78,.28,.78,0x655650);
+      fixed.shape(frame,'plank',x,6.53,z,.88,.48,.88,0x9f7c57);
+      fixed.shape(frame,'stoneRough',side*7,-3,z-dir*1.5,6,7,9,0x59605c,{crown:true,rz:side*.23});
+    }
+    fixed.shape(frame,'plank',0,5.58,z,8.8,.44,.52,0x94795c);
+    fixed.shape(frame,'plank',0,6.1,z,8.7,.31,.34,0x82654e);
+    if(end===len){
+      fixed.shape(frame,'stoneRough',0,-4.25,z-5,16,8.5,8,0x5b5e5d);
+      fixed.shape(frame,'soil',0,-.12,z-5,16,.24,10,0x555a4d);
+    }
+  }
+  fixed.finish(root,'bridge-towers');
+  for(const side of [0,1]){
+    const end=side?len:0,dir=side?-1:1;
+    const deck=new THREE.Group();deck.name='bridge-deck-half';deck.position.z=-end;root.add(deck);
+    const batch=new EnvironmentBatch(),n=30,mid=len/2;
+    for(let j=0;j<n;j++){
+      const s=(j+.5)*mid/n,ds=end+dir*s,z=-dir*s,y=finalBridgeDeck(seg.trackStart+ds);
+      for(const x of [-2.5,0,2.5]){
+        batch.shape(frame,'plank',x,y-.135,z,2.48,.27,mid/n-.035,
+          new THREE.Color(0xa27c58).lerp(new THREE.Color(0x5c4437),r()*.65));
+      }
+      if(j%3===0){
+        batch.shape(frame,'plank',0,y-.31,z,8.05,.32,.47,0x684b34);
+        for(const lat of [-3.8,3.8]){
+          batch.shape(frame,'plank',lat,y+.52,z,.19,1.30,.19,0x9a7451);
+          batch.shape(frame,'rustedMetal',lat,y+.06,z,.32,.14,.28,0x514843);
+        }
+      }
+      for(const lat of [-3.84,3.84])
+        batch.shape(frame,'forestBark',lat,y+.95,z,.08,.082,mid/n+.023,0x9f8c6b);
+    }
+    batch.finish(deck,'weathered-deck');halves.push(deck);
+    // Dynamic, cylindrical cables share an instance buffer. The main
+    // suspension line stays anchored to the tower; its hangers follow the
+    // moving deck, so the broken ends actually fall away.
+    const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,7),
+      new THREE.MeshStandardMaterial({color:0x85745d,roughness:.97}),2*(24+12));
+    mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    root.add(mesh);cables.push(mesh);
+  }
+  const debris=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshStandardMaterial({color:0x927358,roughness:.92}),18);
+  debris.frustumCulled=false;debris.instanceMatrix.setUsage(THREE.DynamicDrawUsage);root.add(debris);
+  const splinters=Array.from({length:18},(_,i)=>({x:(r()-.5)*7.3,z:(r()-.5)*1.2,
+    w:.12+r()*.55,h:.11+r()*.1,length:.36+r()*.86,dx:(r()-.5)*2.6,dz:(r()-.5)*3.3,spin:r()*6-3}));
+  seg.finalBridge={root,halves,cables,debris,splinters,object:new THREE.Object3D(),up:new THREE.Vector3(0,1,0)};
+  updateFinalBridge(seg,0);
+}
+function updateFinalBridge(seg,age){
+  const {halves,cables,debris,splinters,object,up}=seg.finalBridge,len=seg.len;
+  const release=finalSmooth(.15,.95,age),fold=finalSmooth(.30,1.65,age);
+  const tilt=(.36*release+1.03*fold);
+  for(let side=0;side<2;side++){
+    const deck=halves[side],mesh=cables[side],dir=side?-1:1,end=side?len:0;
+    deck.rotation.x=-dir*tilt*(side?.87:1);
+    deck.updateMatrix();
+    const mid=len*.5;
+    let index=0;
+    function line(a,b,r){
+      object.position.copy(a).lerp(b,.5);
+      const delta=b.clone().sub(a);object.scale.set(r,delta.length(),r);
+      object.quaternion.setFromUnitVectors(up,delta.normalize());object.updateMatrix();
+      mesh.setMatrixAt(index++,object.matrix);
+    }
+    for(const x of [-3.84,3.84]){
+      let last=null;
+      for(let i=0;i<=24;i++){
+        const u=i/24,s=mid*u;
+        const bottom=new THREE.Vector3(x,finalBridgeDeck(seg.trackStart+end+dir*s),-dir*s).applyMatrix4(deck.matrix);
+        const h=6.3-(6.3-1.3)*(2*u-u*u);
+        const top=bottom.clone();top.y+=h*(1-.62*release*u);
+        top.z+=dir*1.9*release*u*u;
+        if(i===0)top.set(x,6.3,-end);
+        if(last)line(last,top,.075);
+        if(i%2===1)line(top,bottom,.035);
+        last=top;
+      }
+    }
+    mesh.count=index;mesh.instanceMatrix.needsUpdate=true;
+  }
+  const u=Math.max(0,age-.16);
+  debris.visible=u>0&&age<1.92;
+  if(debris.visible){
+    for(const [i,p] of splinters.entries()){
+      object.position.set(p.x+u*p.dx,finalBridgeDeck(LAST_ROAD.drop)-8*u*u,-len*.5+p.z+u*p.dz);
+      object.rotation.set(u*p.spin,u*2.3,u*p.spin*.42);
+      object.scale.set(p.w,p.h,p.length);object.updateMatrix();debris.setMatrixAt(i,object.matrix);
+    }
+    debris.instanceMatrix.needsUpdate=true;
+  }
+}
 // Sweep the actual road cross section, using exactly the runner's bank angle.
 function finalRibbon(seg,x,w,lift,key,tint){
   const pos=[],uv=[],indices=[],colors=[],col=new THREE.Color(tint);
@@ -278,7 +387,7 @@ function finalRibbon(seg,x,w,lift,key,tint){
     const d=seg.trackStart+i;
     for(const side of [-1,1]){
       const u=x+side*w*.5;
-      const p=finalBankedPoint(d,u,lift);
+      const p=finalBankedPoint(d,u,lift+(seg.lastSection==='beach'?finalBeachHeight(d):0));
       pos.push(p.x,p.y,p.z);
       uv.push(u*.31,d*.31);
       colors.push(col.r,col.g,col.b);
@@ -293,6 +402,74 @@ function finalRibbon(seg,x,w,lift,key,tint){
   mat.side=THREE.DoubleSide;
   const mesh=new THREE.Mesh(geo,mat);seg.group.add(mesh);return mesh;
 }
+// Reuse the normal runner collision system (lane/height/depth in road
+// coordinates) and rotate ONLY the presentation with the actual ribbon.
+function placeFinalTwistHazard(o){
+  const d=o.seg.trackStart+o.s,pose=finalPose(d),bank=finalBank(d,reduceMotion);
+  o.m.position.copy(finalBankedPoint(d,o.x,0));
+  o.m.rotation.set(0,pose.yaw,bank,'YXZ');
+}
+function buildFinalTwistHazard(seg,spec){
+  const g=new THREE.Group(),r=environmentRandom(seg.trackStart+917),frame={origin:new THREE.Vector3(),yaw:0};
+  g.name='finale-twist-'+spec.kind;
+  const o={kind:'finale_'+spec.kind,hw:.82,hd:.62,yb:0,yt:2.2,finalTwist:true};
+  let body=null,anim=null;
+  if(spec.kind==='stalker'){
+    const slot=new THREE.Group();g.add(slot);
+    body=cloneAsset('monster_stalker',1);
+    if(body){slot.add(body);body.rotation.y=Math.PI;}
+    else{
+      // A proper silhouette rather than floating eyes when the model is
+      // still loading. The authored encounter keeps the same bounds.
+      const draft=new EnvironmentBatch();
+      draft.shape(frame,'stoneRough',0,1.05,0,.76,1.25,.6,0x302735,{crown:true});
+      draft.shape(frame,'stoneRough',0,1.99,.02,.48,.51,.43,0x47353e,{crown:true});
+      for(const side of [-1,1]){
+        draft.shape(frame,'stoneRough',side*.34,.54,.06,.24,.95,.30,0x302635,{rz:side*.15});
+        draft.shape(frame,'stoneRough',side*.60,1.12,.12,.22,1.2,.22,0x42313c,{rz:side*.35});
+        draft.shape(frame,'lightPanel',side*.095,2.03,.24,.10,.045,.035,0xffac64);
+      }
+      draft.finish(slot,'stalker-body');
+      o.pendingEnemy=pendingEnemy(slot,['monster_stalker'],m=>{body=m;body.rotation.y=Math.PI;});
+    }
+    // Telegraph the attack with a lean into the player's lane. It stays
+    // within its own lane; lateral collision is never invisible.
+    anim=(o,dt,ds)=>{
+      const phase=finalSmooth(26,6,ds),pulse=.06*Math.sin(t*5+seg.id);
+      if(body){body.rotation.x=.18*phase;body.rotation.z=pulse;}
+    };
+  }else if(spec.kind==='imp'){
+    const demon=flightActor(new THREE.Group(),true);
+    demon.scale.setScalar(2.55);demon.position.y=1.27;g.add(demon);
+    o.hw=.70;o.yb=.40;o.yt=2.15;o.hd=.55;
+    anim=()=>{
+      demon.position.y=1.27+.14*Math.sin(t*3.5+seg.id);
+      for(const [i,w] of demon.userData.wings.entries())w.rotation.y=(i?1:-1)*(.32+.55*Math.sin(t*8.5));
+    };
+  }else{
+    const b=new EnvironmentBatch(),add=(...args)=>b.shape(frame,...args);
+    if(spec.kind==='rubble'){
+      o.hw=.91;o.yt=.87;
+      for(let i=0;i<5;i++)add('stoneRough',(r()-.5)*1.32,.18+r()*.14,(r()-.5)*.73,.49+r()*.53,.38+r()*.42,.42+r()*.51,0x9d8589,{crown:true,ry:r()*3,rz:(r()-.5)*.6});
+      add('marble',0,.38,0,1.75,.42,.69,0x917985,{rx:.13,rz:-.12});
+      add('lightPanel',0,.65,.35,1.47,.055,.05,0xe9bb84,{rz:-.12});
+    }else{
+      // A suspended masonry fragment: duck below it or sidestep.
+      o.hw=.88;o.yb=1.26;o.yt=2.55;o.hd=.42;
+      add('marble',0,1.66,0,1.78,.65,.82,0xa08895,{rz:.08});
+      add('saltStone',0,2.11,0,1.95,.30,.69,0x7f6875);
+      add('lightPanel',0,1.33,.39,1.67,.08,.06,0x95dbdb,{rz:.08});
+      for(const side of [-1,1]){
+        add('rustedMetal',side*.68,2.78,0,.075,1.04,.08,0x594c58);
+        add('stoneRough',side*.65,2.39,-.03,.37,.43,.38,0x8f8394,{crown:true});
+      }
+    }
+    b.finish(g,'rotating-road-debris');
+  }
+  o.upd=(o,dt,ds)=>{placeFinalTwistHazard(o);anim?.(o,dt,ds);};
+  addObs(g,seg,spec.s,LANES[spec.lane],o);
+  placeFinalTwistHazard(o);
+}
 function buildImpossibleShore(seg){
   const d=seg.trackStart,r=environmentRandom(d),g=seg.group;
   const glass=seg.lastSection==='glass',beach=seg.lastSection==='beach';
@@ -305,21 +482,27 @@ function buildImpossibleShore(seg){
     finalRibbon(seg,0,7.4,0,beach?'trailDirt':'marble',beach?0xffce96:0xc39c9b).name='finale-ribbon-floor';
     if(!beach){
       for(const side of [-1,1])finalRibbon(seg,side*1.2,.047,.014,'lightPanel',0xe9be9a);
-      const lat=LANES[Math.floor(d/48)%3];
+      const hazard=finalTwistHazard(d);
+      const lat=LANES[hazard?(hazard.lane+1)%3:Math.floor(d/48)%3];
       const ring=new THREE.Mesh(gRing,mSig);
       ring.position.copy(finalBankedPoint(d+12,lat,1.15));
       scene.add(ownTrackRoot(ring));sigs.push({m:ring,seg,s:12,x:lat});
     }
   }
+  if(beach&&d<LAST_ROAD.beach+72){
+    const samples=seg.samples.map(sm=>({...sm,pos:sm.pos.clone().add(new THREE.Vector3(0,finalBeachHeight(d+sm.s),0))}));
+    const width=u=>19+16*finalSmooth(LAST_ROAD.beach,LAST_ROAD.beach+30,d+u*seg.len)-23*finalSmooth(LAST_ROAD.beach+42,LAST_ROAD.beach+72,d+u*seg.len);
+    g.add(urbanStrip(seg,samples,0,width,-.025,'trailDirt',0xe2bb8e,'finale-shore-slope'));
+  }
   if(!beach)for(const side of [-1,1])finalRibbon(seg,side*3.65,.12,.02,'lightPanel',side>0?0x9edfff:0xffb57c);
   finalBatch(seg,add=>{
     if(beach){
-      add('trailDirt',0,-1.13,-12,8,2.23,24,0xdbae82);
+      if(d!==LAST_ROAD.beach)add('trailDirt',0,-1.13,-12,8,2.23,24,0xdbae82);
       for(const side of [-1,1]){
-        add('trailDirt',6.5*side,-1.7,-12,6,2,24,0xe4c593,{rz:-side*.24});
+        if(d!==LAST_ROAD.beach)add('trailDirt',6.5*side,-1.7,-12,6,2,24,0xe4c593,{rz:-side*.24});
         for(let j=0;j<8;j++){
           const x=side*(4.4+r()*4),z=-r()*24;
-          add('saltStone',x,-.41,z,.45+r(),.36+r(),.48+r(),0x846c65,{crown:true,ry:r()*3});
+          add('saltStone',x,-.41+finalBeachHeight(d-z),z,.45+r(),.36+r(),.48+r(),0x846c65,{crown:true,ry:r()*3});
           if(j%3===1)add('plank',x,.21,z,.15,1.8+r()*2,.16,0x755340,{rz:(r()-.5)*1.8});
         }
       }

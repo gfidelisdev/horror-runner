@@ -234,8 +234,8 @@ function update(dt) {
       t += dt;
       // In II.3 the HUD and checkpoint follow the physical runner, including retries.
       dist = cfg.biome==='dream_frost' ? frostDistance(curSeg,segS+mv,GOAL) : dist+mv;
-      // Generous midpoint checkpoint on long stages (> 2,000 m), NEVER on IV.5 finale (5 km single run)
-      if (checkpointsEnabled && GOAL > 2000 && supportsCheckpoint(cfg) && _checkpointDist === 0 && dist >= GOAL * 0.5) {
+      // Finale saves only when the scripted ocean escape finishes on the beach.
+      if (!finalRun && checkpointsEnabled && GOAL > 2000 && supportsCheckpoint(cfg) && _checkpointDist === 0 && dist >= GOAL * 0.5) {
         captureRunCheckpoint();
         const tb = $('tutBanner');
         if(cfg.biome==='dream_frost'){

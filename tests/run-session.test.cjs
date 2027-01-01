@@ -159,6 +159,10 @@ test('checkpoint snapshot retains route and time, and excludes modes that cannot
   run('captureRunCheckpoint()');
   assert.deepEqual(plain(run('checkpointSnapshot')),{distance:1500,timeLeft:70,route:{memory:{risk:1,flight:2}}});
   assert.equal(run('supportsCheckpoint({biome:"woods"})'),true);
+  assert.equal(run('supportsCheckpoint({id:"act4_finale",endingOnWin:true})'),true);
+  run('captureRunCheckpoint(2340)');
+  assert.equal(run('_checkpointDist'),2340);
+  assert.equal(run('checkpointSnapshot.distance'),2340);
   for(const flag of ['endingOnWin','freefall','freeRoam','graphMap','editorLevel','customMapUrl']) assert.equal(run('supportsCheckpoint({'+flag+':true})'),false);
   run('clearRunCheckpoint()');
   assert.equal(run('_checkpointDist'),0);assert.equal(run('checkpointSnapshot'),null);

@@ -2,12 +2,12 @@
 // the heading of the surviving road. The other road is scenery only.
 const LAST_ROAD = Object.freeze({
   forks:[384,1080,1824,4440], gaps:[720,1344,1512,2112,2208],
-  drop:2304, beach:2328, twist:2712, glass:3360, fields:4008, gate:4992
+  bridge:2280, drop:2304, beach:2328, twist:2712, glass:3360, fields:4008, gate:4992
 });
 let finalRun=null;
 function finalRoadSection(d){
   if(d<96)return 'exit';
-  if(d<LAST_ROAD.drop)return 'forest';
+  if(d<LAST_ROAD.bridge)return 'forest';
   if(d<LAST_ROAD.beach)return 'fall';
   if(d<LAST_ROAD.twist)return 'beach';
   if(d<LAST_ROAD.glass)return 'twist';
@@ -19,6 +19,47 @@ function finalSmooth(a,b,d){
   return x*x*(3-2*x);
 }
 const FINAL_TWIST_END=3312;
+// Authored, spaced encounters on the rotating ribbon. Each occupies one
+// lane and leaves at least two alternatives, including at both inversions.
+function finalTwistHazard(d){
+  const i=(d-(LAST_ROAD.twist+24))/24;
+  if(i<0||d>=FINAL_TWIST_END||!Number.isInteger(i)||i%2!==0)return null;
+  const n=i/2,types=['stalker','rubble','imp','stalker','arch','rubble'];
+  const lanes=[1,0,2,1,2,0,1,2,0,1,0,2];
+  return {kind:types[n%types.length],lane:lanes[n%lanes.length],s:12};
+}
+const FINAL_BEACH_CHECKPOINT=LAST_ROAD.beach+12;
+const FINAL_DESCENT=Object.freeze({
+  release:.42, impact:5.2, surface:6.12, wave:11.65,
+  catch:14.1, carried:15.35, landing:18.45, stand:20.05, escape:22.45
+});
+function finalBridgeDeck(d){
+  const u=Math.min(1,Math.max(0,(d-LAST_ROAD.bridge)/(LAST_ROAD.beach-LAST_ROAD.bridge)));
+  return -.42*Math.sin(Math.PI*u);
+}
+function finalBeachHeight(d){
+  return -1.2*(1-finalSmooth(LAST_ROAD.beach,LAST_ROAD.beach+10,d));
+}
+function finalDescentStage(a){
+  const q=FINAL_DESCENT;
+  return a<q.release?'bridge':a<q.impact?'fall':a<q.surface?'sink':
+    a<q.wave?'swim':a<q.landing?'wave':a<q.stand?'recover':'escape';
+}
+// Authored time and parametric water positions for the cinematic and tests.
+function finalSurfMotion(a){
+  const q=FINAL_DESCENT;
+  const swimS=1.65+1.58*Math.max(0,a-q.surface);
+  const waveS=-16+8.8*Math.max(0,a-q.wave);
+  const wave=7.6*finalSmooth(q.wave,13.55,a)*(1-finalSmooth(16.1,q.landing,a));
+  const ride=finalSmooth(q.catch,q.carried,a);
+  const sourceS=Math.min(36,swimS+(Math.max(swimS,waveS+4.4)-swimS)*ride);
+  return {sourceS,waveS,wave,ride};
+}
+function captureFinalRoadCheckpoint(){
+  if(!finalRun)return null;
+  return {forks:finalRun.forks.map(({d,blocked,choice,done})=>({d,blocked,choice,done:!!done})),
+    gaps:finalRun.gaps.map(({d,mask})=>({d,mask}))};
+}
 const FINAL_FORK_LENGTH=72;
 const FINAL_FORK_TURN=18;
 const FINAL_FORK_ANGLE=Math.PI*.205;
@@ -160,14 +201,20 @@ function initFinalRoad(offset){
   finalRun={forks:LAST_ROAD.forks.map((d,i)=>({d,blocked:i<2?(i?-first:first):rnd()<.5?-1:1,choice:0})),
     gaps:LAST_ROAD.gaps.map((d,i)=>({d,mask:masks[(i<2?0:3)+Math.floor(rnd()*3)]})),
     scene:null,watching:false};
+  const saved=offset===checkpointSnapshot?.distance&&checkpointSnapshot?.finalRoad;
+  if(saved){
+    finalRun.forks=saved.forks.map(f=>({...f}));
+    finalRun.gaps=saved.gaps.map(g=>({...g}));
+  }
   finalLayOut(finalRun.forks);
   // A debug start inside a hazard backs up to its readable approach.
   for(const h of [...finalRun.forks,...finalRun.gaps]){
     if(offset>=h.d-12&&offset<h.d+(h.blocked?72:24))offset=h.d-58;
   }
-  if(offset>=LAST_ROAD.drop&&offset<LAST_ROAD.beach)offset=LAST_ROAD.drop-40;
+  if(offset>=LAST_ROAD.drop&&offset<LAST_ROAD.beach)offset=LAST_ROAD.bridge-12;
   trackStartOffset=dist=offset;
   let d=Math.floor(offset/24)*24-24;
+  if(d>=LAST_ROAD.bridge&&d<LAST_ROAD.beach)d=offset>=LAST_ROAD.beach?LAST_ROAD.beach:LAST_ROAD.bridge;
   for(const f of finalRun.forks)if(d>=f.d&&d<f.d+72)d=f.d;
   curSeg=nextFinalPiece(null,d);
   while(curSeg.trackStart+curSeg.len<=offset){
@@ -183,14 +230,15 @@ function nextFinalPiece(prev,d){
   const gap=finalRun.gaps.find(g=>g.d===d);
   const end=d===LAST_ROAD.gate;
   const sector=finalRoadSection(d);
-  const len=fork?FINAL_FORK_LENGTH:end?(5000-d)/.52:24;
+  const len=sector==='fall'?LAST_ROAD.beach-d:fork?FINAL_FORK_LENGTH:end?(5000-d)/.52:24;
   const pose=finalPose(d);
   const seg=makeSeg(end?'haven':'straight',finalPoint(pose),pose.yaw,{
     trackStart:d,len,parent:prev,samples:fork?finalForkSamples(fork,-fork.blocked):null,noMesh:true
   });
   seg.finalFork=fork;seg.finalGap=gap;seg.lastSection=sector;
   if(fork)buildFinalFork(seg,fork);
-  else if(gap||sector==='fall')buildBrokenRoad(seg,gap?.mask||7);
+  else if(sector==='fall')buildFinalBridge(seg);
+  else if(gap)buildBrokenRoad(seg,gap.mask);
   else if(finalRun.forks.some(f=>d>=f.d-48&&d<f.d||d>=f.d+72&&d<f.d+96))buildFinalApproach(seg);
   else if(sector==='exit')buildFinalExit(seg);
   else if(['beach','twist','glass'].includes(sector))buildImpossibleShore(seg);
@@ -198,7 +246,10 @@ function nextFinalPiece(prev,d){
   scene.add(ownTrackRoot(seg.group));
   nextSegDist=d+len;
   if(end)havenSpawned=true;
-  if(d>=trackStartOffset+48&&finalSpawnAllowed(d))spawnOnSeg(seg);
+  if(sector==='twist'){
+    const hazard=finalTwistHazard(d);
+    if(hazard&&d+hazard.s>=trackStartOffset+16)buildFinalTwistHazard(seg,hazard);
+  }else if(d>=trackStartOffset+48&&finalSpawnAllowed(d))spawnOnSeg(seg);
   return seg;
 }
 function pendingFinalFork(d){
@@ -308,6 +359,11 @@ function updateFinalRoad(dt){
     scene.fog.color.copy(scene.background);
     hemi.intensity=1.24;
   }else if(finalRun.ocean)finalRun.ocean.visible=false;
+  if(curSeg.finalBridge){
+    const dip=finalBridgeDeck(dist);
+    P.position.y+=dip;
+    cam.position.y+=dip;
+  }
   if(dist>=LAST_ROAD.twist&&dist<=FINAL_TWIST_END){
     const road=finalPose(dist),a=finalBank(dist,reduceMotion);
     P.position.copy(finalBankedPoint(dist,px,py));
