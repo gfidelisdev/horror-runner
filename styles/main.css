@@ -124,9 +124,14 @@ canvas {
   cursor: pointer;
 }
 
-#pauseOv button.primary {
+#pauseOv button.primary,
+#pauseOv button.immortal-on {
   border-color: var(--sigil);
   color: var(--sigil);
+}
+
+#pauseOv button.immortal-on {
+  background: rgba(18, 42, 38, .92);
 }
 
 #pauseOv button:hover {

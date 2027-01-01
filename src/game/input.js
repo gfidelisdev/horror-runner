@@ -125,6 +125,7 @@ if ($('credCloseBtn') && _credDlg) {
   $('credCloseBtn').onclick = () => { _credDlg.close(); _credDlg.returnValue = ''; };
 }
 if ($('muteHudBtn')) $('muteHudBtn').onclick = e => { if (typeof toggleMute === 'function') toggleMute(); e.currentTarget.blur(); };
+if ($('pauseHudBtn')) $('pauseHudBtn').onclick = e => { if (typeof togglePause === 'function') togglePause(); e.currentTarget.blur(); };
 if ($('muteMenuBtn')) $('muteMenuBtn').onclick = e => { if (typeof toggleMute === 'function') toggleMute(); e.currentTarget.blur(); };
 if ($('btnDebugCutscenes')) {
   const showDbg = typeof location !== 'undefined' && location.search.includes('debug=1');
@@ -201,6 +202,11 @@ const _bindBoolSet = (id, key) => {
   };
 };
 _bindBoolSet('setCheckpoints', 'oldone-checkpoints');
+if ($('setImmortal')) {
+  $('setImmortal').onchange = e => {
+    if (typeof setImmortalMode === 'function') setImmortalMode(e.target.checked);
+  };
+}
 _bindBoolSet('setReduceMotion', 'oldone-reduce-motion');
 _bindBoolSet('setShake', 'oldone-shake');
 _bindBoolSet('setReduceFlashes', 'oldone-reduce-flashes');
@@ -220,6 +226,7 @@ if (typeof syncFragmentsUI === 'function') syncFragmentsUI();
 if (typeof applySettings === 'function') applySettings();
 if ($('debugClose')) $('debugClose').onclick = () => { if (typeof toggleDebugMenu === 'function') toggleDebugMenu(false); };
 if ($('btnResume')) $('btnResume').onclick = () => resumeGame();
+if ($('btnImmortalPause')) $('btnImmortalPause').onclick = e => { if (typeof setImmortalMode === 'function') setImmortalMode(); e.currentTarget.blur(); };
 if ($('btnRestartPause')) $('btnRestartPause').onclick = () => { resumeGame(); retryRun(LV, false); };
 if ($('btnExitGame')) $('btnExitGame').onclick = () => exitToMenu();
 const _goDlg = $('gameOverOv');
@@ -311,10 +318,13 @@ addEventListener('keydown', e => {
   }
   if (e.ctrlKey && (k === 'i' || k === 'I')) {
     e.preventDefault();
-    immortal = !immortal;
-    if (immortal) dread = Math.min(dread, .2);
-    const b = $('immBadge');
-    if (b) b.style.display = immortal ? '' : 'none';
+    if (typeof setImmortalMode === 'function') setImmortalMode();
+    else {
+      immortal = !immortal;
+      if (immortal) dread = Math.min(dread, .2);
+      const b = $('immBadge');
+      if (b) b.style.display = immortal ? '' : 'none';
+    }
     return;
   }
   if (k === 'v' || k === 'V') { setView(!FP); return; }

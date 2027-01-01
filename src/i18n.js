@@ -96,6 +96,10 @@ const I18N_UI = {
     setSfx: 'Volume SFX',
     setMusic: 'Volume Ambiente',
     setCheckpoints: 'Checkpoints (>2 km)',
+    setImmortal: 'Modo imortal (testes)',
+    btnPauseLabel: 'Pausar',
+    btnImmortalOn: 'Modo imortal: ATIVADO',
+    btnImmortalOff: 'Modo imortal: desativado',
     setReduceMotion: 'Reduzir movimento',
     setShake: 'Tremor de tela',
     setReduceFlashes: 'Reduzir flashes',
@@ -258,6 +262,10 @@ const I18N_UI = {
     setSfx: 'SFX Volume',
     setMusic: 'Ambient Volume',
     setCheckpoints: 'Checkpoints (>2 km)',
+    setImmortal: 'Immortal Mode (Testing)',
+    btnPauseLabel: 'Pause',
+    btnImmortalOn: 'Immortal Mode: ON',
+    btnImmortalOff: 'Immortal Mode: OFF',
     setReduceMotion: 'Reduce Motion',
     setShake: 'Screen Shake',
     setReduceFlashes: 'Reduce Flashes',
@@ -791,6 +799,7 @@ function applyI18nUI() {
   setTxt('setSfxLabel', 'setSfx');
   setTxt('setMusicLabel', 'setMusic');
   setTxt('setCheckpointsLabel', 'setCheckpoints');
+  setTxt('setImmortalLabel', 'setImmortal');
   setTxt('setReduceMotionLabel', 'setReduceMotion');
   setTxt('setShakeLabel', 'setShake');
   setTxt('setReduceFlashesLabel', 'setReduceFlashes');
@@ -815,6 +824,8 @@ function applyI18nUI() {
   if (typeof syncStoryProgressUI === 'function') syncStoryProgressUI();
   if (typeof syncMenuRecords === 'function') syncMenuRecords();
   if (typeof syncMuteUI === 'function') syncMuteUI();
+  if ($('pauseHudBtn')) $('pauseHudBtn').setAttribute('aria-label', tUI('btnPauseLabel'));
+  if (typeof syncImmortalUI === 'function') syncImmortalUI();
   if (typeof TUT !== 'undefined' && TUT.activeKey && typeof renderTutBanner === 'function') {
     renderTutBanner(TUT.activeKey);
   }
