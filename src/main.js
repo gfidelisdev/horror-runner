@@ -58,6 +58,7 @@ function update(dt) {
   if (typeof updateForkStretch === 'function') updateForkStretch(dt);
   updateRunSound(dt);
   if (paused || state === 'video_cutscene') {
+    clearSchoolControls();
     syncHorrorCue(null);
     if (typeof stopFlightAudio === 'function') stopFlightAudio();
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);

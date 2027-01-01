@@ -461,7 +461,7 @@ function buildFrost(seg) {
   const add=(...args)=>batch.shape(frame,...args);
   const rand=environmentRandom(environmentSeed(420,Math.round(seg.trackStart)));
   if(seg.frostFork)schoolLobby(seg,batch,add);
-  else if(seg.flightSteps)schoolStairs(seg,add);
+  else if(seg.flightSteps)schoolStairs(seg,add,batch);
   else if(sector==='school' && seg.schoolRoute==='upper' && seg.trackStart<SCHOOL.exit)schoolGallery(seg,add);
   else if(sector==='garden') frostGarden(seg,batch,add,rand);
   else if(sector==='loop') frostRoundabout(seg,add,rand);

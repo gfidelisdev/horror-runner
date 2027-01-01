@@ -150,17 +150,17 @@ function schoolLobby(seg,batch,add){
       }
       add('lightPanel',edge-side*.55,2.59,z,.11,.1,3.8,0xffdea5);
     }
-    for(const z of [-9,-3,3,9]){
-      const x=center+side*6.14;
-      add('timber',x,5.56,z,1.84,.12,.14,brass);
-      add('tile',x,4.41,z,1.55,2.25,.07,side===dir?0x87362b:green);
-      add('tile',x,3.49,z+.05,1.54,.12,.05,brass);
-      add('metal',x,4.5,z+.06,.61,.61,.06,brass,{rz:.785});
+    // Keep the flags above the trophy cases, clear of both sight lines.
+    for(const z of [-6,0,6]){
+      add('timber',edge,5.56,z,.14,.12,1.84,brass);
+      add('tile',edge,4.41,z,.07,2.25,1.55,side===dir?0x87362b:green);
+      add('tile',edge-side*.05,3.49,z,.05,.12,1.54,brass);
+      add('metal',edge-side*.06,4.5,z,.06,.61,.61,brass,{rx:.785});
     }
   }
 }
-function schoolStairs(seg,add){
-  const stage=(seg.trackStart-1296)/24;
+function schoolStairs(seg,add,batch){
+  const stage=(seg.trackStart-SCHOOL.landing-24)/24;
   const count=seg.schoolRoute==='tower'?stage+2:1;
   const late=count>=6,trim=late?0x692532:0x21464c;
   const lamp=late?0xff9568:0xffe8ba;
@@ -195,7 +195,15 @@ function schoolStairs(seg,add){
   const number=Math.min(6,count);
   const text=count===10?(pt?'SAÍDA':'EXIT'):(pt?'PISO  ':'FLOOR  ')+number;
   frostLabel(seg.overhead,urbanFrameAt(seg.sample(23)),text,4.85,.45,4.32,1.08);
-  if(late)frostPlane(add,1.85,3.8,-3,.9);
+  // Once the floor number stalls the same 3:15 clock keeps multiplying.
+  if(late){
+    frostPlane(add,1.85,3.8,-3,.9);
+    for(let i=0;i<count-5;i++){
+      const side=i%2?1:-1;
+      const frame=urbanFrame(seg,5.5+3*i,side,4.04);
+      frostClock((...args)=>batch.shape(frame,...args),2.74,0,.64);
+    }
+  }
 }
 function schoolGallery(seg,add){
   const trim=0x244a51;

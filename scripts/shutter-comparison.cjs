@@ -218,7 +218,13 @@ module.exports=async function compareShutter(page,dir,saveImage){
         const fork=schoolApproach();
         if(fork && !fork.schoolChoice && route!=='ground' && fork.trackStart-dist<34){
           if(!$('forkTouchZones').classList.contains('school'))throw Error('Missing school controls');
-          if(fork.frostFork===1)$('forkTouchR').click();
+          if(fork.frostFork===1){
+            $('forkTouchR').click();
+            pauseGame();update(.04);
+            if($('forkTouchZones').classList.contains('on'))throw Error('School controls during pause');
+            resumeGame();
+            if(fork.schoolChoice!==1)throw Error('Lost decision on pause');
+          }
           else if(!chooseBranch(route==='tower'?-1:1))throw Error('Missing upper landing');
           if(!fork.schoolChoice)throw Error('Lost school choice');
         }
