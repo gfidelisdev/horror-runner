@@ -42,6 +42,8 @@ function updatePlayerAppearance(form = activePlayerForm) {
 // in player space so exported skeleton orientation cannot reverse the stride.
 let _prevPlayerPy = 0;
 let _landComp = 0;
+let _landState = typeof createPlayerLandingState === 'function' ? createPlayerLandingState() : {impact:0,elapsed:0,duration:.28,prevPy:0,minVy:0};
+let _dodgeState = typeof createPlayerDodgeState === 'function' ? createPlayerDodgeState() : {vel:0,prevVel:0,settle:0,settleDir:0};
 let _jumpLead = 'Left', _wasJumping = false, _jumpActor = null;
 let _prevPlayerYaw = null, _turnPoseBlend = 0;
 const _poseForward = new THREE.Vector3(), _poseUp = new THREE.Vector3(), _poseRight = new THREE.Vector3();
@@ -53,6 +55,8 @@ function resetActorAnimations() {
   sprintCycle=sprintBlend=0;
   _prevPlayerPy = 0;
   _landComp = 0;
+  _landState = typeof createPlayerLandingState === 'function' ? createPlayerLandingState() : {impact:0,elapsed:0,duration:.28,prevPy:0,minVy:0};
+  _dodgeState = typeof createPlayerDodgeState === 'function' ? createPlayerDodgeState() : {vel:0,prevVel:0,settle:0,settleDir:0};
   _jumpLead = 'Left'; _wasJumping = false; _jumpActor = null;
   _prevPlayerYaw = null; _turnPoseBlend = 0;
   _wpnAimYaw = 0;
@@ -108,6 +112,31 @@ function chooseJumpLead(b) {
   }
   return _jumpLead==='Left'?'Right':'Left';
 }
+// Keep the lowest planted foot flush with the running surface without altering
+// the simulation hitbox or breaking authored crouch/jump comparisons.
+function groundPlayerFeet(b, targetLift=0, weight=1) {
+  const hip=b?.Hips?.bone;
+  if(!hip?.parent||weight<=0)return 0;
+  playerPoseAxes();
+  P.getWorldPosition(_poseFrom);
+  const samples=[];
+  for(const name of ['LeftToe','RightToe','LeftFoot','RightFoot']){
+    const bone=b[name]?.bone;
+    if(!bone)continue;
+    bone.updateWorldMatrix(true,false);
+    const height=bone.getWorldPosition(_poseTo).sub(_poseFrom).dot(_poseUp);
+    samples.push({height,isToe:name.endsWith('Toe')});
+  }
+  if(!samples.length)return 0;
+  const adjust=typeof computeFootGroundAdjust==='function'
+    ? computeFootGroundAdjust(samples,targetLift)
+    : 0;
+  if(Math.abs(adjust)<1e-4)return 0;
+  hip.getWorldPosition(_poseTo).addScaledVector(_poseUp,adjust*Math.min(1,weight));
+  hip.position.copy(hip.parent.worldToLocal(_poseTo));
+  hip.updateWorldMatrix(false,true);
+  return adjust;
+}
 // Correct the gait only around a fixed player-space hinge axis. Unlike
 // unrestricted world-direction retargeting this cannot twist a knee sideways.
 function bendDuckSegment(b,from,to,f,u) {
@@ -122,9 +151,9 @@ function bendDuckSegment(b,from,to,f,u) {
   bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,angle)).normalize();
   bone.updateWorldMatrix(false,true);
 }
-function lowerRunningHips(b,amount) {
+function lowerRunningHips(b,amount,dropRatio=.085) {
   const hips=b.Hips?.bone;
-  if(!hips?.parent)return;
+  if(!hips?.parent||amount<=0||dropRatio<=0)return;
   const targets=['Left','Right'].flatMap(side=>{
     const hip=b[side+'UpLeg']?.bone,knee=b[side+'Leg']?.bone,foot=b[side+'Foot']?.bone;
     if(!hip||!knee||!foot)return [];
@@ -136,7 +165,8 @@ function lowerRunningHips(b,amount) {
   if(targets.length!==2)return;
   const legLength=targets.reduce((sum,t)=>sum+t.upper+t.lower,0)/2;
   if(!Number.isFinite(legLength)||legLength<.1)return;
-  const world=hips.getWorldPosition(new THREE.Vector3()).addScaledVector(_poseUp,-legLength*.085*amount);
+  const drop=Math.min(.16,dropRatio*amount);
+  const world=hips.getWorldPosition(new THREE.Vector3()).addScaledVector(_poseUp,-legLength*drop);
   hips.position.copy(hips.parent.worldToLocal(world));
   hips.updateWorldMatrix(false,true);
   for(const {side,hip,foot,f,upper,lower,q} of targets){
@@ -204,21 +234,9 @@ function applyPlayerSprintPose(){
   }
   // Align the lower foot with the floor for stance, allowing both feet
   // to leave it during the two flight intervals. Never move the hitbox.
-  const hip=b.Hips?.bone;
-  if(!hip?.parent||!b.LeftToe||!b.RightToe)return;
-  P.getWorldPosition(_poseFrom);
-  let clearance=Infinity;
-  for(const name of ['LeftToe','RightToe','LeftFoot','RightFoot']){
-    const bone=b[name]?.bone;
-    if(!bone)continue;
-    const height=bone.getWorldPosition(_poseTo).sub(_poseFrom).dot(_poseUp);
-    clearance=Math.min(clearance,height-(name.endsWith('Toe') ? .038 : .098));
-  }
   const step=sprintCycle % .5;
   const lift=step<.26?0:.10*Math.sin(Math.PI*(step-.26)/.24);
-  const adjust=Math.max(-.19,Math.min(.12,lift-clearance));
-  hip.getWorldPosition(_poseTo).addScaledVector(_poseUp,adjust*w);
-  hip.position.copy(hip.parent.worldToLocal(_poseTo));
+  groundPlayerFeet(b,lift,w);
 }
 
 function applyRunningJumpPose(height,velocity,landing=0) {
@@ -252,6 +270,47 @@ function applyRunningJumpPose(height,velocity,landing=0) {
     aimPlayerSegment(b,trail+'ForeArm',trail+'Hand',Math.min(105,stride.oppositeArm+25),false,weight*.85,lateral*8);
   }
 }
+function applyPlayerLandingPose(landK) {
+  const b=activePlayerModel?.userData.rigBones;
+  if(!b||!landK?.active)return;
+  if(landK.strideBlend>.01) applyRunningJumpPose(0,-9.2,landK.strideBlend);
+  playerPoseAxes();
+  // Absorb downward weight through planted knees, forward torso brace and counterbalance arms.
+  lowerRunningHips(b,1,landK.hipDropFrac);
+  rotatePlayerBoneWorld(b,'Spine',_poseRight,-landK.torsoPitch*.45);
+  rotatePlayerBoneWorld(b,'Spine1',_poseRight,-landK.torsoPitch*.55);
+  rotatePlayerBoneWorld(b,'Head',_poseRight,landK.headPitch);
+  if(!weaponGroup.visible&&activePlayerForm!=='straitjacket'){
+    rotatePlayerBoneWorld(b,'LeftArm',_poseForward,landK.armOut);
+    rotatePlayerBoneWorld(b,'RightArm',_poseForward,-landK.armOut);
+    rotatePlayerBoneWorld(b,'LeftArm',_poseRight,landK.armBack);
+    rotatePlayerBoneWorld(b,'RightArm',_poseRight,landK.armBack);
+  }
+}
+function applyPlayerImpactPose(impactK) {
+  const b=activePlayerModel?.userData.rigBones;
+  if(!impactK?.active)return;
+  if(!b){
+    pArms[0].rotation.x += Math.sin(t * 22) * .28 * impactK.intensity;
+    pArms[1].rotation.x -= Math.sin(t * 22) * .28 * impactK.intensity;
+    return;
+  }
+  playerPoseAxes();
+  if(impactK.hipDropFrac>.004) lowerRunningHips(b,1,impactK.hipDropFrac);
+  rotatePlayerBoneWorld(b,'Spine',_poseRight,-impactK.torsoPitch*.45);
+  rotatePlayerBoneWorld(b,'Spine1',_poseRight,-impactK.torsoPitch*.55);
+  rotatePlayerBoneWorld(b,'Spine1',_poseForward,impactK.spineRoll*.55);
+  rotatePlayerBoneWorld(b,'Spine2',_poseForward,impactK.spineRoll*.45);
+  rotatePlayerBoneWorld(b,'Spine1',_poseUp,impactK.spineYaw*.45);
+  rotatePlayerBoneWorld(b,'Spine2',_poseUp,impactK.spineYaw*.55);
+  rotatePlayerBoneWorld(b,'Head',_poseRight,-impactK.headPitch);
+  if(!weaponGroup.visible&&activePlayerForm!=='straitjacket'&&impactK.armFlare>.2){
+    rotatePlayerBoneWorld(b,'LeftArm',_poseForward,impactK.armFlare);
+    rotatePlayerBoneWorld(b,'RightArm',_poseForward,-impactK.armFlare);
+    rotatePlayerBoneWorld(b,'LeftArm',_poseRight,-impactK.armFlare*.45);
+    rotatePlayerBoneWorld(b,'RightArm',_poseRight,-impactK.armFlare*.35);
+  }
+}
 function applyFallbackLocomotion(frame) {
   const runAmt=frame.speed>.6?Math.min(1,frame.speed/14):0;
   const swing=Math.sin(frame.phase)*runAmt;
@@ -274,21 +333,25 @@ function applyFallbackLocomotion(frame) {
     }
   }
 }
-function applyPlayerLateralPose(lateralVel, airborne=false) {
+function applyPlayerLateralPose(lateralVel, airborne=false, dodgeOverride=null, skipPlant=false) {
   const b = activePlayerModel?.userData.rigBones;
   if (!b || typeof playerLateralDodgeKinematics !== 'function') return;
-  const k = playerLateralDodgeKinematics(lateralVel, airborne);
+  const k = dodgeOverride || playerLateralDodgeKinematics(lateralVel, airborne);
   if (!k.active) return;
   playerPoseAxes();
+  if (!airborne && !skipPlant && k.plantDropFrac > .004) {
+    lowerRunningHips(b, 1, k.plantDropFrac);
+  }
   const trailSide = k.leadSide === 'Right' ? 'Left' : 'Right';
-  rotatePlayerBoneWorld(b, 'Spine', _poseForward, k.spineRoll * .45);
-  rotatePlayerBoneWorld(b, 'Spine1', _poseForward, k.spineRoll * .55);
-  rotatePlayerBoneWorld(b, 'Neck', _poseForward, k.headRoll * .5);
-  rotatePlayerBoneWorld(b, 'Head', _poseForward, k.headRoll * .5);
-  rotatePlayerBoneWorld(b, 'Head', _poseUp, k.headYaw);
-  rotatePlayerBoneWorld(b, k.leadSide + 'UpLeg', _poseForward, k.leadAbduct);
-  rotatePlayerBoneWorld(b, trailSide + 'UpLeg', _poseForward, k.trailAbduct);
-  if (!weaponGroup.visible && activePlayerForm !== 'straitjacket') {
+  const totalRoll = (k.spineRoll || 0) + (k.counterRoll || 0);
+  rotatePlayerBoneWorld(b, 'Spine', _poseForward, totalRoll * .45);
+  rotatePlayerBoneWorld(b, 'Spine1', _poseForward, totalRoll * .55);
+  rotatePlayerBoneWorld(b, 'Neck', _poseForward, (k.headRoll || 0) * .5);
+  rotatePlayerBoneWorld(b, 'Head', _poseForward, (k.headRoll || 0) * .5);
+  rotatePlayerBoneWorld(b, 'Head', _poseUp, k.headYaw || 0);
+  rotatePlayerBoneWorld(b, k.leadSide + 'UpLeg', _poseForward, k.leadAbduct || 0);
+  rotatePlayerBoneWorld(b, trailSide + 'UpLeg', _poseForward, k.trailAbduct || 0);
+  if (!weaponGroup.visible && activePlayerForm !== 'straitjacket' && (k.armOut || 0) > .1) {
     rotatePlayerBoneWorld(b, 'LeftArm', _poseForward, k.armOut);
     rotatePlayerBoneWorld(b, 'RightArm', _poseForward, -k.armOut);
   }
@@ -339,9 +402,17 @@ function animatePlayerFrame(dt, amt, motion = {}) {
   const frame={speed:actorNumber(motion.speed ?? speed),stumble:actorNumber(motion.stumble ?? stumbleT),
     phase:actorNumber(phase),t:actorNumber(t),pxVel:actorNumber(motion.pxVel ?? pxVel),state:motion.state || state};
   amt=Math.max(0,Math.min(1,actorNumber(amt))); dt=Math.max(0,actorNumber(dt));
-  if (_prevPlayerPy>.045 && height<=.02) _landComp=1;
-  _prevPlayerPy=height;
-  _landComp=Math.max(0,_landComp-dt*5.5);
+  const comfort = !!(motion.comfort ?? (typeof reduceMotion !== 'undefined' && reduceMotion));
+  if (typeof stepPlayerLandingState === 'function') {
+    stepPlayerLandingState(_landState, dt, height, velocity);
+  }
+  const landK = typeof playerLandingKinematics === 'function'
+    ? playerLandingKinematics(_landState, comfort)
+    : {active:false, amount:0};
+  _prevPlayerPy = height;
+  _landComp = _landState.impact > 0
+    ? Math.max(landK.amount, _landState.impact * Math.max(0, 1 - _landState.elapsed / Math.max(.01, _landState.duration)))
+    : 0;
   const desired=selectPlayerAnimation({gameState:frame.state,py:height,vy:velocity,slide:amt,
     stumble:frame.stumble,speed:frame.speed,landing:_landComp,
     sprint:!!(motion.sprint ?? (typeof runnerSprint!=='undefined' && runnerSprint.active))});
@@ -355,6 +426,9 @@ function animatePlayerFrame(dt, amt, motion = {}) {
     sprintBlend=Math.max(0,Math.min(1,sprintBlend+(driving?8:-6)*dt));
     if(sprintBlend)sprintCycle=(sprintCycle+dt*sprintCadence(frame.speed))%1;
   }else sprintBlend=0;
+  if (typeof stepPlayerDodgeState === 'function') {
+    stepPlayerDodgeState(_dodgeState, dt, frame.pxVel, desired === 'jump');
+  }
   if (FP) return false;
   if (desired==='jump' && (!_wasJumping || _jumpActor!==activePlayerModel)) {
     _jumpLead=chooseJumpLead(activePlayerModel?.userData.rigBones);
@@ -366,18 +440,28 @@ function animatePlayerFrame(dt, amt, motion = {}) {
     applyPlayerSkidTurnPose(motion.beatT ?? (typeof beatT !== 'undefined' ? beatT : 0));
     return !!skidNative;
   }
-  const native=controller && controller.update(dt,desired,frame.speed,
-    {fade:(desired==='jump'||desired==='land') ? .085 : .14});
+  const fadeTime = (desired==='jump'||desired==='land'||desired==='stumble') ? .085 : .14;
+  const native=controller && controller.update(dt,desired,frame.speed,{fade:fadeTime});
+  const rigBones = activePlayerModel?.userData.rigBones;
+  const impactK = typeof playerImpactKinematics === 'function'
+    ? playerImpactKinematics(frame.stumble, frame.t, comfort)
+    : {active:false};
   if (desired==='jump' && !native) applyRunningJumpPose(height,velocity);
   else if (!['death','scripted'].includes(desired)) {
     if (!native) applyFallbackLocomotion(frame);
-    if (sprintBlend && !controller?.clips.sprint)applyPlayerSprintPose();
+    if (sprintBlend && !controller?.clips.sprint) applyPlayerSprintPose();
+    else if (rigBones && desired !== 'duck') groundPlayerFeet(rigBones, 0, 1);
     if (desired==='duck') applyRunningDuckPose(amt);
-    if (desired==='land' && !controller?.clips.land && activePlayerModel)
-      applyRunningJumpPose(0,-9.2,_landComp*.65);
+    else {
+      if (landK.active && !controller?.clips.land && activePlayerModel) applyPlayerLandingPose(landK);
+      if (impactK.active && !controller?.clips.stumble) applyPlayerImpactPose(impactK);
+    }
   }
   if (!['death','scripted'].includes(desired)) {
-    applyPlayerLateralPose(frame.pxVel, desired==='jump');
+    const dodgeK = typeof playerDodgePoseKinematics === 'function'
+      ? playerDodgePoseKinematics(_dodgeState, desired==='jump', comfort)
+      : null;
+    applyPlayerLateralPose(frame.pxVel, desired==='jump', dodgeK, desired==='duck');
     const yawNow = motion.yaw !== undefined ? actorNumber(motion.yaw, NaN) : (P ? P.rotation.y : NaN);
     applyPlayerTurnPose(dt, yawNow);
   }

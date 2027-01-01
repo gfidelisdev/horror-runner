@@ -690,22 +690,24 @@ function update(dt) {
     ? new THREE.Vector3(frX, sm.pos.y, frZ)
     : sm.pos.clone().addScaledVector(sm.right, px);
   const fallen = state === 'dead' || state === 'beatdown' || state === 'finale_capture';
-  const stumRoll = stumbleT > 3.1 ? Math.sin(t * 22) * 0.14 * ((stumbleT - 3.1) / 1.1) : 0;
+  const hasRig = !!activePlayerModel?.userData.rigBones;
+  const damp = (rate) => typeof actorDampFactor === 'function' ? actorDampFactor(rate, dt) : Math.min(1, dt * rate);
+  const stumAmt = stumbleT > 1.8 ? Math.min(1, (stumbleT - 1.8) / 2.4) : 0;
+  const stumRoll = stumAmt > 0 && !reduceMotion ? Math.sin(t * 20) * (hasRig ? 0.065 : 0.14) * stumAmt : 0;
   if (state !== 'absorbed') {
     if (state === 'skid_turn') {
       // Brake hard -> drop into low recoil crouch -> scramble up and turn 180 deg away from the Old One
       P.position.set(pWorld.x, pWorld.y, pWorld.z);
-      const hasRig = !!activePlayerModel?.userData.rigBones;
       if (beatT < .85) {
         P.rotation.y = heading;
-        P.rotation.x += ((hasRig ? -.14 : -.55) - P.rotation.x) * Math.min(1, dt * 10);
+        P.rotation.x += ((hasRig ? -.14 : -.55) - P.rotation.x) * damp(10);
       } else if (beatT < 1.65) {
         P.rotation.y = heading;
-        P.rotation.x += ((hasRig ? .08 : -1.45) - P.rotation.x) * Math.min(1, dt * 10);
+        P.rotation.x += ((hasRig ? .08 : -1.45) - P.rotation.x) * damp(10);
       } else {
         const turnP = Math.min(1, (beatT - 1.65) / .65);
         P.rotation.y = heading + Math.PI * turnP;
-        P.rotation.x += (0 - P.rotation.x) * Math.min(1, dt * 8);
+        P.rotation.x += (0 - P.rotation.x) * damp(8);
       }
       legs[0].rotation.x = 0; legs[1].rotation.x = 0;
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : 0;
@@ -715,28 +717,32 @@ function update(dt) {
       }
     } else if (cfg.freeRoam) {
       P.rotation.order = 'YXZ';
-      P.position.set(frX, sm.pos.y + py + (py < .01 && !fallen && speed > .5 ? Math.abs(Math.sin(phase)) * .06 * (1-sprintBlend) : 0), frZ);
+      const frBob = !hasRig && py < .01 && !fallen && speed > .5 ? Math.abs(Math.sin(phase)) * .06 * (1 - sprintBlend) : 0;
+      P.position.set(frX, sm.pos.y + py + frBob, frZ);
       P.rotation.y = frYaw;
       const walkSwing = speed > .4 ? Math.min(1, speed / 10) : 0;
       legs[0].rotation.x = Math.sin(phase) * .9 * walkSwing;
       legs[1].rotation.x = -Math.sin(phase) * .9 * walkSwing;
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : 0;
-      crouchBlend += ((crouching ? 1 : 0) - crouchBlend) * Math.min(1, dt * 14);
-      P.scale.y += ((activePlayerModel ? 1.0 : crouching ? .72 : 1.0) - P.scale.y) * Math.min(1, dt * 14);
-      P.rotation.x += ((fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel && crouching ? .32 : 0)) - P.rotation.x) * Math.min(1, dt * 14);
+      const frDamp = damp(14);
+      crouchBlend += ((crouching ? 1 : 0) - crouchBlend) * frDamp;
+      P.scale.y += ((activePlayerModel ? 1.0 : crouching ? .72 : 1.0) - P.scale.y) * frDamp;
+      P.rotation.x += ((fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel && crouching ? .32 : 0)) - P.rotation.x) * frDamp;
     } else {
       P.rotation.order = 'XYZ';
-      const slideRate = slide > 0 ? 13 : 9; // crisp slide entry, smooth stand-up recovery
-      crouchBlend += ((slide > 0 ? 1 : 0) - crouchBlend) * Math.min(1, dt * slideRate);
-      P.scale.y += ((activePlayerModel ? 1.0 : 1.0 - crouchBlend * .26) - P.scale.y) * Math.min(1, dt * slideRate);
-      const stepLift = py < .01 && !fallen ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
-      const runBob = py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .065 * (1-sprintBlend) : 0;
+      const slideDamp = damp(slide > 0 ? 13 : 9); // crisp slide entry, smooth stand-up recovery
+      crouchBlend += ((slide > 0 ? 1 : 0) - crouchBlend) * slideDamp;
+      P.scale.y += ((activePlayerModel ? 1.0 : 1.0 - crouchBlend * .26) - P.scale.y) * slideDamp;
+      // Only add artificial vertical bob on unrigged fallback geometry; rigged
+      // characters carry authored hip articulation and stay foot-grounded.
+      const stepLift = !hasRig && py < .01 && !fallen ? Math.min(0.06, Math.abs(pxVel) * 0.0055) : 0;
+      const runBob = !hasRig && py < .01 && !fallen ? Math.abs(Math.sin(phase)) * .065 * (1-sprintBlend) : 0;
       P.position.set(pWorld.x, pWorld.y + py + stepLift + runBob, pWorld.z);
       P.rotation.y = heading + Math.max(-0.14, Math.min(0.14, -pxVel * 0.018));
       P.rotation.z = copGrabT > 0 ? Math.sin(t * 38) * .16 : Math.max(-0.18, Math.min(0.18, -pxVel * 0.026)) + stumRoll;
       // Subtle forward lean while sprinting, forward duck for primitive fallback (never lying flat!)
       const targetRx = fallen && !playerHasNativeDeath() ? -1.5 : (!activePlayerModel ? (0.35 * crouchBlend + (speed > 2 && crouchBlend < .2 ? 0.08 : 0)) : 0);
-      P.rotation.x += (targetRx - P.rotation.x) * Math.min(1, dt * (fallen ? 5 : 14));
+      P.rotation.x += (targetRx - P.rotation.x) * damp(fallen ? 5 : 14);
     }
     if (!cfg.flight && typeof FLIGHT_FX !== 'undefined' && FLIGHT_FX.active && typeof resetFlightPresentation === 'function') {
       resetFlightPresentation();
