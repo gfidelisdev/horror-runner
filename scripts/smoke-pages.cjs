@@ -185,6 +185,8 @@ const { chromium } = require('playwright');
     });
     assert.deepEqual(sound,{voices:1,english:true,hands:1,water:true,remaining:0});
     console.log('Localized Web Audio playback and cleanup:',sound);
+    const spatial=await require('./spatial-audio-smoke.cjs')(page);
+    fs.writeFileSync(path.join(evidenceDir,'spatial-audio19.json'),JSON.stringify(spatial,null,2)+'\n');
     // Freefall and checkpoint stress tests have streamed many assets already.
     // Isolate the lane-runner fixture in a fresh software-renderer process.
     }

@@ -2,6 +2,21 @@
 
 Este arquivo serve para retomar o projeto em outra conversa com ChatGPT, Gemini ou outra ferramenta. Leia primeiro o estado no GitHub. As referências abaixo registram o ponto de partida da Sprint 14.
 
+## Sprint 19 · Áudio espacial
+
+Base `40a1cd9` com as Sprints [16](https://github.com/gfidelisdev/horror-runner/pull/56), [17](https://github.com/gfidelisdev/horror-runner/pull/57) e [18](https://github.com/gfidelisdev/horror-runner/pull/58) integradas. A [branch da Sprint 19](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-19-spatial-audio) segue para revisão independente, sem merge. Os registros anteriores permanecem abaixo como histórico.
+
+Os efeitos ambientais, como portas e galhos, ficam em posições fixas no mundo enquanto o corredor avança. A distância e a direção alteram o volume, o brilho e o lado do som. Corredores, becos e ruas têm uma reflexão curta. A oclusão é uma aproximação pela largura e orientação do corredor, sem testes contra as malhas. Mata, pântano e costa têm alcances diferentes, sem paredes artificiais. A posição vem do trecho atual, sem consultar caminhos futuros, inimigos ou obstáculos. O sorteio usa a seed da partida em um fluxo próprio.
+
+O silêncio do diretor também abafa os efeitos ambientais em andamento. Falas, passos, sirenes e avisos do perseguidor mantêm a saída direta. A espacialização não entra no Finale, em Cracks, no voo, na queda livre ou na exploração livre. A saída mono conserva distância e filtragem. Os arquivos de áudio permanecem os mesmos.
+
+### Como conferir a Sprint 19
+
+1. Em F9, inicie História, `act2_1_jacob`, seed 19 e 1.250 m. Compare a passagem dos sons nas duas câmeras. Repita em `act3_1_calling` na transição entre rua, mata e pântano. Confira pausa, mudo, volumes separados e reinício. Use a ala normal para conferir falas em português e inglês.
+2. O painel F9 e o JSON em `snapshot.audio` mostram efeitos ativos, quantos deles são espaciais e o pico de fontes do `RunSoundscape`. O pico inclui loops, inclusive os que estão terminando, e efeitos pontuais. Não inclui sintetizadores externos ou vídeos. Há sete vagas para efeitos pontuais. Os ambientais espaciais só começam com menos de cinco ocupadas.
+3. Rode `node --test tests/soundscape.test.cjs` e, após o build, `node scripts/smoke-pages.cjs startup`. O artefato do grupo `core` inclui `spatial-audio19.json`. A suíte renderiza a mesma porta em mono e estéreo e mede o nível RMS em cada canal. Em Jacob, mede o pico do mixer, pausa e volta ao menu. O teste de carga máxima simula três loops e sete efeitos.
+4. No Chromium 134 local, a porta teve RMS mono de 0,02058 perto e 0,00430 longe. A 10 m, passou de 0,01597 em linha reta para 0,00511 com oclusão. No mudo, a saída foi zero. A cena controlada de Jacob teve pico de quatro fontes. A escuta em aparelho físico continua pendente.
+
 ## Atualização de continuidade · Sprint 17
 
 - **Sprint 15 integrada** pelo [PR #54](https://github.com/gfidelisdev/horror-runner/pull/54) em [cb658cf](https://github.com/gfidelisdev/horror-runner/commit/cb658cf50d98bc5cc167bcc4b47fc9d472e1b088). O [PR #55](https://github.com/gfidelisdev/horror-runner/pull/55) integrou o [catálogo de personagens e animações para Meshy](MESHY-CHARACTER-CATALOG.md) em `cb630c6`.

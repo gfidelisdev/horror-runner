@@ -247,6 +247,7 @@ function debugSnapshot() {
     rest:round(horrorDirector.rest), sinceEncounter:round(horrorDirector.sinceEncounter)
   } : null;
   return {
+    audio:typeof runSound!=='undefined' && runSound?.scene ? runSound.counts() : null,
     director, state, physical:round(runPosition()), score:round(dist), lane, x:round(px), y:round(py),
     speed:round(speed), dread:round(dread), view:FP ? '1P' : '3P', immortal,
     section:curSeg?.lastSection || curSeg?.type || null, death:lastDeathCause, boxes
@@ -298,6 +299,8 @@ function populateEncounterTools(pt) {
       ' · ' + snapshot.speed + ' m/s · ' + snapshot.view + ' · x ' + snapshot.x + ' · y ' + snapshot.y,
     tr('Ações','Actions') + ' ' + current.actions.length + (current.truncated ? '+' : '') +
       ' · ' + tr('Última causa','Last cause') + ' ' + (snapshot.death || '—'),
+    ...(snapshot.audio ? [tr('Áudio','Audio')+' · '+snapshot.audio.shots+' '+tr('efeitos','shots')+
+      ' · '+snapshot.audio.spatial+' '+tr('espaciais','spatial')+' · '+tr('pico total','total peak')+' '+snapshot.audio.peak] : []),
     ...(snapshot.director ? [tr('Diretor','Director') + ' · ' + snapshot.director.phase +
       ' · ' + (snapshot.director.beat || '—') + ' · ' + tr('descanso','rest') + ' ' + snapshot.director.rest + ' s'] : []),
     ...snapshot.boxes.map(b => '+' + b.ahead + ' m · ' + b.kind + ' · x ' + b.x + ' ± ' + b.halfWidth +
