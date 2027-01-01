@@ -58,6 +58,7 @@ function requestRunnerSprint(){
   const ctx=runnerSprintContext();
   if(py>.05)ctx.blocked=true; // no mid-air activation
   const accepted=runnerSprint.request(ctx);
+  if (accepted) recordRunAction('sprint');
   syncRunnerSprintHud();
   return accepted;
 }

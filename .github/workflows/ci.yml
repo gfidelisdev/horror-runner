@@ -39,6 +39,8 @@ jobs:
             suites: calling-art
           - group: shutter
             suites: shutter
+          - group: finale
+            suites: finale
           - group: dreams
             suites: dreams
     steps:

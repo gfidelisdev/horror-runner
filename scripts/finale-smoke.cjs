@@ -1,4 +1,4 @@
-// Runs after the Shutter/Frosted Glass captures, with RAF drained.
+// Dedicated Finale suite. The caller supplies a fresh page with RAF drained.
 const assert=require('node:assert/strict');
 module.exports=async function finaleSmoke(page,saveImage){
   const errors=[];
@@ -7,13 +7,37 @@ module.exports=async function finaleSmoke(page,saveImage){
     const frames={};
     for(const id of ['mc_hat','old_one_vortex'])await assetQueue.request(id,0,true);
     refreshEntityModels();
+    // Recreate an encounter via the same F9 controls available to players.
+    const preferences=[immortal,reduceMotion,highContrast,FP].join();
+    toggleDebugMenu(true);
+    $('debugLevel').value='act4_finale';$('debugLevel').onchange();
+    $('debugStyle').value='story';$('debugOffset').value=340;$('debugSeed').value=0;
+    $('debugStart').click();
+    const expected=JSON.stringify(captureFinalRoadCheckpoint());
+    dodge(-1);jump();update(.016);
+    toggleDebugMenu(true);
+    const frozen=t;update(.04);
+    if(t!==frozen)throw Error('Debug did not suspend simulation');
+    $('debugExport').click();
+    const json=$('debugJson').value,packet=JSON.parse(json);
+    if(packet.actions.map(e=>e.action).join()!=='left,jump'||packet.seed!==0||packet.offset!==340)
+      throw Error('Missing run diagnostics');
+    $('debugJson').value='{';$('debugImport').click();
+    if(!isDebugOpen()||t!==frozen)throw Error('Invalid JSON restarted the game');
+    $('debugJson').value=json;$('debugImport').click();
+    if(isDebugOpen()||!debugRun||runTrace.actions.length||dist!==340||
+        JSON.stringify(captureFinalRoadCheckpoint())!==expected||
+        [immortal,reduceMotion,highContrast,FP].join()!==preferences)throw Error('Encounter mismatch');
+    retryRun();
+    if(dist!==340||runTrace.seed!==0||!debugRun)throw Error('Debug retry lost its start');
     start(13,false,'act4_finale');
+    if(debugRun)throw Error('Debug flag leaked into normal play');
     setView(false);
     const originalVideo=playVideoCutscene;
     let video;
     playVideoCutscene=paths=>{video=paths[0];state='video_cutscene';};
     function at(d){
-      video=null;reset(d);state='play';immortal=false;camB=1;update(.016);
+      video=null;reset(d,{seed:13013});state='play';immortal=false;camB=1;update(.016);
     }
     function until(test,limit=500){
       for(let i=0;i<limit;i++){

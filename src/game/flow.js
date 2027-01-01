@@ -129,6 +129,7 @@ function beginRunSession() {
 
 let _dieTimer = null;
 let activeStoryChapterId = null;
+let debugRun = false;
 // Menu bindings, personal records and retries all use the existing level IDs.
 // A standalone start deliberately clears the narrative ID before track creation.
 const CLASSIC_RUNS = Object.freeze({
@@ -152,6 +153,7 @@ function captureRunCheckpoint(distance=Math.floor(GOAL * .5)) {
     timeLeft,
     route: typeof captureForkCheckpoint === 'function' ? captureForkCheckpoint() : null
   };
+  if (typeof runTrace !== 'undefined' && runTrace) checkpointSnapshot.seed = runTrace.seed;
   if(typeof finalRun!=='undefined'&&finalRun)checkpointSnapshot.finalRoad=captureFinalRoadCheckpoint();
 }
 function clearRunCheckpoint() {
@@ -160,8 +162,13 @@ function clearRunCheckpoint() {
   checkpointSnapshot = null;
 }
 
-function reset(startDist = 0) {
+function reset(startDist = 0, options = {}) {
   beginRunSession();
+  debugRun = !!options.debug;
+  const checkpoint = startDist > 0 && startDist === checkpointSnapshot?.distance;
+  const seed = options.seed ?? (checkpoint ? checkpointSnapshot.seed : null) ?? freshRunSeed();
+  beginRunTrace(seed, startDist, checkpoint);
+  segId = 0; // Finale animation phases also depend on segment identity.
   if(typeof runnerSprint!=='undefined')runnerSprint.reset();
   if(typeof clearFrostNotice==='function')clearFrostNotice();
   if (typeof resetWeaponRun === 'function') resetWeaponRun();
@@ -216,12 +223,12 @@ function reset(startDist = 0) {
   copGrabT = 0;
   twistedComboDone = false;
   twistedLastKind = 'crack';
-  nextTwistedEvent = 7 + rnd() * 4;
+  nextTwistedEvent = 7 + rnd('events') * 4;
   timeLeft = startDist > 0 && checkpointSnapshot && curCfg().timeLimit
     ? checkpointSnapshot.timeLeft : (curCfg().timeLimit || 0);
   for (const k in keysDown) keysDown[k] = false;
   if (curCfg().flight) py = 3.6;
-  nextCrack = 9 + rnd() * 6;
+  nextCrack = 9 + rnd('events') * 6;
   dread = .45;
   lane = 1;
   speed = curCfg().startAtBase ? curCfg().base : 8;
@@ -278,7 +285,7 @@ function reset(startDist = 0) {
   }
 }
 
-function start(n = LV, fromCheckpoint = false, chapterId = null) {
+function start(n = LV, fromCheckpoint = false, chapterId = null, options = {}) {
   const sameRun = n === LV && chapterId === activeStoryChapterId;
   activeStoryChapterId = chapterId;
   if (document.activeElement) document.activeElement.blur();
@@ -288,15 +295,16 @@ function start(n = LV, fromCheckpoint = false, chapterId = null) {
   const useCp = sameRun && fromCheckpoint && checkpointsEnabled && supportsCheckpoint(targetCfg) && n === _checkpointLv && _checkpointDist > 0;
   applyLevel(n);
   if (!useCp) { clearRunCheckpoint(); _checkpointLv = n; }
-  reset(useCp ? _checkpointDist : 0);
+  reset(useCp ? _checkpointDist : (options.offset || 0), options);
   state = 'play';
   $('goNext').style.display = 'none';
   $('ov').classList.add('off');
   syncHudVisibility();
 }
 
-function retryRun(n = LV, fromCheckpoint = false) {
-  start(n, fromCheckpoint, n === LV ? activeStoryChapterId : null);
+function retryRun(n = LV, fromCheckpoint = false, restartLevel = false) {
+  const options = debugRun && n === LV ? { debug: true, seed: runTrace.seed, offset: restartLevel ? 0 : runTrace.offset } : {};
+  start(n, fromCheckpoint, n === LV ? activeStoryChapterId : null, options);
 }
 
 function prepareStoryRun(chapterId) {
@@ -496,7 +504,7 @@ function getStoryProgress() {
 }
 
 function markChapterCompleted(levelId) {
-  if (!STORY_ORDER.some(ch => ch.id === levelId)) return;
+  if (debugRun || !STORY_ORDER.some(ch => ch.id === levelId)) return;
   // Retain legacy entries without guessing whether ward/twisted/courtyard were classic or campaign.
   const done = new Set(getStoryProgress());
   done.add(levelId);
@@ -753,7 +761,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
       nextBtn.textContent = pt ? 'Recomeçar do início (0 m)' : 'Restart from 0 m';
       nextBtn.onclick = () => {
         hideGameOverScreen();
-        retryRun(retryLv, false);
+        retryRun(retryLv, false, true);
       };
       nextBtn.style.display = '';
     } else {
@@ -1045,8 +1053,8 @@ function die(reason, cause = 'dread_max') {
   const runDist = Math.min(GOAL, Math.floor(dist));
   const prevBest = best;
   best = Math.max(best, runDist);
-  const isNewBest = runDist > prevBest && runDist > 0;
-  safeStorageSet('oldone-best' + LV, best);
+  const isNewBest = !debugRun && runDist > prevBest && runDist > 0;
+  if (!debugRun) safeStorageSet('oldone-best' + LV, best);
   if (typeof syncMenuRecords === 'function') syncMenuRecords();
   // Sync HUD distance immediately so HUD and Game Over show the exact same meter count
   if ($('dist') && !curCfg().freefall) {
@@ -1133,7 +1141,7 @@ function win() {
     dist=GOAL;
   }
   best = GOAL;
-  try { localStorage.setItem('oldone-best' + LV, GOAL); } catch (e) {}
+  if (!debugRun) { try { localStorage.setItem('oldone-best' + LV, GOAL); } catch (e) {} }
   $('turnHint').classList.remove('on');
   const c = LVC[LV];
   completeActiveStoryChapter();

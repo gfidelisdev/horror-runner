@@ -1,6 +1,7 @@
 // Procedural & GLB scenery builders for each biome
 
 function scenery(k) {
+  const rnd = runRandom.scenery;
   if (k === 0) { const m = pickAsset(['tree_dead', 'tree_bare', 'tree_pine', 'tree_lpine', 'tree_plane', 'tree_shade', 'tree_oak_a', 'tree_oak_b']); if (m) return m; }
   if (k === 5) { const m = pickAsset(['bush_weeds', 'bush_reeds']); if (m) return m; }
   if (k === 6) { const m = cloneAsset('bench_log'); if (m) return m; }
@@ -145,6 +146,7 @@ function buildChainHookMesh(tipY = 2.6, withTwinBarb = false) {
 }
 
 function ward(k) {
+  const rnd = runRandom.scenery;
   const g = new THREE.Group();
   if (k === 0) {
     const d = new THREE.Mesh(new THREE.BoxGeometry(1.7, 3.2, .2), mDoor); d.position.y = 1.6; g.add(d);
@@ -197,6 +199,7 @@ function ward(k) {
 }
 
 function yardProp(k, style) {
+  const rnd = runRandom.scenery;
   const g = new THREE.Group();
   if (k === 0) {
     const st = style || ['drystone', 'metal', 'drystone_col', 'plaster_half'][Math.floor(rnd() * 4)];
@@ -276,6 +279,7 @@ function yardProp(k, style) {
 
 // Chapter 1: Nighttime back-alleys / neighborhood fences / streetlamps
 function alleyProp(k, style) {
+  const rnd = runRandom.scenery;
   const g = new THREE.Group();
   if (k === 0) {
     // Streetlamp
@@ -364,6 +368,7 @@ function alleyProp(k, style) {
 }
 
 function mkHouse() {
+  const rnd = runRandom.scenery;
   const g = new THREE.Group();
   const wallMats = [
     typeof mStucco !== 'undefined' ? mStucco : mBone,
@@ -400,6 +405,7 @@ function mkHouse() {
 
 // Act II Dreamscapes (Jacob's Ladder / Shutter Island / Sandman / Alice / Inception)
 function dreamProp(k, mode) {
+  const rnd = runRandom.scenery;
   const g = new THREE.Group();
   if (mode === 'dream_clouds' || (mode === 'dream_cracks' && k < 3)) {
     if (k === 0) {

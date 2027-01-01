@@ -1,7 +1,6 @@
 // Shared utilities, Three.js scene setup, materials, geometries, and game state
 const $ = id => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
-const rnd = Math.random;
 
 // Game state
 let FP = false;

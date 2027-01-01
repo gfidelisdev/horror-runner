@@ -426,6 +426,7 @@ function getFlightCloudMaterials() {
 // Uses 2 InstancedMeshes (lit tops + shadowed bellies) + soft billboard puff sprites -> 3 draw calls per segment!
 const _clDummy = new THREE.Object3D();
 function buildFlightCloudSegment(seg, g) {
+  const rnd = runRandom.scenery;
   const cm = getFlightCloudMaterials();
   const art = flightArtEnabled();
   if (art) { ensureFlightArt(); buildFlightLandmark(seg,g); }

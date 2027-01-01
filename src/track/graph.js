@@ -148,6 +148,7 @@ function rebuildEditorProps() {
 }
 
 function ensureEditorSegObs(seg) {
+  const rnd = runRandom.obstacles;
   if (!seg || seg.type === 'haven' || seg.hasObs) return;
   seg.hasObs = true;
   for (const item of (seg.edEnemies || [])) {

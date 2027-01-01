@@ -79,6 +79,7 @@ function recoverSchoolView(){
 
 // Main simulation loop (update), scene initialization, and animation frame driver
 function update(dt) {
+  if (isDebugOpen()) return;
   if (typeof pollGamepad === 'function') pollGamepad();
   if (typeof syncHudVisibility === 'function') syncHudVisibility();
   if (typeof updateTutorial === 'function') updateTutorial(dt);
@@ -300,7 +301,7 @@ function update(dt) {
       if (segS >= curSeg.len) {
         let nxt = curSeg.queuedTurn === -1 ? ex.left : curSeg.queuedTurn === 1 ? ex.right : ex.straight;
         if (!nxt) {
-          if (ex.left && ex.right) { if (play) hurt('wrong_fork'); nxt = rnd() < .5 ? ex.left : ex.right; }
+          if (ex.left && ex.right) { if (play) hurt('wrong_fork'); nxt = rnd('route') < .5 ? ex.left : ex.right; }
           else nxt = ex.left || ex.right || ex.straight;
         }
         curSeg.queuedTurn = 0;
@@ -357,7 +358,7 @@ function update(dt) {
         commitTurn(q);
       } else if (segS >= endS && !curSeg.chosen) {
         // Timeout: auto-select riskier branch with Dread cost (never instant death from indecision)
-        const riskDir = typeof getRiskierDir === 'function' ? getRiskierDir(curSeg) : (rnd() < .5 ? 1 : -1);
+        const riskDir = typeof getRiskierDir === 'function' ? getRiskierDir(curSeg) : (rnd('route') < .5 ? 1 : -1);
         if (typeof activateForkChoice === 'function') activateForkChoice(curSeg, riskDir, true);
         commitTurn(riskDir);
       }
@@ -834,23 +835,23 @@ function update(dt) {
         flash = .95;
         shake = .95;
         thump(.8);
-        nextTwistedEvent = 10 + rnd() * 5;
+        nextTwistedEvent = 10 + rnd('events') * 5;
       } else {
         nextTwistedEvent -= dt;
         if (nextTwistedEvent <= 0) {
           // Separate events: alternate Heavy Sedation screen spin and 4-6s tremor with inverted controls
           if (twistedLastKind === 'crack') {
             twistedLastKind = 'spiral';
-            twistedSpiralLeft = 5.5 + rnd() * 2.0;
+            twistedSpiralLeft = 5.5 + rnd('events') * 2.0;
           } else {
             twistedLastKind = 'crack';
-            crackLeft = 4.0 + rnd() * 2.0;
+            crackLeft = 4.0 + rnd('events') * 2.0;
             crack = 1;
             flash = .9;
             shake = .9;
             thump(.75);
           }
-          nextTwistedEvent = 8 + rnd() * 5;
+          nextTwistedEvent = 8 + rnd('events') * 5;
         }
       }
     }
@@ -862,8 +863,8 @@ function update(dt) {
     } else {
       nextCrack -= dt;
       if (nextCrack <= 0) {
-        crackLeft = 4.0 + rnd() * 2.0;
-        nextCrack = 10 + rnd() * 6;
+        crackLeft = 4.0 + rnd('events') * 2.0;
+        nextCrack = 10 + rnd('events') * 6;
         flash = .9;
         shake = .9;
         thump(.75);

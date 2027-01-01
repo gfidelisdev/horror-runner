@@ -17,6 +17,7 @@ function splitJunctionMesh(mesh,yaw,origin,dir){
 }
 // Per-biome and editor segment mesh builders
 function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false, shutterBaseline = usesClassicArt(), callingBaseline = usesClassicArt(), madhouseBaseline = usesClassicArt() } = {}) {
+  const rnd = runRandom.scenery;
   if (curCfg().customMapUrl) return;
   if (curCfg().biome === 'dream_frost' && !curCfg().editorLevel) return buildFrost(seg);
   if (curCfg().editorLevel) {
