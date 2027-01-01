@@ -78,6 +78,18 @@ function finalBank(d,comfort){
   if(comfort)return Math.sin(u*4*Math.PI)*.18;
   return 4*Math.PI*u;
 }
+// One aperture across the road, one much larger vortex far beneath it.
+const FINAL_PIT=Object.freeze({depth:14,radius:92,halfWidth:3.6,laneWidth:2.4});
+function finalPitSpans(mask){
+  const spans=[];
+  for(let i=0;i<3;){
+    if(!(mask&(1<<i))){i++;continue;}
+    const left=-FINAL_PIT.halfWidth+i*FINAL_PIT.laneWidth;
+    do{i++;}while(i<3&&(mask&(1<<i)));
+    spans.push({left,right:-FINAL_PIT.halfWidth+i*FINAL_PIT.laneWidth});
+  }
+  return spans;
+}
 function finalLaneFalls(mask,x,y){
   const laneIndex=Math.max(0,Math.min(2,Math.round(x/2.4)+1));
   return y<.08 && !!(mask & (1<<laneIndex));

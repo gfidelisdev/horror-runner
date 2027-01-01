@@ -25,6 +25,7 @@ function updateFinalOcean(time,amount,height,pose,waveHeight,waveS=0){
 function beginFinalScene(kind,hazard){
   state='final_scene';
   finalRun.scene={kind,hazard,age:0,from:P.position.clone(),fp:FP};
+  if(kind==='pit')finalRun.scene.from=finalPoint(finalPose(dist),px,py);
   FP=false;
   updatePlayerAppearance();
   runnerSprint.cancel();
@@ -110,14 +111,22 @@ function finalWrongWay({age:a,hazard:f,from},dt){
   if(a>=3.32)die(null,'pursuer_caught');
 }
 function finalSink({age:a,from,hazard}){
-  const p=finalSmooth(0,1.48,a);
-  const road=finalPose(hazard.d),localX=Math.round(from.clone().sub(finalPoint(road)).dot(rightVec(road.yaw))/2.4)*2.4;
-  P.position.copy(from).lerp(finalPoint(road,localX,-1.15,12),p);
-  P.rotation.set(-1.4*p,road.yaw+(reduceMotion?0:p*6.28),1.2*p);
-  P.scale.setScalar(1-.99*p);
-  cam.position.copy(finalPoint(road,localX,6.7,-4+p*9));
-  cam.lookAt(P.position.clone().add(new THREE.Vector3(0,-.8,0)).addScaledVector(fwdVec(road.yaw),2));
-  if(a>=1.55)die(null,'pursuer_caught');
+  const road=finalPose(hazard.d),delta=from.clone().sub(finalPoint(road));
+  const x=delta.dot(rightVec(road.yaw)),s=delta.dot(fwdVec(road.yaw));
+  const fall=Math.min(1,a/2.45),pull=finalSmooth(.64,2.45,a);
+  const center=finalPoint(road,0,-FINAL_PIT.depth,12);
+  const height=from.y-FINAL_PIT.depth*fall**1.55;
+  P.position.copy(finalPoint(road,x*(1-pull),height,s+(12-s)*pull));
+  P.rotation.set(-.4-1.1*pull,road.yaw+(reduceMotion?0:pull*5.3),.76*pull);
+  P.scale.setScalar(1-.98*finalSmooth(1.85,2.45,a));
+  // Follow through the actual opening, then look down into the cavern.
+  // No lateral motion across the road until both body and camera clear it.
+  const through=finalSmooth(.25,1.18,a),chase=finalSmooth(1.05,2.4,a);
+  const camX=x*(1-chase)+.7*chase;
+  const camS=s+Math.max(.6,1.9*(1-through))+(12-s)*chase;
+  cam.position.copy(finalPoint(road,camX,height+3.8-1.2*through,camS));
+  cam.lookAt(P.position.clone().lerp(center,.14+.26*pull));
+  if(a>=2.58)die(null,'pursuer_caught');
 }
 function finalSpray(a,pose,ridge,waveS){
   const surf=finalRun.surf;

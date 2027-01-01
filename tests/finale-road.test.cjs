@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 function road(){
   const ctx=vm.createContext({});
   return vm.runInContext(fs.readFileSync('src/track/finale.js','utf8')+
-    '\n({LAST_ROAD,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
+    '\n({LAST_ROAD,FINAL_PIT,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
 }
 test('all authored beats align with physical segments and the gate is reachable',()=>{
   const {LAST_ROAD:r,finalRoadSection,finalSpawnAllowed}=road();
@@ -66,5 +66,22 @@ test('Y junctions lead to separate roads and the selected route remains continuo
     }
     const drop=finalRoutePose(forks,r.drop),land=finalRoutePose(forks,r.beach+12),expected=finalAdvance(drop,36);
     assert.ok(Math.hypot(land.x-expected.x,land.z-expected.z)<1e-7);
+  }
+});
+
+test('a single shared deep vortex serves contiguous or separate apertures',()=>{
+  const {FINAL_PIT:p,finalPitSpans,finalLaneFalls}=road();
+  assert.ok(p.depth>=12);
+  assert.ok(p.radius>p.halfWidth*12);
+  for(let mask=1;mask<=7;mask++){
+    const spans=finalPitSpans(mask);
+    assert.equal(spans.length,mask===5?2:1);
+    for(let i=0;i<3;i++){
+      const x=(i-1)*p.laneWidth;
+      assert.equal(spans.some(s=>x>s.left&&x<s.right),finalLaneFalls(mask,x,0));
+    }
+    for(const s of spans){
+      assert.ok(s.left>=-p.halfWidth&&s.right<=p.halfWidth&&s.right>s.left);
+    }
   }
 });

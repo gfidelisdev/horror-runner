@@ -128,34 +128,130 @@ function makeFinalEye(radius){
   m.onBeforeRender=()=>{mat.uniforms.clock.value=t*(reduceMotion?.3:1.61);};
   return m;
 }
+// Unlike the eye in the mandatory descent, this is a single circular
+// body beneath a real opening. Project each fragment's sightline back to
+// the running plane: the vortex cannot shine through intact road or terrain,
+// even where other streamed segments don't have a continuous ground mesh.
+function makeFinalPitEye(seg,mask){
+  const road=finalPose(seg.trackStart),{depth,radius,halfWidth,laneWidth}=FINAL_PIT;
+  const mat=new THREE.ShaderMaterial({
+    side:THREE.DoubleSide,
+    uniforms:{
+      clock:{value:0},opening:{value:finalPoint(road,0,.025)},
+      right:{value:new THREE.Vector2(Math.cos(road.yaw),-Math.sin(road.yaw))},
+      forward:{value:new THREE.Vector2(-Math.sin(road.yaw),-Math.cos(road.yaw))},
+      holes:{value:new THREE.Vector3(mask&1?1:0,mask&2?1:0,mask&4?1:0)},
+      dimensions:{value:new THREE.Vector3(halfWidth,laneWidth,seg.len)},
+      reveal:{value:0}
+    },
+    vertexShader:`varying vec2 plane; varying vec3 worldPos;
+      void main(){
+        plane=uv*2.-1.;
+        worldPos=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying vec2 plane; varying vec3 worldPos;
+      uniform float clock,reveal;
+      uniform vec3 opening,holes,dimensions;
+      uniform vec2 right,forward;
+      void main(){
+        if(reveal<.5||cameraPosition.y>opening.y){
+          if(cameraPosition.y<=opening.y)discard;
+          float q=(cameraPosition.y-opening.y)/(cameraPosition.y-worldPos.y);
+          vec2 hit=mix(cameraPosition.xz,worldPos.xz,q)-opening.xz;
+          float x=dot(hit,right),z=dot(hit,forward);
+          if(abs(x)>dimensions.x||z<0.||z>dimensions.z)discard;
+          float hole=x<-.5*dimensions.y?holes.x:(x<.5*dimensions.y?holes.y:holes.z);
+          if(hole<.5)discard;
+        }
+        float r=length(plane);
+        if(r>1.)discard;
+        float a=atan(plane.y,plane.x)+5.2*log(.065+r)-clock;
+        float arms=.5+.5*cos(4.*a+1.7*sin(3.*a+clock)+2.5*sin(r*19.));
+        float wisps=pow(.5+.5*cos(19.*a+8.*sin(r*13.-clock)),5.);
+        float gas=smoothstep(.055,.17,r)*(1.-smoothstep(.5,.98,r));
+        float rim=exp(-abs(r-.16)*37.);
+        float corona=exp(-abs(r-.31)*10.);
+        vec3 col=vec3(.012,.005,.024)+gas*(vec3(.14,.028,.37)*(.25+1.8*arms)+
+          vec3(.31,.105,.68)*wisps*arms)+rim*vec3(.88,.48,.92)*(.55+.45*arms)+
+          corona*vec3(.15,.045,.3)*arms;
+        col*=smoothstep(.022,.075,r);
+        gl_FragColor=vec4(col,1.);
+      }`
+  });
+  const eye=new THREE.Mesh(new THREE.PlaneGeometry(radius*2,radius*2),mat);
+  eye.name='finale-pit-vortex';
+  eye.rotation.x=-Math.PI/2;
+  eye.position.copy(finalPoint(road,0,-depth,seg.len*.5));
+  eye.onBeforeRender=()=>{
+    mat.uniforms.clock.value=t*(reduceMotion?.25:1.05);
+    mat.uniforms.reveal.value=finalRun?.scene?.kind==='pit'&&finalRun.scene.hazard===seg.finalGap?1:0;
+  };
+  return eye;
+}
+// Jagged cross-section with layers of freshly broken earth and rock. The
+// top edge follows the exact collision boundary; the lower face opens OUT
+// into the cavern, rather than making a narrow walled shaft to the vortex.
+function finalPitLip(seg,x,z,dx,dz,nx,nz,r){
+  const p=[],uv=[],colors=[],indices=[],road=finalPose(seg.trackStart);
+  const length=Math.hypot(dx,dz),steps=Math.ceil(length/.86);
+  const soil=new THREE.Color(0x554551),stone=new THREE.Color(0x2d2338),abyss=new THREE.Color(0x100c19);
+  for(let j=0;j<=steps;j++){
+    const f=j/steps,xx=x+dx*f,zz=z+dz*f;
+    const depth=.34+r()*.42,broken=1.4+r()*1.7;
+    for(const [out,y,c] of [[0,.026,soil], [.06+r()*.14,-depth,stone], [.55+r()*.9,-broken,abyss]]){
+      const v=finalPoint(road,xx+nx*out,y,zz+nz*out);
+      p.push(v.x,v.y,v.z);uv.push(f*length*.34,y*.34);
+      colors.push(c.r,c.g,c.b);
+    }
+    if(j<steps)for(let k=0;k<2;k++){
+      const a=j*3+k,b=a+3;indices.push(a,b,a+1,b,b+1,a+1);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  for(const [name,data,n] of [['position',p,3],['uv',uv,2],['color',colors,3]])
+    g.setAttribute(name,new THREE.Float32BufferAttribute(data,n));
+  g.setIndex(indices);g.computeVertexNormals();
+  const mat=getUrbanPalette().stoneRough.clone();mat.side=THREE.DoubleSide;
+  const m=new THREE.Mesh(g,mat);m.name='finale-pit-lip';seg.group.add(m);
+}
+function buildFinalPit(seg,mask,r){
+  const {halfWidth}=FINAL_PIT,cfg=curCfg(),mix=wildernessMix(cfg,seg.trackStart+seg.len*.5);
+  for(const side of [-1,1]){
+    const center=side*(43+halfWidth)*.5,width=43-halfWidth;
+    seg.group.add(urbanStrip(seg,seg.samples,center,width,.008,'soil',wildGroundTint(mix),'finale-pit-bank'));
+    seg.group.add(urbanStrip(seg,seg.samples,side*(halfWidth+.475),.95,.026,'soil',wildVergeTint(mix),'finale-pit-shoulder'));
+  }
+  for(let i=0;i<3;i++)if(!(mask&(1<<i))){
+    seg.group.add(urbanStrip(seg,seg.samples,LANES[i],2.4,.026,'trailDirt',wildRoadTint(mix),'finale-pit-solid'));
+  }
+  for(const {left,right} of finalPitSpans(mask)){
+    finalPitLip(seg,left,0,0,seg.len,-1,0,r);
+    finalPitLip(seg,right,0,0,seg.len,1,0,r);
+    finalPitLip(seg,left,0,right-left,0,0,-1,r);
+    finalPitLip(seg,left,seg.len,right-left,0,0,1,r);
+  }
+  const batch=new EnvironmentBatch();
+  for(const side of [-1,1])for(let z=3;z<seg.len;z+=5){
+    const v=finalPoint(finalPose(seg.trackStart),side*(7+r()*4),-.1,z);
+    finalForkPlant(batch,{x:v.x,z:v.z,yaw:seg.startYaw},r,mix);
+  }
+  batch.finish(seg.group,'finale-pit-vegetation');
+  seg.group.add(makeFinalPitEye(seg,mask));
+}
 function buildBrokenRoad(seg,mask){
   const r=environmentRandom(seg.trackStart),fragments=[];
   const shape=new THREE.BufferGeometry();
   shape.setAttribute('position',new THREE.Float32BufferAttribute([-1.2,0,-1.5,1.2,0,-1.5,-1.2,0,1.5],3));
   shape.computeVertexNormals();
-  const shards=new THREE.InstancedMesh(shape,new THREE.MeshLambertMaterial({color:0xb394a6,side:THREE.DoubleSide}),48);
+  const shards=new THREE.InstancedMesh(shape,new THREE.MeshLambertMaterial({color:0x776c64,side:THREE.DoubleSide}),48);
   shards.frustumCulled=false;
-  finalBatch(seg,add=>{
-    for(let i=0;i<3;i++){
-      const x=LANES[i];
-      if(mask&(1<<i)){
-        for(let j=0;j<8;j++)for(let k=0;k<2;k++)fragments.push({x,z:-seg.trackStart-j*3-1.5,k,delay:r()*.39,spin:(r()-.5)*9});
-        if(mask!==7){
-          const eye=makeFinalEye(1.85);
-          eye.scale.y=6.75;
-          eye.position.copy(finalPoint(finalPose(seg.trackStart),x,-1.08,12));
-          eye.rotation.order='YXZ';eye.rotation.y=seg.startYaw;
-          seg.group.add(eye);
-          add('metal',x,-1.6,-12,2.4,.16,24,0x080319);
-        }
-      }else{
-        add('crackedTile',x,-.28,-12,2.4,.56,24,0xb7b3a0);
-        for(const side of [-1,1])add('lightPanel',x+side*1.13,.01,-12,.071,.025,24,0x8bffdf);
-        for(let j=0;j<6;j++)for(const side of [-1,1])
-          add('lightPanel',x+side*.28,.012,-2-j*4,.08,.02,.81,0xd4ffe2,{ry:side*.79});
-      }
-    }
-  });
+  for(let i=0;i<3;i++){
+    if(!(mask&(1<<i)))continue;
+    const x=LANES[i];
+    for(let j=0;j<8;j++)for(let k=0;k<2;k++)fragments.push({x,z:-seg.trackStart-j*3-1.5,k,delay:r()*.39,spin:(r()-.5)*9});
+  }
+  if(mask!==7)buildFinalPit(seg,mask,r);
   shards.count=fragments.length;
   seg.group.add(shards);
   seg.fracture={fragments,shards,object:new THREE.Object3D()};
@@ -168,7 +264,7 @@ function updateBrokenRoad(seg,d,collapse=0){
   if(p>0&&!seg.cracked){seg.cracked=true;thump(.48);}
   for(const [i,f] of fragments.entries()){
     const u=Math.max(0,p-f.delay);
-    object.position.copy(finalPoint(finalPose(seg.trackStart),f.x+u*f.spin*.17,.007-13*u*u,-f.z-seg.trackStart-u*f.spin));
+    object.position.copy(finalPoint(finalPose(seg.trackStart),f.x+u*f.spin*.17,.029-13*u*u,-f.z-seg.trackStart-u*f.spin));
     object.rotation.set(f.spin*u,seg.startYaw+f.k*Math.PI+u*.9,u*3,'YXZ');
     object.updateMatrix();
     shards.setMatrixAt(i,object.matrix);

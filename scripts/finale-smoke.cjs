@@ -45,11 +45,47 @@ module.exports=async function finaleSmoke(page,saveImage){
     until(()=>dist>465);
     if(Math.abs(curSeg.startYaw-finalForkPose(safe,72,-safe.blocked).yaw)>.0001)
       throw Error('Safe route returned to original heading');
-    at(693);frame('04-fracture');
+    // Test the floor itself, not just the collision masks. The ray through a
+    // broken lane must hit only the distant disk; an intact lane and both
+    // banks must physically occlude it, independent of shader clipping.
+    function checkPit(gap){
+      const seg=segs.find(s=>s.finalGap===gap),objects=seg.group.children;
+      seg.group.updateMatrixWorld(true);
+      const eyes=objects.filter(o=>o.name==='finale-pit-vortex');
+      const eye=eyes[0];
+      if(eyes.length!==1||eye.position.y>-12||eye.geometry.parameters.width<80||
+        eye.geometry.parameters.width!==eye.geometry.parameters.height||
+        eye.scale.x!==eye.scale.y)throw Error('Pit vortex must be large, circular, shared and deep');
+      const holes=eye.material.uniforms.holes.value.toArray();
+      if(holes.some((h,i)=>!!h!==!!(gap.mask&(1<<i))))throw Error('Aperture mask disagrees with collision');
+      const ground=objects.filter(o=>o.name==='finale-pit-solid'||o.name==='finale-pit-bank');
+      const ray=new THREE.Raycaster(),road=finalPose(gap.d);
+      for(const x of [-8,...LANES,8]){
+        ray.set(finalPoint(road,x,5,12),new THREE.Vector3(0,-1,0));
+        const hit=ray.intersectObjects([...ground,eye],false)[0];
+        const broken=Math.abs(x)<3.6&&finalLaneFalls(gap.mask,x,0);
+        if(!hit||(broken?hit.object!==eye:hit.object===eye))
+          throw Error('Incorrect pit floor at '+[gap.d,x,gap.mask]);
+      }
+    }
+    at(693);
     const bad=[0,1,2].find(i=>finalRun.gaps[0].mask&(1<<i));
+    checkPit(finalRun.gaps[0]);
     lane=bad;px=LANES[bad];
+    until(()=>dist>=714);frame('04-fracture');
     until(()=>finalRun.scene?.kind==='pit'&&finalRun.scene.age>.5);
-    frame('05-pit');until(()=>video?.endsWith('/absorbed.mp4'));
+    frame('05-pit');
+    until(()=>finalRun.scene?.age>1.38);frame('05b-abyss');
+    if(P.position.y>=-3||cam.position.y>=0)throw Error('Pit did not descend into the cavern');
+    until(()=>video?.endsWith('/absorbed.mp4'));
+    at(1484);
+    const doubleGap=finalRun.gaps[2];
+    checkPit(doubleGap);
+    const dry=[0,1,2].find(i=>!(doubleGap.mask&(1<<i)));
+    lane=dry;px=LANES[dry];
+    until(()=>dist>=1507);frame('05c-double-gap');
+    until(()=>dist>1537);
+    if(state!=='play')throw Error('Intact road did not remain traversable');
     at(2280);
     until(()=>finalRun.scene?.kind==='descent');
     pauseGame();const pausedAt=finalRun.scene.age;update(.04);
@@ -101,5 +137,5 @@ module.exports=async function finaleSmoke(page,saveImage){
   });
   for(const [name,data] of Object.entries(frames))saveImage('last-'+name+'.jpg',data);
   assert.deepEqual(errors,[]);
-  console.log('Finale: two deaths, escape, ocean, glass vault and gate capture verified');
+  console.log('Finale: deep apertures, two deaths, escape, ocean, glass vault and gate capture verified');
 };
