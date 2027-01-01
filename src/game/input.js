@@ -95,6 +95,7 @@ $('goA4_F').onclick = () => startAct4(5);
 for(const [id,level] of Object.entries(CLASSIC_RUNS)){
   $(id).onclick=()=>start(level);
 }
+if ($('goWoodsArt')) $('goWoodsArt').onclick=()=>start(0,false,'woods');
 if ($('goCh3Alt')) $('goCh3Alt').onclick = () => startCh3FreeRoam();
 if ($('goContinueStory')) $('goContinueStory').onclick = () => { if (typeof continueStory === 'function') continueStory(); };
 const _htpDlg = $('howToPlayOv');

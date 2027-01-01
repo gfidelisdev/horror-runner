@@ -36,6 +36,7 @@ const I18N_UI = {
     btnClassicCh3: 'Sirenes (3 km)',
     btnClassicShutter: 'Vidro Fosco (2,2 km)',
     btnClassicCalling: 'O Chamado (3 km)',
+    btnWoodsArt: 'Ermo · Floresta ao luar (3 km)',
     btnWoods: 'Ermo (3 km)',
     btnMadhouse: 'Hospício I (3 km)',
     btnTwisted: 'Ala Distorcida (3,5 km)',
@@ -197,6 +198,7 @@ const I18N_UI = {
     btnClassicCh3: 'Sirens (3 km)',
     btnClassicShutter: 'Frosted Glass (2.2 km)',
     btnClassicCalling: 'The Calling (3 km)',
+    btnWoodsArt: 'Wilderness · Moonlit Forest (3 km)',
     btnWoods: 'Wilderness (3 km)',
     btnMadhouse: 'Madhouse I (3 km)',
     btnTwisted: 'Twisted Wing (3.5 km)',
@@ -760,6 +762,7 @@ function applyI18nUI() {
   setTxt('goA4_4', 'btnA4_4');
   setTxt('goA4_F', 'btnA4_F');
   setTxt('go', 'btnWoods');
+  setTxt('goWoodsArt', 'btnWoodsArt');
   for(const id of ['Ch1','Ch2','Ch3','Shutter','Calling'])setTxt('goClassic'+id,'btnClassic'+id);
   setTxt('go2', 'btnMadhouse');
   setTxt('go3', 'btnTwisted');

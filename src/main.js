@@ -50,6 +50,33 @@ window.addEventListener('unhandledrejection', e => {
   console.warn('[OldOneHunts][promise]', { lv: LV, state, reason: e.reason });
 });
 
+// The first street frames after a freefall preview can have a non-finite
+// view or actor orientation even with a valid runner and track sample.
+// Never feed camera state back into player motion, lane choice or track yaw.
+function recoverSchoolView(){
+  const actor=P.quaternion;
+  if(!Number.isFinite(actor.x+actor.y+actor.z+actor.w)){
+    P.rotation.set(0,curYaw,0,'XYZ');
+  }
+  const p=cam.position,q=cam.quaternion;
+  if(Number.isFinite(p.x+p.y+p.z+q.x+q.y+q.z+q.w))return;
+  const frame=curSeg.sample(segS),eye=frame.pos.clone();
+  eye.addScaledVector(frame.right,FP?px:px*.55);
+  eye.addScaledVector(frame.fwd,FP?.2:-6.2);
+  eye.y+=FP?eyeY+py:3.3+py*.3;
+  const look=frame.pos.clone().addScaledVector(frame.right,FP?px*.85:px*.3);
+  look.addScaledVector(frame.fwd,FP?13:9);
+  look.y+=FP?eyeY+py-.52:1.4;
+  const blend=Number.isFinite(camB)?camB*camB*(3-2*camB):1;
+  const intro=frame.pos.clone().addScaledVector(frame.right,2.5).addScaledVector(frame.fwd,6.5);
+  const focus=frame.pos.clone().addScaledVector(frame.fwd,-10);
+  intro.y+=2.3;focus.y+=4.2;
+  cam.position.copy(intro).lerp(eye,blend);
+  cam.up.set(0,1,0);
+  cam.quaternion.identity();
+  cam.lookAt(focus.lerp(look,blend));
+}
+
 // Main simulation loop (update), scene initialization, and animation frame driver
 function update(dt) {
   if (typeof pollGamepad === 'function') pollGamepad();
@@ -1080,6 +1107,7 @@ function update(dt) {
     $('forkTouchZones').classList.remove('on');
   }
 
+  if(play&&cfg.id==='ch2_to_school'&&!usesClassicArt())recoverSchoolView();
   if(finalRun&&state==='play')updateFinalRoad(dt);
   syncHorrorCue(horror.cue);
   if (typeof updatePursuerAudio === 'function') {
