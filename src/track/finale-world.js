@@ -402,6 +402,74 @@ function finalRibbon(seg,x,w,lift,key,tint){
   mat.side=THREE.DoubleSide;
   const mesh=new THREE.Mesh(geo,mat);seg.group.add(mesh);return mesh;
 }
+// Reuse the normal runner collision system (lane/height/depth in road
+// coordinates) and rotate ONLY the presentation with the actual ribbon.
+function placeFinalTwistHazard(o){
+  const d=o.seg.trackStart+o.s,pose=finalPose(d),bank=finalBank(d,reduceMotion);
+  o.m.position.copy(finalBankedPoint(d,o.x,0));
+  o.m.rotation.set(0,pose.yaw,bank,'YXZ');
+}
+function buildFinalTwistHazard(seg,spec){
+  const g=new THREE.Group(),r=environmentRandom(seg.trackStart+917),frame={origin:new THREE.Vector3(),yaw:0};
+  g.name='finale-twist-'+spec.kind;
+  const o={kind:'finale_'+spec.kind,hw:.82,hd:.62,yb:0,yt:2.2,finalTwist:true};
+  let body=null,anim=null;
+  if(spec.kind==='stalker'){
+    const slot=new THREE.Group();g.add(slot);
+    body=cloneAsset('monster_stalker',1);
+    if(body){slot.add(body);body.rotation.y=Math.PI;}
+    else{
+      // A proper silhouette rather than floating eyes when the model is
+      // still loading. The authored encounter keeps the same bounds.
+      const draft=new EnvironmentBatch();
+      draft.shape(frame,'stoneRough',0,1.05,0,.76,1.25,.6,0x302735,{crown:true});
+      draft.shape(frame,'stoneRough',0,1.99,.02,.48,.51,.43,0x47353e,{crown:true});
+      for(const side of [-1,1]){
+        draft.shape(frame,'stoneRough',side*.34,.54,.06,.24,.95,.30,0x302635,{rz:side*.15});
+        draft.shape(frame,'stoneRough',side*.60,1.12,.12,.22,1.2,.22,0x42313c,{rz:side*.35});
+        draft.shape(frame,'lightPanel',side*.095,2.03,.24,.10,.045,.035,0xffac64);
+      }
+      draft.finish(slot,'stalker-body');
+      o.pendingEnemy=pendingEnemy(slot,['monster_stalker'],m=>{body=m;body.rotation.y=Math.PI;});
+    }
+    // Telegraph the attack with a lean into the player's lane. It stays
+    // within its own lane; lateral collision is never invisible.
+    anim=(o,dt,ds)=>{
+      const phase=finalSmooth(26,6,ds),pulse=.06*Math.sin(t*5+seg.id);
+      if(body){body.rotation.x=.18*phase;body.rotation.z=pulse;}
+    };
+  }else if(spec.kind==='imp'){
+    const demon=flightActor(new THREE.Group(),true);
+    demon.scale.setScalar(2.55);demon.position.y=1.27;g.add(demon);
+    o.hw=.70;o.yb=.40;o.yt=2.15;o.hd=.55;
+    anim=()=>{
+      demon.position.y=1.27+.14*Math.sin(t*3.5+seg.id);
+      for(const [i,w] of demon.userData.wings.entries())w.rotation.y=(i?1:-1)*(.32+.55*Math.sin(t*8.5));
+    };
+  }else{
+    const b=new EnvironmentBatch(),add=(...args)=>b.shape(frame,...args);
+    if(spec.kind==='rubble'){
+      o.hw=.91;o.yt=.87;
+      for(let i=0;i<5;i++)add('stoneRough',(r()-.5)*1.32,.18+r()*.14,(r()-.5)*.73,.49+r()*.53,.38+r()*.42,.42+r()*.51,0x9d8589,{crown:true,ry:r()*3,rz:(r()-.5)*.6});
+      add('marble',0,.38,0,1.75,.42,.69,0x917985,{rx:.13,rz:-.12});
+      add('lightPanel',0,.65,.35,1.47,.055,.05,0xe9bb84,{rz:-.12});
+    }else{
+      // A suspended masonry fragment: duck below it or sidestep.
+      o.hw=.88;o.yb=1.26;o.yt=2.55;o.hd=.42;
+      add('marble',0,1.66,0,1.78,.65,.82,0xa08895,{rz:.08});
+      add('saltStone',0,2.11,0,1.95,.30,.69,0x7f6875);
+      add('lightPanel',0,1.33,.39,1.67,.08,.06,0x95dbdb,{rz:.08});
+      for(const side of [-1,1]){
+        add('rustedMetal',side*.68,2.78,0,.075,1.04,.08,0x594c58);
+        add('stoneRough',side*.65,2.39,-.03,.37,.43,.38,0x8f8394,{crown:true});
+      }
+    }
+    b.finish(g,'rotating-road-debris');
+  }
+  o.upd=(o,dt,ds)=>{placeFinalTwistHazard(o);anim?.(o,dt,ds);};
+  addObs(g,seg,spec.s,LANES[spec.lane],o);
+  placeFinalTwistHazard(o);
+}
 function buildImpossibleShore(seg){
   const d=seg.trackStart,r=environmentRandom(d),g=seg.group;
   const glass=seg.lastSection==='glass',beach=seg.lastSection==='beach';
@@ -414,7 +482,8 @@ function buildImpossibleShore(seg){
     finalRibbon(seg,0,7.4,0,beach?'trailDirt':'marble',beach?0xffce96:0xc39c9b).name='finale-ribbon-floor';
     if(!beach){
       for(const side of [-1,1])finalRibbon(seg,side*1.2,.047,.014,'lightPanel',0xe9be9a);
-      const lat=LANES[Math.floor(d/48)%3];
+      const hazard=finalTwistHazard(d);
+      const lat=LANES[hazard?(hazard.lane+1)%3:Math.floor(d/48)%3];
       const ring=new THREE.Mesh(gRing,mSig);
       ring.position.copy(finalBankedPoint(d+12,lat,1.15));
       scene.add(ownTrackRoot(ring));sigs.push({m:ring,seg,s:12,x:lat});

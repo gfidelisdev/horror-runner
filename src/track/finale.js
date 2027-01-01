@@ -19,6 +19,15 @@ function finalSmooth(a,b,d){
   return x*x*(3-2*x);
 }
 const FINAL_TWIST_END=3312;
+// Authored, spaced encounters on the rotating ribbon. Each occupies one
+// lane and leaves at least two alternatives, including at both inversions.
+function finalTwistHazard(d){
+  const i=(d-(LAST_ROAD.twist+24))/24;
+  if(i<0||d>=FINAL_TWIST_END||!Number.isInteger(i)||i%2!==0)return null;
+  const n=i/2,types=['stalker','rubble','imp','stalker','arch','rubble'];
+  const lanes=[1,0,2,1,2,0,1,2,0,1,0,2];
+  return {kind:types[n%types.length],lane:lanes[n%lanes.length],s:12};
+}
 const FINAL_BEACH_CHECKPOINT=LAST_ROAD.beach+12;
 const FINAL_DESCENT=Object.freeze({
   release:.42, impact:5.2, surface:6.12, wave:11.65,
@@ -237,7 +246,10 @@ function nextFinalPiece(prev,d){
   scene.add(ownTrackRoot(seg.group));
   nextSegDist=d+len;
   if(end)havenSpawned=true;
-  if(d>=trackStartOffset+48&&finalSpawnAllowed(d))spawnOnSeg(seg);
+  if(sector==='twist'){
+    const hazard=finalTwistHazard(d);
+    if(hazard&&d+hazard.s>=trackStartOffset+16)buildFinalTwistHazard(seg,hazard);
+  }else if(d>=trackStartOffset+48&&finalSpawnAllowed(d))spawnOnSeg(seg);
   return seg;
 }
 function pendingFinalFork(d){

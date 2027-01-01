@@ -174,6 +174,26 @@ module.exports=async function finaleSmoke(page,saveImage){
       while(finalBank(d,false)<turn*Math.PI)d+=.5;
       return d;
     }
+    // Encounters must have real collision records and visual transforms
+    // in the same local coordinate system as the rotating deck.
+    at(2753);immortal=true;
+    const hazards=obs.filter(o=>o.finalTwist);
+    if(hazards.length<3)throw Error('No threats on corkscrew');
+    for(const o of hazards){
+      const d=o.seg.trackStart+o.s;
+      if(o.m.position.distanceTo(finalBankedPoint(d,o.x,0))>.01)
+        throw Error('Obstacle not attached to rotating road');
+      const up=new THREE.Vector3(0,1,0).applyQuaternion(o.m.quaternion);
+      if(up.dot(finalRoadUp(d))<.99)throw Error('Hazard bank detached');
+      if(o.hw>=1.8)throw Error('Hazard blocks multiple lanes');
+    }
+    // A deliberately contacted enemy must actually raise dread.
+    const target=hazards.find(o=>o.seg.trackStart+o.s>dist+5);
+    if(!target)throw Error('Missing upcoming enemy');
+    lane=LANES.indexOf(target.x);px=target.x;immortal=false;
+    until(()=>target.hit||state!=='play');
+    if(!target.hit||inv<=0&&state==='play')throw Error('Banked hazard had no consequence');
+    at(2770);frame('12a-twist-threat');
     const wasReduced=reduceMotion;
     reduceMotion=false;
     for(const fp of [false,true]){

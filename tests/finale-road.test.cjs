@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 function road(){
   const ctx=vm.createContext({});
   return vm.runInContext(fs.readFileSync('src/track/finale.js','utf8')+
-    '\n({LAST_ROAD,FINAL_PIT,FINAL_TWIST_END,FINAL_DESCENT,FINAL_BEACH_CHECKPOINT,finalBridgeDeck,finalBeachHeight,finalSurfMotion,finalDescentStage,finalBankOffset,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
+    '\n({LAST_ROAD,FINAL_PIT,FINAL_TWIST_END,FINAL_DESCENT,FINAL_BEACH_CHECKPOINT,finalTwistHazard,finalBridgeDeck,finalBeachHeight,finalSurfMotion,finalDescentStage,finalBankOffset,finalPitSpans,finalRoadSection,finalBank,finalRoll,finalLaneFalls,finalSpawnAllowed,finalForkPose,finalLayOut,finalRoutePose,finalAdvance,finalSpeed})',ctx);
 }
 test('all authored beats align with physical segments and the gate is reachable',()=>{
   const {LAST_ROAD:r,finalRoadSection,finalSpawnAllowed}=road();
@@ -121,4 +121,18 @@ test('suspension bridge fails at the midpoint; beach checkpoint follows the swim
   }
   assert.equal(finalSurfMotion(q.landing).sourceS,36);
   assert.equal(finalSurfMotion(q.landing).wave,0);
+});
+
+test('rotating road has varied, spaced, passable hazards throughout both turns',()=>{
+  const {LAST_ROAD:r,FINAL_TWIST_END:end,finalTwistHazard,finalBank}=road();
+  const hazards=[];
+  for(let d=r.twist;d<end;d+=24){
+    const h=finalTwistHazard(d);if(h)hazards.push({...h,d:d+h.s});
+  }
+  assert.ok(hazards.length>=10);
+  assert.equal(new Set(hazards.map(h=>h.kind)).size,4);
+  assert.equal(new Set(hazards.map(h=>h.lane)).size,3);
+  assert.ok(hazards.some(h=>Math.cos(finalBank(h.d,false))<-.9));
+  assert.ok(hazards.some(h=>finalBank(h.d,false)>2*Math.PI&&Math.cos(finalBank(h.d,false))<-.9));
+  for(let i=1;i<hazards.length;i++)assert.ok(hazards[i].d-hazards[i-1].d>=40);
 });
