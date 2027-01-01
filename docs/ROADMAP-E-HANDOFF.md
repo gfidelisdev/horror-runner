@@ -129,3 +129,16 @@ node scripts/smoke-pages.cjs actors startup pacing
 - Repita com `Reduzir movimento` ativo, em 1ª pessoa, pausa, reinício e retomada de checkpoint.
 - A suíte `actors` valida os quatro esqueletos (`mc_boy`, `mc_adult`, `mc_hat`, `mc_straitjacket`), mede apoio dos pés (`runClearance < 0.045`), absorção de pouso (`landHipDrop > 0.025`), esquiva com assentamento, continuidade em `stumble`, convergência entre 20 FPS e 60 FPS (`fpsDiff < 0.045`) e gera `artifacts/playtest/character18-reactions.png` junto a `protagonist-poses.png` e `protagonist-sprint.png`.
 
+## Sprint 16 · Old One e Finale
+
+Implementação em [feat/sprint-16-old-one](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-16-old-one), sobre `cb630c6`, sem merge da Sprint 16. O registro anterior da Sprint 15 foi preservado conforme o [PR #54](https://github.com/gfidelisdev/horror-runner/pull/54) em `2fd8d6c`. A Sprint 15 já integra a base e o código da aranha permanece intacto.
+
+- As sete bifurcações mantêm de três a cinco encontros. Os fluxos `finaleSide` e `finalePose` sorteiam lado e gesto sem deslocar curvas, giros ou buracos. Uma seed antiga pode ter outro lado ocupado. O checkpoint da praia guarda a escolha, o lado e o gesto.
+- Todas as bifurcações recebem o mesmo modelo e portal ocultos, inclusive as vazias. Só ao abrir a escolha a 18 m o jogo posiciona e exibe o Old One. Ele se inclina ou se ergue e o portal se expande suavemente. A distância física controla o gesto, que termina no cruzamento. Reduzir movimento ou flashes desativa essa variação.
+- A hesitação mantém a captura em via ocupada e a passagem em via vazia. Permanecem os tempos da ponte, queda, onda, praia e volta à corrida.
+
+### Verificação da Sprint 16
+
+1. Em F9, use História, `act4_finale`, seed 13013 e início em 340 m. Compare as câmeras, pause durante a escolha e repita com as opções de conforto. O primeiro Y fica em 384 m. O teste de navegador força separadamente via vazia e os dois lados nessa mesma curva.
+2. Execute `node --test tests/finale-encounters.test.cjs tests/finale-road.test.cjs tests/reproducible-runs.test.cjs`. A suíte compara 64 seeds, o limite de 18 m e os gestos.
+3. Após o build, execute `node scripts/smoke-pages.cjs finale`. Antes da revelação, o teste impede leituras do encontro e compara câmera, luz, neblina, geometria e sobreposição. O aviso sonoro deve tocar uma vez na abertura. Confira no artefato do grupo `finale` as imagens `last-02a-before-reveal.jpg`, `last-02-left.jpg` e `last-02-right.jpg`. A suíte também verifica hesitação, mudança de escolha, bifurcações consecutivas, percurso completo e retomada em 2.340 m.

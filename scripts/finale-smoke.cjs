@@ -56,37 +56,63 @@ module.exports=async function finaleSmoke(page,saveImage){
     // once the road has been built.
     const originalPlan=planFinalForks;
     function approach(ordinary=false,blocked=1){
-      planFinalForks=random=>{
-        const forks=originalPlan(random);
-        Object.assign(forks[0],{ordinary,blocked,bend:1.62});
+      planFinalForks=(...args)=>{
+        const forks=originalPlan(...args);
+        const first=forks[0];
+        first.bend=1.62;
+        for(const [key,value] of Object.entries({ordinary,blocked,gesture:first.gesture})){
+          Object.defineProperty(first,key,{get(){
+            if(dist<first.d-FINAL_INPUT_METERS)throw Error('Early encounter read: '+key);
+            return value;
+          }});
+        }
         return forks;
       };
       try{at(340);}finally{planFinalForks=originalPlan;}
       return finalRun.forks[0];
     }
-    const f=approach(),junction=segs.find(s=>s.finalFork===f);
-    const watcher=junction.finalWatcher,position=watcher.body.position.clone();
-    if(!watcher.body.visible||!watcher.eye.material.depthTest||junction.next)throw Error('Missing stationary encounter');
-    if(!junction.wildArt?.group.getObjectByName('wild-understory'))throw Error('Missing woodland foliage on the Y');
-    function behindBank(){
-      junction.group.updateMatrixWorld(true);
-      const bank=junction.group.getObjectByName('finale-cutbank');
-      const ray=new THREE.Raycaster();
-      for(const point of [position.clone().setY(4),watcher.eye.position]){
-        const delta=point.clone().sub(cam.position);
-        ray.far=delta.length();ray.set(cam.position,delta.normalize());
-        if(!ray.intersectObject(bank,true).length)return false;
+    // Reject any read during streaming, simulation, audio or rendering.
+    // Test all three outcomes through the last frame before input opens.
+    const cue=playForkAppearSfx;
+    let cues=0;
+    playForkAppearSfx=()=>{cues++;cue();};
+    let f,junction,watcher,baseline;
+    try{
+      for(const [empty,side] of [[true,1],[false,-1],[false,1]]){
+        f=approach(empty,side);
+        junction=segs.find(s=>s.finalFork===f);
+        watcher=junction.finalWatcher;
+        if(junction.next||!watcher.eye.material.depthTest||
+           !junction.wildArt?.group.getObjectByName('wild-understory')||
+           !junction.group.getObjectByName('finale-cutbank'))throw Error('Incomplete fork');
+        if(!empty&&side===1)frame('02a-before-reveal');
+        until(()=>dist>=365);
+        if(watcher.body.visible||watcher.eye.visible||cues||pendingFinalFork(dist)||
+           chooseBranch(1)||$('forkTouchZones').classList.contains('on'))throw Error('Premature reveal');
+        const snapshot=JSON.stringify([dist,cam.position,cam.quaternion,cam.fov,scene.fog.density,
+          scene.background,hemi.intensity,vortexFx.amt,junction.samples,watcher.body.position,watcher.eye.position]);
+        baseline??=snapshot;
+        if(snapshot!==baseline)throw Error('Approach changed before reveal');
+        until(()=>dist>=367);
+        if(watcher.body.visible===empty||watcher.eye.visible===empty||
+           !$('forkTouchZones').classList.contains('on')||cues!==1)throw Error('Incorrect reveal');
+        if(!empty&&!watcher.body.position.equals(finalPoint(finalForkPose(f,FINAL_WATCH_POSITION,side))))
+          throw Error('Wrong occupied arm');
+        if(!empty){
+          junction.group.updateMatrixWorld(true);
+          const bank=junction.group.getObjectByName('finale-cutbank');
+          const ray=new THREE.Raycaster();
+          const hidden=[watcher.body.position.clone().setY(4),watcher.eye.position].every(point=>{
+            const delta=point.clone().sub(cam.position);
+            ray.far=delta.length();ray.set(cam.position,delta.normalize());
+            return ray.intersectObject(bank,true).length>0;
+          });
+          if(hidden)throw Error('Cutbank obscures reveal');
+          frame(side===1?'02-left':'02-right');
+        }
+        cues=0;
       }
-      return true;
-    }
-    if(!behindBank())throw Error('Old One visible through bend');
-    frame('02a-before-reveal');
-    until(()=>dist>=363);
-    if(pendingFinalFork(dist)||chooseBranch(1)||$('forkTouchZones').classList.contains('on'))
-      throw Error('Premature fork controls');
-    until(()=>dist>=367);
-    if(behindBank()||!watcher.body.visible||!watcher.body.position.equals(position)||
-       !watcher.eye.visible||!$('forkTouchZones').classList.contains('on'))throw Error('Encounter not readable at decision');
+    }finally{playForkAppearSfx=cue;}
     const view=cam.position.clone(),fog=scene.fog.density,tint=scene.background.clone(),fov=cam.fov;
     vortexFx.amt=1;
     updateFinalRoad(0);
@@ -150,8 +176,8 @@ module.exports=async function finaleSmoke(page,saveImage){
       }
     }
     for(const dir of [-1,1]){
-      planFinalForks=random=>{
-        const forks=originalPlan(random);
+      planFinalForks=(...args)=>{
+        const forks=originalPlan(...args);
         Object.assign(forks[1],{ordinary:true,pair:dir===1?'T':'Y'});
         Object.assign(forks[2],{d:960,bend:0,ordinary:false,blocked:dir});
         return forks;
@@ -339,7 +365,7 @@ module.exports=async function finaleSmoke(page,saveImage){
     for(let step=0;step<8000&&!video;step++){
       const fork=pendingFinalFork(dist);
       if(fork&&!fork.choice&&dist>=fork.d-16){
-        if(!!segs.find(s=>s.finalFork===fork)?.finalWatcher===fork.ordinary)throw Error('Incorrect encounter at '+fork.d);
+        if(!!segs.find(s=>s.finalFork===fork)?.finalWatcher?.body.visible===fork.ordinary)throw Error('Incorrect encounter at '+fork.d);
         chooseBranch(fork.ordinary?1:fork.blocked);
       }
       const gap=finalRun.gaps.find(g=>dist>g.d-36&&dist<g.d+24);
