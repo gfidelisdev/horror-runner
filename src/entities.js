@@ -3501,6 +3501,7 @@ function mkPatrolCop(seg, s, x) {
     kind: 'patrol_cop', hw: .55, hd: .55, yb: 0, yt: 2.15, dir: dirInit, ph, spd, locked: false, targetX: x,
     upd(o, dt, ds) {
       let moveX = 0;
+      const oldX = o.x, oldS = o.s;
       let lunging = false;
       if (ds > 5.8 && ds < 24) {
         // Actively closes in on the player's lane and steps forward to cut them off
@@ -3523,7 +3524,12 @@ function mkPatrolCop(seg, s, x) {
       }
       o.x = Math.max(-3.5, Math.min(3.5, o.x + moveX * dt));
       placeOnSeg(o.m, o.seg, o.s, o.x);
-      if (Math.abs(moveX) > .1) o.m.rotation.y += (moveX > 0 ? -.52 : .52);
+      // The model faces local +Z. Follow the actual movement, including
+      // the forward interception and clamping at the street edges.
+      const lateral = o.x - oldX, along = o.s - oldS;
+      if (Math.hypot(lateral, along) > 1e-6) {
+        o.m.rotation.y += Math.atan2(lateral, -along);
+      }
       const runPh = t * (lunging ? 15 : Math.abs(moveX) > .2 ? 11 : 4) + o.ph;
       const amp = lunging ? .78 : Math.abs(moveX) > .2 ? .65 : .18;
       legL.rotation.x = Math.sin(runPh) * amp;
@@ -3532,7 +3538,7 @@ function mkPatrolCop(seg, s, x) {
       armL.rotation.x = lunging ? -1.35 : -Math.sin(runPh) * amp * .75;
       armR.rotation.x = lunging ? -1.35 : Math.sin(runPh) * amp * .75;
       o.m.position.y += Math.abs(Math.sin(runPh)) * (amp * .1);
-      updateResponseStaff(model,dt,Math.abs(moveX)>.2&&!lunging,lunging?9:5,lunging?1:0);
+      updateResponseStaff(model,dt,Math.hypot(lateral,along)>1e-6&&!lunging,lunging?9:5,lunging?1:0);
     }
   });
 }
