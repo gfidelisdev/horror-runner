@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 (async () => {
   const suite=process.argv[2]||'all';
-  const suites=['startup','atmosphere','act-one','classics','madhouse-art','calling-art','shutter','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','response-assets'];
+  const suites=['startup','atmosphere','act-one','classics','madhouse-art','calling-art','shutter','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','asylum-assets','response-assets'];
   assert.ok(suite==='all'||suites.includes(suite),'Unknown smoke suite: '+suite);
   const enabled=name=>suite==='all'||suite===name;
   const root = path.resolve(__dirname, '../dist');
@@ -68,7 +68,7 @@ const { chromium } = require('playwright');
     assert.equal(readiness.ready, 'true', readiness.detail + '\n' + errors.join('\n'));
     assert.equal(await page.locator('#customWrap').count(), 0);
     const startup = await page.evaluate(() => assetLoadingStats());
-    assert.equal(startup.catalog, 83);
+    assert.equal(startup.catalog, 92);
     assert.ok(startup.queued + startup.loading + startup.ready + startup.failed <= 11, JSON.stringify(startup));
     assert.ok(startup.peakActive <= 3);
     assert.equal(await page.evaluate(() =>
@@ -570,6 +570,10 @@ const { chromium } = require('playwright');
     if(enabled('classics')){
       await fresh(5102);
       await require('./act-one-smoke.cjs').menu(page);
+    }
+    if(enabled('asylum-assets')){
+      await fresh(7901);
+      await require('./asylum-assets-smoke.cjs')(page,evidenceDir,saveImage);
     }
     if(enabled('madhouse-art')){
       for(const n of [1,2,3]){

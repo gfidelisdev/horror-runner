@@ -76,6 +76,12 @@ function levelAssetPlan(cfg = {}, catalog = ASSET_DEFS) {
     add(essential, groups.hospital);
   }
   if (cfg.endingOnWin) add(essential, ['mc_straitjacket','mc_boy']);
+  // Art pack is separate from the clinical actor pack: never load it for
+  // Cracks, freefall, classic maps, or unassociated dream chapters.
+  if (['ward','twisted','courtyard'].includes(cfg.id) && !cfg.editorLevel && !cfg.graphMap && !cfg.freeRoam && !cfg.customMapUrl) {
+    add(scenery, cfg.biome==='courtyard' ? ['asylum_bench','asylum_column','asylum_lamp'] :
+      ['asylum_door','asylum_cabinet','asylum_locker','asylum_wheelchair','asylum_sink','asylum_bed','asylum_lamp']);
+  }
   const woods = () => { add(scenery, groups.forest); add(scenery, groups.lamps); };
   const urban = () => { add(scenery, groups.urban); add(scenery, groups.lamps); add(scenery, groups.forest.filter(k => /^(tree_|bench_)/.test(k))); };
   const yard = () => { woods(); add(scenery, groups.yard); add(scenery, groups.urban.filter(k => k.startsWith('fence_') || k.startsWith('bld_'))); };
@@ -219,6 +225,7 @@ function readCatalogAsset(key) {
         ASSETS[key] = wrap;
         ASSET_ANIMS[key] = gltf.animations || [];
         refreshTrackEnemies(key);
+        if(key.startsWith('asylum_') && typeof refreshAsylumDressing==='function')refreshAsylumDressing(key);
         if (key.startsWith('vehicle_')) refreshEmergencyVehicles(key);
         if (/^(mc_|compact_rifle|old_one_vortex|tentacle_head|delinquent_teen|mad_doctor|surgeon|monster_nurse)/.test(key)) {
           if (typeof refreshEntityModels === 'function') refreshEntityModels();

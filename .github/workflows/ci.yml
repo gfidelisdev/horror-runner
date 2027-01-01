@@ -34,7 +34,7 @@ jobs:
           - group: act-one
             suites: act-one classics
           - group: madhouse-art
-            suites: madhouse-art
+            suites: madhouse-art asylum-assets
           - group: calling-art
             suites: calling-art
           - group: shutter

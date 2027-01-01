@@ -197,3 +197,171 @@ function yardDetails(b,seg,g,layout,plan){
     }
   }
 }
+
+
+// Downloaded CC0 props sit outside the gameplay envelope. The placement plan
+// is independent of gameplay RNG and uses relatively sparse, authored sets.
+// x/z dimensions are fit explicitly because the source meshes use mixed units.
+const ASYLUM_DRESSING = Object.freeze({
+  door:{size:[1.65,3.05,.19],tris:866},
+  cabinet:{size:[.78,1.67,.67],tris:1084},
+  locker:{size:[.55,1.88,.55],tris:5748},
+  wheelchair:{size:[.87,1.23,1.12],tris:6028},
+  bench:{size:[1.95,1.05,.75],tris:1976},
+  sink:{size:[.75,.28,.60],tris:1352},
+  column:{size:[.86,4.5,.86],tris:1048},
+  lamp:{size:[.32,.69,.48],tris:1426},
+  bed:{size:[1.24,1.04,2.48],tris:3684}
+});
+function asylumDressingPlan(seg,layout,biome){
+  if(seg.type!=='straight'||seg.isBranchStart||seg.special||seg.len<20)return [];
+  const d=seg.trackStart||0,step=Math.floor(d/24),t=layout.distortion||0,yard=biome==='courtyard';
+  const bays=layout.bays.filter(b=>b.width>=3.8&&b.s>=3&&b.s<=seg.len-3);
+  const side=step%2?-1:1;
+  const bay=bays.find(b=>b.side===side&&b.mode==='equipment')||bays.find(b=>b.side===side&&b.mode==='door')||bays.find(b=>b.side===side)||bays[0];
+  if(!bay)return [];
+  const out=[];
+  const put=(kind,s,side,lat,y=0,turn=0,roll=0,inverted=false)=>out.push({kind,s,side,lat,y,turn,roll,inverted});
+  const s=Math.max(3,Math.min(seg.len-3,bay.s));
+  if(yard){
+    // Architecture: columns in the cloister arcade; ornamental seats and
+    // lanterns in the garden. No furniture in the service-yard traffic line.
+    if(layout.sector==='cloister'||layout.sector==='perimeter'){
+      put('column',seg.len*.27,side,6.55);
+      put('column',seg.len*.73,side,6.55);
+    }else if(layout.sector==='garden'&&step%2===0){
+      put('bench',s,side,5.95,0,0);
+    }else if(layout.sector==='service-yard'&&step%3===0){
+      put('lamp',s,side,7.25,2.65);
+    }
+    return out;
+  }
+  // Alternate focal props; never pack every door or bay with identical assets.
+  if(biome==='ward'){
+    switch(layout.sector){
+      case 'admission':
+        if(step%3===0)put('wheelchair',s,side,4.55,0,Math.PI/2);
+        else if(step%3===1)put('cabinet',s,side,4.75);
+        else put('sink',s,side,4.90,.84);
+        break;
+      case 'observation':
+        if(step%3===0)put('wheelchair',s,side,4.55,0,Math.PI/2);
+        else put('cabinet',s,side,4.72);
+        break;
+      case 'service':
+        put(step%2?'locker':'cabinet',Math.min(seg.len-3,s+1.3),side,4.7);
+        break;
+      case 'treatment':
+        if(step%2===0)put('bed',s,side,4.55,0,Math.PI/2);
+        else put('sink',s,side,4.85,.84);
+        break;
+    }
+  }else{
+    if(layout.sector==='echo'){
+      put(step%2?'cabinet':'wheelchair',s,side,4.62,0,step%2?0:Math.PI/2,side*t*.12);
+    }else if(layout.sector==='fracture'){
+      if(step%2===0)put('bed',s,side,4.68,2.9,Math.PI/2,side*t*.30,true);
+      else put('locker',s,side,4.65,.55,0,side*t*.21);
+    }else{
+      if(step%2===0)put('bed',seg.len*.55,0,0,6.05,Math.PI/2,.14,true);
+      else put('wheelchair',s,side,4.67,4.1,Math.PI/2,side*.23,true);
+    }
+  }
+  const door=bays.find(b=>b.side===-side&&b.mode==='door'&&b.width>=4);
+  // Use an authentic metal-door silhouette on the opposite wall, offset from
+  // the original doorway: the old geometry stays the fail-safe background.
+  if(door&&step%3===1)put('door',door.s,door.side,4.91,0,Math.PI,side*t*.10);
+  else if(step%2===0)put('lamp',seg.len*.78,-side,4.98,3.2,0,side*t*.10);
+  return out;
+}
+
+const asylumMaterials=new Map(),asylumUvGeometry=new Map();
+function asylumMeshUv(o){
+  if(o.geometry.attributes.uv)return;
+  const source=o.geometry;
+  if(!asylumUvGeometry.has(source)){
+    const geometry=source.clone(),p=geometry.attributes.position,n=geometry.attributes.normal,uv=[];
+    geometry.computeBoundingBox();const box=geometry.boundingBox,span=box.getSize(new THREE.Vector3());
+    const extent=Math.max(span.x,span.y,span.z,.0001);
+    for(let i=0;i<p.count;i++){
+      const x=(p.getX(i)-box.min.x)/extent,y=(p.getY(i)-box.min.y)/extent,z=(p.getZ(i)-box.min.z)/extent;
+      const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i)),az=Math.abs(n.getZ(i));
+      uv.push(ax>ay&&ax>az?z:x,ay>ax&&ay>az?z:y);
+    }
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));protectTrackResources(geometry);asylumUvGeometry.set(source,geometry);
+  }
+  o.geometry=asylumUvGeometry.get(source);
+}
+function asylumSurface(kind,node,material,twisted){
+  const name=(node.name+' '+(material?.name||'')).toLowerCase();
+  let style='metal',color=twisted?0x6c4a42:0x84928b;
+  if(kind==='bed'){
+    if(/comforter|pillow|mattress/.test(name)){style='plaster';color=twisted?0x81635d:0xa4b0a6;}
+    else{style='rustedMetal';color=twisted?0x713a2d:0x788980;}
+  }else if(kind==='column'){style='saltStone';color=twisted?0x82675b:0xb4aa95;}
+  else if(kind==='sink'){style='tile';color=twisted?0x9a8176:0xbfc7ba;}
+  else if(kind==='bench'){style='timber';color=0x657966;}
+  else if(kind==='door'){
+    if(name.includes('glass')){style='glass';color=twisted?0x312025:0x233a3b;}
+    else if(/handle|plate/.test(name)){style='rustedMetal';color=0x8a8370;}
+    else {style=twisted?'rustedMetal':'metal';color=twisted?0x734740:0x55726e;}
+  }else if(kind==='wheelchair'){
+    style=name.includes('wheel_')?'metal':'rustedMetal';
+    color=name.includes('wheel_')?0x333936:twisted?0x725449:0x777e77;
+  }else if(kind==='lamp'){style='rustedMetal';color=0x727065;}
+  else {style=twisted?'rustedMetal':'metal';color=twisted?0x754e46:0x85978d;}
+  const uv=!!node.geometry.attributes.uv,key=[style,color,uv].join(':');
+  if(!asylumMaterials.has(key)){
+    const palette=getUrbanPalette()[style];
+    const m=new THREE.MeshStandardMaterial({color,roughness:style==='glass'?.34:.79,metalness:style.includes('Metal')||style==='metal'?.24:.04,
+      map:uv?palette.map:null,bumpMap:uv?palette.bumpMap:null,bumpScale:uv?Math.min(.035,palette.bumpScale||0):0});
+    protectTrackResources(m);asylumMaterials.set(key,m);
+  }
+  return asylumMaterials.get(key);
+}
+function installAsylumDressing(slot){
+  const {kind,twisted,inverted}=slot.userData.asylumProp;
+  const key='asylum_'+kind;
+  if(slot.userData.installed||!ASSETS[key])return false;
+  const model=cloneAsset(key);if(!model)return false;
+  const size=new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+  if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>.00001))return false;
+  const [x,y,z]=ASYLUM_DRESSING[kind].size;
+  model.scale.multiply(new THREE.Vector3(x/size.x,y/size.y,z/size.z));
+  model.traverse(o=>{if(o.isMesh){asylumMeshUv(o);o.material=Array.isArray(o.material)?
+    o.material.map(m=>asylumSurface(kind,o,m,twisted)):asylumSurface(kind,o,o.material,twisted);}});
+  // Inverted furniture is intentionally upside down, with a safe overhead
+  // attachment point. Geometry normalization still uses its original floor.
+  if(inverted)model.rotation.z=Math.PI;
+  model.name='asylum-model-'+kind;slot.add(model);slot.userData.installed=true;
+  return true;
+}
+function buildAsylumDressing(seg,g,layout,biome,batch){
+  const plan=asylumDressingPlan(seg,layout,biome);if(!plan.length)return null;
+  const root=new THREE.Group();root.name='asylum-imported-dressing';
+  const columns=plan.filter(p=>p.kind==='column');
+  if(batch&&columns.length===2){
+    // A roofed arcade along the institutional facade; the GLB columns
+    // become actual supports for a continuous stone entablature.
+    const side=columns[0].side,frame=urbanFrame(seg,seg.len*.5,side,6.55);
+    const span=columns[1].s-columns[0].s+1.25;
+    batch.shape(frame,'saltStone',0,4.62,0,span,.28,.94,0x8b8677);
+    batch.shape(frame,'saltStone',0,4.82,-.72,span+.3,.18,2.36,0x9e9580);
+    batch.shape(frame,'roof',0,5.00,-.82,span+.45,.16,2.64,0x3d4948,{rx:.09});
+  }
+  for(const p of plan){
+    const frame=p.side?urbanFrame(seg,p.s,p.side,p.lat):urbanFrameAt(seg.sample(p.s));
+    const slot=new THREE.Group();slot.name='asylum-slot-'+p.kind;
+    slot.position.copy(frame.origin);slot.position.y+=p.y;
+    slot.rotation.set(0,frame.yaw+p.turn,p.roll,'YXZ');
+    slot.userData.asylumProp={...p,twisted:biome==='twisted'};
+    root.add(slot);installAsylumDressing(slot);
+  }
+  g.add(root);return root;
+}
+function refreshAsylumDressing(key){
+  // Only upgrade the live track. Detached/pruned roots are not retained.
+  if(typeof scene==='undefined')return;
+  const slots=[];scene.traverse(o=>{if(o.userData.asylumProp&&'asylum_'+o.userData.asylumProp.kind===key)slots.push(o);});
+  for(const slot of slots)installAsylumDressing(slot);
+}
