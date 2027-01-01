@@ -11,6 +11,7 @@ module.exports=async function compareWildArt(page,saveImage,dir){
     const models=await Promise.all(keys.map(wildModel));
     if(models.includes(null))throw Error('Missing model '+keys[models.indexOf(null)]);
     const snapshots=[],original=useWildArt,quality=adaptiveGraphics.effective;
+    const response=wildResponse, comparisons=[];
     const progress=JSON.stringify(getStoryProgress());
     const cases=[
       [0,'woods',456,'woods'],[0,'woods',2550,'deep-woods'],
@@ -28,7 +29,7 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       const cfg=curCfg(),before=trackResourceStats();
       // Disable only this layer for the master reference. Keep other chapter art.
       useWildArt=mode==='base'?()=>false:original;
-      adaptiveGraphics.effective=mode==='mobile'?'low':quality;
+      adaptiveGraphics.effective=mode==='mobile'?'low':'high';
       let prev=null,instances=0;
       for(let i=0;i<3;i++){
         const seg=makeSeg('straight',new THREE.Vector3(0,0,-i*TL),0,{noMesh:true,trackStart:d+i*TL,parent:prev});
@@ -45,10 +46,45 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       hemi.intensity=dusk?.62:cfg.hemi[2];moonL.intensity=.75;
       cam.position.set(0,2.67,1.5);cam.lookAt(0,1.88,-25);cam.updateMatrixWorld();
       P.position.set(0,0,-5.8);P.rotation.y=0;P.visible=true;D.visible=false;
-      syncUrbanSky(false);dread=.84;applyWildernessAtmosphere(cfg,d);scene.fog.color.copy(scene.background);
+      syncUrbanSky(false);dread=.84;
+      // Reuse the exact same meshes, pose, LOD, clock and camera. Only the
+      // biome response changes. The old art-off comparison below stays intact.
+      const compare=mode!=='base' && save && ['woods','drowned','mire','farm'].includes(label);
+      const cost=()=>({calls:R.info.render.calls,triangles:R.info.render.triangles,instances});
+      // Time warm frames through GPU readback. This is a diagnostic for the
+      // current renderer (SwiftShader in CI), never a device FPS threshold.
+      function medianMs(){
+        const gl=R.getContext(),pixel=new Uint8Array(4),times=[];
+        for(let i=0;i<3;i++){
+          R.info.reset();
+          const begin=performance.now();
+          R.render(scene,cam);
+          gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+          times.push(performance.now()-begin);
+        }
+        return times.sort((a,b)=>a-b)[1];
+      }
+      let baseline;
+      if(compare){
+        const sky=scene.background.clone(),density=scene.fog.density,light=hemi.intensity;
+        wildResponse=()=>null;
+        applyWildernessAtmosphere(cfg,d);
+        scene.fog.color.copy(scene.background);
+        R.info.reset();R.render(scene,cam);
+        baseline={image:R.domElement.toDataURL('image/jpeg',.93),cost:cost(),ms:medianMs()};
+        wildResponse=response;
+        scene.background.copy(sky);scene.fog.density=density;hemi.intensity=light;
+      }
+      applyWildernessAtmosphere(cfg,d);scene.fog.color.copy(scene.background);
       R.info.reset();R.render(scene,cam);
       const image=save?R.domElement.toDataURL('image/jpeg',.93):null;
-      const stats={calls:R.info.render.calls,triangles:R.info.render.triangles,instances};
+      const stats=cost();
+      if(compare){
+        const profile=adaptiveGraphics.effective;
+        comparisons.push({label,profile,d,seed:runTrace.seed,position:cam.position.toArray(),
+          rotation:cam.quaternion.toArray(),fov:cam.fov,aspect:cam.aspect,
+          before:baseline,after:{image,cost:cost(),ms:medianMs()}});
+      }
       if(portrait){
         cam.aspect=aspect;cam.fov=fov;cam.updateProjectionMatrix();R.setSize(size.x,size.y,false);
       }
@@ -67,7 +103,7 @@ module.exports=async function compareWildArt(page,saveImage,dir){
     }
     try{
       for(const [n,chapter,d,label] of cases){
-        start(n,false,chapter);immortal=true;
+        start(n,false,chapter,{debug:true,seed:21});immortal=true;
         refreshEntityModels();updatePlayerAppearance(curCfg().charForm);
         for(let i=0;i<19;i++)animatePlayerFrame(.016,0,{state:'play',py:0,vy:0,speed:12,stumble:0});
         const base=await render(d,'base',true,label),art=await render(d,'art',true,label);
@@ -77,13 +113,26 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       const cycles=[];
       for(let i=0;i<4;i++)cycles.push(await render(4784,'art',false));
       start(0);const classic=segs.some(seg=>seg.wildArt);
-      return {snapshots,cycles,classic,progressUnchanged:progress===JSON.stringify(getStoryProgress())};
+      return {snapshots,comparisons,cycles,classic,progressUnchanged:progress===JSON.stringify(getStoryProgress())};
     }finally{
-      useWildArt=original;adaptiveGraphics.effective=quality;
+      wildResponse=response;useWildArt=original;adaptiveGraphics.effective=quality;
       D.visible=true;immortal=false;exitToMenu();syncUrbanSky();
     }
   });
   page.off('console',listen);
+  const pairs=result.comparisons;
+  delete result.comparisons;
+  assert.equal(pairs.length,8);
+  for(const {label,profile,seed,before,after} of pairs){
+    assert.equal(seed,21);
+    assert.ok(Number.isFinite(before.ms) && Number.isFinite(after.ms));
+    assert.deepEqual(after.cost,before.cost,label+' '+profile);
+    assert.ok(before.image!==after.image,'No visible response in '+label+' '+profile);
+    saveImage('biome21-'+label+'-'+profile+'-before.jpg',before.image);
+    saveImage('biome21-'+label+'-'+profile+'-after.jpg',after.image);
+    delete before.image;delete after.image;
+  }
+  fs.writeFileSync(path.join(dir,'biome21-cost.json'),JSON.stringify(pairs,null,2));
   for(const {label,base,art,mobile} of result.snapshots){
     for(const [key,stats] of Object.entries({base,art,mobile})){
       saveImage('wild-'+label+'-'+key+'.jpg',stats.image);delete stats.image;

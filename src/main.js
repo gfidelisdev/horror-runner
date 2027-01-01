@@ -769,9 +769,13 @@ function update(dt) {
   else updatePursuer(sm, dt);
   skyGroup.position.set(pWorld.x, pWorld.y, pWorld.z);
 
-  const raining = cfg.rainFrom != null && dist >= cfg.rainFrom;
+  const physicalDistance=curSeg?curSeg.trackStart+segS:dist;
+  const rainDistance=cfg.rainFrom!=null && useWildArt(cfg) ? physicalDistance : dist;
+  const raining=cfg.rainFrom!=null && rainDistance>=cfg.rainFrom;
+  const rainStrength=wildRainStrength(cfg,rainDistance);
   rainLines.visible = raining;
   if (raining) {
+    rainLines.material.opacity=.55*rainStrength;
     rainLines.position.set(pWorld.x, pWorld.y, pWorld.z);
     const rp = rainGeo.attributes.position.array;
     for (let i = 0; i < rainN; i++) {
@@ -887,7 +891,6 @@ function update(dt) {
   }
 
   // Dynamic daylight -> rainy woods -> dark nocturnal swamp in Act III.1
-  const physicalDistance=curSeg?curSeg.trackStart+segS:dist;
   const callingDusk=cfg.biome==='act3_calling'?wildSmooth(1000,2160,physicalDistance):0;
   const isAct3Swamp = cfg.biome === 'act3_calling' && physicalDistance >= 2000;
   if (cfg.flight && typeof FLIGHT_FX !== 'undefined' && FLIGHT_FX.active) {
@@ -895,10 +898,10 @@ function update(dt) {
   } else if (effNoStorm && !isAct3Swamp) {
     bolt = 0;
     const dusk = callingDusk;
-    hemi.intensity = baseHemi * (raining ? .72 : 1) * (1 - dusk * .35) * (1 - crack * .55);
+    hemi.intensity = baseHemi * (1-.28*rainStrength) * (1 - dusk * .35) * (1 - crack * .55);
     scene.background.copy(bgBase);
     if (dusk > 0) scene.background.lerp(_tmpColB.setHex(0x0c1412), dusk * .94);
-    else if (raining) scene.background.lerp(_tmpColB.setHex(0x4b5866), .45);
+    else if (raining) scene.background.lerp(_tmpColB.setHex(0x4b5866), .45*rainStrength);
     if (crack > 0) scene.background.lerp(_tmpColC.setHex(0x280408), crack * .95);
     scene.fog.density = effFog + dusk * .024 + crack * .035;
   } else if (state !== 'ending_bed') {

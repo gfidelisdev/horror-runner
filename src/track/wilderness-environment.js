@@ -396,16 +396,50 @@ function buildWildernessGateBackdrop(arch,seg){
   add('roof',0,11.03,-1.40,10.25,.31,3.65,0x444a46);
   batch.finish(arch,'wilderness-gate-wings');
 }
+// The same distances drive terrain and lighting. Wind phase uses simulation
+// time only: changes of biome alter amplitude, never rewind the wave.
+function wildResponse(cfg,d,m,fade,seconds,still){
+  if(cfg.id==='act4_finale')return null;
+  const {woods,swamp,rural}=m;
+  const dense=cfg.biome==='woods'?wildSmooth(.63,.77,d/cfg.goal):0;
+  const clearing=.5+.5*Math.sin(d*.016+Math.sin(d*.031)*.65);
+  const gust=still?0:.72+.18*Math.sin(seconds*.81)+.10*Math.sin(seconds*1.93);
+  return {
+    woods:woods*fade, swamp:swamp*fade, rural:rural*fade, dense,
+    wind:fade*gust*(.76*woods+.42*swamp+1.32*rural),
+    light:1+fade*(woods*(.04+.14*clearing-.09*dense)+.055*swamp+.19*rural)
+  };
+}
+
+function wildRainStrength(cfg,d){
+  if(cfg.rainFrom==null||d<cfg.rainFrom)return 0;
+  return useWildArt(cfg)?wildSmooth(cfg.rainFrom,cfg.rainFrom+120,d):1;
+}
+
 function applyWildernessAtmosphere(cfg,d){
   if(!supportsWildernessEnvironment(cfg))return;
-  if(woodlandBoundary(cfg)!==null&&d<woodlandBoundary(cfg)+240)return;
-  if(useWildArt(cfg))wildArtFrame(cfg,d);
-  const m=wildernessMix(cfg,d),sector=wildernessSector(cfg,d),damp=m.swamp;
-  const dense=sector==='nightmare-grove'||sector==='ancient-mire',rural=m.rural;
-  const b=woodlandBoundary(cfg),fade=b===null?1:wildSmooth(b+240,b+420,d);
-  const amount=(.10+.22*damp+.10*(dense?m.woods:0)+.06*rural)*fade;
+  const b=woodlandBoundary(cfg),art=useWildArt(cfg);
+  if(b!==null&&d<b+240){
+    // The next run may reuse the palette of the previous chapter.
+    if(art&&wildPalette)wildSetResponse(wildPalette.shared,null);
+    return;
+  }
+  const m=wildernessMix(cfg,d),fade=b===null?1:wildSmooth(b+240,b+420,d);
+  const response=art?wildResponse(cfg,d,m,fade,t,reduceMotion||reduceFlashes):null;
+  if(art)wildArtFrame(cfg,d,response);
+  const sector=response?null:wildernessSector(cfg,d);
+  const dense=response ? response.dense : Number(sector==='nightmare-grove'||sector==='ancient-mire');
+  const amount=(.10+.22*m.swamp+.10*dense*m.woods+.06*m.rural)*fade;
   scene.background.lerp(wildColor(m,0x354b42,0x243d36,0x4a5350),amount);
-  hemi.intensity*=1-(.12*damp+.09*(dense?m.woods:0))*fade;
-  // Do not reduce the existing sight distance aggressively; preserve flashes and comfort.
-  scene.fog.density+=(.002*m.woods+.005*damp+.001*rural)*fade;
+  hemi.intensity*=1-(.12*m.swamp+.09*dense*m.woods)*fade;
+  if(response){
+    // Diffuse fill only. Leave the runner's lights and fog range intact.
+    hemi.intensity*=response.light;
+    _tmpColA.setHex(0x36546a).multiplyScalar(m.woods);
+    _tmpColA.add(_tmpColB.setHex(0x20524e).multiplyScalar(m.swamp));
+    _tmpColA.add(_tmpColB.setHex(0x926847).multiplyScalar(m.rural));
+    scene.background.lerp(_tmpColA,.16*fade);
+    if(wildPalette)wildPalette.shared.skyTint.value.copy(scene.background);
+  }
+  scene.fog.density+=(.002*m.woods+.005*m.swamp+.001*m.rural)*fade;
 }

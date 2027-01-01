@@ -2,6 +2,20 @@
 
 Este arquivo serve para retomar o projeto em outra conversa com ChatGPT, Gemini ou outra ferramenta. Leia primeiro o estado no GitHub. As referências abaixo registram o ponto de partida da Sprint 14.
 
+## Sprint 21 · Luz, vegetação e água
+
+A [branch da Sprint 21](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-21-biomes) parte de `b656fcc`, com a [Sprint 19 integrada](https://github.com/gfidelisdev/horror-runner/pull/59). A [Sprint 20](https://github.com/gfidelisdev/horror-runner/pull/60) tem revisão independente. Não integrar a Sprint 21 sem autorização. Os registros anteriores continuam abaixo.
+
+Na campanha, a mata ganha luz fria entre as copas, o pântano recebe reflexos verde-azulados e as lavouras ficam mais quentes. A luz e as rajadas usam a mistura de biomas da pista, calculada pela distância física. A chuva aparece gradualmente nos primeiros 120 m após o início previsto em The Calling e na fuga da polícia. A mata fechada de Woods perde luz aos poucos, sem mudança brusca aos 70% do percurso.
+
+Os brotos inclinam as pontas com o vento. O mesmo vento modula a água, que ondula menos perto das margens. Uma medida por vértice acompanha a curva e a largura do canal em ambos os lados. A qualidade baixa dispensa a espuma fina. Reduzir movimento ou flashes congela a animação ambiental dos materiais naturais. Cracks, Finale, mapas personalizados, exploração livre e partidas clássicas ficam fora da nova resposta.
+
+### Como verificar a Sprint 21
+
+1. Em F9, escolha História e seed 21. Confira `woods` em 456 m, `act3_1_calling` em 1.980 m e `act3_2_swamp_escape` em 312 m e 2.160 m. Para ver as transições completas, comece antes de 1.840 m em Calling ou de 1.640 m na fuga do pântano. Compare as margens, a leitura da pista e as opções de conforto.
+2. Execute `node --test tests/biome-response.test.cjs`. Com o build e o navegador preparados, rode `node scripts/smoke-pages.cjs wilderness`. O grupo `environments` publica oito pares `biome21-*-before.jpg` e `biome21-*-after.jpg` com a mesma câmera, geometria, seed e tempo. A referência desativa a nova resposta na mesma cena.
+3. Consulte `biome21-cost.json` para posição, câmera, chamadas de desenho, triângulos, instâncias e mediana de três renderizações após aquecimento com leitura de um pixel. O teste exige contagens iguais em cada par. O tempo inclui sincronização com o renderizador por software da CI e não estima FPS em celular. A verificação em aparelho físico segue pendente.
+
 ## Sprint 19 · Áudio espacial
 
 Base `40a1cd9` com as Sprints [16](https://github.com/gfidelisdev/horror-runner/pull/56), [17](https://github.com/gfidelisdev/horror-runner/pull/57) e [18](https://github.com/gfidelisdev/horror-runner/pull/58) integradas. A [branch da Sprint 19](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-19-spatial-audio) segue para revisão independente, sem merge. Os registros anteriores permanecem abaixo como histórico.
