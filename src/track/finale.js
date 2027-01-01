@@ -61,19 +61,24 @@ function finalSurfMotion(a){
 }
 function captureFinalRoadCheckpoint(){
   if(!finalRun)return null;
-  return {forks:finalRun.forks.map(({d,blocked,choice,done,ordinary,bend})=>({d,blocked,choice,ordinary,bend,done:!!done})),
+  return {forks:finalRun.forks.map(({d,blocked,choice,done,ordinary,bend,pair})=>({d,blocked,choice,ordinary,bend,pair,done:!!done})),
     rolls:finalRun.rolls.map(r=>({...r})),
     gaps:finalRun.gaps.map(({d,mask})=>({d,mask}))};
 }
 const FINAL_FORK_LENGTH=72;
 const FINAL_FORK_TURN=18;
 const FINAL_FORK_ANGLE=Math.PI*.205;
+const FINAL_INPUT_METERS=18;
+const FINAL_WATCH_POSITION=18;
+// The last 18 m are straight, so both arms are readable during input.
+const FINAL_BEND_START=54,FINAL_BEND_END=18;
 // Choose the road first. Neither the curve nor the spacing knows who is there.
 function planFinalForks(random){
   const pair=2+2*Math.floor(random()*3);
   const forks=LAST_ROAD.forks.map((d,i)=>({
     d:i===pair?LAST_ROAD.forks[i-1]+FINAL_FORK_LENGTH:d,
-    bend:i===pair?0:[-.84,0,.84][Math.floor(random()*3)],
+    bend:i===pair?0:(random()<.5?-1:1)*(1.48+random()*.32),
+    pair:i===pair-1?(random()<.5?'T':'Y'):null,
     blocked:random()<.5?-1:1,choice:0,ordinary:true
   }));
   // Vary the count too, so counting encounters doesn't give away the last Y.
@@ -96,19 +101,28 @@ function finalAdvance(p,s,yawDelta=0){
 }
 function finalForkPose(f,s,dir){
   const turn=Math.min(FINAL_FORK_TURN,Math.max(0,s));
-  const angle=dir*FINAL_FORK_ANGLE*turn/FINAL_FORK_TURN;
-  return finalAdvance(finalAdvance(f.origin,turn,angle),s-turn);
+  const turnAngle=f.pair==='T'?Math.PI/2:f.pair?1.1:FINAL_FORK_ANGLE;
+  const angle=dir*turnAngle*turn/FINAL_FORK_TURN;
+  const arm=finalAdvance(f.origin,turn,angle);
+  if(!f.pair||s<=24)return finalAdvance(arm,s-turn);
+  // The selected arm itself rounds a blind corner before the next split.
+  // Both arms curve back towards the original heading.
+  const length=Math.min(30,s-24);
+  const corner=finalAdvance(arm,24-turn);
+  const arc=finalAdvance(corner,length,-dir*(f.pair==='T'?1.51:1.24)*length/30);
+  return finalAdvance(arc,s-24-length);
 }
 // A bend upstream of the later decisions hides the split behind the trees.
 // Its direction is independent of the occupied side.
 function finalApproachPose(pose,at,d,fork){
   const water=d>=LAST_ROAD.beach&&at<LAST_ROAD.beach?96:0;
-  const bend=fork?.bend&&d>fork.d-72;
+  const bend=fork?.bend&&d>fork.d-FINAL_BEND_START;
   if(!bend)return finalAdvance(pose,d-at+water);
-  const start=finalAdvance(pose,fork.d-72-at+water);
-  const length=Math.min(48,d-fork.d+72);
-  const arc=finalAdvance(start,length,fork.bend*length/48);
-  return finalAdvance(arc,Math.max(0,d-fork.d+24));
+  const start=finalAdvance(pose,fork.d-FINAL_BEND_START-at+water);
+  const span=FINAL_BEND_START-FINAL_BEND_END;
+  const length=Math.min(span,d-fork.d+FINAL_BEND_START);
+  const arc=finalAdvance(start,length,fork.bend*length/span);
+  return finalAdvance(arc,Math.max(0,d-fork.d+FINAL_BEND_END));
 }
 function finalLayOut(forks){
   let pose={x:0,z:0,yaw:0},at=0;
@@ -140,8 +154,7 @@ function finalForkSamples(f,dir,len=FINAL_FORK_LENGTH){
     return {pos:finalPoint(p),s,yaw:p.yaw};
   });
 }
-// Distance schedules only the onset. Time keeps the camera turning even
-// when the runner waits at a junction. Leave the banked road to its own rig.
+// Distance schedules only the onset. Leave the banked road to its own rig.
 function planFinalRolls(random){
   const rolls=[];
   for(const [from,to] of [[100,LAST_ROAD.bridge-152],[LAST_ROAD.fields+32,LAST_ROAD.gate-170]]){
@@ -281,7 +294,7 @@ function nextFinalPiece(prev,d){
   const sector=finalRoadSection(d);
   const len=sector==='fall'?LAST_ROAD.beach-d:fork?FINAL_FORK_LENGTH:end?(5000-d)/.52:24;
   const pose=finalPose(d);
-  const bend=finalRun.forks.some(f=>f.bend&&d>=f.d-72&&d<f.d-24);
+  const bend=finalRun.forks.some(f=>f.bend&&d+len>f.d-FINAL_BEND_START&&d<f.d-FINAL_BEND_END);
   const arc=bend?Array.from({length:17},(_,i)=>{
     const s=len*i/16,p=finalPose(d+s);
     return {pos:finalPoint(p),yaw:p.yaw,s};
@@ -293,7 +306,7 @@ function nextFinalPiece(prev,d){
   if(fork)buildFinalFork(seg,fork);
   else if(sector==='fall')buildFinalBridge(seg);
   else if(gap)buildBrokenRoad(seg,gap.mask);
-  else if(finalRun.forks.some(f=>d>=f.d-48&&d<f.d||d>=f.d+72&&d<f.d+96))buildFinalApproach(seg);
+  else if(finalRun.forks.some(f=>d>=f.d-72&&d<f.d||d>=f.d+72&&d<f.d+96))buildFinalApproach(seg);
   else if(sector==='exit')buildFinalExit(seg);
   else if(['beach','twist','glass'].includes(sector))buildImpossibleShore(seg);
   else buildSegMesh(seg);
@@ -306,8 +319,8 @@ function nextFinalPiece(prev,d){
   }else if(d>=trackStartOffset+48&&finalSpawnAllowed(d))spawnOnSeg(seg);
   return seg;
 }
-function pendingFinalFork(d){
-  return finalRun?.forks.find(f=>!f.done&&d>=f.d-46&&d<=f.d+.001);
+function pendingFinalFork(d,forks=finalRun?.forks){
+  return forks?.find(f=>!f.done&&d>=f.d-FINAL_INPUT_METERS&&d<f.d);
 }
 function selectFinalFork(dir){
   const f=pendingFinalFork(dist);
@@ -332,15 +345,12 @@ function finalPrompts(){
     $('forkTouchR').classList.toggle('chosen',f.choice===-1);
   }else if(gap)th.textContent=LANG==='pt-BR'?'Fique no piso intacto':'Stay on solid ground';
 }
-// Never silently pick a fatal route on timeout. Keep the clock running at
-// the lip of the split, so even a late touch can make a deliberate choice.
-function finalMovement(d,mv,dt){
+// Crossing the node commits once. On an empty road the pre-rolled side
+// is harmless. On an occupied road, hesitation leads to the Old One.
+function finalMovement(d,mv){
   for(const f of finalRun.forks){
     if(f.done||d>f.d||d+mv<f.d)continue;
-    if(!f.choice){
-      dread=Math.max(dread,Math.min(.95,dread+dt*.08));
-      return Math.max(0,f.d-d-.02);
-    }
+    if(!f.choice)f.choice=f.blocked;
     f.done=true;
     if(!f.ordinary&&f.choice===f.blocked){
       beginFinalScene('mistake',f);
@@ -394,18 +404,14 @@ function finalVortex(camera){
   return projectedPortal(camera,{body:D,anchor,radius:1.9,model:!!portal},
     reduceMotion?.66:.96,portal?null:D.position.clone().add(new THREE.Vector3(0,11,0)));
 }
-// At the common 18 m/s approach speed, allow about 1.33 seconds to
-// change an early choice. No change to camera, palette or fog at reveal.
-const FINAL_REVEAL=24,FINAL_WATCH_POSITION=18;
-function finalWatcher(forks,d){
-  return forks.find(f=>!f.ordinary&&d>=f.d-FINAL_REVEAL&&d<f.d+34);
-}
 function updateFinalRoad(dt){
   finalRun.watching=false;
-  const f=finalWatcher(finalRun.forks,dist);
-  if(f){
-    const monster=finalForkPose(f,FINAL_WATCH_POSITION,f.blocked);
-    finalOldOne(monster.x,0,monster.z,monster.yaw,dt);
+  // Keep the pursuit overlay out of the decision area on every branch.
+  // This mask depends only on road geometry, never on the occupied side.
+  for(const f of finalRun.forks){
+    const lead=f.d-dist;
+    if(lead>=-26&&lead<=55)
+      vortexFx.amt*=finalSmooth(29,55,lead)+1-finalSmooth(-26,-7,lead);
   }
   if(dist>=LAST_ROAD.beach-1&&dist<LAST_ROAD.fields){
     const depth=4.6*finalSmooth(2620,2720,dist);
@@ -433,6 +439,15 @@ function updateFinalRoad(dt){
   const roll=finalRoll(finalRun,dist,dt,reduceMotion);
   if(roll)cam.rotateZ(roll);
   for(const seg of segs){
+    const watcher=seg.finalWatcher;
+    if(watcher){
+      // The mixer may restore the original reference head on each tick.
+      if(watcher.portal)watcher.portal.scale.setScalar(.0001);
+      watcher.anchor.getWorldPosition(watcher.eye.position);
+      watcher.eye.quaternion.copy(cam.quaternion);
+      const range=cam.position.distanceTo(watcher.eye.position);
+      watcher.eye.material.uniforms.gain.value=1-finalSmooth(28,72,range);
+    }
     if(seg.fracture)updateBrokenRoad(seg,dist);
     if(seg.choir)for(const actor of seg.choir){
       const wings=actor.userData.wings;

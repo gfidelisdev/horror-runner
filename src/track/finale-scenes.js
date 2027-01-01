@@ -25,6 +25,11 @@ function updateFinalOcean(time,amount,height,pose,waveHeight,waveS=0){
 function beginFinalScene(kind,hazard){
   state='final_scene';
   finalRun.scene={kind,hazard,age:0,from:P.position.clone(),fp:FP};
+  // Hand off to the animated capture rig at the same place and heading.
+  if(kind==='mistake'){
+    const watcher=segs.find(s=>s.finalFork===hazard)?.finalWatcher;
+    if(watcher)watcher.body.visible=watcher.eye.visible=false;
+  }
   if(kind==='pit')finalRun.scene.from=finalPoint(finalPose(dist),px,py);
   FP=false;
   updatePlayerAppearance();
