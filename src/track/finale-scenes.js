@@ -108,7 +108,8 @@ function updateFinalScene(dt){
 function finalWrongWay({age:a,hazard:f,from},dt){
   const flee=finalSmooth(1.22,2.22,a),caught=finalSmooth(2,3.29,a);
   const s=20*finalSmooth(-.25,1.28,a)-6*flee;
-  const road=finalForkPose(f,s,f.blocked),monster=finalForkPose(f,29-flee*5,f.blocked);
+  const road=finalForkPose(f,s,f.blocked),monster=finalForkPose(f,
+    FINAL_WATCH_POSITION+(29-FINAL_WATCH_POSITION)*finalSmooth(0,1.22,a)-flee*5,f.blocked);
   const start=finalPoint(road).lerp(from,1-finalSmooth(0,.8,a));
   finalOldOne(monster.x,0,monster.z,monster.yaw,dt);
   const center=vortexModel?.userData.bones?.Portal?.getWorldPosition(new THREE.Vector3())||
