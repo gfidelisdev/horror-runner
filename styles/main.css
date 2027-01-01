@@ -1819,3 +1819,104 @@ body.reduce-motion #memoryCue, body.reduce-flashes #memoryCue { transition: none
   background: #49351eee;
   box-shadow: 0 0 0 2px var(--amber);
 }
+
+/* Mobile touch ergonomics & responsive safe-zone separation (Sprint 22) */
+@media (pointer: coarse) {
+  .hud-actions {
+    gap: 4px;
+  }
+
+  .hud-actions button,
+  #muteHudBtn,
+  #pauseHudBtn,
+  #vw {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+
+  #tutBanner {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 400px) {
+  #hud {
+    padding-left: 8px;
+    padding-right: 8px;
+    gap: 6px;
+  }
+
+  #dist {
+    font-size: 1.18rem;
+  }
+
+  .pr {
+    width: min(34vw, 126px);
+  }
+
+  .dr {
+    width: auto;
+    min-width: 0;
+  }
+
+  .hud-actions {
+    justify-content: flex-end;
+  }
+
+  .hud-actions button,
+  #muteHudBtn,
+  #pauseHudBtn,
+  #vw {
+    font-size: .76rem;
+    padding: 6px 6px;
+  }
+}
+
+@media (orientation: portrait), (max-width: 680px) {
+  #horrorCue,
+  #memoryCue {
+    top: calc(env(safe-area-inset-top, 0px) + 142px);
+    max-width: min(88vw, 420px);
+  }
+
+  #turnHint {
+    top: max(25%, calc(env(safe-area-inset-top, 0px) + 150px));
+  }
+
+  #forkTouchZones {
+    top: max(36%, calc(env(safe-area-inset-top, 0px) + 210px));
+  }
+}
+
+@media (max-height: 480px) {
+  #hud {
+    padding: calc(6px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+    gap: 4px;
+  }
+
+  #horrorCue,
+  #memoryCue {
+    top: calc(env(safe-area-inset-top, 0px) + 124px);
+    font-size: 13px;
+    padding: 4px 10px;
+    max-width: min(64vw, 420px);
+  }
+
+  #turnHint {
+    top: calc(env(safe-area-inset-top, 0px) + 128px);
+    font-size: clamp(.92rem, 2.8vw, 1.18rem);
+  }
+
+  #forkTouchZones {
+    top: max(50%, calc(env(safe-area-inset-top, 0px) + 178px));
+    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  #tutBanner {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    font-size: .88rem;
+    padding: 7px 14px;
+  }
+}
+

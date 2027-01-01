@@ -1406,11 +1406,8 @@ function cleanupFreefall() {
     $('turnHint').classList.remove('on', 'invert-warn', 'invert-rec');
     $('turnHint').textContent = '';
   }
-  cam.fov = cam.aspect < 1 ? 84 : 68;
-  cam.updateProjectionMatrix();
   cam.up.set(0, 1, 0);
-  const baseFov = cam.aspect < 1 ? 84 : 68;
-  cam.fov = baseFov;
+  cam.fov = typeof computeResponsiveBaseFov === 'function' ? computeResponsiveBaseFov(cam.aspect) : (cam.aspect < 1 ? 84 : 68);
   cam.updateProjectionMatrix();
 }
 

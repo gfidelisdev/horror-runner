@@ -174,6 +174,7 @@ function reset(startDist = 0, options = {}) {
   beginRunTrace(seed, startDist, checkpoint);
   segId = 0; // Finale animation phases also depend on segment identity.
   if(typeof runnerSprint!=='undefined')runnerSprint.reset();
+  if(typeof resetHudCache==='function')resetHudCache();
   if(typeof clearFrostNotice==='function')clearFrostNotice();
   if (typeof resetWeaponRun === 'function') resetWeaponRun();
   if (typeof clearTouchGesture === 'function') clearTouchGesture();
@@ -641,6 +642,7 @@ function resetSavedProgress() {
 function applySettings() {
   const g = safeStorageGet('oldone-gfx');
   if (g === 'low' || g === 'high' || g === 'auto') gfxQuality = g;
+  else if (typeof defaultGraphicsQualityMode === 'function') gfxQuality = defaultGraphicsQualityMode();
   const ts = parseFloat(safeStorageGet('oldone-touch-sens'));
   if (!isNaN(ts) && ts >= 0.5 && ts <= 2.0) touchSens = ts;
   if (safeStorageGet('oldone-muted') === '1') muted = true;
@@ -838,6 +840,7 @@ function exitToMenu() {
   if (typeof cleanupFreefall === 'function' && typeof FF !== 'undefined' && FF.active) cleanupFreefall();
   if (typeof resetEndingScene === 'function') resetEndingScene();
   if (typeof resetCh2Static === 'function') resetCh2Static();
+  if (typeof releaseVortexPostTargets === 'function') releaseVortexPostTargets();
   if ($('airHud')) {
     $('airHud').style.display = 'none';
     $('airHud').classList.remove('low');

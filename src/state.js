@@ -26,7 +26,9 @@ let sfxVol = 1.0;
 let musicVol = 1.0;
 let difficultyMode = 'normal'; // 'story' | 'normal' | 'nightmare'
 let checkpointsEnabled = true;
-let flyVx = 0, flyVy = 0, timeLeft = 0;
+// Chromium 134 also produced NaN for flyVx/flyVy as top-level let bindings in Cloud Walk.
+var flyVx = 0, flyVy = 0;
+let timeLeft = 0;
 let stamina = 1, staminaExhausted = false, crouching = false, crouchBlend = 0, policeDist = 26, frVx = 0, frVz = 0, frFacing = 0;
 let frX = 0, frZ = 0, frYaw = 0, frCamYaw = 0, frCamPitch = .26, frCops = [];
 let copStamina = 1, copExhausted = false, copSprinting = false, copGrabT = 0;
