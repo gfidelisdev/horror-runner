@@ -258,13 +258,25 @@ function wildRuinedLandmark(batch,frame,r,sector){
     add('stoneRough',1.82,.84,-.4,.10,.39,.46,0x9a8367,{cylinder:true,rx:Math.PI/2});
   }
 }
+function wildLandmarkSite(seg,cfg,plan,side,enhanced){
+  const span=seg.len-plan.from;
+  const r=environmentRandom(environmentSeed('wild-landmark',cfg.id,Math.floor((seg.trackStart||0)/18),side));
+  const s=plan.from+span*(.30+r()*.4),lat=plan.mix.rural>.5?11.8+r()*3.4:10.1+r()*2.8;
+  const rate=plan.mix.rural>.55?.47:plan.sector==='ruined-crossing'?.36:.25;
+  if(r()>=rate+(enhanced?.12:0)||!wildSiteClear(seg,s,side,lat,enhanced?6.45:4.4))return null;
+  return {s,lat,r};
+}
 function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
   const plan=wildernessPlan(seg,cfg),batch=new EnvironmentBatch(),d=seg.trackStart||0;
   const boardwalk=wildGround(seg,g,sp,trunkSp,cfg),suppress=wildIsJunction(seg)||seg.special==='clearing';
   const art=useWildArt(cfg)?wildArtStart(seg,g,plan,boardwalk):null;
   let trees=0,landmarks=0;
   if(!suppress){
+    const sites={};
+    for(const side of [-1,1])sites[side]=wildLandmarkSite(seg,cfg,plan,side,!!art);
     for(const slot of plan.slots){
+      const site=sites[slot.side];
+      if(art&&site&&Math.abs(slot.s-site.s)<5.7&&slot.lat>site.lat-1.8&&slot.lat<site.lat+5.4)continue;
       if(!wildSiteClear(seg,slot.s,slot.side,slot.lat,slot.band===0?2.9:3.1))continue;
       const r=environmentRandom(slot.seed),frame=urbanFrame(seg,slot.s,slot.side,slot.lat);
       // Swamp trunks emerge from water; roots are visible around the bank.
@@ -282,16 +294,14 @@ function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
         const s=plan.from+(i+.5+(r()-.5)*.52)*span/n,m=wildernessMix(cfg,d+s),lat=5.45+r()*.85;
         if(!wildSiteClear(seg,s,side,lat,1.25))continue;
         const frame=urbanFrame(seg,s,side,lat);
+        if(art&&m.swamp>.85&&Math.sin((d+s)*.31+side*1.92)>.03)continue;
         if(r()<m.swamp*.90+.12){wildReeds(batch,frame,r,m.swamp>.40);}
         else if(m.rural>.6){if(r()<.70)wildFence(batch,frame,r,r()<.37);}
         else if(r()<.70)wildShrub(batch,frame,r);else wildRock(batch,frame,r);
       }
       // One memorable roadside landmark from time to time. No prop in playable lanes.
-      const r=environmentRandom(environmentSeed('wild-landmark',cfg.id,Math.floor(d/18),side));
-      const s=plan.from+span*(.30+r()*.4),lat=plan.mix.rural>.5?11.8+r()*3.4:10.1+r()*2.8;
-      const rate=plan.mix.rural>.55?.47:plan.sector==='ruined-crossing'?.36:.25;
-      if(r()<(art?rate+.12:rate)&&wildSiteClear(seg,s,side,lat,art?6.45:4.4)){
-        const frame=urbanFrame(seg,s,side,lat);
+      if(sites[side]){
+        const {s,lat,r}=sites[side],frame=urbanFrame(seg,s,side,lat);
         if(art){
           if(plan.mix.rural>.55)wildEstate(art,batch,frame,r,plan);
           else if(plan.mix.swamp>.62&&r()<.56)wildJetty(art,batch,frame,r);
@@ -314,6 +324,11 @@ function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
   }
   if(art)wildArtFinish(art,batch,cfg,plan);
   const root=batch.finish(g,'wilderness-environment');root.userData.sector=plan.sector;
+  if(art){
+    art.scenery=root;
+    const bark=root.getObjectByName('urban-surface-forestBark');
+    if(bark)bark.material=wildMaterials().bark;
+  }
   root.userData.mix=plan.mix;root.userData.trees=trees;root.userData.landmarks=landmarks;root.userData.boardwalk=boardwalk;return root;
 }
 // Police clearing: leave the entry open, preserve the existing cars and lights.

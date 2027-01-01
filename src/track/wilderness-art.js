@@ -136,25 +136,40 @@ function wildMaterials(){
       vec2 p=vUv*7.5;
       float ripple=sin(p.y*26.+sin(p.x*5.+seconds)*1.6+seconds*1.7);
       float glint=pow(max(0.,ripple),6.)*(.5+.5*sin(p.y*4.-seconds));
-      float tree=sin(p.y*1.8+.23*ripple+sin(p.y*6.));
+      float tree=sin(p.y*1.8+.23*ripple+sin(p.y*6.)+sin(p.x*.68));
       float wake=mod(seconds*.68+floor(p.y/13.)*2.7,5.);
       float radius=length(vec2(abs(p.x)-8.6,mod(p.y,13.)-6.5));
       float ring=smoothstep(.76,1.,cos(20.*(radius-wake)))*max(0.,1.-abs(radius-wake)*1.8)*(1.-wake*.2);
-      outgoingLight=outgoingLight*.48+vec3(.13,.24,.24)*(.07+.18*tree+.31*glint+ring*(.43+pressure*.41));
+      outgoingLight=outgoingLight*.48+vec3(.13,.24,.24)*(.21+.16*tree+.58*glint+ring*(.43+pressure*.41));
       gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   };
-  const dirt=getUrbanPalette().trailDirt.clone();
-  dirt.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-      vec2 p=vUv*4.;
-      float rut=abs(abs(p.x+.13*sin(p.y*.31)+.05*sin(p.y*.73))-1.13);
-      float tread=smoothstep(.0,.6,sin(33.*p.y+rut*19.));
-      float wet=smoothstep(.22,.71,sin(p.y*.92)+.33*cos(p.x*9.));
-      diffuseColor.rgb*=1.-(1.-smoothstep(.10,.26,rut))*(.12+.26*tread+.18*wet);
-      diffuseColor.rgb+=vec3(.08,.09,.1)*wet*(1.-smoothstep(.17,.34,rut));`);
-  };
-  wildPalette={shared,foliage,water,dirt};
-  protectTrackResources([water,foliage,dirt]);
+  const bark=getUrbanPalette().forestBark.clone();
+  bark.bumpScale=.017;
+  const roads={};
+  for(const key of ['trailDirt','wetMud','field']){
+    const road=roads[key]=getUrbanPalette()[key==='field'?'trailDirt':key].clone();
+    road.bumpScale=.019;
+    road.defines={...road.defines,FIELD_TRACK:key==='field'?1:0};
+    road.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        vec2 p=vUv*4.;
+        vec2 shadow=p+vec2(sin(p.y*1.66+p.x),cos(p.x*2.6-p.y*.55))*.47;
+        float canopy=texture2D(map,shadow*.108).r;
+        float falloff=1.-.43*smoothstep(1.32,2.72,abs(p.x)+canopy-.64);
+        float patch=sin(shadow.x*2.4+shadow.y*1.4)*cos(shadow.y*1.3);
+        diffuseColor.rgb*=falloff*(.57+.18*patch+.32*smoothstep(.57,.85,canopy));
+        diffuseColor.rgb+=vec3(.035,.045,.055)*smoothstep(.43,.75,patch)*falloff;
+        #if FIELD_TRACK == 1
+          float rut=abs(abs(p.x+.13*sin(p.y*.31)+.05*sin(p.y*.73))-1.13);
+          float tread=smoothstep(.0,.6,sin(33.*p.y+rut*19.));
+          float wet=smoothstep(.22,.71,sin(p.y*.92)+.33*cos(p.x*9.));
+          diffuseColor.rgb*=1.-(1.-smoothstep(.10,.26,rut))*(.12+.26*tread+.18*wet);
+          diffuseColor.rgb+=vec3(.08,.09,.1)*wet*(1.-smoothstep(.17,.34,rut));
+        #endif`);
+    };
+  }
+  wildPalette={shared,foliage,water,bark,roads};
+  protectTrackResources([water,foliage,bark,...Object.values(roads)]);
   return wildPalette;
 }
 
@@ -214,18 +229,30 @@ function wildBough(batch,f,path,tint,sides=6){
     }
   }
 }
+function wildSpine(points){
+  // Two corner-cutting passes round the bends of the nearest trunks.
+  for(let pass=0;pass<2;pass++){
+    const smooth=[points[0]];
+    for(let i=1;i<points.length;i++){
+      for(const t of [.24,.76])smooth.push(points[i].map((v,k)=>points[i-1][k]*(1-t)+v*t));
+    }
+    smooth.push(points.at(-1));
+    points=smooth;
+  }
+  return points;
+}
 function wildOldTree(art,batch,f,r,slot,sector){
   const wet=slot.habitat==='swamp',near=slot.band===0;
   const gnarled=sector==='nightmare-grove'||sector==='ancient-mire';
   const pine=!wet&&r()<.34,dead=r()<(wet?.44:gnarled?.38:.17);
   const h=(wet?6:8)+r()*6+(pine?2:0),rad=.21+r()*.37+(wet?.10:0);
   const bark=[0x685446,0x493e38,0x746452,0x403d39][Math.floor(r()*4)];
-  const lean=(r()-.5)*(pine?.8:2.4),curl=(wet||gnarled?.92:.45)*(r()<.5?-1:1);
-  const tip=near?(gnarled?3:1.7):r()-.5;
+  const lean=(r()-.5)*(pine?.8:2.4),curl=(wet||gnarled?1.18:.82)*(r()-.5);
+  const tip=near?(gnarled?3.2:1.45)+r()*1.54:r()-.5;
   const limb=(p,n)=>wildBough(batch,f,p,bark,n);
   const spine=[[0,-.52,0,rad*1.74],[0,.47,0,rad*1.17],[curl,h*.27,.16,rad],
     [lean*.55,h*.48,tip*.32,rad*.79],[lean+curl*.68,h*.73,tip*.57,rad*.44],[lean,h,tip,.028]];
-  limb(spine,near?10:6);
+  limb(near?wildSpine(spine):spine,near?9:6);
   if(near)for(let i=0;i<6;i++){
     const a=i*1.047+r()*.45,x=Math.cos(a),z=Math.sin(a),l=1.1+r()*1.43;
     limb([[curl*.28,wet?1.65:1,0,rad*.65],[x*l*.62,wet?.89:.23,z*l*.62,rad*.43],
@@ -254,10 +281,11 @@ function wildBank(art,batch,cfg,plan,side){
     const s=plan.from+(i+.17+r()*.66)*span/Math.ceil(span/2.7);
     const mix=wildernessMix(cfg,d+s),wet=r()<mix.swamp,rural=!wet&&r()<mix.rural;
     const lat=5.05+r()*1.08;
+    const pool=wet&&mix.swamp>.85&&Math.sin((d+s)*.31+side*1.92)>.03;
     if(!wildSiteClear(seg,s,side,lat,1.49))continue;
     const f=urbanFrame(seg,s,side,lat);
-    for(let k=0;k<5;k++){
-      const w=.62+r()*1.45;
+    for(let k=0;k<(pool?1:5);k++){
+      const w=pool?.39:.62+r()*1.45;
       wildSpray(art,f,r()*2-1,-.16,r()-.5,w,w*(wet?1.08:.54),r()*3.14,wet?4:rural?3:2,wet?0x738650:rural?0xb3a264:0x64894f);
     }
     if(wet && mix.swamp>.84){
@@ -265,10 +293,11 @@ function wildBank(art,batch,cfg,plan,side){
     }else if(rural){
       for(let j=0;j<8;j++){
         const high=1.25+r()*.86;
-        wildSpray(art,f,r()*4-2,-.28,-2-j*1.7,4.8,high,r()*3.14,3,j%2?0xa38a55:0x8d874c);
+        wildSpray(art,f,r()*4-2,-.28,-1-j*1.7,4.8,high,r()*3.14,3,j%2?0xa38a55:0x8d874c);
       }
     }else{
-      wildSpray(art,f,0,.037,1.25,2.6,2.4,r()*6,6,0xac743d);
+      if(r()<.72)wildSpray(art,f,0,.037,1.25+r()*.98,1.1+r()*2,2.4,r()*6,6,0x966234);
+      if(r()<.6)wildSpray(art,f,0,-.12,1.17,2.7,1.02,r()*3,2,0x58804a);
       if(r()<.25)for(let j=0;j<4;j++){
         const x=r()-.5,h=.13+r()*.3;
         batch.shape(f,'stoneRough',x,h*.34,.54,.056,h,.06,0xd7bf97,{cylinder:true});
@@ -407,8 +436,8 @@ function wildVeil(art,plan,r){
     veil(f,side*(7+r()*6),-.33,8+r()*7,1.65+wet*1.4,.18,0,.15+wet*.21);
     if(r()<.76-plan.mix.rural*.53){
       const x=side*(3+r()*6);
-      veil(f,x,-.32,2.6,12,4.3,1,.11);
-      veil(f,x+.97,-.32,.57,12,4.3,1,.07);
+      veil(f,x,-.32,2.6,12,4.3,1,.21);
+      veil(f,x+.97,-.32,.57,12,4.3,1,.14);
     }
     if(wet>.6)for(let i=0;i<13;i++){
       const p=urbanFrameAt(seg.sample(r()*seg.len));
@@ -489,7 +518,8 @@ function wildArtStart(seg,g,plan,boardwalk){
   const palette=wildMaterials();
   for(const obj of g.children){
     if(obj.name==='wilderness-water')obj.material=palette.water;
-    if(obj.name==='wilderness-path'&&!boardwalk&&plan.mix.rural>.32)obj.material=palette.dirt;
+    if(obj.name==='wilderness-path'&&!boardwalk)
+      obj.material=palette.roads[plan.mix.rural>.32?'field':plan.mix.swamp>.62?'wetMud':'trailDirt'];
   }
   const group=new THREE.Group(),detail=new THREE.Group();
   group.name='wild-canopy';group.add(detail);g.add(group);
@@ -518,11 +548,14 @@ function wildArtFrame(cfg,d){
   u.pressure.value=wildSmooth(.27,.96,dread);
   u.lightLevel.value=Math.min(1.1,.36+hemi.intensity*.48);
   let nearest=Infinity,host=null;
+  const range=Math.max(low?48:72,(low?1.68:2.15)/Math.max(.012,scene.fog.density));
   for(const seg of segs){
     const art=seg.wildArt;
     if(!art)continue;
     const ahead=seg.trackStart-d;
-    art.group.visible=ahead> -seg.len-10&&ahead<(low?48:76);
+    // Do not draw distant batches once the fog is effectively opaque.
+    art.scenery.visible=ahead> -seg.len-12&&ahead<range;
+    art.group.visible=art.scenery.visible&&ahead<(low?48:76);
     art.detail.visible=ahead<(low?27:48);
     if(art.veil)art.veil.visible=ahead<(low?22:44);
     if(art.stone){
@@ -541,6 +574,6 @@ function wildArtFrame(cfg,d){
     host.position.y+=5+approach*3;
     host.rotation.y=cam.rotation.order==='YXZ'?cam.rotation.y:Math.atan2(cam.matrixWorld.elements[8],cam.matrixWorld.elements[10]);
     host.translateZ(-73+approach*21);
-    host.material.opacity=approach*.87*(1-wildSmooth(cfg.goal-160,cfg.goal-70,d));
+    host.material.opacity=approach*.76*(1-wildSmooth(cfg.goal-160,cfg.goal-70,d));
   }
 }

@@ -16,9 +16,14 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       [0,'woods',456,'woods'],[0,'woods',2550,'deep-woods'],
       [11,'act3_1_calling',1980,'drowned'],[12,'act3_2_swamp_escape',312,'mire'],
       [12,'act3_2_swamp_escape',864,'ruins'],[12,'act3_2_swamp_escape',1810,'drainage'],
-      [12,'act3_2_swamp_escape',2448,'farm'],[13,'act4_finale',4784,'gates']
+      [12,'act3_2_swamp_escape',2160,'farm'],[13,'act4_finale',4784,'gates']
     ];
-    async function render(d,mode,save){
+    async function render(d,mode,save,label){
+      const portrait=mode==='mobile'&&save;
+      const size=R.getSize(new THREE.Vector2()),aspect=cam.aspect,fov=cam.fov;
+      if(portrait){
+        R.setSize(390,844,false);cam.aspect=390/844;cam.fov=84;cam.updateProjectionMatrix();
+      }
       clearTrack();state='title';
       const cfg=curCfg(),before=trackResourceStats();
       // Disable only this layer for the master reference. Keep other chapter art.
@@ -44,6 +49,15 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       R.info.reset();R.render(scene,cam);
       const image=save?R.domElement.toDataURL('image/jpeg',.93):null;
       const stats={calls:R.info.render.calls,triangles:R.info.render.triangles,instances};
+      if(portrait){
+        cam.aspect=aspect;cam.fov=fov;cam.updateProjectionMatrix();R.setSize(size.x,size.y,false);
+      }
+      if(mode==='art'&&save&&['ruins','farm','mire'].includes(label)){
+        P.visible=false;
+        cam.position.set(0,1.76,-3);cam.lookAt(-10,1.63,-13);
+        R.render(scene,cam);
+        stats.side=R.domElement.toDataURL('image/jpeg',.94);
+      }
       clearTrack();
       const after=trackResourceStats();
       if(after.roots!==before.roots||after.disposableResources!==before.disposableResources)throw Error('Retained track resources');
@@ -53,8 +67,9 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       for(const [n,chapter,d,label] of cases){
         start(n,false,chapter);immortal=true;
         refreshEntityModels();updatePlayerAppearance(curCfg().charForm);
-        const base=await render(d,'base',true),art=await render(d,'art',true);
-        const mobile=await render(d,'mobile',false);
+        for(let i=0;i<19;i++)animatePlayerFrame(.016,0,{state:'play',py:0,vy:0,speed:12,stumble:0});
+        const base=await render(d,'base',true,label),art=await render(d,'art',true,label);
+        const mobile=await render(d,'mobile',true,label);
         snapshots.push({label,base,art,mobile});
       }
       const cycles=[];
@@ -68,9 +83,10 @@ module.exports=async function compareWildArt(page,saveImage,dir){
   });
   page.off('console',listen);
   for(const {label,base,art,mobile} of result.snapshots){
-    for(const [key,stats] of Object.entries({base,art})){
+    for(const [key,stats] of Object.entries({base,art,mobile})){
       saveImage('wild-'+label+'-'+key+'.jpg',stats.image);delete stats.image;
     }
+    if(art.side){saveImage('wild-'+label+'-side.jpg',art.side);delete art.side;}
     console.log('Wild art',label,JSON.stringify({base,art,mobile}));
   }
   fs.writeFileSync(path.join(dir,'wild-profile.json'),JSON.stringify(result,null,2));
