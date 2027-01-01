@@ -121,12 +121,6 @@ function schoolLobby(seg,batch,add){
       gate.shape(frame,'timber',side*2.04,2,0,4.08,4,.18,0x593c2c);
       gate.shape(frame,'glass',side*2,2.46,.12,3.36,1.81,.12,0x396366);
       gate.shape(frame,'metal',side*.21,1.4,.16,.1,.67,.14,brass);
-      for(let i=0;i<8;i++){
-        const u=(i+.5)/8;
-        const offset=alt?x*dreamSmooth(0,1,u):0;
-        const turn=alt?-Math.atan(x*6*u*(1-u)/24):0;
-        add('tile',offset+side*1.37,.015,12-u*24,.11,.02,3.35,alt?brass:green,{ry:turn});
-      }
     }
     gate.finish(root,'school-doors');
     seg.group.add(root);seg.doors.push(root);
@@ -211,7 +205,6 @@ function schoolGallery(seg,add){
   add('plaster',0,5.6,0,9,.2,24,0xd7bc91);
   for(const k of [-1,1]){
     add('brick',k*4.46,2.8,0,.22,5.6,24,0x87503e);
-    add('metal',k*3.1,.01,0,.09,.018,24,0xd7ac64);
   }
   for(let i=0;i<4;i++){
     const z=9-i*6;

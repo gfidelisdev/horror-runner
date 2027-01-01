@@ -47,7 +47,9 @@ function runnerEncounterPosition(seg,preferred,spec){
   if(!previous)return preferred;
   // Adjust within the segment rather than rounding every requested gap to
   // a multiple of 24m. Leave a clear margin before each segment boundary.
-  const edge=Math.min(seg.len*.32,8);
+  // The continuous Frost route can use more of a tile at running speed.
+  // The recovery distance between contacts is independent of this margin.
+  const edge=seg.frostIndex!==undefined?4.8:Math.min(seg.len*.32,8);
   const minLocal=seg.isBranchStart?seg.len*.60:edge;
   const maxLocal=seg.len-edge*.75;
   const required=Math.max(previous.center+spec.minGap,previous.end+spec.recoveryGap+2);

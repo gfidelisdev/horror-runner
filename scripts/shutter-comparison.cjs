@@ -166,7 +166,7 @@ module.exports=async function compareShutter(page,dir,saveImage){
   });
   for(const [name,data] of Object.entries(frames))saveImage('frost-'+name+'.jpg',data);
   const route=await page.evaluate(()=>{
-    const result={counts:{},metrics:[]},photos={};
+    const result={counts:{},encounters:{},metrics:[]},photos={};
     const cfg=LVC[16];
     const saved={lang:LANG,checkpoints:checkpointsEnabled,mode:difficultyMode};
     checkpointsEnabled=true;difficultyMode='normal';LANG='pt-BR';
@@ -213,8 +213,10 @@ module.exports=async function compareShutter(page,dir,saveImage){
     if(state==='play')throw Error('Center lane still automatic '+dist);
     result.idleDeath=dist;
     function traverse(retry,route="ground"){
-      const seen=new Set();
+      const seen=new Set(),attacks=[];
+      let peak=0,ambushes=0;
       for(let i=0;i<5100 && state==='play';i++){
+        peak=Math.max(peak,speed);
         const fork=schoolApproach();
         if(fork && !fork.schoolChoice && route!=='ground' && fork.trackStart-dist<34){
           if(!$('forkTouchZones').classList.contains('school'))throw Error('Missing school controls');
@@ -230,17 +232,26 @@ module.exports=async function compareShutter(page,dir,saveImage){
         }
         const next=obs.find(o=>!o.hit && (o.seg.trackStart+o.s-dist)>0);
         if(next){
-          const seg=next.seg,action=seg.frostAction,ds=seg.trackStart+next.s-dist;
+          const seg=next.seg,action=seg.frostAction,ds=seg.trackStart+(next.impactS??next.s)-dist;
           if(!seen.has(seg)&&ds<18){
             seen.add(seg);
+            if(next.attack){
+              attacks.push(Math.round(seg.trackStart+next.impactS));
+              if(action==='ambush'){
+                const blocker=obs.find(o=>o.seg===seg && o.frostProp);
+                if(!blocker || blocker.x===seg.frostSafe || next.frostTarget!==0)throw Error('Broken ambush');
+                ambushes++;
+              }
+            }
             if(!retry)result.counts[action]=(result.counts[action]||0)+1;
           }
-          if(ds<15 && seg.frostSafe!=null){
+          if(ds<Math.max(15,speed*.8) && seg.frostSafe!=null){
             const delta=LANES.indexOf(seg.frostSafe)-lane;
             if(delta)dodge(Math.sign(delta));
           }
           if(action==='jump' && ds/speed<.34 && py===0)jump();
           if(action==='duck' && ds/speed<.42 && !slide)duck();
+          if(next.frostProp && ds<13 && ds>9 && !photos[next.frostProp])take(next.frostProp);
           if(!retry && !photos[action] && ds<17 && ds>12 && action!=='enemy')take(action);
         }
         update(.05);
@@ -285,6 +296,9 @@ module.exports=async function compareShutter(page,dir,saveImage){
           result.checkpoint=_checkpointDist;
         }
       }
+      const longestGap=Math.max(...attacks.slice(1).map((d,i)=>d-attacks[i]));
+      result.encounters[route]={from:retry?1100:0,attacks:attacks.length,ambushes,longestGap,peak};
+      if(attacks.length<(retry?10:25) || longestGap>215 || !ambushes || peak<22.6)throw Error('Attack pacing '+JSON.stringify(result.encounters));
       if(state!=='win'||dist!==2200||curSeg.trackStart!==2184)throw Error('Wrong ending '+[state,dist,curSeg.trackStart]);
       return dist;
     }
@@ -301,7 +315,7 @@ module.exports=async function compareShutter(page,dir,saveImage){
   });
   console.log('Frost route',JSON.stringify(route.result));
   for(const [key,data] of Object.entries(route.photos))saveImage('frost-'+key+'.jpg',data);
-  for(const action of ['enemy','jump','duck','passage','hurdle','lintel','split'])assert.ok(route.result.counts[action]>=3,action);
+  for(const action of ['enemy','ambush','jump','duck','passage','hurdle','lintel','split'])assert.ok(route.result.counts[action]>=3,action);
   assert.ok(route.photos.warning && route.photos.arcade);
   assert.deepEqual(errors,[]);
   assert.equal(result.initial.roots,result.after.roots);
