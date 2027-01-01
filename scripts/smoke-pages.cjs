@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 (async () => {
   const suite=process.argv[2]||'all';
-  const suites=['startup','atmosphere','act-one','classics','madhouse-art','calling-art','shutter','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing'];
+  const suites=['startup','atmosphere','act-one','classics','madhouse-art','calling-art','shutter','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','response-assets'];
   assert.ok(suite==='all'||suites.includes(suite),'Unknown smoke suite: '+suite);
   const enabled=name=>suite==='all'||suite===name;
   const root = path.resolve(__dirname, '../dist');
@@ -68,7 +68,7 @@ const { chromium } = require('playwright');
     assert.equal(readiness.ready, 'true', readiness.detail + '\n' + errors.join('\n'));
     assert.equal(await page.locator('#customWrap').count(), 0);
     const startup = await page.evaluate(() => assetLoadingStats());
-    assert.equal(startup.catalog, 80);
+    assert.equal(startup.catalog, 83);
     assert.ok(startup.queued + startup.loading + startup.ready + startup.failed <= 11, JSON.stringify(startup));
     assert.ok(startup.peakActive <= 3);
     assert.equal(await page.evaluate(() =>
@@ -1026,6 +1026,41 @@ const { chromium } = require('playwright');
     // Fresh browser process isolates the high-memory software-rendering
     // actor gallery from track streaming, freefall and graph stress tests.
     // Retain all actual page errors from both sessions.
+    }
+    if(enabled('response-assets')){
+      await fresh();
+      const results=await page.evaluate(async()=>{
+        const keys=['mc_adult','vehicle_police','vehicle_sedan','vehicle_ambulance'];
+        const loaded=await Promise.all(keys.map(k=>assetQueue.request(k,0,true)));
+        const cruiser=buildPoliceCruiser();
+        const car=emergencyVehicle('vehicle_sedan',new THREE.Group(),[1.85,1.65,3.2]);
+        const ambulance=emergencyVehicle('vehicle_ambulance',new THREE.Group(),[2.15,2.6,5]);
+        const boxes=[cruiser,car,ambulance].map(o=>{
+          const model=o.children.find(m=>m.name.endsWith('-glb'));
+          if(!model)return null;
+          return new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).toArray();
+        });
+        const officers=cops.map(c=>({rigged:!!c.model?.userData.actorAnimation,fallback:c.fb.visible}));
+        const review=new THREE.Scene();review.background=new THREE.Color(0x394249);
+        review.add(new THREE.HemisphereLight(0xe1e7ff,0x83796a,1.6));
+        const key=new THREE.DirectionalLight(0xffecd0,1.4);key.position.set(3,7,5);review.add(key);
+        const cop=makeResponseStaff('police',1),orderly=makeResponseStaff('orderly');
+        cop.rotation.y=0;orderly.rotation.y=0;
+        cop.position.set(-1.8,0,1.6);orderly.position.set(1.6,0,1.6);
+        cruiser.position.set(-2.4,0,-2.0);ambulance.position.set(2.3,0,-2);
+        cruiser.rotation.y=-.5;ambulance.rotation.y=.5;
+        review.add(cop,orderly,cruiser,ambulance);
+        updateResponseStaff(cop,.05,true,13);updateResponseStaff(orderly,.05,false,0,.65);
+        const reviewCam=new THREE.PerspectiveCamera(46,R.domElement.width/R.domElement.height,.1,60);
+        reviewCam.position.set(7,4.4,10);reviewCam.lookAt(0,1.1,-.6);
+        R.info.reset();R.render(review,reviewCam);
+        return {loaded,boxes,officers,orderly:!!gateOrderlyModel?.userData.actorAnimation,picture:R.domElement.toDataURL('image/png')};
+      });
+      saveImage('emergency-vehicles-staff.png',results.picture);delete results.picture;
+      assert.ok(results.loaded.every(x=>x==='ready'),JSON.stringify(results));
+      assert.ok(results.boxes.every(box=>box&&box.every(n=>n>0&&Number.isFinite(n))));
+      assert.ok(results.officers.every(c=>c.rigged&&!c.fallback)&&results.orderly,JSON.stringify(results));
+      console.log('Response assets:',JSON.stringify(results));
     }
     if(enabled('actors')){
     console.log('Smoke suite: actors');

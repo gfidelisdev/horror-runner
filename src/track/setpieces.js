@@ -93,7 +93,7 @@ function buildPoliceCruiser() {
     hl.position.set(hx, .78, 2.32); g.add(hl);
   }
   g.add(body, doors, cab, barR, barB);
-  return g;
+  return emergencyVehicle('vehicle_police', g, [2.1,1.9,4.6]);
 }
 
 function buildHavenArch(seg, biome, rawBiome, urban = false, wilderness = false, dream = false) {
@@ -160,6 +160,11 @@ function buildHavenArch(seg, biome, rawBiome, urban = false, wilderness = false,
     const top = new THREE.Mesh(new THREE.BoxGeometry(10.0, 1.0, 1.2), mStone); top.position.set(0, 6.2, 0); arch.add(top);
     if(wilderness)buildWildernessGateBackdrop(arch,seg);
     else { const bld = new THREE.Mesh(new THREE.BoxGeometry(18, 10, 4), mWall); bld.position.set(0, 5, -7); arch.add(bld); }
+    if(rawBiome==='act3_swamp_rural') {
+      // Park beyond the gate so the road and capture approach remain clear.
+      const ambulance=emergencyVehicle('vehicle_ambulance',new THREE.Group(),[2.15,2.6,5.0]);
+      ambulance.position.set(6.5,0,-4.0);ambulance.rotation.y=-.65;arch.add(ambulance);
+    }
     if(wilderness&&finaleArtEnabled(curCfg()))buildFinaleTowers(arch);
     const gateL = new THREE.PointLight(0xe8b460, 3.6, 30); gateL.position.set(0, 4.5, 2); arch.add(gateL);
   } else if (rawBiome === 'city_to_woods') {
