@@ -1,3 +1,20 @@
+// Clip the inward half of each ribbon to the common Y bisector. Paired
+// vertices meet at the same world position without overlapping depth layers.
+function splitJunctionMesh(mesh,yaw,origin,dir){
+  const geo=mesh.geometry,p=geo.attributes.position,axis=rightVec(yaw);
+  const a=new THREE.Vector3(),b=new THREE.Vector3();
+  for(let i=0;i<p.count;i+=2){
+    const inner=dir===1?i+1:i,outer=dir===1?i:i+1;
+    a.fromBufferAttribute(p,inner).sub(origin);b.fromBufferAttribute(p,outer).sub(origin);
+    const x=a.dot(axis)*dir,y=b.dot(axis)*dir;
+    if(x<=0||y>=0)continue;
+    const t=x/(x-y);
+    a.lerp(b,t).add(origin);p.setXYZ(inner,a.x,a.y,a.z);
+    const uv=geo.attributes.uv;
+    if(uv)uv.setX(inner,uv.getX(inner)*(1-t)+uv.getX(outer)*t);
+  }
+  geo.computeVertexNormals();geo.computeBoundingSphere();
+}
 // Per-biome and editor segment mesh builders
 function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacyTransition = false, legacyWilderness = false, legacyDream = false, shutterBaseline = usesClassicArt(), callingBaseline = usesClassicArt(), madhouseBaseline = usesClassicArt() } = {}) {
   if (curCfg().customMapUrl) return;
@@ -502,7 +519,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
         : mTrail;
     const roadWY = isUrbY ? (biome === 'street' ? 6.4 : 5.6) : (biome === 'woods' ? 5.2 : 5.4);
     const walkWY = isYardY ? 9.2 : flW;
-    const smStart = seg.sample(3.0);
+    const smStart = trunkSp.at(-1);
     const smSplit = seg.sample(10.0);
     const f0 = fwdVec(seg.startYaw);
 
@@ -511,12 +528,12 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
       const bYaw = normYaw(seg.startYaw + dir * .68);
       const f1 = fwdVec(bYaw);
       const p0 = smStart.pos.clone();
-      const p3 = smSplit.pos.clone().addScaledVector(smSplit.right, -dir * 2.5).addScaledVector(f1, .6);
+      const p3 = smSplit.pos.clone().addScaledVector(smSplit.right, -dir * 2.5);
       const p1 = p0.clone().addScaledVector(f0, 3.2);
       const p2 = p3.clone().addScaledVector(f1, -3.2);
 
       const armSp = [];
-      let accS = 3.0, prevPt = null;
+      let accS = smStart.s, prevPt = null;
       const STEPS = 12;
       for (let i = 0; i <= STEPS; i++) {
         const u = i / STEPS, uu = 1 - u;
@@ -532,25 +549,36 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
         prevPt = pos;
         armSp.push({ pos, yaw, s: accS });
       }
-      // Tiny 0.002m elevation separation between left/right overlapping start prevents any Z-fighting
+      const firstArm=g.children.length;
       if (hospital && biome === 'courtyard') {
-        g.add(urbanStrip(seg,armSp,0,10.3,.008+idx*.002,'terrazzo',0x777f77,'courtyard-arm-walk'));
-        g.add(urbanStrip(seg,armSp,0,5.4,.027+idx*.002,'paving',0x687273,'courtyard-arm-path'));
+        g.add(urbanStrip(seg,armSp,0,10.3,.008,'terrazzo',0x777f77,'courtyard-arm-walk'));
+        g.add(urbanStrip(seg,armSp,0,5.4,.027,'paving',0x687273,'courtyard-arm-path'));
       } else if (fringe) {
         const p=u=>woodlandBlend(curCfg(),seg.trackStart+u*seg.len);
-        g.add(urbanStrip(seg,armSp,0,u=>10.1-1.9*p(u),.010+idx*.002,'soil',u=>new THREE.Color(0x999587).lerp(new THREE.Color(0x5a5b43),p(u)),'fringe-arm-walk'));
-        g.add(urbanStrip(seg,armSp,0,u=>6.4-1.2*p(u),.028+idx*.002,'asphalt',u=>new THREE.Color(0x686a66).lerp(new THREE.Color(0x635b4c),p(u)),'fringe-arm-path'));
+        g.add(urbanStrip(seg,armSp,0,u=>10.1-1.9*p(u),.010,'soil',u=>new THREE.Color(0x999587).lerp(new THREE.Color(0x5a5b43),p(u)),'fringe-arm-walk'));
+        g.add(urbanStrip(seg,armSp,0,u=>6.4-1.2*p(u),.028,'asphalt',u=>new THREE.Color(0x686a66).lerp(new THREE.Color(0x635b4c),p(u)),'fringe-arm-path'));
       } else if (wilderness) {
         const m=u=>wildernessMix(curCfg(),seg.trackStart+u*seg.len);
-        g.add(urbanStrip(seg,armSp,0,9.1,.010+idx*.002,'soil',u=>wildVergeTint(m(u)),'wild-arm-verge'));
-        g.add(urbanStrip(seg,armSp,0,u=>wildernessRoadWidth(m(u)),.028+idx*.002,'trailDirt',u=>wildRoadTint(m(u)),'wild-arm-path'));
+        g.add(urbanStrip(seg,armSp,0,9.1,.008,'soil',u=>wildVergeTint(m(u)),'wild-arm-verge'));
+        g.add(urbanStrip(seg,armSp,0,u=>wildernessRoadWidth(m(u)),.026,'trailDirt',u=>wildRoadTint(m(u)),'wild-arm-path'));
       } else if (dream) {
         const tint=u=>dreamFloorTint(biome,dreamProfile(biome,seg.trackStart+u*seg.len,GOAL).fracture);
-        g.add(urbanStrip(seg,armSp,0,10.2,.008+idx*.002,biome==='dream_cracks'?'crackedTile':'terrazzo',tint,'dream-arm-verge'));
-        g.add(urbanStrip(seg,armSp,0,dreamRoadWidth(biome),.028+idx*.002,dreamFloorMaterial(biome),tint,'dream-arm-path'));
+        g.add(urbanStrip(seg,armSp,0,10.2,.008,biome==='dream_cracks'?'crackedTile':'terrazzo',tint,'dream-arm-verge'));
+        g.add(urbanStrip(seg,armSp,0,dreamRoadWidth(biome),.028,dreamFloorMaterial(biome),tint,'dream-arm-path'));
+      } else if (urban||composedStreet) {
+        g.add(urbanStrip(seg,armSp,0,composedStreet?12.5:walkWY,.008,'paving',0xb0a99d,'urban-arm-walk'));
+        g.add(urbanStrip(seg,armSp,0,roadWY,.026,'asphalt',0x676966,'urban-arm-road'));
       } else if (!hospital) {
-        g.add(new THREE.Mesh(ribbonGeo(armSp, walkWY, idx * .002), walkMatY));
-        g.add(new THREE.Mesh(ribbonGeo(armSp, roadWY, (biome === 'woods' ? .025 : .02) + idx * .002), roadMatY));
+        g.add(new THREE.Mesh(ribbonGeo(armSp, walkWY, 0), walkMatY));
+        g.add(new THREE.Mesh(ribbonGeo(armSp, roadWY, biome === 'woods' ? .025 : .02), roadMatY));
+      }
+      for(const mesh of g.children.slice(firstArm)){
+        splitJunctionMesh(mesh,seg.startYaw,smStart.pos,dir);
+        if(wilderness&&useWildArt(curCfg())){
+          const mix=wildernessMix(curCfg(),seg.trackStart+10);
+          mesh.material=mesh.name==='wild-arm-path'?wildMaterials().roads[
+            mix.rural>.32?'field':mix.swamp>.62?'wetMud':'trailDirt']:wildMaterials().verge;
+        }
       }
     }
   }

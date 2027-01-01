@@ -81,7 +81,7 @@ class HorrorDirector {
     pathDistance=Number.isFinite(pathDistance)?Math.max(0,pathDistance):0;
     const progress=goal>0?Math.max(0,Math.min(1,pathDistance/goal)):0;
     const alley=chapter==='ch1_alley', calling=chapter==='act3_1_calling', shutter=chapter==='act2_2_shutter';
-    const protectedIntro=calling&&pathDistance<350;
+    const protectedIntro=calling&&pathDistance<200;
     this.lastDread=dread; this.dwell+=dt;
     this.cueTime=Math.max(0,this.cueTime-dt);
     if (!this.cueTime) this.cue=null;
@@ -115,7 +115,7 @@ class HorrorDirector {
       // Add a low-amplitude environmental response to existing scene weather.
       // Physical path distance prevents collectible score from skipping beats.
       const phasePressure={calm:0,omen:.25,pressure:.68,relief:.10,climax:1}[this.phase];
-      const p=calling?Math.max(0,Math.min(1,(pathDistance-350)/1650)):Math.max(0,Math.min(1,(progress-.12)/.73));
+      const p=calling?Math.max(0,Math.min(1,(pathDistance-200)/1800)):Math.max(0,Math.min(1,(progress-.12)/.73));
       const target=protectedIntro?0:Math.min(1,p*.58+phasePressure*.42);
       this.atmosphere+=(target-this.atmosphere)*(1-Math.exp(-dt*.65));
     }

@@ -64,7 +64,7 @@ test('Y junctions lead to separate roads and the selected route remains continuo
         assert.ok(distance(a,b)>.99&&distance(a,b)<1.001);
       }
     }
-    const drop=finalRoutePose(forks,r.drop),land=finalRoutePose(forks,r.beach+12),expected=finalAdvance(drop,36);
+    const drop=finalRoutePose(forks,r.drop),land=finalRoutePose(forks,r.beach+12),expected=finalAdvance(drop,132);
     assert.ok(Math.hypot(land.x-expected.x,land.z-expected.z)<1e-7);
   }
 });
@@ -108,18 +108,18 @@ test('suspension bridge fails at the midpoint; beach checkpoint follows the swim
   assert.ok(Math.abs(finalBridgeDeck(r.beach))<1e-8);
   assert.equal(cp,r.beach+12);
   assert.ok(Math.abs(finalBeachHeight(cp))<1e-8);
-  assert.ok(q.wave-q.surface>=5);
+  assert.ok(q.wave-q.surface>=6);
   assert.equal(finalDescentStage(q.surface),'swim');
   assert.equal(finalDescentStage(q.wave),'wave');
   assert.equal(finalDescentStage(q.landing),'recover');
   let s=0;
   for(let a=q.surface;a<q.landing;a+=.01){
     const p=finalSurfMotion(a);
-    assert.ok(p.sourceS>=s-1e-6&&p.sourceS<=36);
+    assert.ok(p.sourceS>=s-1e-6&&p.sourceS<=132);
     if(a<q.wave)assert.equal(p.wave,0);
     s=p.sourceS;
   }
-  assert.equal(finalSurfMotion(q.landing).sourceS,36);
+  assert.equal(finalSurfMotion(q.landing).sourceS,132);
   assert.equal(finalSurfMotion(q.landing).wave,0);
 });
 
@@ -135,4 +135,23 @@ test('rotating road has varied, spaced, passable hazards throughout both turns',
   assert.ok(hazards.some(h=>Math.cos(finalBank(h.d,false))<-.9));
   assert.ok(hazards.some(h=>finalBank(h.d,false)>2*Math.PI&&Math.cos(finalBank(h.d,false))<-.9));
   for(let i=1;i<hazards.length;i++)assert.ok(hazards[i].d-hazards[i-1].d>=40);
+});
+
+test('both ordinary arms, curved approaches and the offshore checkpoint stay connected',()=>{
+  const {LAST_ROAD:r,finalLayOut,finalRoutePose,finalForkPose,finalSurfMotion,FINAL_DESCENT:q}=road();
+  for(let mask=0;mask<128;mask++){
+    const forks=[...r.ordinary,...r.forks].sort((a,b)=>a-b).map((d,i)=>({d,ordinary:r.ordinary.includes(d),blocked:mask&(1<<i)?1:-1}));
+    finalLayOut(forks);
+    for(const f of forks){
+      const end=finalForkPose(f,72,-f.blocked),after=finalRoutePose(forks,f.d+72);
+      assert.ok(Math.hypot(end.x-after.x,end.z-after.z)<1e-6);
+      for(let d=f.d-72;d<f.d;d++){
+        const a=finalRoutePose(forks,d),b=finalRoutePose(forks,d+1);
+        assert.ok(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-1)<.001);
+      }
+    }
+    const drop=finalRoutePose(forks,r.drop),beach=finalRoutePose(forks,r.beach);
+    assert.ok(Math.abs(Math.hypot(drop.x-beach.x,drop.z-beach.z)-120)<1e-6);
+  }
+  assert.ok(finalSurfMotion(q.landing).sourceS-finalSurfMotion(q.catch).sourceS>110);
 });

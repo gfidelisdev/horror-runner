@@ -64,17 +64,7 @@ function finalForkPlant(batch,pose,r,mix){
   else wildShrub(batch,frame,r);
 }
 function buildFinalApproach(seg){
-  const mix=finalGroundStrip(seg,seg.samples);
-  finalNaturalPath(seg,seg.samples,mix,'finale-approach');
-  const batch=new EnvironmentBatch(),r=environmentRandom(2187+seg.trackStart);
-  for(const side of [-1,1])for(const lat of [8.4,15,23]){
-    for(let s0=3;s0<seg.len;s0+=8){
-      const at=seg.sample(s0);
-      const p=at.pos.clone().addScaledVector(at.right,side*(lat+r()*3));
-      finalForkPlant(batch,{x:p.x,z:p.z,yaw:at.yaw},r,mix);
-    }
-  }
-  batch.finish(seg.group,'finale-junction-approach');
+  buildWildernessEnvironment(seg,seg.group,seg.samples,seg.samples,curCfg());
 }
 function buildFinalFork(seg,f){
   const mix=wildernessMix(curCfg(),f.d),r=environmentRandom(17371+f.d),batch=new EnvironmentBatch();
@@ -85,14 +75,21 @@ function buildFinalFork(seg,f){
   });
   finalGroundStrip(seg,ground,154);
   const good=finalForkSamples(f,-f.blocked);
-  const bad=finalForkSamples(f,f.blocked,108);
-  finalNaturalPath(seg,good,mix,'finale-safe');
-  finalNaturalPath(seg,bad,mix,'finale-occupied',.002);
+  const bad=finalForkSamples(f,f.blocked);
+  for(const [samples,dir] of [[good,-f.blocked],[bad,f.blocked]]){
+    const start=seg.group.children.length;
+    finalNaturalPath(seg,samples,mix,'finale-arm');
+    for(const mesh of seg.group.children.slice(start)){
+      splitJunctionMesh(mesh,f.origin.yaw,finalPoint(f.origin),dir);
+      if(useWildArt(curCfg()))mesh.material=mesh.name.endsWith('-trail')?
+        wildMaterials().roads[mix.rural>.32?'field':'trailDirt']:wildMaterials().verge;
+    }
+  }
 
   // The clear central line to the Old One remains visible from the approach.
   // Plant away from either centreline, and away from the next live segment.
   const extension=finalForkSamples(f,-f.blocked,112);
-  const paths=[extension,bad];
+  const paths=[extension,finalForkSamples(f,f.blocked,112)];
   for(let z=6;z<108;z+=7.5){
     for(let x=-65;x<=65;x+=8.5){
       const v=finalPoint(f.origin,x+(r()-.5)*4,-.12,z+(r()-.5)*5);
@@ -216,14 +213,38 @@ function finalPitLip(seg,x,z,dx,dz,nx,nz,r){
   const m=new THREE.Mesh(g,mat);m.name='finale-pit-lip';seg.group.add(m);
 }
 function buildFinalPit(seg,mask,r){
-  const {halfWidth}=FINAL_PIT,cfg=curCfg(),mix=wildernessMix(cfg,seg.trackStart+seg.len*.5);
-  for(const side of [-1,1]){
-    const center=side*(43+halfWidth)*.5,width=43-halfWidth;
-    seg.group.add(urbanStrip(seg,seg.samples,center,width,.008,'soil',wildGroundTint(mix),'finale-pit-bank'));
-    seg.group.add(urbanStrip(seg,seg.samples,side*(halfWidth+.475),.95,.026,'soil',wildVergeTint(mix),'finale-pit-shoulder'));
-  }
-  for(let i=0;i<3;i++)if(!(mask&(1<<i))){
-    seg.group.add(urbanStrip(seg,seg.samples,LANES[i],2.4,.026,'trailDirt',wildRoadTint(mix),'finale-pit-solid'));
+  // Cut every layer of the actual woodland floor. Interpolating the original
+  // cross sections preserves its material, shading and kilometre-based UVs.
+  buildWildernessEnvironment(seg,seg.group,seg.samples,seg.samples,curCfg());
+  const holes=finalPitSpans(mask);
+  for(const mesh of [...seg.group.children]){
+    if(!['wilderness-ground-base','wilderness-path','wilderness-verge','wilderness-shoulder'].includes(mesh.name))continue;
+    const geo=mesh.geometry,attrs=geo.attributes,axis=rightVec(seg.startYaw);
+    const at=i=>new THREE.Vector3().fromBufferAttribute(attrs.position,i).sub(seg.startPos).dot(axis);
+    const left=at(0),right=at(1);
+    let start=left;
+    for(const hole of [...holes,{left:right,right:right}]){
+      const end=Math.min(right,hole.left);
+      if(end>start+.0001){
+        const copy=geo.clone();
+        for(const [name,a] of Object.entries(attrs)){
+          const b=copy.attributes[name];
+          for(let i=0;i<a.count;i++){
+            const lo=i-i%2,u=((i%2?end:start)-left)/(right-left);
+            for(let k=0;k<a.itemSize;k++){
+              const n=lo*a.itemSize+k;
+              b.array[i*a.itemSize+k]=a.array[n]+u*(a.array[n+a.itemSize]-a.array[n]);
+            }
+          }
+        }
+        copy.computeBoundingSphere();
+        const part=new THREE.Mesh(copy,mesh.material);
+        part.name=mesh.name==='wilderness-path'?'finale-pit-solid':'finale-pit-bank';
+        seg.group.add(part);
+      }
+      start=Math.max(start,hole.right);
+    }
+    seg.group.remove(mesh);geo.dispose();
   }
   for(const {left,right} of finalPitSpans(mask)){
     finalPitLip(seg,left,0,0,seg.len,-1,0,r);
@@ -231,12 +252,6 @@ function buildFinalPit(seg,mask,r){
     finalPitLip(seg,left,0,right-left,0,0,-1,r);
     finalPitLip(seg,left,seg.len,right-left,0,0,1,r);
   }
-  const batch=new EnvironmentBatch();
-  for(const side of [-1,1])for(let z=3;z<seg.len;z+=5){
-    const v=finalPoint(finalPose(seg.trackStart),side*(7+r()*4),-.1,z);
-    finalForkPlant(batch,{x:v.x,z:v.z,yaw:seg.startYaw},r,mix);
-  }
-  batch.finish(seg.group,'finale-pit-vegetation');
   seg.group.add(makeFinalPitEye(seg,mask));
 }
 function buildBrokenRoad(seg,mask){
@@ -251,16 +266,34 @@ function buildBrokenRoad(seg,mask){
     const x=LANES[i];
     for(let j=0;j<8;j++)for(let k=0;k<2;k++)fragments.push({x,z:-seg.trackStart-j*3-1.5,k,delay:r()*.39,spin:(r()-.5)*9});
   }
-  if(mask!==7)buildFinalPit(seg,mask,r);
+  const covers=[];
+  if(mask!==7){
+    buildFinalPit(seg,mask,r);
+    // Before the fracture even the doomed lanes use the neighbouring trail.
+    const mix=wildernessMix(curCfg(),seg.trackStart);
+    for(const {left,right} of finalPitSpans(mask)){
+      for(const [half,key,y,tint,material] of [
+        [3.6,'soil',.008,wildVergeTint(mix),'verge'],
+        [wildernessRoadWidth(mix)/2,'trailDirt',.026,wildRoadTint(mix),'road']]){
+        const a=Math.max(-half,left),b=Math.min(half,right);
+        if(b<=a)continue;
+        const cover=urbanStrip(seg,seg.samples,(a+b)/2,b-a,y,key,tint,'finale-fracture-cover');
+        if(useWildArt(curCfg()))cover.material=material==='road'?wildMaterials().roads.trailDirt:wildMaterials().verge;
+        covers.push(cover);seg.group.add(cover);
+      }
+    }
+  }
   shards.count=fragments.length;
   seg.group.add(shards);
-  seg.fracture={fragments,shards,object:new THREE.Object3D()};
+  seg.fracture={fragments,shards,covers,object:new THREE.Object3D()};
   updateBrokenRoad(seg,-999);
 }
 function updateBrokenRoad(seg,d,collapse=0){
   const {shards,fragments,object}=seg.fracture;
   const p=seg.finalGap?(d-seg.trackStart+49)/19:collapse;
-  if(p>1.4){shards.visible=false;return;}
+  for(const cover of seg.fracture.covers)cover.visible=p<=0;
+  shards.visible=p>0&&p<=1.4;
+  if(!shards.visible)return;
   if(p>0&&!seg.cracked){seg.cracked=true;thump(.48);}
   for(const [i,f] of fragments.entries()){
     const u=Math.max(0,p-f.delay);

@@ -13,7 +13,9 @@ function supportsRunnerPacing(cfg){
 function physicalRunnerTargetSpeed(cfg,d,goal,presetSpeed=1,forkSpeed=1){
   d=Math.max(0,d);
   const finale=cfg.biome==='act4_finale';
-  const base=cfg.biome==='act3_calling'&&d<350?6.5:cfg.base;
+  const base=cfg.biome==='act3_calling'&&d<200?6.5:
+    supportsRunnerPacing(cfg)&&!finale&&cfg.biome!=='dream_cracks'&&
+    (typeof usesClassicArt!=='function'||!usesClassicArt())?Math.max(cfg.base,cfg.biome==='dream_shutter'?15.4:18):cfg.base;
   const boost=cfg.maxBoost!=null?cfg.maxBoost:finale?22.5:11;
   const intro=!finale&&d<300?.88+.12*d/300:1;
   const ramp=Math.min(1,Math.max(0,(d-(finale?100:250))/Math.max(1200,goal*(finale?.82:.75))));

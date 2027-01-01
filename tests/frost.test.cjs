@@ -116,11 +116,13 @@ test('partial obstacles support evasion or a timed move, paired cabinets leave t
   }
 });
 
-test('Vidro Fosco gains 20 percent throughout the run including before sprint',()=>{
-  const cfg=LVC[16],previous={...cfg,base:12,maxBoost:7};
+test('Vidro Fosco uses the campaign floor and retains its gradual boost before sprint',()=>{
+  const cfg=LVC[16];
   for(const d of [0,120,600,1100,1464,1900,2100]){
     const target=c=>api.physicalRunnerTargetSpeed(c,d,c.goal);
-    assert.ok(Math.abs(target(cfg)-target(previous)*1.2)<1e-8);
+    const intro=d<300?.88+.12*d/300:1;
+    const boost=8.4*Math.max(0,Math.min(1,(d-250)/1650));
+    assert.ok(Math.abs(target(cfg)-(18*intro+boost))<1e-8);
   }
 });
 test('each architecture has its own physical barriers, with no route lines in the lobby',()=>{
@@ -145,4 +147,16 @@ test('a central attacker and a flanking object leave exactly one reachable side'
     assert.equal(plan.removed.length,0);
     assert.deepEqual(Array.from(plan.rows[0].options,o=>o.x),[-side*2.4]);
   }
+});
+
+test('forced attacks do not skip a jump in the physical obstacle rotation',()=>{
+  let prop=0;
+  const actions=[];
+  for(let i=0;i<100&&prop<18;i++){
+    const {action}=api.frostBeat(i,1,0,i%5===1?120:24,480,prop);
+    if(action==='enemy'||action==='ambush')continue;
+    actions.push(action);prop++;
+  }
+  for(const kind of ['jump','duck','passage','split','hurdle','lintel'])
+    assert.equal(actions.filter(a=>a===kind).length,3,kind);
 });

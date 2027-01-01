@@ -89,7 +89,7 @@ function spawnNextFrom(prev) {
 
   // Scripted thematic approach & transition zones for Chapters 1, 2, 3
   let forced = null;
-  const opts = { parent: prev, sinceJunc: (prev.sinceJunc || 0) + 1 };
+  const opts = { parent: prev, trackStart: prev.trackStart + prev.len, sinceJunc: (prev.sinceJunc || 0) + 1 };
   if (rawBiome === 'alley') {
     // The three stages must appear in order on every branch, even after
     // score bonuses or a late approach. Never generate a bare haven here.
@@ -204,6 +204,7 @@ function ensureTrackAhead() {
   let tail = curSeg, hops = 0;
   // Walk the active path itself (never rely solely on global havenSpawned, which can belong to a discarded branch!)
   while (hops < 8 && tail.type !== 'haven') {
+    if(tail.finalFork?.ordinary&&!tail.finalFork.done)break;
     if(tail.frostFork && !tail.chosen)break;
     if (tail.type === 'turn') {
       if (!tail.branches) spawnNextFrom(tail);
