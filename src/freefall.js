@@ -508,12 +508,12 @@ function createFallOceanMaterial(field){
         // Irregular wash and broken retreating foam on the island's actual
         // shallow shelf. Reuse existing noise; fade with the coastline and
         // the vortex rather than extending foam into the deep ocean.
-        float wash=1.-smoothstep(.3,2.8,abs(coast-36.5+2.8*(a-.5)));
-        float retreat=1.-smoothstep(.4,3.8,abs(coast-41.+5.*(c-.5)));
+        float wash=1.-smoothstep(.45,3.6,abs(coast-36.5+2.8*(a-.5)));
+        float retreat=1.-smoothstep(.6,5.8,abs(coast-44.+5.*(c-.5)));
         float patches=smoothstep(.26,.70,.54*lace+.46*grain.x);
         float coastal=uG07Foam*uCoast.z*(1.-uVortex)*(1.-smoothstep(85.,190.,dist));
-        foam=max(foam,coastal*(wash*(.35+.45*patches)+retreat*patches*.39));
-        waterCol+=coastal*retreat*vec3(.018,.065,.051)*(1.-patches);
+        foam+=coastal*(wash*(.32+.40*patches)+retreat*(.13+.65*patches));
+        waterCol+=coastal*retreat*vec3(.027,.092,.075)*(1.-patches);
         if(uVortex>.001 && rn<1.){
           vec2 unit=eddy/max(.001,r);
           float arms=unit.x*(unit.x*unit.x-3.*unit.y*unit.y);

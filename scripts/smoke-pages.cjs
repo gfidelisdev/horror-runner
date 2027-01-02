@@ -956,6 +956,16 @@ const { chromium } = require('playwright');
       FF.uwX=FF.islandX;FF.uwZ=FF.islandZ+65;updateFreefall(0);
       if(FF.subPhase!=='surface_swim')throw Error('G07 changed island approach');
       g07Pair('island-surf',FF.oceanMat.uniforms.uG07Foam);
+      // The actual swim eye is 0.315 m above the waves: a distant shore
+      // can occupy less than a pixel. Inspect the same water from above
+      // without advancing simulation, then restore the gameplay camera.
+      const shorePos=cam.position.clone(),shoreRot=cam.quaternion.clone(),armsVisible=rig.root.visible;
+      try{
+        rig.root.visible=false;
+        cam.position.set(FF.islandX+8,9,FF.islandZ+57);
+        cam.lookAt(FF.islandX,0,FF.islandZ+39);
+        g07Pair('island-surf-detail',FF.oceanMat.uniforms.uG07Foam);
+      }finally{cam.position.copy(shorePos);cam.quaternion.copy(shoreRot);rig.root.visible=armsVisible;}
       FF.subT=121;updateFreefall(.016);
       const hiddenVortex=FF.subPhase==='surface_vortex'&&!rig.root.visible;
       exitToMenu();const hiddenAfterExit=!FF.root.visible&&!FF.active&&!rig.root.visible;
@@ -965,9 +975,11 @@ const { chromium } = require('playwright');
       exitToMenu();D.visible=true;immortal=false;syncUrbanSky();
       return {g07,fractures,judgment,pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,matchingShirt,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
     });
-    assert.equal(dreams.g07.length,8);
+    assert.equal(dreams.g07.length,10);
     for(const p of dreams.g07){
       assert.deepEqual(p.beforeStats,p.afterStats,p.label+' '+p.profile);
+      if(p.label==='island-surf-detail')assert.ok(p.changedPixels>10,JSON.stringify({label:p.label,profile:p.profile,changed:p.changedPixels}));
+      if(p.label==='fall-control')assert.equal(p.changedPixels,0);
       saveImage('g07-'+p.label+'-'+p.profile+'-before.png',p.before);
       saveImage('g07-'+p.label+'-'+p.profile+'-after.png',p.after);
       delete p.before;delete p.after;
