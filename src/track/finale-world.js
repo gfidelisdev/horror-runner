@@ -78,92 +78,71 @@ function buildFinalApproach(seg){
 // Stream identical hidden rigs even on empty roads. No side-dependent transforms,
 // model allocation or material creation at the decision frame.
 function buildFinalWatcher(seg){
-  const body=cloneAsset('old_one_vortex',1,'Idle')||new THREE.Group();
+  // Streaming may precede the catalog, including on a direct debug start.
+  // Reserve the same empty nodes on every junction, without reading its roll.
+  const body=new THREE.Group(),eye=makeFinalEye(3.6,true);
   body.name='finale-old-one';
-  let portal=null;
-  body.traverse(o=>{if(o.isBone&&o.name==='Portal')portal=o;});
-  const anchor=portal||new THREE.Object3D();
-  if(portal)portal.scale.setScalar(.0001);
-  else{
-    anchor.position.y=11;body.add(anchor);
-    if(!body.userData.assetKey){
-      const torso=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),mBlack);
-      torso.scale.set(3.2,5.8,2.4);torso.position.y=5;body.add(torso);
-      for(let i=0;i<8;i++){
-        const leg=new THREE.Mesh(new THREE.ConeGeometry(.9,6,8),mBlack);
-        const a=i*Math.PI/4;
-        leg.position.set(Math.sin(a)*3,1.25,Math.cos(a)*3);
-        leg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
-          new THREE.Vector3(-Math.sin(a),.55,-Math.cos(a)).normalize());
-        body.add(leg);
-      }
-    }
-  }
-  const eye=makeFinalEye(3.6);
   eye.name='finale-watcher-portal';
   body.visible=eye.visible=false;
   seg.group.add(body,eye);
-  // The asset has only an idle clip. Drive its supporting tentacles in
-  // alternating groups and counter-swing the arms without touching the chase rig.
-  const limbs=[],materials=new Map();
-  function privateSurface(m){
-    if(!materials.has(m))materials.set(m,m.clone());
-    return materials.get(m);
+  seg.finalWatcher={body,eye,materials:new Map(),anchor:null};
+  bindFinalWatcher(seg);
+}
+function bindFinalWatcher(seg){
+  const w=seg.finalWatcher;
+  if(w.anchor||!finalMeshReady())return;
+  const model=cloneAsset('old_one_vortex',1,null,{role:'pursuer'});
+  w.anchor=model.getObjectByName('Portal');
+  w.anchor.scale.setScalar(.0001);
+  w.actor=model.userData.actorAnimation;
+  // Only the fade is private. The catalog keeps all PBR maps and geometry.
+  function surface(m){
+    if(!w.materials.has(m))w.materials.set(m,m.clone());
+    return w.materials.get(m);
   }
-  body.traverse(o=>{
-    if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(privateSurface):privateSurface(o.material);
-    if(!o.isBone)return;
-    const root=/^Root(\d+)_([01])$/.exec(o.name);
-    const arm=/^Arm([UL])([LR])_0$/.exec(o.name);
-    if(root||arm){
-      const phase=root?Number(root[1])*Math.PI-Number(root[2])*.56:
-        (arm[1]==='U'?0:Math.PI)+(arm[2]==='L'?0:Math.PI);
-      limbs.push({bone:o,rest:o.rotation.clone(),phase,arm:!!arm});
-    }
+  model.traverse(o=>{
+    if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(surface):surface(o.material);
   });
-  seg.finalWatcher={body,anchor,portal,eye,limbs,materials};
+  w.body.add(model);
+  retainTrackResources(seg.group,model);
 }
 
-// The two arms are already modelled for 72 m. Start deep on the occupied
-// one, brake over the last stretch and plant before the capture handoff.
-function finalChargeDistance(lead){
-  const u=Math.max(0,Math.min(1,(FINAL_INPUT_METERS-lead)/(FINAL_INPUT_METERS-3)));
-  return FINAL_WATCH_POSITION+32*(1-u)*(1-u*u);
+// While the player can still steer, measure progress in road metres. After
+// commitment the road clock stops, so keep walking from exactly the same pose.
+function finalChargeDistance(lead,age=0){
+  return 24+lead*2/3-age*3.8;
 }
-function updateFinalWatcher(seg,d,comfort){
-  const f=seg.finalFork,watcher=seg.finalWatcher;
-  const lead=f.d-d;
-  if(lead>FINAL_INPUT_METERS||f.ordinary)return;
-  const {body,anchor,portal,eye,limbs,materials}=watcher;
-  const s=finalChargeDistance(lead),pose=finalForkPose(f,s,f.blocked);
-  const arrival=finalSmooth(0,2.8,FINAL_INPUT_METERS-lead);
-  const drive=comfort?0:finalSmooth(3,8,lead);
-  const phase=(50-s)*Math.PI/6;
+function updateFinalWatcher(seg,d,comfort,dt=0,age=0){
+  const f=seg.finalFork,w=seg.finalWatcher,lead=f.d-d;
+  if(!w.anchor)bindFinalWatcher(seg);
+  if(!w.anchor||lead>FINAL_INPUT_METERS||f.ordinary)return;
+  const {body,anchor,eye,actor,materials}=w;
+  if(lead<=-36){body.visible=eye.visible=false;return;}
+  const s=finalChargeDistance(lead,age),pose=finalForkPose(f,s,f.blocked);
+  const arrival=finalSmooth(0,3.2,FINAL_INPUT_METERS-lead)*finalSmooth(-36,-24,lead);
   body.visible=eye.visible=true;
   for(const [source,local] of materials){
     local.transparent=source.transparent||arrival<1;
     local.opacity=source.opacity*arrival;
     local.depthWrite=source.depthWrite&&arrival===1;
   }
-  const point=finalPoint(pose);
-  point.y+=.31*drive*Math.sin(phase)**2;
-  body.position.copy(point);
-  for(const {bone,rest,phase:offset,arm} of limbs){
-    const step=phase+offset;
-    bone.rotation.copy(rest);
-    bone.rotation.x+=drive*(arm?.42:.29)*Math.sin(step);
-    bone.rotation.z+=drive*(arm?.17:.22)*Math.cos(step);
-  }
+  // One continuous gait. The supporting roots carry the weight as the
+  // torso lists, then the four arms reach out on the very same skeleton.
+  const reach=age>=.35;
+  actor.update(dt,reach?'capture':'pursue',0,{fade:.28,timeScale:comfort?.32:reach?1:.82});
+  const phase=(36-s)*Math.PI/6;
+  const drive=comfort?0:1;
   const u=finalSmooth(f.d-FINAL_INPUT_METERS,f.d,d);
-  const weight=comfort?0:4*u*(1-u);
-  const lean=f.gesture==='lean';
-  body.rotation.set(.14*drive+(lean?.085:-.055)*weight,pose.yaw,.045*drive*Math.sin(phase),'YXZ');
+  const weight=drive*4*u*(1-u),lean=f.gesture==='lean';
+  body.position.copy(finalPoint(pose));
+  body.position.y+=drive*.16*Math.sin(phase)**2;
+  body.rotation.set(drive*(.07+.035*Math.sin(phase*2))+(lean?.085:-.055)*weight,
+    pose.yaw,.065*drive*Math.sin(phase),'YXZ');
   eye.scale.setScalar(1+(lean?.08:.18)*weight);
-  if(portal)portal.scale.setScalar(.0001);
+  anchor.scale.setScalar(.0001);
   anchor.getWorldPosition(eye.position);
   eye.quaternion.copy(cam.quaternion);
-  const range=cam.position.distanceTo(eye.position);
-  eye.material.uniforms.gain.value=arrival*(1-finalSmooth(28,72,range));
+  eye.material.uniforms.gain.value=arrival;
 }
 // A continuous rock face on the inside of the bend cuts the sightline.
 // Build it on every approach, including empty ones. Its near edge stays
@@ -235,12 +214,21 @@ function buildFinalFork(seg,f){
     delete art.points;delete art.tiles;delete art.colors;delete art.shadows;
   }
 }
-function makeFinalEye(radius){
+function makeFinalEye(radius,watcher=false){
   const mat=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
     uniforms:{clock:{value:0},gain:{value:1}},
+    defines:watcher?{WATCHER:1}:{},
     vertexShader:`varying vec2 plane;
-      void main(){plane=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      void main(){
+        plane=uv*2.-1.;
+        vec4 view=modelViewMatrix*vec4(position,1.);
+        #ifdef WATCHER
+          // Bias depth over the neck, retaining occlusion by the cutbank.
+          view.xyz*=1.-min(.08,.58/max(1.,-view.z));
+        #endif
+        gl_Position=projectionMatrix*view;
+      }`,
     fragmentShader:`varying vec2 plane; uniform float clock,gain;
       void main(){
         float r=length(plane);
@@ -251,6 +239,9 @@ function makeFinalEye(radius){
         float disk=smoothstep(.25,.39,r)*(1.-smoothstep(.39,1.,r));
         vec3 col=vec3(.012,.003,.04)+vec3(.5,.12,.93)*disk*(.57+.34*bands+thread)
           +vec3(1.9,1.14,.75)*edge*(.94+.41*bands);
+        #ifdef WATCHER
+          col*=smoothstep(.35,.49,r);
+        #endif
         gl_FragColor=vec4(col,gain*(1.-smoothstep(.72,1.,r)));
       }`
   });

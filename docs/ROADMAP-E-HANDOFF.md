@@ -28,7 +28,15 @@ Prioridade alterada pelo usuário. Branch `fix/q08-frost-flight-contrast` sobre 
 
 [Roadmap Q01–Q10 e prompt inicial](ROADMAP-QUALIDADE.md) sobre `26af694`. Planejamento apenas. Começar por Q01 para identificar a versão publicada antes de reproduzir os relatos. Depois, validar Ctrl+I, tempo real e qualidade adaptativa. Coordenar com as Sprints 23–32 e a frente de personagens. Atualizar ambos os documentos a cada entrega.
 
-## Finale · Arrancada do Antigo e vídeos finais
+## Finale · Nhal’Veyr nas bifurcações · 02/01/2027
+
+Branch `fix/finale-continuous-nhal`, base `43846d4`. Em revisão, sem merge. Esta seção substitui a trajetória do #82. Mantém os vídeos separados, o rig C01 do #83 e a máscara de núcleo negro do #85.
+
+- A entrada do capítulo exige `NhalVeyrMesh` e o osso `Portal`. O carregamento pode ultrapassar os 3,5 s usuais. Se só houver a malha legada após a tentativa, o jogo avisa e retorna ao menu para tentar de novo. Um ramal criado antes da decodificação recebe o Meshy sem corpo provisório.
+- A janela de escolha continua em 18 m. O Antigo avança de 36 para 24 m no ramal e continua a 3,8 m/s após erro ou omissão. O mesmo esqueleto passa de `Pursue` para `Capture`. O portal respeita o relevo na aproximação e usa a composição protegida durante a absorção. Nas vias livres não há ameaça. O lado correto permite escapar. Na captura a câmera se aproxima da boca do ramal e não recua com o jogador. O halo dá lugar ao efeito de absorção ao longo de 0,64 s, sem mudar a âncora.
+- Reproduzir com F9, História, Finale, seed 13013, início em 340 m. A suíte `node scripts/smoke-pages.cjs finale` força separadamente os dois lados e o cruzamento livre. Consultar no artefato `finale` da CI os arquivos `last-02-cold-first`, `last-02-left/right`, `last-02-decision`, `last-03-crossing/turn/pull/portal` e `last-03-escape`. Conferir o SHA e as verificações no PR antes da integração. Pendente revisão em celular físico.
+
+## Finale · Arrancada do Antigo e vídeos finais (histórico do #82)
 
 Branch `fix/finale-old-one-charge`, base `f31cbbf`. A janela de 18 m não mudou. Na via ocupada, o Antigo avança dos 50 m aos 18 m do ramal e freia antes da decisão. O movimento segue a distância percorrida e a curva do ramal. O modo de conforto preserva o deslocamento e suprime o balanço. Conferir `last-02-charge-*` e `last-02-fork` na suíte finale.
 

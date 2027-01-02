@@ -25,7 +25,7 @@ test('reveal at exactly 18 m, with reversible distance-based gestures and comfor
     const body={visible:false,position:{copy:p=>body.point=p},rotation:{set:x=>body.pitch=x}};
     const eye={visible:false,scale:{setScalar:s=>eye.size=s},quaternion:{copy(){}},
       material:{uniforms:{gain:{}}}};
-    const seg={finalWatcher:{body,eye,materials:new Map(),limbs:[],anchor:{getWorldPosition(){}}},
+    const seg={finalWatcher:{body,eye,materials:new Map(),actor:{update(){}},anchor:{scale:{setScalar(){}},getWorldPosition(){}}},
       finalFork:{d:384,origin:{x:0,z:0,yaw:0},blocked:side,gesture}};
     update(seg,365.999,false);
     assert.equal(body.point,undefined);
@@ -44,8 +44,11 @@ test('reveal at exactly 18 m, with reversible distance-based gestures and comfor
     update(seg,384,false);
     assert.ok(Math.abs(body.point.x)<Math.abs(point.x));
     assert.ok(Math.abs(body.point.z)<Math.abs(point.z));
-    assert.equal(body.point.y,0);
-    assert.equal(body.pitch,0);
+    assert.ok(Math.abs(body.point.y)<1e-8);
+    assert.ok(Math.abs(body.pitch-.07)<1e-8);
+    const crossing=body.point;
+    update(seg,384,false,.04,.04);
+    assert.ok(Math.abs(body.point.z)<Math.abs(crossing.z));
     assert.equal(eye.size,1);
   }
 });
@@ -111,17 +114,23 @@ test('G07 bridge and ribbon threat variants are reversible and share original ge
   assert.equal(cache.length,2);
 });
 
-test('charge follows the occupied arm and brakes before the cinematic at any frame rate',()=>{
+test('heavy approach leaves the junction clear, then keeps advancing through capture',()=>{
   const distance=vm.runInNewContext(code+';finalChargeDistance');
-  for(const fps of [20,30,60,120])for(const speed of [12,24,35]){
+  for(const fps of [20,30,60,120])for(const speed of [12,24,35,43]){
     let last=distance(18);
-    assert.equal(last,50);
+    assert.equal(last,36);
     for(let i=1;i<=Math.ceil(18*fps/speed);i++){
-      const lead=18-i*speed/fps,now=distance(lead);
-      assert.ok(now<=last&&now>=18&&last-now<=3*speed/fps);
-      if(lead<=3)assert.equal(now,18);
+      const lead=Math.max(0,18-i*speed/fps),now=distance(lead);
+      assert.ok(now<last&&now>=24&&last-now<speed/fps);
       last=now;
     }
+    assert.equal(last,distance(0,0));
+    for(let i=1;i<=Math.ceil(3.32*fps);i++){
+      const now=distance(0,i/fps);
+      assert.ok(now<last&&now>10&&last-now<=4/fps);
+      last=now;
+    }
+    assert.ok(last<12);
   }
 });
 

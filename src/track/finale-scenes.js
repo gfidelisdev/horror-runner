@@ -25,10 +25,11 @@ function updateFinalOcean(time,amount,height,pose,waveHeight,waveS=0){
 function beginFinalScene(kind,hazard){
   state='final_scene';
   finalRun.scene={kind,hazard,age:0,from:P.position.clone(),fp:FP};
-  // Hand off to the animated capture rig at the same place and heading.
+  // The road stays resident during this shot. Keep its actual Meshy actor.
   if(kind==='mistake'){
-    const watcher=segs.find(s=>s.finalFork===hazard)?.finalWatcher;
-    if(watcher)watcher.body.visible=watcher.eye.visible=false;
+    finalRun.scene.junction=segs.find(s=>s.finalFork===hazard);
+    finalRun.scene.entryCamera=cam.position.clone();
+    finalRun.scene.entryView=cam.quaternion.clone();
   }
   if(kind==='pit')finalRun.scene.from=finalPoint(finalPose(dist),px,py);
   FP=false;
@@ -68,6 +69,7 @@ function endFinalScene(){
   const shot=finalRun.scene;
   if(!shot)return;
   FP=shot.fp;
+  if(shot.junction)shot.junction.finalWatcher.body.visible=false;
   if(curCfg().id==='act4_finale')D.visible=true;
   updatePlayerAppearance();
   P.rotation.set(0,0,0,'XYZ');
@@ -110,20 +112,27 @@ function updateFinalScene(dt){
   }
   skyGroup.position.copy(cam.position);
 }
-function finalWrongWay({age:a,hazard:f,from},dt){
+function finalWrongWay({age:a,hazard:f,from,junction,entryCamera,entryView},dt){
   const flee=finalSmooth(1.22,2.22,a),caught=finalSmooth(2,3.29,a);
-  const s=20*finalSmooth(-.25,1.28,a)-6*flee;
-  const road=finalForkPose(f,s,f.blocked),monster=finalForkPose(f,
-    FINAL_WATCH_POSITION+(29-FINAL_WATCH_POSITION)*finalSmooth(0,1.22,a)-flee*5,f.blocked);
+  const s=12*finalSmooth(-.25,1.28,a)-6*flee;
+  const road=finalForkPose(f,s,f.blocked);
   const start=finalPoint(road).lerp(from,1-finalSmooth(0,.8,a));
-  finalOldOne(monster.x,0,monster.z,monster.yaw,dt);
-  const center=vortexModel?.userData.bones?.Portal?.getWorldPosition(new THREE.Vector3())||
-    finalPoint(monster,0,10);
+  updateFinalWatcher(junction,f.d,reduceMotion||reduceFlashes,dt,a);
+  const {eye}=junction.finalWatcher;
+  // Dissolve the depth-tested halo into the protected pass on the same bone.
+  eye.material.uniforms.gain.value=1-finalSmooth(0,.64,a);
+  eye.visible=a<.64;
+  const center=eye.position;
   P.position.copy(start).lerp(center,caught);
   P.rotation.set(-.27*caught,road.yaw+Math.PI*finalSmooth(1,1.56,a),caught*1.7);
   P.scale.setScalar(1-.98*caught);
-  cam.position.copy(finalPoint(road,f.blocked*2.2,2.8+3*caught,-6.5-6*caught));
-  cam.lookAt(P.position.clone().add(new THREE.Vector3(0,1.85,0)).addScaledVector(fwdVec(road.yaw),3));
+  // Stay at the mouth when the runner turns back. Following his retreat
+  // would make the approaching body shrink on screen halfway through.
+  const mouth=finalPoint(f.origin,f.blocked*1.9,2.8+1.6*caught,-1.7);
+  cam.position.copy(entryCamera).lerp(mouth,finalSmooth(0,1.45,a));
+  const aim=P.position.clone().add(new THREE.Vector3(0,2.15,0)).addScaledVector(fwdVec(road.yaw),3);
+  cam.lookAt(aim.lerp(center,caught));
+  cam.quaternion.slerp(entryView,1-finalSmooth(0,.48,a));
   if(a>=3.32)die(null,'pursuer_caught');
 }
 function finalSink({age:a,from,hazard}){

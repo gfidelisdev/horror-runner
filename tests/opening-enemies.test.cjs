@@ -48,3 +48,39 @@ test('A cached start never waits and a late obstacle cannot pause an active run'
   assert.equal(run('obs.push(enemy);waitingForOpeningEnemies(100)'),false);
   assert.equal(ui.length,0);
 });
+
+test('Finale waits at entry for the primary Meshy, even beyond the normal opening budget',()=>{
+  const {run,ui}=fixture();
+  run(`
+    obs.length=0;
+    curCfg=()=>({biome:'act4_finale',pursuer:'eldritch'});
+    const key='old_one_vortex';
+    ASSETS[key]={getObjectByName:n=>n==='Portal'?{isBone:true}:null};
+    assetQueue.entries.set(key,{status:'ready'});
+  `);
+  assert.equal(run('waitingForOpeningEnemies(0)'),true);
+  assert.equal(run('assetQueue.entries.get(key).priority'),-1);
+  assert.equal(run('waitingForOpeningEnemies(5000)'),true);
+  run(`
+    ASSETS[key]={getObjectByName:n=>n==='Portal'?{isBone:true}:n==='NhalVeyrMesh'?{isSkinnedMesh:true}:null};
+    assetQueue.entries.get(key).status='ready';
+  `);
+  assert.equal(run('waitingForOpeningEnemies(5100)'),false);
+  assert.equal(ui.at(-1),100);
+  assert.equal(run('trackEpoch++;waitingForOpeningEnemies(5150)'),false);
+});
+
+test('Finale releases the opening overlay on a failed load without an invisible trap',()=>{
+  const {run,ui}=fixture();
+  run(`
+    obs.length=0;curCfg=()=>({biome:'act4_finale',pursuer:'eldritch'});
+    let notice='';
+    const exitToMenu=()=>state='title',window={alert:s=>notice=s};
+  `);
+  assert.equal(run('waitingForOpeningEnemies(0)'),true);
+  run("assetQueue.entries.get('old_one_vortex').status='failed'");
+  assert.equal(run('waitingForOpeningEnemies(99)'),false);
+  assert.equal(run('state'),'title');
+  assert.match(run('notice'),/Nhal/);
+  assert.equal(ui.at(-1),100);
+});
