@@ -1165,7 +1165,7 @@ const { chromium } = require('playwright');
       await require('./officer-a-smoke.cjs')(page,saveImage,evidenceDir);
       await fresh();
       const results=await page.evaluate(async()=>{
-        const keys=['mc_adult','vehicle_police','vehicle_sedan','vehicle_ambulance'];
+        const keys=['mc_boy','mc_adult','vehicle_police','vehicle_sedan','vehicle_ambulance'];
         const loaded=await Promise.all(keys.map(k=>assetQueue.request(k,0,true)));
         const cruiser=buildPoliceCruiser();
         const car=emergencyVehicle('vehicle_sedan',new THREE.Group(),[1.85,1.65,3.2]);
@@ -1231,7 +1231,7 @@ const { chromium } = require('playwright');
       console.log('Response assets:',JSON.stringify(results));
       const sirens=await page.evaluate(()=>{
         const shots={};
-        const snap=id=>{renderMainFrame();shots[id]=R.domElement.toDataURL('image/jpeg',.9);};
+        const snap=id=>{R.info.reset();renderMainFrame();shots[id]=R.domElement.toDataURL('image/jpeg',.9);};
         for(const choice of ['blocked','escape','side','straight','forward','divert','free']){
           start(6,false,'ch3_police_escape',{seed:225,debug:true});
           immortal=choice==='blocked'||choice==='escape';
@@ -1261,7 +1261,7 @@ const { chromium } = require('playwright');
           if(choice==='blocked')snap('04-one-lane');
           until(()=>curSeg===second);
           if(choice==='blocked')snap('05-two-lanes');
-          if(!immortal){
+          if(choice!=='blocked'&&choice!=='escape'){
             // Exercise an optional branch later in the district using the real generator.
             const original=nextSegType;
             try{

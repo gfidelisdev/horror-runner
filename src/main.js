@@ -308,7 +308,7 @@ function update(dt) {
         beginSirensCapture(junction,dir);
         return;
       }
-      if(junction.police)junction.police.root.visible=false;
+      if(junction.police&&junction.police.side!==0)junction.police.root.visible=false;
       if(dir){
         if(!optional)activateForkChoice(junction,dir,!junction.queuedTurn);
         commitTurn(dir);

@@ -20,13 +20,15 @@ ChatGPT · `feat/g05-dream-slits` · base `673dda31e149698adb1101e2dc3d98caccadf
 
 Poços de luz laterais e reflexos fragmentados nas retas dos dois sonhos. Consulte a matriz G05 do roadmap gráfico e os arquivos g05-* em dreams. 253 testes, rigs e build locais aprovados. Sem Chromium local ou telefone físico. Aguardar CI do último SHA e confirmar merge antes de G06. G04 e G07 ficam com o outro chat.
 
-## Sirens · Revisão da abertura e da captura
+## Sirens · Rotas livres e emboscadas variáveis
 
-Esta seção substitui o roteiro de abertura do #68. [PR #71](https://github.com/gfidelisdev/horror-runner/pull/71), base `61caf57`, branch [fix/sirens-side-gate-intro](https://github.com/gfidelisdev/horror-runner/tree/fix/sirens-side-gate-intro). O roadmap gráfico G01–G08 permanece independente.
+[PR #80](https://github.com/gfidelisdev/horror-runner/pull/80) · branch `fix/sirens-variable-ambushes` · base `abed96f` · implementação inicial `67f3bd4`. Consulte os [checks finais](https://github.com/gfidelisdev/horror-runner/pull/80/checks) e o estado de integração no PR. Este registro atualiza as regras dos PRs #68 e #71.
 
-1. Iniciar Sirens a 0 m em História, Clássico ou F9 com seed 225. Durante aproximadamente 5 s, a câmera mostra a saída principal bloqueada, vira para o portão de serviço, acompanha a abertura e a passagem. Testar pausa, movimento reduzido, primeira e terceira pessoa. A simulação da corrida permanece em 0 m.
-2. Ao receber controle, correr 12 m em uma faixa e 24 m em duas até entrar no primeiro T. A viatura aparece em um lado no último segundo estimado. Escolher a direção livre com Q/E, toque ou LB/RB. Repetir no lado bloqueado, inclusive com imortalidade. A captura deve encerrar a tentativa sem concluir a fase. O reinício pula a abertura. Em uma saída lateral posterior, não escolher mantém a passagem em frente.
-3. Rodar os testes Node, a validação de modelos, o build de Pages e o smoke `response-assets`. Procurar as imagens `sirens-01-main` até `sirens-06-T` no grupo core da CI. Revisão visual em aparelho físico pendente. Verificar a situação do PR pelo nome da branch antes de integrar.
+- A abertura automática do [#71](https://github.com/gfidelisdev/horror-runner/pull/71) mantém a polícia no portão principal, a passagem lateral e o beco de uma e depois duas faixas. O primeiro T sinaliza uma rua perigosa. A próxima bifurcação em T fica livre. Cada T elegível posterior tem 42% de chance de emboscada, sempre com um T livre após cada T perigoso.
+- Em saídas laterais, o sorteio independente da geração de obstáculos dá 52% de passagem livre, 20% de perigo lateral e 28% de bloqueio frontal. As mesmas condições de seed e posição reproduzem o sorteio. Em frente livre, seguir sem escolher continua sendo válido. Em frente bloqueada, virar pela lateral é a única fuga.
+- No último segundo estimado pela velocidade real, o giroflex lateral alterna vermelho e azul sem carro estacionado. Na reta bloqueada, duas viaturas já fecham o caminho. Usar Q/E, LB/RB ou toque. Com redução de movimento ou flashes, a sinalização fica contínua.
+- A rota errada dispara a captura na própria rua. As viaturas entram e freiam na curva ou permanecem na posição vista na reta. Dois agentes vêm do bloqueio e dois chegam por trás. A animação termina em game over por `pursuer_caught`, inclusive em modo imortal. Não há conclusão de capítulo. Reiniciar restaura a câmera e pula a abertura.
+- Reprodução com `node scripts/smoke-pages.cjs response-assets` e `node scripts/smoke-pages.cjs school-sirens`. Seed 225, T inicial em 0 m. As provas forçam apenas o tipo de rua lateral a partir dos offsets 480 m (bloqueio frontal), 504 m (lateral) e 576 m (livre). No artefato core, procurar `sirens-06-T*`, `sirens-forward*`, `sirens-side*` e `sirens-blocked*`. Validação em aparelho físico pendente.
 
 ## Sprint 22.5 · Entrega extraordinária em revisão
 
