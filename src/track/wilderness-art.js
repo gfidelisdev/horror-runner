@@ -2,6 +2,10 @@
 function useWildArt(cfg) {
   return supportsWildernessEnvironment(cfg) && !usesClassicArt();
 }
+// G04 is deliberately narrower than the existing wilderness overlay.
+function useWetWoodland(cfg){
+  return !!cfg&&useWildArt(cfg)&&['woods','act3_1_calling','act3_2_swamp_escape'].includes(cfg.id);
+}
 const WILD_KIT_URLS = Object.freeze({
   pallet_01: 'assets/urban-kit/pallet_01.glb',
   walking_trail_fence: 'assets/urban-kit/walking_trail_fence.glb',
@@ -409,12 +413,12 @@ let wildPalette;
 function wildMaterials(){
   if(wildPalette)return wildPalette;
   const shared={biome:{value:new THREE.Vector3()},wind:{value:0},fineWater:{value:0},
-    seconds:{value:0},pressure:{value:0},lightLevel:{value:1},skyTint:{value:new THREE.Color(0x283e3b)}};
+    wetWoodland:{value:0},seconds:{value:0},pressure:{value:0},lightLevel:{value:1},skyTint:{value:new THREE.Color(0x283e3b)}};
   const foliage=new THREE.MeshBasicMaterial({map:wildAtlas(),alphaTest:.37,side:THREE.DoubleSide});
-  foliage.customProgramCacheKey=()=>'wild-foliage-v3';
+  foliage.customProgramCacheKey=()=>'wild-foliage-v4';
   foliage.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared);
-    shader.vertexShader='attribute vec4 sprig; attribute vec3 basePt, tint; uniform float seconds, lightLevel, wind; uniform vec3 biome; varying vec3 pigment;\n'+shader.vertexShader
+    shader.vertexShader='attribute vec4 sprig; attribute vec3 basePt, tint; uniform float seconds, lightLevel, wind, wetWoodland; uniform vec3 biome; varying vec3 pigment;\n'+shader.vertexShader
       .replace('#include <uv_vertex>',`#include <uv_vertex>
         vUv=(uv+vec2(mod(sprig.w,4.),1.-floor(sprig.w/4.)))*vec2(.25,.5);`)
       .replace('#include <begin_vertex>',`
@@ -438,7 +442,14 @@ function wildMaterials(){
         vec3 bounceFill=sprig.w>=6.?vec3(.025,.030,.020):vec3(.03,.045,.035)*(1.-uv.y);
         float tip=sprig.w>=6. ? .18 : (sprig.w==5.?1.-uv.y:uv.y);
         vec3 rim=biome.x*vec3(.095,.18,.23)+biome.y*vec3(.13,.22,.10)+biome.z*vec3(.34,.19,.06);
-        pigment=(tint*wBreak*vShade+bounceFill+rim*tip*tip)*lightLevel;`);
+        pigment=(tint*wBreak*vShade+bounceFill+rim*tip*tip)*lightLevel;
+        // Depth grading in the existing instanced pass; no added foliage cards.
+        float damp=wetWoodland*clamp(biome.x*.65+biome.y+biome.z*.22,0.,1.);
+        float depth=smoothstep(8.,38.,length(cameraPosition-basePt));
+        float isLeaf=1.-step(5.5,sprig.w);
+        float gloss=isLeaf*tip*tip*(1.-depth)*(.5+.5*wBreak);
+        pigment=mix(pigment,pigment*mix(vec3(.85,.91,.84),vec3(.67,.81,.83),depth),damp);
+        pigment+=damp*gloss*vec3(.055,.085,.073)*lightLevel;`);
     shader.fragmentShader='varying vec3 pigment;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb*=pigment;');
   };
 
@@ -506,7 +517,7 @@ function wildMaterials(){
   // Schlick Fresnel sky/canopy reflection, shoreline darkening & subtle rings.
   const water=getUrbanPalette().water.clone();
   water.roughness=.24;water.metalness=.14;water.bumpScale=.018;
-  water.customProgramCacheKey=()=>'wild-water-v4';
+  water.customProgramCacheKey=()=>'wild-water-v5';
   water.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared);
     shader.vertexShader='attribute float bankDepth; varying float vBank; varying vec3 vWaterPos;\n'+shader.vertexShader
@@ -514,7 +525,7 @@ function wildMaterials(){
         vBank = bankDepth;
         vWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader=`uniform float seconds, pressure, lightLevel; uniform vec3 biome;
-      uniform vec3 skyTint; uniform float fineWater, wind; varying float vBank;
+      uniform vec3 skyTint; uniform float fineWater, wind, wetWoodland; varying float vBank;
       varying vec3 vWaterPos;\n`+shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
       vec2 wP = vWaterPos.xz;
       vec3 wView = normalize(cameraPosition - vWaterPos);
@@ -547,7 +558,10 @@ function wildMaterials(){
       // Moonlight grazing specular glints along perturbed wave crests.
       vec3 wMoonDir = normalize(vec3(.24, .42, -.87));
       vec3 wHalf = normalize(wMoonDir + wView);
-      float wSpec = pow(max(dot(wN, wHalf), 0.0), 34.0) * (.55 + .45 * wAtten) * lightLevel;
+      // Shelter and exposed water differ in roughness; reuse both noise samples.
+      float wRough=mix(.22,.58,clamp(.36+.42*wind+.55*wTex-.24*wMargin,0.,1.));
+      float wShine=mix(34.,mix(58.,18.,wRough),wetWoodland);
+      float wSpec = pow(max(dot(wN, wHalf), 0.0), wShine) * (.55 + .45 * wAtten) * lightLevel;
       // Soft concentric disturbance rings (raindrops / submerged movement).
       vec2 wCell = floor(wP / 6.5);
       vec2 wLoc = fract(wP / 6.5) - .5;
@@ -560,7 +574,7 @@ function wildMaterials(){
       wRefl *= 1. + biome.y*vec3(-.18,.17,.12) + biome.z*vec3(.42,.13,-.24);
       wDeep += biome.y*vec3(.002,.028,.025) + biome.z*vec3(.039,.022,.004);
       vec3 wCol = mix(wDeep, wRefl, wFres * .84);
-      wCol += vec3(.40, .54, .52) * wSpec * .52;
+      wCol += vec3(.40, .54, .52) * wSpec * mix(.52,.70-.45*wRough,wetWoodland);
       wCol += vec3(.16, .26, .25) * wRing * (.26 + pressure * .26);
       wCol = mix(wCol, wCol * .62 + vec3(.03, .048, .034), wShore * .55);
       if(fineWater>.5) {
@@ -702,6 +716,15 @@ function wildSpine(points){
   }
   return points;
 }
+// A tapered exposed lateral root, merged into the existing bark batch.
+function wildMarginRoot(art,batch,f,slot,wet){
+  if(!art.wetWoodland||slot.band!==0||slot.habitat==='rural'||art.marginRoots>=2)return;
+  if(!wildSiteClear(art.seg,slot.s,slot.side,slot.lat,3.0))return;
+  const bend=slot.side*.34;
+  wildBough(batch,f,[[0,.38,0,.24],[bend,.17,.88,.18],[-bend*.5,.08,1.7,.11],
+    [bend*.6,-.08,2.62,.025]],wet?0x665e4d:0x74604b,5);
+  art.marginRoots++;
+}
 function wildOldTree(art,batch,f,r,slot,sector){
   const wet=slot.habitat==='swamp',near=slot.band===0;
   const gnarled=sector==='nightmare-grove'||sector==='ancient-mire';
@@ -717,6 +740,7 @@ function wildOldTree(art,batch,f,r,slot,sector){
   // Grounded contact shadow & irregular organic curved buttress roots.
   if(!wet&&slot.band<2)wildAddShadow(art,f,0,0,0,rad*5.4+1.1,rad*4.8+1.0,r()*6.28,near?.78:.56);
   if(near){
+    wildMarginRoot(art,batch,f,slot,wet);
     const rCount=wet?5:4+Math.floor(r()*2);
     for(let i=0;i<rCount;i++){
       const a=i*(Math.PI*2/rCount)+(r()-.5)*.62,x=Math.cos(a),z=Math.sin(a),l=.95+r()*1.35;
@@ -1259,7 +1283,7 @@ function wildWidenPathStrip(mesh, factor = 1.44){
   uv.needsUpdate = true;
   mesh.geometry.computeBoundingSphere();
 }
-function wildArtStart(seg,g,plan,boardwalk){
+function wildArtStart(seg,g,plan,boardwalk,cfg){
   const palette=wildMaterials();
   const terrainMat=plan.mix.rural>.58?palette.field:plan.mix.swamp>.58?palette.wetMud:palette.soil;
   for(const obj of g.children){
@@ -1285,7 +1309,7 @@ function wildArtStart(seg,g,plan,boardwalk){
   }
   const group=new THREE.Group(),detail=new THREE.Group();
   group.name='wild-canopy';group.add(detail);g.add(group);
-  const art={seg,group,detail,tiles:[],colors:[],points:[],shadows:[]};
+  const art={seg,group,detail,tiles:[],colors:[],points:[],shadows:[],wetWoodland:useWetWoodland(cfg),marginRoots:0};
   seg.wildArt=art;
   return art;
 }
@@ -1325,7 +1349,7 @@ function wildArtFinish(art,batch,cfg,plan){
 }
 function wildSetResponse(u,response){
   if(response)u.biome.value.set(response.woods,response.swamp,response.rural);
-  else u.biome.value.set(0,0,0);
+  else {u.biome.value.set(0,0,0);u.wetWoodland.value=0;}
   u.wind.value=response?.wind ?? 0;
   u.fineWater.value=response && adaptiveGraphics.effective!=='low'?1:0;
 }
@@ -1333,6 +1357,7 @@ function wildArtFrame(cfg,d,response){
   if(!wildPalette)return;
   const low=adaptiveGraphics.effective==='low',u=wildPalette.shared;
   wildSetResponse(u,response);
+  u.wetWoodland.value=useWetWoodland(cfg)?1:0;
   u.seconds.value=reduceMotion || (response && reduceFlashes) ? 0 : t;
   u.pressure.value=wildSmooth(.27,.96,dread);
   u.lightLevel.value=Math.min(1.15,.38+hemi.intensity*.50);

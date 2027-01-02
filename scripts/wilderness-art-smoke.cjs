@@ -11,7 +11,7 @@ module.exports=async function compareWildArt(page,saveImage,dir){
     const models=await Promise.all(keys.map(wildModel));
     if(models.includes(null))throw Error('Missing model '+keys[models.indexOf(null)]);
     const snapshots=[],original=useWildArt,quality=adaptiveGraphics.effective;
-    const response=wildResponse, comparisons=[];
+    const response=wildResponse, comparisons=[],wetPairs=[];
     const progress=JSON.stringify(getStoryProgress());
     const cases=[
       [0,'woods',456,'woods'],[0,'woods',2550,'deep-woods'],
@@ -30,7 +30,7 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       // Disable only this layer for the master reference. Keep other chapter art.
       useWildArt=mode==='base'?()=>false:original;
       adaptiveGraphics.effective=mode==='mobile'?'low':'high';
-      let prev=null,instances=0;
+      let prev=null,instances=0,marginRoots=0;
       for(let i=0;i<3;i++){
         const seg=makeSeg('straight',new THREE.Vector3(0,0,-i*TL),0,{noMesh:true,trackStart:d+i*TL,parent:prev});
         buildSegMesh(seg);scene.add(ownTrackRoot(seg.group));
@@ -38,6 +38,7 @@ module.exports=async function compareWildArt(page,saveImage,dir){
         prev=seg;
         const mesh=seg.group.getObjectByName('wild-understory');
         if(mesh)instances+=mesh.geometry.instanceCount;
+        marginRoots+=seg.wildArt?.marginRoots||0;
       }
       await Promise.resolve();
       const dusk=cfg.biome==='act3_calling';
@@ -77,6 +78,14 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       }
       applyWildernessAtmosphere(cfg,d);scene.fog.color.copy(scene.background);
       R.info.reset();R.render(scene,cam);
+      if(compare){
+        const u=wildPalette.shared.wetWoodland;
+        u.value=0;R.info.reset();R.render(scene,cam);
+        const wetBefore={image:R.domElement.toDataURL('image/jpeg',.93),cost:cost()};
+        u.value=1;R.info.reset();R.render(scene,cam);
+        wetPairs.push({label,profile:adaptiveGraphics.effective,seed:runTrace.seed,d,marginRoots,
+          before:wetBefore,after:{image:R.domElement.toDataURL('image/jpeg',.93),cost:cost()}});
+      }
       const image=save?R.domElement.toDataURL('image/jpeg',.93):null;
       const stats=cost();
       if(compare){
@@ -113,13 +122,24 @@ module.exports=async function compareWildArt(page,saveImage,dir){
       const cycles=[];
       for(let i=0;i<4;i++)cycles.push(await render(4784,'art',false));
       start(0);const classic=segs.some(seg=>seg.wildArt);
-      return {snapshots,comparisons,cycles,classic,progressUnchanged:progress===JSON.stringify(getStoryProgress())};
+      return {snapshots,comparisons,wetPairs,cycles,classic,progressUnchanged:progress===JSON.stringify(getStoryProgress())};
     }finally{
       wildResponse=response;useWildArt=original;adaptiveGraphics.effective=quality;
       D.visible=true;immortal=false;exitToMenu();syncUrbanSky();
     }
   });
   page.off('console',listen);
+  assert.equal(result.wetPairs.length,8);
+  for(const pair of result.wetPairs){
+    assert.equal(pair.seed,21);
+    assert.ok(pair.marginRoots<=6);
+    assert.deepEqual(pair.before.cost,pair.after.cost);
+    saveImage('g04-'+pair.label+'-'+pair.profile+'-before.jpg',pair.before.image);
+    saveImage('g04-'+pair.label+'-'+pair.profile+'-after.jpg',pair.after.image);
+    delete pair.before.image;delete pair.after.image;
+  }
+  fs.writeFileSync(path.join(dir,'g04-cost.json'),JSON.stringify(result.wetPairs,null,2));
+  delete result.wetPairs;
   const pairs=result.comparisons;
   delete result.comparisons;
   assert.equal(pairs.length,8);

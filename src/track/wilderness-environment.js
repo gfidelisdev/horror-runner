@@ -269,7 +269,7 @@ function wildLandmarkSite(seg,cfg,plan,side,enhanced){
 function buildWildernessEnvironment(seg,g,sp,trunkSp,cfg){
   const plan=wildernessPlan(seg,cfg),batch=new EnvironmentBatch(),d=seg.trackStart||0;
   const boardwalk=wildGround(seg,g,sp,trunkSp,cfg),suppress=wildIsJunction(seg)||seg.special==='clearing';
-  const art=useWildArt(cfg)?wildArtStart(seg,g,plan,boardwalk):null;
+  const art=useWildArt(cfg)?wildArtStart(seg,g,plan,boardwalk,cfg):null;
   let trees=0,landmarks=0;
   if(!suppress){
     const sites={};
