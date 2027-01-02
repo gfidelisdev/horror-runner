@@ -577,6 +577,9 @@ const { chromium } = require('playwright');
     if(enabled('atmosphere')){
       await fresh(6119);
       await require('./atmosphere-smoke.cjs')(page,saveImage);
+      const boot=Date.now();
+      await fresh(225,true);
+      await require('./campaign-review.cjs')(page,saveImage,evidenceDir,Date.now()-boot);
     }
     if(enabled('act-one')){
       await fresh(5101);

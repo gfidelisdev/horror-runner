@@ -947,7 +947,9 @@ function update(dt) {
     if (!cfg.editorLevel && (cfg.biome === 'woods' || cfg.biome === 'act4_finale')) bgBase.setHex(cfg.bg).lerp(weirdC, weird() * .7);
     if (isAct3Swamp) { bgBase.setHex(cfg.bg).lerp(_tmpColA.setHex(0x0c1412),callingDusk*.94); scene.fog.density=cfg.fog+.024*callingDusk; }
     bolt = Math.max(0, bolt - dt);
-    const rawLv = bolt > 0 ? (Math.sin(bolt * 45) > 0 ? 1 : .25) * Math.min(1, bolt * 4) : 0;
+    const storyStrike=bolt>0 && typeof nightPalette==='function' &&
+      nightPalette(cfg,physicalDistance,!usesClassicArt());
+    const rawLv = storyStrike ? storyLightning(bolt) : bolt > 0 ? (Math.sin(bolt * 45) > 0 ? 1 : .25) * Math.min(1, bolt * 4) : 0;
     const lv = (typeof reduceFlashes !== 'undefined' && reduceFlashes) ? rawLv * 0.25 : rawLv;
     hemi.intensity = (isAct3Swamp ? baseHemi*(raining?.72:1)*(1-callingDusk*.35) : baseHemi) + lv * 2.2;
     scene.background.copy(bgBase).lerp(bgFlash, lv * .55);
