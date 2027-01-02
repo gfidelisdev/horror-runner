@@ -693,58 +693,91 @@ function placeFinalTwistHazard(o){
   o.m.position.copy(finalBankedPoint(d,o.x,0));
   o.m.rotation.set(0,pose.yaw,bank,'YXZ');
 }
+// Start inside the same 24 m segment, beyond the authored contact plane.
+// Lead is measured to that plane, never to last frame's moving mesh.
+// The final 1.5 m are planted, including the complete collision interval.
+function finalAttackPose(imp,lead,comfort){
+  const stalk=finalSmooth(45,19,lead),strike=finalSmooth(18,1.5,lead);
+  const coil=finalSmooth(26,18,lead)*(1-strike);
+  const arc=4*strike*(1-strike);
+  const advance=(imp?4:3)*stalk+6*strike;
+  const gait=Math.sin(advance*3.5)*(1-strike)*(comfort?0:1);
+  const lift=imp ? 1.49+1.95*(1-strike)+.48*coil+.13*gait :
+    (comfort?.16:.83)*arc+.12*Math.abs(gait);
+  return {offset:(imp?10:9)-advance,coil,strike,arc,gait,lift};
+}
+function updateFinalAttack(o,ds){
+  const lead=ds-(o.s-o.impactS);
+  const pose=finalAttackPose(o.kind==='finale_imp',lead,reduceMotion||reduceFlashes);
+  o.s=o.impactS+pose.offset;
+  o.poseAttack(pose);
+  placeFinalTwistHazard(o);
+  return lead+pose.offset;
+}
+// The stalker GLB is a single unrigged mesh. Give the live model and the
+// load-time silhouette the same independent shoulders and hooked forelimbs.
+function finalGrasp(parent,frame,side){
+  const b=new EnvironmentBatch();
+  const bone=(x,y,z,w,h,d,rx,color)=>b.shape(frame,'stoneRough',side*x,y,z,w,h,d,color,{rx});
+  bone(.07,-.27,-.11,.19,.69,.22,.41,0x423043);
+  bone(.07,-.74,-.07,.16,.58,.16,-.64,0x604455);
+  for(let i=-1;i<=1;i++)bone(.07+i*.075,-1.06,.17,.042,.32,.06,-.73,0xf1c991);
+  const arm=b.finish(parent,'stalker-grasp');
+  arm.position.set(side*.58,1.33,.07);
+  return arm;
+}
 function buildFinalTwistHazard(seg,spec){
   const g=new THREE.Group(),r=environmentRandom(seg.trackStart+917),frame={origin:new THREE.Vector3(),yaw:0};
   g.name='finale-twist-'+spec.kind;
   const o={kind:'finale_'+spec.kind,hw:.82,hd:.62,yb:0,yt:2.2,finalTwist:true};
-  let body=null,anim=null;
+
   if(spec.kind==='stalker'){
     const slot=new THREE.Group();g.add(slot);
-    body=cloneAsset('monster_stalker',1);
-    if(body){slot.add(body);body.rotation.y=Math.PI;}
+    const body=cloneAsset('monster_stalker',1);
+    if(body)slot.add(body); // The face points down local +Z, towards the runner.
     else{
       // A proper silhouette rather than floating eyes when the model is
       // still loading. The authored encounter keeps the same bounds.
       const draft=new EnvironmentBatch();
-      draft.shape(frame,'stoneRough',0,1.05,0,.76,1.25,.6,0x302735,{crown:true});
-      draft.shape(frame,'stoneRough',0,1.99,.02,.48,.51,.43,0x47353e,{crown:true});
+      draft.shape(frame,'stoneRough',0,.88,0,.46,.62,.34,0x302735,{crown:true});
+      draft.shape(frame,'stoneRough',0,1.53,.07,.28,.25,.24,0x47353e,{crown:true});
       for(const side of [-1,1]){
         draft.shape(frame,'stoneRough',side*.34,.54,.06,.24,.95,.30,0x302635,{rz:side*.15});
-        draft.shape(frame,'stoneRough',side*.60,1.12,.12,.22,1.2,.22,0x42313c,{rz:side*.35});
-        draft.shape(frame,'lightPanel',side*.095,2.03,.24,.10,.045,.035,0xffac64);
+        draft.shape(frame,'stoneRough',side*.51,1.37,.12,.28,.35,.27,0x42313c,{rz:side*.35});
+        draft.shape(frame,'lightPanel',side*.095,1.56,.30,.10,.045,.035,0xffac64);
       }
       draft.finish(slot,'stalker-body');
-      o.pendingEnemy=pendingEnemy(slot,['monster_stalker'],m=>{body=m;body.rotation.y=Math.PI;});
+      o.pendingEnemy=pendingEnemy(slot,['monster_stalker'],()=>{});
     }
-    // Telegraph an aggressive predatory lunge and forward pounce inside the
-    // lane while keeping o.m anchored cleanly to the rotating road deck.
-    anim=(o,dt,ds)=>{
-      const approach=finalSmooth(32,12,ds),lunge=finalSmooth(18,4,ds);
-      const twitch=.16*Math.sin(t*21+seg.id)*(0.35+0.65*approach);
-      const leanSign=Math.max(-1,Math.min(1,(px-o.x)/2.4));
-      slot.position.z=1.15*lunge;
-      slot.position.y=.34*Math.sin(lunge*Math.PI);
-      slot.position.x=.26*leanSign*lunge;
-      if(body){
-        body.rotation.x=.14*approach+.38*lunge;
-        body.rotation.z=twitch-.14*leanSign*lunge;
+    const arms=[finalGrasp(g,frame,-1),finalGrasp(g,frame,1)];
+    o.hd=.98;
+    o.poseAttack=({lift,coil,gait,arc,strike})=>{
+      slot.position.y=lift;
+      slot.scale.y=1-.30*coil+.18*strike;
+      slot.rotation.set(.16*arc-.18*coil,.12*gait,.095*gait);
+      for(let i=0;i<2;i++){
+        const arm=arms[i],side=i?1:-1;
+        arm.position.y=1.33*slot.scale.y+lift;
+        arm.rotation.x=-.22+side*gait*.78-.95*arc-.51*strike;
+        arm.rotation.z=side*(.11+.27*coil+.16*arc);
       }
+      o.yb=lift;
+      o.yt=lift+1.77*slot.scale.y;
     };
   }else if(spec.kind==='imp'){
     const demon=flightActor(new THREE.Group(),true);
-    demon.scale.setScalar(2.65);demon.position.y=2.12;g.add(demon);
-    o.hw=.72;o.yb=.40;o.yt=2.25;o.hd=.58;
-    anim=(o,dt,ds)=>{
-      // Predatory dive-swoop from overhead into chest height as the runner closes in.
-      const swoop=finalSmooth(30,6,ds);
-      const leanSign=Math.max(-1,Math.min(1,(px-o.x)/2.4));
-      demon.position.y=2.12-1.02*swoop+.14*Math.sin(t*6.5+seg.id);
-      demon.position.z=.92*swoop;
-      demon.position.x=.22*leanSign*swoop;
-      demon.rotation.x=.46*swoop;
-      demon.rotation.z=-.24*leanSign*swoop;
-      const flapRate=8.5+7.5*swoop;
-      for(const [i,w] of demon.userData.wings.entries())w.rotation.y=(i?1:-1)*(.34+.64*Math.sin(t*flapRate+seg.id));
+    demon.scale.setScalar(2.2);g.add(demon);
+    o.hw=.72;o.hd=.58;
+    o.poseAttack=({lift,gait,arc,coil,strike})=>{
+      demon.position.y=lift;
+      demon.rotation.set(.56*arc-.12*coil,0,.19*gait);
+      demon.userData.headGrp.rotation.x=-.37*arc;
+      const sweep=.45+.53*gait+.77*strike;
+      const wings=demon.userData.wings;
+      wings[0].rotation.y=-sweep;
+      wings[1].rotation.y=sweep;
+      o.yb=lift-1.09;
+      o.yt=lift+1.02;
     };
   }else{
     const b=new EnvironmentBatch(),add=(...args)=>b.shape(frame,...args);
@@ -766,9 +799,14 @@ function buildFinalTwistHazard(seg,spec){
     }
     b.finish(g,'rotating-road-debris');
   }
-  o.upd=(o,dt,ds)=>{placeFinalTwistHazard(o);anim?.(o,dt,ds);};
   addObs(g,seg,spec.s,LANES[spec.lane],o);
-  placeFinalTwistHazard(o);
+  if(o.poseAttack){
+    o.impactS=spec.s;
+    updateFinalAttack(o,Infinity);
+  }else{
+    o.upd=placeFinalTwistHazard;
+    placeFinalTwistHazard(o);
+  }
 }
 // Overlap the scenery on either side of a boundary. Use route coordinates so
 // both ends of adjacent pieces sample the same bank height, width and colour.

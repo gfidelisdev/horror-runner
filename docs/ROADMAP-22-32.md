@@ -1,5 +1,7 @@
 # Horror Runner · Roadmap das Sprints 22 a 32
 
+> **Atualização de continuidade** · Sprint 22 integrada em [#63](https://github.com/gfidelisdev/horror-runner/pull/63), bordas naturais em [#64](https://github.com/gfidelisdev/horror-runner/pull/64). A entrega extraordinária 22.5 segue para revisão independente sobre `e1c5e88`. A Sprint 23 continua disponível. O plano original e a sequência 23–32 permanecem abaixo.
+
 **Próxima entrega proposta — Sprint 22, otimização e celular.** A meta do ciclo é manter a corrida fluida e dar ao jogador tempo para reconhecer o perigo, escolher uma rota e entender as consequências, mesmo em uma tela pequena.
 
 A base deste plano é a [master em b8e5d42](https://github.com/gfidelisdev/horror-runner/commit/b8e5d42d75fe37520e30a758f1f7a7b32ee63158), com as [memórias da Sprint 20](https://github.com/gfidelisdev/horror-runner/pull/60) e os [biomas da Sprint 21](https://github.com/gfidelisdev/horror-runner/pull/61) integrados. A 22 mantém o escopo do [guia anterior](ROADMAP-E-HANDOFF.md). As Sprints 23 a 32 são propostas para priorização. Nenhuma está em execução por causa deste documento.
@@ -49,6 +51,16 @@ O Chromium usou SwiftShader. A duração dos quadros variou. Ainda faltam mediç
 | --- | --- | ---: | ---: | ---: | --- | --- |
 | Base | A medir | — | — | — | — | — |
 | Branch | Mesma condição | — | — | — | — | — |
+
+## Sprint 22.5 · Luz, névoa e ataques na pista torcida
+
+**Revisão visual** — A luz lateral quente recorta as fachadas do beco. O hospital alterna o verde clínico com o vermelho da ala torcida. Na mata, a luz esfria entre as copas, ganha reflexos esverdeados no pântano e volta ao âmbar na lavoura. O alcance da névoa existente e a lanterna do jogador permanecem iguais. Em alta, bancos de névoa, feixes entrecortados e uma figura ocasional fora da pista dão profundidade ao percurso. Em baixa, ficam a luz e as cores, sem planos transparentes extras.
+
+**Revisão de jogabilidade** — Após a praia, o stalker se encolhe e salta. O imp sobe e mergulha. O modelo, a posição de colisão e a inclinação da fita acompanham o mesmo avanço. Os seis adversários conservam os pontos de encontro, com duas faixas livres. A primeira bifurcação, o segredo do Old One, a ponte que desaba, a praia e o checkpoint mantêm as regras anteriores.
+
+**Aceite** — Comparar os oito pares do grupo `atmosphere` na CI e os dois ataques do grupo `finale`. Exigir pista e personagens legíveis, nenhuma indicação falsa de escolha na bifurcação, impacto em quem fica na faixa e saída segura ao mudar de faixa na preparação. Conferir primeira e terceira pessoa, toque, teclado, sprint, alto contraste e opções de conforto no [roteiro de continuidade](ROADMAP-E-HANDOFF.md). Medições em celular e avaliação artística dos pares ficam abertas para revisão.
+
+**Próxima revisão de arte** — Após o teste em telefone, conferir se o contraste preserva a leitura dos materiais molhados em The Calling e se há espaço para sombras de contato nas fachadas. Vidro Fosco, a ilha, o voo e a queda usam renderização própria. Avaliar cada um separadamente. Cracks mantém a direção aprovada. A Sprint 23 segue dedicada à abertura e ao reinício.
 
 ## Sprint 23 · Primeira partida e reinício confiáveis
 

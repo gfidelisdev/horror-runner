@@ -1,5 +1,26 @@
 # Horror Runner · Guia de continuidade das Sprints 13 a 22
 
+## Sprint 22.5 · Entrega extraordinária em revisão
+
+Base [`e1c5e88`](https://github.com/gfidelisdev/horror-runner/commit/e1c5e88e2446c9c04264cc9e1d2368c428fae60c), após as integrações [#63](https://github.com/gfidelisdev/horror-runner/pull/63) e [#64](https://github.com/gfidelisdev/horror-runner/pull/64). A [branch de revisão](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-22-5-oppressive-horror) é independente do trabalho nos policiais de Sirens. Sem merge. A próxima etapa regular continua sendo a [Sprint 23](ROADMAP-22-32.md). Os registros anteriores são históricos.
+
+### Como avaliar a atmosfera
+
+- Com F9, História e seed 225, conferir `ch1_alley` em 288 m, `act4_1_ward` em 360 m, `act3_1_calling` em 1.980 m e `act3_2_swamp_escape` em 312 m. Repetir em 2.160 m na lavoura. Conferir as cores da pista, as bordas dos obstáculos e a leitura das entradas sem áudio. Testar em pé e em paisagem, nas duas câmeras.
+- [Iluminação](../src/game/night-light.js) reaproveita as luzes da cena e restaura os valores ao fim de cada quadro. A cor acompanha a distância física e o clima do diretor. Em alta, um único lote de até 32 triângulos reúne névoa e feixes em retas comuns. A figura escura aparece apenas além das faixas e se dissolve à aproximação. O desenho usa uma textura gerada uma única vez e uma sequência independente dos sorteios da corrida.
+- Em baixa, a camada transparente fica desligada. Reduzir movimento ou flashes retira as figuras, imobiliza a névoa e reduz a animação secundária dos inimigos. Alto contraste preserva a iluminação original. Mapas personalizados, clássico, exploração livre, Cracks, voo, queda livre, Vidro Fosco, ilha e iluminação do Finale ficam de fora.
+
+### Como avaliar os ataques
+
+- Em História, `act4_finale`, seed 13013, começar em 2.706 m para observar o salto no centro em 2.748 m. Repetir a partir de 2.802 m para o mergulho à direita em 2.844 m. Testar ficar na faixa, depois mudar para uma vizinha a 17 m do encontro, por tecla ou gesto. Repetir com sprint, redução de movimento e nas duas inversões. Verificar uma única reação por impacto e nenhum dano na faixa livre.
+- [Ameaças](../src/track/finale-world.js) avançam 9 m e 10 m respectivamente, sem mudar de faixa. A preparação começa a 45 m do encontro, a investida a 18 m. Nos últimos 1,5 m a posição de contato já está fixada. [Colisão](../src/main.js) considera o deslocamento relativo no quadro. O stalker sem GLB conserva braços móveis e o mesmo ataque durante a carga. A sequência dos escombros, as bifurcações, a revelação, a queda em 2.304 m e o checkpoint em 2.340 m permanecem iguais.
+
+### Verificação
+
+Rodar `node --test tests/*.test.cjs`, `node scripts/validate-refined-meshes.cjs assets/pessoas --require-originals` e `node scripts/build-pages.cjs`. Com as dependências de navegador da CI, rodar `node scripts/smoke-pages.cjs atmosphere` e `node scripts/smoke-pages.cjs finale`. Cada par `night225-*-before.jpg` e `night225-*-after.jpg` usa o mesmo quadro com a nova luz desligada e ligada. O log registra chamadas e triângulos. As imagens `last-225-*.jpg` registram preparação e ataque.
+
+O ambiente local passou nos 240 testes, na validação das malhas e no build completo. Faltou o executável do Chromium para as capturas locais. Conferir os artefatos da CI e a leitura em celular antes do aceite. O Trail não estava instalado e o cache local não acompanhava a revisão.
+
 > **Continuidade após a Sprint 21** · Consulte o [roadmap das Sprints 22 a 32](ROADMAP-22-32.md). A próxima etapa prevista é a otimização em celulares. Os registros abaixo preservam o estado de cada entrega na época da revisão.
 
 Este arquivo serve para retomar o projeto em outra conversa com ChatGPT, Gemini ou outra ferramenta. Leia primeiro o estado no GitHub. As referências abaixo registram o ponto de partida da Sprint 14.

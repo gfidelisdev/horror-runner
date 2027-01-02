@@ -46,3 +46,39 @@ test('reveal at exactly 18 m, with reversible distance-based gestures and comfor
     assert.equal(eye.size,1);
   }
 });
+
+test('the rotating deck attack closes physically, plants before impact and never follows a dodge',()=>{
+  for(const reduceMotion of [true,false])for(const reduceFlashes of [false,true]){
+    const ctx={reduceMotion,reduceFlashes};
+    const {pose,update,contact}=vm.runInNewContext(code+'\n'+fs.readFileSync('src/game/sprint.js','utf8')+`
+      placeFinalTwistHazard=o=>{o.drawn=o.s;};
+      ({pose:finalAttackPose,update:updateFinalAttack,contact:runnerContact})`,ctx);
+    for(const imp of [false,true]){
+      const o={kind:imp?'finale_imp':'finale_stalker',impactS:12,s:12,x:2.4,
+        poseAttack(p){this.p=p;}};
+      update(o,Infinity);
+      assert.equal(o.s,imp?22:21);
+      const start=o.s;
+      for(const lead of [48,40,32,26,19,15,9,5,1.5,1,0,-1,-3]){
+        const previous=o.s;
+        ctx.px=lead<26?-2.4:2.4;
+        const ds=update(o,lead+(o.s-o.impactS));
+        assert.ok(o.s<=previous&&o.s>=o.impactS&&o.s<24);
+        assert.equal(o.drawn,o.s);
+        assert.ok(Math.abs(ds-(lead+o.s-12))<1e-8);
+        assert.equal(o.x,2.4);
+        if(lead===19)assert.ok(o.s<start&&o.p.coil>.9);
+        if(lead===9)assert.ok(o.s<start-4&&o.p.arc>.9);
+        if(lead<=1.5)assert.equal(o.s,12);
+        if(reduceMotion||reduceFlashes)assert.ok(o.p.gait===0);
+        assert.equal(contact(ds,imp?.93:1.33,0),Math.abs(lead)<(imp?.93:1.33));
+      }
+      // A single long frame can cross the whole interval during the dive.
+      update(o,7);
+      const prev=o.s,ds=update(o,-2+(prev-12));
+      assert.ok(contact(ds,1.33,9+prev-o.s));
+      assert.equal(pose(imp,0,true).lift,pose(imp,0,false).lift);
+      assert.equal(pose(imp,0,false).offset,0);
+    }
+  }
+});

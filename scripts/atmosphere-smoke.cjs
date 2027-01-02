@@ -235,6 +235,42 @@ module.exports=async function(page,saveImage){
     exitToMenu();renderMainFrame();if(callingSky.visible)throw Error('Menu sky');
     return shots;
   });
+  // Compare two draws of the same frame, including the camera and loaded
+  // assets. No simulation step or level reconstruction between the draws.
+  const pairs=await page.evaluate(()=>{
+    const data=[];
+    for(const [level,chapter,d] of [[4,'ch1_alley',288],[1,'act4_1_ward',360],
+        [11,'act3_1_calling',1980],[12,'act3_2_swamp_escape',312]]){
+      start(level,false,chapter,{seed:225,offset:d});camB=1;immortal=true;update(.016);
+      for(const mode of ['high','low']){
+        applyGraphicsQuality(mode);
+        R.setPixelRatio(1);R.setSize(960,540,false);
+        const light=()=>JSON.stringify([hemi.intensity,moonL.intensity,moonL.color,moonL.position,scene.fog]);
+        const initial=light();
+        const take=draw=>{
+          R.info.reset();draw();
+          return {picture:R.domElement.toDataURL('image/jpeg',.91),
+            calls:R.info.render.calls,triangles:R.info.render.triangles};
+        };
+        const before=take(renderLitFrame),after=take(renderMainFrame);
+        if(initial!==light()||nightRig.mist?.mesh.visible)throw Error('Story light escaped '+chapter);
+        const extra=mode==='high'?1:0;
+        if(after.calls>before.calls+extra||after.triangles>before.triangles+32*extra)
+          throw Error('Mist budget '+chapter+' '+mode);
+        data.push({chapter,d,mode,before,after});
+      }
+    }
+    exitToMenu();
+    return data;
+  });
+  for(const row of pairs){
+    assert.notEqual(row.before.picture===row.after.picture,true,row.chapter);
+    for(const side of ['before','after']){
+      saveImage('night225-'+row.chapter+'-'+row.mode+'-'+side+'.jpg',row[side].picture);
+      delete row[side].picture;
+    }
+  }
+  console.log('Night lighting pairs',JSON.stringify(pairs));
   for(const s of shots){saveImage('art-'+s.label+'.jpg',s.picture);delete s.picture;}
   console.log('Atmosphere checks',JSON.stringify(shots));
   assert.equal(shots.length,31);
