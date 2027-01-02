@@ -46,3 +46,22 @@ test('reducing flashes or motion holds both lamps steady',()=>{
     assert.ok(seg.police.root.visible);
   }
 });
+
+test('automatic opening looks right, turns to the gate and crosses only after it opens',()=>{
+  const pose=vm.runInNewContext(code+';sirensOpeningPose');
+  for(const comfort of [true,false]){
+    assert.equal(pose(0,comfort).yaw,-Math.PI/2);
+    assert.equal(pose(2.25,comfort).yaw,0);
+    assert.equal(pose(3,comfort).opening,0);
+    assert.ok(pose(3.1,comfort).reach>.98);
+    let previous=pose(0,comfort);
+    for(let i=1;i<=600;i++){
+      const p=pose(i/100,comfort);
+      assert.ok(p.s>=previous.s&&p.opening>=previous.opening);
+      if(p.s>=6.3)assert.equal(p.opening,1);
+      previous=p;
+    }
+    assert.equal(previous.s,12);
+    assert.equal(previous.reach,0);
+  }
+});

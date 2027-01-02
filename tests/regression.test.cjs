@@ -15,7 +15,7 @@ function storyContext(saved = []) {
     THREE: { Color: class {} },
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
     document: { activeElement: null },
-    LV: 0, state: 'title', checkpointsEnabled: true, GOAL: 100,
+    LV: 0, curSeg: null, state: 'title', checkpointsEnabled: true, GOAL: 100,
     $: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, textContent: '' }),
     audio() {}, syncHudVisibility() {}, setTimeout() {}
   });
@@ -23,6 +23,7 @@ function storyContext(saved = []) {
   vm.runInContext(`
     LVC = Array.from({ length: 18 }, (_, i) => ({ id: 'test' + i, next: null }));
     applyLevel = n => { LV = n; };
+    beginSirensOpening = () => { state='sirens_intro'; };
     reset = d => { resetDistance = d || 0; };
     hideGameOverScreen = () => {};
     playCutscene = (id, callback) => { callback(); };
@@ -384,6 +385,7 @@ test('classic menu entries select standalone scenery and never write story progr
     assert.deepEqual(plain(c.run('getStoryProgress()')),[]);
   }
   c.run('startChapter3()');
+  assert.equal(c.run('state'),'sirens_intro');
   assert.equal(c.run('usesClassicArt()'),false);
 });
 

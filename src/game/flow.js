@@ -303,6 +303,7 @@ function start(n = LV, fromCheckpoint = false, chapterId = null, options = {}) {
   if (!useCp) { clearRunCheckpoint(); _checkpointLv = n; }
   reset(useCp ? _checkpointDist : (options.offset || 0), options);
   state = 'play';
+  if(targetCfg.id==='ch3_police_escape'&&curSeg?.schoolExit&&!options.retry)beginSirensOpening();
   $('goNext').style.display = 'none';
   $('ov').classList.add('off');
   syncHudVisibility();
@@ -310,7 +311,7 @@ function start(n = LV, fromCheckpoint = false, chapterId = null, options = {}) {
 
 function retryRun(n = LV, fromCheckpoint = false, restartLevel = false) {
   const options = debugRun && n === LV ? { debug: true, seed: runTrace.seed, offset: restartLevel ? 0 : runTrace.offset } : {};
-  start(n, fromCheckpoint, n === LV ? activeStoryChapterId : null, options);
+  start(n, fromCheckpoint, n === LV ? activeStoryChapterId : null, {...options,retry:true});
 }
 
 function prepareStoryRun(chapterId) {
@@ -346,9 +347,7 @@ function startChapter3() {
   audio();
   applyLevel(6);
   reset();
-  playCutscene('ch3_intro', () => {
-    state = 'play';
-  });
+  playCutscene('ch3_intro', beginSirensOpening);
 }
 
 function startCh3FreeRoam() {
@@ -791,7 +790,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
 }
 
 function pauseGame() {
-  if ((state !== 'play' && state !== 'final_scene') || paused) return;
+  if ((state !== 'play' && state !== 'final_scene' && state !== 'sirens_intro') || paused) return;
   paused = true;
   if(typeof runnerSprint!=='undefined')runnerSprint.cancel();
   if (typeof clearTouchGesture === 'function') clearTouchGesture();
@@ -823,7 +822,7 @@ function resumeGame() {
 
 function togglePause() {
   if (paused) resumeGame();
-  else if (state === 'play' || state === 'final_scene') pauseGame();
+  else if (state === 'play' || state === 'final_scene' || state === 'sirens_intro') pauseGame();
 }
 
 function exitToMenu() {

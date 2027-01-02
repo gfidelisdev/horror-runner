@@ -1159,36 +1159,68 @@ const { chromium } = require('playwright');
       const sirens=await page.evaluate(()=>{
         const shots={};
         const snap=id=>{renderMainFrame();shots[id]=R.domElement.toDataURL('image/jpeg',.9);};
-        for(const choice of ['side','blocked','escape']){
+        for(const choice of ['blocked','escape','side','straight']){
           start(6,false,'ch3_police_escape',{seed:225,debug:true});
-          immortal=true;camB=1;
-          if(!curSeg.group.getObjectByName('sirens-school-service-gate'))throw Error('Missing gate');
-          const side=segs.find(s=>s.type==='sideexit'&&s.police);
-          const fork=segs.find(s=>s.type==='fork'&&s.police);
-          if(!side||!fork||side.police.root.visible||fork.police.root.visible)throw Error('Bad Sirens approach');
+          immortal=choice==='blocked'||choice==='escape';
+          const first=curSeg,exit=first.schoolExit,second=first.next,fork=second?.next;
+          if(!exit||state!=='sirens_intro'||first.lanes!==1||second.lanes!==2||fork.type!=='fork'||!fork.police||fork.police.root.visible)
+            throw Error('Bad Sirens layout');
           const until=fn=>{
             for(let n=0;n<900;n++){if(fn())return;update(1/60);}
             throw Error('Sirens timeout '+[choice,dist,state,curSeg.type]);
           };
-          update(.016);
-          if(choice==='side')snap('gate');
-          until(()=>side.police.root.visible);
-          if(choice==='side'){
+          if(choice==='blocked'){
+            until(()=>exit.elapsed>.6);
+            snap('01-main');
+            pauseGame();const frozen=exit.elapsed;update(.05);resumeGame();
+            if(frozen!==exit.elapsed)throw Error('Opening moved while paused');
+            until(()=>exit.elapsed>2.3);
+            dodge(1);jump();duck();
+            if(chooseBranch(1)||lane||vy||slide||dist||exit.gate.rotation.y)throw Error('Early control');
+            snap('02-gate');
+            until(()=>exit.elapsed>3.49);
+            if(!(exit.gate.rotation.y>0&&exit.gate.rotation.y<1.57))throw Error('Gate did not swing');
+            snap('03-opening');
+          }
+          until(()=>state==='play');
+          if(dist||t||segS!==12||exit.gate.rotation.y<1.56||P.position.distanceTo(first.sample(12).pos)>.01)
+            throw Error('Bad playable handoff');
+          if(choice==='blocked')snap('04-one-lane');
+          until(()=>curSeg===second);
+          if(choice==='blocked')snap('05-two-lanes');
+          if(choice==='side'||choice==='straight'){
+            // Exercise an optional branch later in the district using the real generator.
+            const original=nextSegType;
+            try{
+              nextSegType=()=> 'sideexit';
+              start(6,false,'ch3_police_escape',{seed:225,debug:true,offset:480});
+            }finally{nextSegType=original;}
+            const side=curSeg.next;
+            if(side.type!=='sideexit'||!side.police)throw Error('No side street');
+            until(()=>side.police.root.visible);
+            if(choice==='straight'){
+              until(()=>side.chosen);
+              if(state!=='play')throw Error('Straight path lost');
+              continue;
+            }
             snap('side');
             if(!chooseBranch(-side.police.side))throw Error('Side input');
-            immortal=false;
             until(()=>state==='dead');
           }else{
             until(()=>fork.police.root.visible);
-            if(!side.chosen)throw Error('Straight path lost');
-            snap('T');
+            const eta=(fork.trackStart+fork.police.deadline-curSeg.trackStart-segS)/speed;
+            if(Math.abs(eta-1)>.05)throw Error('Bad T warning '+eta);
+            snap('06-T');
             const dir=choice==='escape'?-fork.police.side:fork.police.side;
             if(!chooseBranch(-dir))throw Error('T input');
-            immortal=false;
             until(()=>state==='dead'||fork.chosen);
             if(choice==='escape'&&(state!=='play'||curSeg!==fork.branches[dir]))throw Error('Clear road failed');
           }
-          if(choice!=='escape'&&(state!=='dead'||lastDeathCause!=='pursuer_caught'))throw Error('Police blockade failed');
+          if(choice!=='escape'){
+            if(state!=='dead'||lastDeathCause!=='pursuer_caught'||dist>=GOAL)throw Error('Police blockade failed');
+            retryRun();
+            if(state!=='play')throw Error('Retry replayed intro');
+          }
         }
         exitToMenu();
         return shots;
