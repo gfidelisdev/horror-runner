@@ -73,3 +73,21 @@ test('all geometry stays above the jump and inside the segment without drawing r
     }
   }
 });
+
+test('light wells stay outside the playable volume, deterministic and campaign only', () => {
+  const slits = vm.runInNewContext(source+';dreamSlitPlan');
+  for (const [biome,id] of [['dream_jacob','act2_1_jacob'],['dream_shutter','act2_2_shutter']]) {
+    for (const chapter of [null,'act2_4_cracks','act4_2_twisted'])
+      assert.equal(slits(straight,biome,chapter,2200).length,0);
+    for (const patch of [{type:'fork'},{type:'sideexit'},{type:'stairs'},{isBranchStart:true},
+      {special:true},{mods:{}},{edgeBiome:'dream_cracks'},{trackStart:2160}])
+      assert.equal(slits({...straight,...patch},biome,id,2200).length,0);
+    for (let trackStart=48;trackStart<2100;trackStart+=24) {
+      const row={...straight,trackStart}, pair=slits(row,biome,id,2200);
+      assert.deepEqual(pair,slits(row,biome,id,2200));
+      assert.equal(pair.length,2);
+      assert.ok(pair[0].drift*pair[1].drift<0);
+      for (const w of pair) assert.ok(w.x-.31>3.6 && w.s>2 && w.s<22);
+    }
+  }
+});
