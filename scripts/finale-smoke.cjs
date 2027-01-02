@@ -100,6 +100,18 @@ module.exports=async function finaleSmoke(page,saveImage){
       try{at(340);}finally{planFinalForks=originalPlan;}
       return finalRun.forks[0];
     }
+    // Stream a near junction before the primary GLB decodes. Re-read the
+    // actual file and let the ordinary loader/mixer path finish the actor.
+    delete ASSETS.old_one_vortex;
+    const cold=approach(false,1);
+    const pending=segs.find(s=>s.finalFork===cold).finalWatcher;
+    if(pending.body.children.length||pending.eye.visible)throw Error('Temporary Old One');
+    if(!await readCatalogAsset('old_one_vortex')||!finalMeshReady())throw Error('Meshy decode failed');
+    until(()=>pending.body.visible);
+    if(!pending.body.getObjectByName('NhalVeyrMesh')?.isSkinnedMesh||
+       pending.anchor!==pending.body.getObjectByName('Portal')||pending.actor.currentClip!=='Pursue')
+      throw Error('Wrong rig on first frame after cold load');
+    frame('02-cold-first');
     // Reject any read during streaming, simulation, audio or rendering.
     // Test all three outcomes through the last frame before input opens.
     const cue=playForkAppearSfx;
@@ -129,10 +141,12 @@ module.exports=async function finaleSmoke(page,saveImage){
           const checkCharge=()=>{
             const s=finalChargeDistance(f.d-dist),p=finalForkPose(f,s,side);
             const pos=watcher.body.position;
-            if(Math.hypot(pos.x-p.x,pos.z-p.z)>.001||!watcher.limbs.length)throw Error('Wrong charge path or missing rig');
+            if(Math.hypot(pos.x-p.x,pos.z-p.z)>.001||watcher.actor.pose.records.length!==64||
+               watcher.actor.currentClip!=='Pursue'||watcher.anchor!==watcher.body.getObjectByName('Portal'))throw Error('Wrong charge path or missing rig');
             return s;
           };
-          if(checkCharge()<44)throw Error('Old One started too near');
+          const first=checkCharge();
+          if(first<34)throw Error('Old One started too near');
           frame(side===1?'02-charge-start-left':'02-charge-start-right');
           junction.group.updateMatrixWorld(true);
           const bank=junction.group.getObjectByName('finale-cutbank');
@@ -144,7 +158,7 @@ module.exports=async function finaleSmoke(page,saveImage){
           });
           if(hidden)throw Error('Cutbank obscures reveal');
           until(()=>dist>=372);
-          if(checkCharge()>=40)throw Error('Old One did not advance');
+          if(checkCharge()>=first-2)throw Error('Old One did not advance');
           frame(side===1?'02-left':'02-right');
         }
         cues=0;
@@ -159,25 +173,43 @@ module.exports=async function finaleSmoke(page,saveImage){
     until(()=>dist>=373);
     frame('02-fork');
     until(()=>dist>=381);
-    if(!watcher.body.position.equals(finalPoint(finalForkPose(f,FINAL_WATCH_POSITION,f.blocked))))
-      throw Error('Old One missed capture mark');
-    frame('02-charge-stop');
-    // No input is fatal. The cinematic must begin on the crossing frame.
+    const mesh=watcher.body.getObjectByName('NhalVeyrMesh'),portal=watcher.anchor;
+    if(!mesh?.isSkinnedMesh||!pendingFinalFork(dist))throw Error('Missing Meshy or choice');
+    let last=finalChargeDistance(f.d-dist);
+    if(last<=24||last>=27)throw Error('Old One did not leave time to choose');
+    frame('02-decision');
+    // No input commits at the crossing, without switching to the D pursuer.
     until(()=>finalRun.scene?.kind==='mistake',24);
-    if(!f.done||f.choice!==f.blocked||watcher.body.visible||watcher.eye.visible)
-      throw Error('Timeout failed to commit or duplicated the capture rig');
-    until(()=>finalRun.scene.age>=1.83);
-    frame('03-turn');
+    if(!f.done||f.choice!==f.blocked||finalRun.scene.junction!==junction)
+      throw Error('Timeout failed to commit');
+    for(let i=0;i<=82;i++){
+      const age=finalRun.scene.age,s=finalChargeDistance(0,age),pose=finalForkPose(f,s,f.blocked);
+      const pos=watcher.body.position,fx=finalVortex(cam);
+      if(!watcher.body.visible||watcher.eye.visible||D.visible||!fx?.protectBody||
+          fx.root!==watcher.body||!fx.anchor.equals(portal.getWorldPosition(new THREE.Vector3()))||
+          watcher.body.getObjectByName('NhalVeyrMesh')!==mesh||watcher.anchor!==portal||
+          Math.hypot(pos.x-pose.x,pos.z-pose.z)>.001||s>=last||last-s>1.5||
+          watcher.actor.currentClip!==(age>=.35?'Capture':'Pursue'))
+        throw Error('Capture discontinuity at '+age);
+      last=s;
+      if(i===0)frame('03-crossing');
+      if(i===46)frame('03-turn');
+      if(i===69)frame('03-pull');
+      if(i===82)frame('03-portal');
+      update(.04);
+    }
     until(()=>video?.endsWith('/absorbed.mp4'));
     const wrong=approach(false,-1);
     until(()=>dist>=369);
     if(!chooseBranch(-wrong.blocked))throw Error('Explicit mistake lost');
     until(()=>finalRun.scene?.kind==='mistake',30);
+    until(()=>video?.endsWith('/absorbed.mp4'));
     const second=approach(false,-1);
     until(()=>dist>=367);
     if(!chooseBranch(-second.blocked))throw Error('Initial input lost');
     until(()=>dist>=382);
     if(!chooseBranch(second.blocked))throw Error('Could not revise choice');
+    until(()=>dist>390);frame('03-escape');
     until(()=>dist>453);
     frame('02b-safe-turn');
     until(()=>dist>465);

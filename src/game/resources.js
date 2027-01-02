@@ -30,12 +30,24 @@ function protectTrackResources(value) {
 
 function ownTrackRoot(root) {
   if (!root || trackResourceRoots.has(root)) return root;
-  const resources = collectTrackResources(root);
-  trackResourceRoots.set(root, resources);
-  for (const resource of resources) {
-    if (!sharedTrackResources.has(resource)) trackResourceRefs.set(resource, (trackResourceRefs.get(resource) || 0) + 1);
-  }
+  const resources=collectTrackResources(root);
+  trackResourceRoots.set(root,resources);
+  for(const resource of resources)retainTrackResource(resource);
   return root;
+}
+
+// A streamed child can arrive after its segment was registered.
+function retainTrackResources(root, child) {
+  const resources = trackResourceRoots.get(root);
+  if(!resources)return; // Scheduled for registration with the rest of the segment.
+  for (const resource of collectTrackResources(child)) {
+    if (resources.has(resource)) continue;
+    resources.add(resource);
+    retainTrackResource(resource);
+  }
+}
+function retainTrackResource(resource) {
+  if (!sharedTrackResources.has(resource)) trackResourceRefs.set(resource, (trackResourceRefs.get(resource) || 0) + 1);
 }
 
 function releaseTrackRoot(root) {

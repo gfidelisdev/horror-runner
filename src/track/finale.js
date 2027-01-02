@@ -69,7 +69,6 @@ const FINAL_FORK_LENGTH=72;
 const FINAL_FORK_TURN=18;
 const FINAL_FORK_ANGLE=Math.PI*.205;
 const FINAL_INPUT_METERS=18;
-const FINAL_WATCH_POSITION=18;
 // The last 18 m are straight, so both arms are readable during input.
 const FINAL_BEND_START=54,FINAL_BEND_END=18;
 // Choose the road first. Neither the curve nor the spacing knows who is there.
@@ -410,6 +409,9 @@ function finalOldOne(x,y,z,yaw,dt){
   vortexFx.amt=0;
 }
 function finalVortex(camera){
+  const w=finalRun?.scene?.junction?.finalWatcher;
+  if(w?.body.visible)return projectedPortal(camera,{body:w.body,anchor:w.anchor,radius:1.9,model:true},
+    (reduceMotion||reduceFlashes)?.66:.96);
   if(!finalRun?.watching||!D.visible)return null;
   const portal=vortexModel?.userData.bones?.Portal;
   const anchor=portal||D;
@@ -456,7 +458,7 @@ function updateFinalRoad(dt){
   const roll=finalRoll(finalRun,dist,dt,reduceMotion);
   if(roll)cam.rotateZ(roll);
   for(const seg of segs){
-    if(seg.finalWatcher)updateFinalWatcher(seg,dist,reduceMotion||reduceFlashes);
+    if(seg.finalWatcher)updateFinalWatcher(seg,dist,reduceMotion||reduceFlashes,dt);
     if(seg.fracture)updateBrokenRoad(seg,dist);
     if(seg.choir)for(const actor of seg.choir){
       const wings=actor.userData.wings;

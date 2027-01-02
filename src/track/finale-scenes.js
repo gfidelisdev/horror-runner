@@ -25,11 +25,8 @@ function updateFinalOcean(time,amount,height,pose,waveHeight,waveS=0){
 function beginFinalScene(kind,hazard){
   state='final_scene';
   finalRun.scene={kind,hazard,age:0,from:P.position.clone(),fp:FP};
-  // Hand off to the animated capture rig at the same place and heading.
-  if(kind==='mistake'){
-    const watcher=segs.find(s=>s.finalFork===hazard)?.finalWatcher;
-    if(watcher)watcher.body.visible=watcher.eye.visible=false;
-  }
+  // The road stays resident during this shot. Keep its actual Meshy actor.
+  if(kind==='mistake')finalRun.scene.junction=segs.find(s=>s.finalFork===hazard);
   if(kind==='pit')finalRun.scene.from=finalPoint(finalPose(dist),px,py);
   FP=false;
   updatePlayerAppearance();
@@ -110,15 +107,16 @@ function updateFinalScene(dt){
   }
   skyGroup.position.copy(cam.position);
 }
-function finalWrongWay({age:a,hazard:f,from},dt){
+function finalWrongWay({age:a,hazard:f,from,junction},dt){
   const flee=finalSmooth(1.22,2.22,a),caught=finalSmooth(2,3.29,a);
-  const s=20*finalSmooth(-.25,1.28,a)-6*flee;
-  const road=finalForkPose(f,s,f.blocked),monster=finalForkPose(f,
-    FINAL_WATCH_POSITION+(29-FINAL_WATCH_POSITION)*finalSmooth(0,1.22,a)-flee*5,f.blocked);
+  const s=12*finalSmooth(-.25,1.28,a)-6*flee;
+  const road=finalForkPose(f,s,f.blocked);
   const start=finalPoint(road).lerp(from,1-finalSmooth(0,.8,a));
-  finalOldOne(monster.x,0,monster.z,monster.yaw,dt);
-  const center=vortexModel?.userData.bones?.Portal?.getWorldPosition(new THREE.Vector3())||
-    finalPoint(monster,0,10);
+  updateFinalWatcher(junction,f.d,reduceMotion||reduceFlashes,dt,a);
+  const {eye}=junction.finalWatcher;
+  // The protected capture pass projects the event horizon on this same bone.
+  eye.visible=false;
+  const center=eye.position;
   P.position.copy(start).lerp(center,caught);
   P.rotation.set(-.27*caught,road.yaw+Math.PI*finalSmooth(1,1.56,a),caught*1.7);
   P.scale.setScalar(1-.98*caught);

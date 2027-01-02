@@ -354,6 +354,12 @@ function refreshTrackEnemies(key){
   }
 }
 
+// The legacy rig also has a Portal. Require the authored C01 mesh itself.
+function finalMeshReady(){
+  const asset=ASSETS.old_one_vortex;
+  return !!(asset?.getObjectByName('NhalVeyrMesh')?.isSkinnedMesh&&asset.getObjectByName('Portal')?.isBone);
+}
+
 // Only the first frame of a new track may wait. A failed request, leaving
 // play or the deadline releases the overlay. Late upgrades still work.
 let openingEpoch=-1, openingPack=null;
@@ -364,18 +370,25 @@ function waitingForOpeningEnemies(now){
     setLoadingProgress(100);
   }
   if(!active)return false;
+  const finale=curCfg().biome==='act4_finale';
   if(openingEpoch!==trackEpoch){
     openingEpoch=trackEpoch;
     const keys=new Set();
     if(curCfg().pursuer==='police')keys.add('mc_adult');
     if(curCfg().pursuer==='gang')keys.add('delinquent_teen');
     if(curCfg().pursuer==='eldritch')keys.add('old_one_vortex');
+    if(finale&&!finalMeshReady()){
+      // A previous chapter may have cached the legacy fallback after a timeout.
+      const key='old_one_vortex',status=assetQueue.entries.get(key)?.status;
+      if(status==='ready'||status==='failed')assetQueue.entries.delete(key);
+      keys.add(key);
+    }
     for(const o of obs){
       if(!o.pendingEnemy)continue;
       const key=o.pendingEnemy.keys.find(k=>assetQueue.entries.get(k)?.status!=='failed');
       if(key)keys.add(key);
     }
-    const missing=[...keys].filter(k=>ASSET_DEFS[k]&&!ASSETS[k]);
+    const missing=[...keys].filter(k=>ASSET_DEFS[k]&&(!ASSETS[k]||(finale&&k==='old_one_vortex'&&!finalMeshReady())));
     if(missing.length){
       for(const k of missing)assetQueue.request(k,-1);
       openingPack={missing,until:now+3500};
@@ -384,7 +397,16 @@ function waitingForOpeningEnemies(now){
   if(!openingPack)return false;
   const {missing,until}=openingPack;
   const waiting=missing.filter(k=>['loading','queued'].includes(assetQueue.entries.get(k)?.status));
-  if(!waiting.length || now>=until){
+  // Never pause at a particular fork. The GLB loader bounds both attempts.
+  if(finale&&!finalMeshReady()&&!waiting.includes('old_one_vortex')){
+    openingPack=null;
+    setLoadingProgress(100);
+    exitToMenu();
+    window.alert(getLang()==='pt-BR'?'Falha ao carregar Nhal’Veyr. Tente iniciar a fase novamente.':
+      'Could not load Nhal’Veyr. Please retry the chapter.');
+    return false;
+  }
+  if(!waiting.length || (now>=until&&(!finale||finalMeshReady()))){
     openingPack=null;
     setLoadingProgress(100);
     return false;
