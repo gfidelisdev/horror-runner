@@ -803,35 +803,82 @@ function refreshResponseStaff(){
     if(gateOrderlyModel){gateOrderlyModel.rotation.y=0;gateOrderly.add(gateOrderlyModel);}
   }
 }
+// Police use a distance-driven gait on the street. The authored clip supplies
+// the torso/arms, while the legs are solved against a ground-relative target.
+function posePoliceSteps(model, dt, speed) {
+  const b=model.userData.rigBones, hips=b.Hips?.bone;
+  if(!hips?.parent)return;
+  model.updateWorldMatrix(true,false);
+  _poseForward.set(0,0,1).transformDirection(model.matrixWorld);
+  _poseUp.set(0,1,0).transformDirection(model.matrixWorld);
+  _poseRight.set(-1,0,0).transformDirection(model.matrixWorld);
+  const origin=model.getWorldPosition(new THREE.Vector3());
+  const legs=['Left','Right'].map(side=>{
+    const thigh=b[side+'UpLeg']?.bone, knee=b[side+'Leg']?.bone, foot=b[side+'Foot']?.bone;
+    if(!thigh||!knee||!foot)return null;
+    const h=thigh.getWorldPosition(new THREE.Vector3()), k=knee.getWorldPosition(new THREE.Vector3());
+    return {side,thigh,upper:h.distanceTo(k),lower:k.distanceTo(foot.getWorldPosition(new THREE.Vector3()))};
+  });
+  if(legs.some(l=>!l))return;
+  const length=(legs[0].upper+legs[0].lower+legs[1].upper+legs[1].lower)/2;
+  if(length<.1||!Number.isFinite(length))return;
+  const stride=1.65*length;
+  const fastChase=speed/stride>3.8;
+  const cycle=model.userData.responseCycle=((model.userData.responseCycle||0)+dt*(fastChase?Math.min(3.2,sprintCadence(speed)):speed/stride))%1;
+
+  // Chasers use the existing athletic sprint pose: their gameplay speed is
+  // deliberately much greater than a human-length grounded stride can cover.
+  if(fastChase){
+    for(const side of ['Left','Right']){
+      const k=sprintStride(cycle+(side==='Left'?0:.5)),out=side==='Left'?-1:1;
+      aimPlayerSegment(b,side+'UpLeg',side+'Leg',k.thigh,false,1);
+      aimPlayerSegment(b,side+'Leg',side+'Foot',k.shin,false,1);
+      aimPlayerSegment(b,side+'Foot',side+'Toe',k.toe,false,.85);
+      aimPlayerSegment(b,side+'Arm',side+'ForeArm',k.arm,false,.85,out*9);
+      aimPlayerSegment(b,side+'ForeArm',side+'Hand',k.forearm,false,.85,-out*5);
+    }
+    aimPlayerSegment(b,'Spine','Spine1',18,true,.8);
+    const samples=['LeftToe','RightToe','LeftFoot','RightFoot'].flatMap(name=>{
+      const bone=b[name]?.bone;
+      return bone?[{height:bone.getWorldPosition(new THREE.Vector3()).sub(origin).dot(_poseUp),isToe:name.endsWith('Toe')}]:[];
+    });
+    const shift=computeFootGroundAdjust(samples,.02);
+    hips.position.copy(hips.parent.worldToLocal(hips.getWorldPosition(new THREE.Vector3()).addScaledVector(_poseUp,shift)));
+    hips.updateWorldMatrix(false,true);
+    return;
+  }
+
+  // Keep the hip low enough for the full contact span, so the knee solver
+  // never stretches the leg to follow the support foot.
+  const ankle=.092;
+  const hipPosition=hips.getWorldPosition(new THREE.Vector3());
+  hipPosition.addScaledVector(_poseUp,ankle+.84*length-hipPosition.clone().sub(origin).dot(_poseUp));
+  hips.position.copy(hips.parent.worldToLocal(hipPosition));
+  hips.updateWorldMatrix(false,true);
+  for(const {side,thigh,upper,lower} of legs){
+    const step=policeStep(cycle+(side==='Left'?0:.5),stride,length);
+    const hip=thigh.getWorldPosition(new THREE.Vector3()).sub(origin);
+    const knee=sagittalDuckKnee(step.forward-hip.dot(_poseForward),ankle+step.lift-hip.dot(_poseUp),upper,lower);
+    if(!knee)continue;
+    // Direction solver works in the model's own forward/up frame, including
+    // turns. Keep the foot sole oriented towards the direction of travel.
+    const aim=(from,to,f,u)=>aimPlayerDirection(b,side+from,side+to,_poseForward.clone().multiplyScalar(f).addScaledVector(_poseUp,u));
+    aim('UpLeg','Leg',knee.upperF,knee.upperU);
+    aim('Leg','Foot',knee.lowerF,knee.lowerU);
+    aim('Foot','Toe',1,-.34);
+    aimPlayerSegment(b,side+'Arm',side+'ForeArm',-step.forward/length*65,false,.8,side==='Left'?-8:8);
+    aimPlayerSegment(b,side+'ForeArm',side+'Hand',27,false,.8);
+  }
+}
 function updateResponseStaff(model,dt,moving,speed,reach=0){
   if(!model)return;
   const ctrl=model.userData.actorAnimation;
   if(!ctrl)return;
-  ctrl.update(dt,moving?'run':'idle',moving?speed:0);
-  if(moving&&!ctrl.clips.run){
-    // The source rig has Walk, not Run. Use the existing game's stride
-    // curves and world-space targeting on this actor (not the player).
-    model.userData.responseCycle=((model.userData.responseCycle||0)+dt*sprintCadence(speed))%1;
-    const cycle=model.userData.responseCycle;
-    const b=ctrl.pose.bones;
-    model.updateWorldMatrix(true,false);
-    _poseForward.set(0,0,1).transformDirection(model.matrixWorld);
-    _poseUp.set(0,1,0).transformDirection(model.matrixWorld);
-    _poseRight.set(-1,0,0).transformDirection(model.matrixWorld);
-    const running=speed>9,w=running?.75:.4;
-    aimPlayerSegment(b,'Spine','Spine1',running?19:10,true,w);
-    aimPlayerSegment(b,'Spine1','Spine2',running?23:12,true,w);
-    aimPlayerSegment(b,'Spine2','Neck',running?18:10,true,w);
-    for(const side of ['Left','Right']){
-      const k=sprintStride(cycle+(side==='Left'?0:.5)),out=side==='Left'?-1:1;
-      aimPlayerSegment(b,side+'UpLeg',side+'Leg',k.thigh,false,w);
-      aimPlayerSegment(b,side+'Leg',side+'Foot',k.shin,false,w);
-      aimPlayerSegment(b,side+'Arm',side+'ForeArm',k.arm,false,w,out*9);
-      aimPlayerSegment(b,side+'ForeArm',side+'Hand',k.forearm,false,w,-out*5);
-    }
-  }
-  if(!moving&&reach>0){
-    // Reach for the protagonist in the character's own world orientation.
+  const police=model.name==='rigged-police-officer';
+  ctrl.update(dt,moving?(police&&speed<5.5?'walk':'run'):'idle',moving?speed:0);
+  if(police&&moving)posePoliceSteps(model,dt,speed);
+  if(reach>0&&(police||!moving)){
+    // Keep taking steps during an interception, while the arms reach out.
     const b=ctrl.pose.bones;
     model.updateWorldMatrix(true,false);
     _poseForward.set(0,0,1).transformDirection(model.matrixWorld);
@@ -889,8 +936,8 @@ function updatePursuer(sm, dt) {
       const tz = frZ + pRight.z * (fc.off * .6 * spread);
       const dx = tx - fc.x, dz = tz - fc.z;
       const d = Math.hypot(dx, dz);
-      if (state === 'play' && d > .35) {
-        const step = Math.min(d, copSpd * dt);
+      const step = state === 'play' && d > .35 ? Math.min(d, copSpd * dt) : 0;
+      if (step > 0) {
         fc.x += (dx / d) * step;
         fc.z += (dz / d) * step;
         const tYaw = Math.atan2(-dx, -dz);
@@ -909,12 +956,12 @@ function updatePursuer(sm, dt) {
       const finalD = Math.hypot(frX - fc.x, frZ - fc.z);
       if (finalD < minD) minD = finalD;
       avgX += fc.x; avgZ += fc.z;
-      c.g.position.set(fc.x, sm.pos.y + Math.abs(Math.sin(tt * copCadence + c.ph)) * (copExhausted ? .05 : .1), fc.z);
+      c.g.position.set(fc.x, sm.pos.y + (c.model ? 0 : Math.abs(Math.sin(tt * copCadence + c.ph)) * (copExhausted ? .05 : .1)), fc.z);
       c.g.rotation.y = fc.yaw;
       c.legL.rotation.x = Math.sin(tt * copCadence + c.ph) * (copExhausted ? .48 : .72);
       c.legR.rotation.x = -Math.sin(tt * copCadence + c.ph) * (copExhausted ? .48 : .72);
       if(c.model)c.model.rotation.y=Math.PI;
-      updateResponseStaff(c.model,dt,chaseActive,copSpd);
+      updateResponseStaff(c.model,dt,step>0,dt>0?step/dt:0);
     }
     avgX /= cops.length; avgZ /= cops.length;
     sirenRed.position.set(avgX - 2.2, sm.pos.y + 3.2, avgZ);
@@ -946,13 +993,13 @@ function updatePursuer(sm, dt) {
       const c = cops[i];
       const targetX = Math.max(-3.0, Math.min(3.0, px * .55 + c.cx + Math.sin(tt * 2.2 + c.ph) * .45));
       c.g.position.x += (targetX - c.g.position.x) * Math.min(1, dt * 5.0);
-      c.g.position.y = Math.abs(Math.sin(tt * cad + c.ph)) * .1;
+      c.g.position.y = c.model ? 0 : Math.abs(Math.sin(tt * cad + c.ph)) * .1;
       c.g.position.z = i === 1 ? -.9 : .6;
       c.g.rotation.y = (targetX - c.g.position.x) * .25;
       c.legL.rotation.x = Math.sin(tt * cad + c.ph) * .72;
       c.legR.rotation.x = -Math.sin(tt * cad + c.ph) * .72;
       if(c.model)c.model.rotation.y=Math.PI;
-      updateResponseStaff(c.model,dt,state==='play',14+dread*4);
+      updateResponseStaff(c.model,dt,state==='play'&&speed>.1,speed);
     }
   } else if (curCfg().pursuer === 'ward_shadow') {
     const reach = lerp(.8, 4.8, dread);
@@ -1870,11 +1917,11 @@ function updateArrest(sm, at, dt=.016) {
   for (let i = 0; i < cops.length; i++) {
     const c = cops[i], tx = i === 0 ? -1.05 : 1.05;
     c.g.position.set(lerp(c.cx, tx, approach), 0, lerp(-8, -.8, approach));
-    c.g.rotation.y = i === 0 ? .7 : -.7;
+    c.g.rotation.y = Math.atan2(tx-c.cx,7.2);
     c.legL.rotation.x = approach < 1 ? Math.sin(tt * 12 + c.ph) * .6 : 0;
     c.legR.rotation.x = approach < 1 ? -Math.sin(tt * 12 + c.ph) * .6 : 0;
     if(c.model)c.model.rotation.y=0;
-    updateResponseStaff(c.model,dt,approach<1,8,approach);
+    updateResponseStaff(c.model,dt,approach<1,Math.hypot(tx-c.cx,7.2)/.7,approach);
   }
 }
 
@@ -3501,7 +3548,7 @@ function mkPatrolCop(seg, s, x) {
     kind: 'patrol_cop', hw: .55, hd: .55, yb: 0, yt: 2.15, dir: dirInit, ph, spd, locked: false, targetX: x,
     upd(o, dt, ds) {
       let moveX = 0;
-      const oldX = o.x, oldS = o.s;
+      const previousX=o.m.position.x, previousZ=o.m.position.z, previousYaw=o.m.rotation.y;
       let lunging = false;
       if (ds > 5.8 && ds < 24) {
         // Actively closes in on the player's lane and steps forward to cut them off
@@ -3524,21 +3571,19 @@ function mkPatrolCop(seg, s, x) {
       }
       o.x = Math.max(-3.5, Math.min(3.5, o.x + moveX * dt));
       placeOnSeg(o.m, o.seg, o.s, o.x);
-      // The model faces local +Z. Follow the actual movement, including
-      // the forward interception and clamping at the street edges.
-      const lateral = o.x - oldX, along = o.s - oldS;
-      if (Math.hypot(lateral, along) > 1e-6) {
-        o.m.rotation.y += Math.atan2(lateral, -along);
-      }
-      const runPh = t * (lunging ? 15 : Math.abs(moveX) > .2 ? 11 : 4) + o.ph;
-      const amp = lunging ? .78 : Math.abs(moveX) > .2 ? .65 : .18;
+      // Measure real world displacement after clamping and track curvature.
+      const dx=o.m.position.x-previousX, dz=o.m.position.z-previousZ;
+      const travel=Math.hypot(dx,dz), moving=dt>0&&travel>1e-6;
+      const pace=moving?travel/dt:0;
+      o.m.rotation.y=moving?Math.atan2(dx,dz):previousYaw;
+      const runPh = t * (lunging ? 15 : moving ? 11 : 0) + o.ph;
+      const amp = moving ? (lunging ? .78 : .65) : 0;
       legL.rotation.x = Math.sin(runPh) * amp;
       legR.rotation.x = -Math.sin(runPh) * amp;
-      // Reach arms forward when lunging to grab the passing player
       armL.rotation.x = lunging ? -1.35 : -Math.sin(runPh) * amp * .75;
       armR.rotation.x = lunging ? -1.35 : Math.sin(runPh) * amp * .75;
-      o.m.position.y += Math.abs(Math.sin(runPh)) * (amp * .1);
-      updateResponseStaff(model,dt,Math.hypot(lateral,along)>1e-6&&!lunging,lunging?9:5,lunging?1:0);
+      if(!model)o.m.position.y += Math.abs(Math.sin(runPh)) * (amp * .1);
+      updateResponseStaff(model,dt,moving,pace,lunging?1:0);
     }
   });
 }

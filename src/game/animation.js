@@ -348,6 +348,17 @@ function sagittalDuckKnee(forward,up,upper,lower) {
   return {upperF:kf,upperU:ku,lowerF:f*d-kf,lowerU:u*d-ku};
 }
 
+// A complete patrol stride covers strideLength metres. During the support
+// phase the ankle travels backwards by exactly the distance the root advances.
+// The other foot swings forwards above the floor. Drive by distance, not time.
+function policeStep(cycle, strideLength, legLength) {
+  const phase = cycle - Math.floor(cycle), support = .5;
+  const half = strideLength * support / 2;
+  if (phase < support) return {forward:half-phase*strideLength, lift:0, planted:true};
+  const u = (phase-support)/(1-support);
+  return {forward:-half+2*half*u, lift:legLength*.23*Math.sin(Math.PI*u), planted:false};
+}
+
 // Skeletal lateral lane-change (sidestep) and side-jump kinematics.
 // Strictly inert when |pxVel| < 0.12 so straight-line gaits and jump tests remain untouched.
 function playerLateralDodgeKinematics(lateralVel, airborne=false) {
