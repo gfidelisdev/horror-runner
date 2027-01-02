@@ -20,6 +20,10 @@ ChatGPT · `feat/g05-dream-slits` · base `673dda31e149698adb1101e2dc3d98caccadf
 
 Poços de luz laterais e reflexos fragmentados nas retas dos dois sonhos. Consulte a matriz G05 do roadmap gráfico e os arquivos g05-* em dreams. 253 testes, rigs e build locais aprovados. Sem Chromium local ou telefone físico. Aguardar CI do último SHA e confirmar merge antes de G06. G04 e G07 ficam com o outro chat.
 
+## Qualidade da campanha · revisão de 02/01/2027
+
+[Roadmap Q01–Q10 e prompt inicial](ROADMAP-QUALIDADE.md) sobre `26af694`. Planejamento apenas. Começar por Q01 para identificar a versão publicada antes de reproduzir os relatos. Depois, validar Ctrl+I, tempo real e qualidade adaptativa. Coordenar com as Sprints 23–32 e a frente de personagens. Atualizar ambos os documentos a cada entrega.
+
 ## Finale · Arrancada do Antigo e vídeos finais
 
 Branch `fix/finale-old-one-charge`, base `f31cbbf`. A janela de 18 m não mudou. Na via ocupada, o Antigo avança dos 50 m aos 18 m do ramal e freia antes da decisão. O movimento segue a distância percorrida e a curva do ramal. O modo de conforto preserva o deslocamento e suprime o balanço. Conferir `last-02-charge-*` e `last-02-fork` na suíte finale.
