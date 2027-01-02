@@ -355,3 +355,8 @@ Base `8fc1e08` (G02 integrada #72), branch `feat/g03-hospital-materials`. Apenas
 Branch `feat/g04-wet-woodland`, base `b4e73c0`. Folhagem com gradação de profundidade e umidade, rugosidade variável da água e até duas raízes decorativas por segmento, sem alterar gameplay, RNG, vento, conforto ou rotas. Sem novos materiais/instâncias de folhagem; raízes no lote de casca existente. Demais capítulos preservados.
 - `node --test tests/*.test.cjs`: 255/255; quatro rigs e build Pages aprovados localmente. Smoke `wilderness` inclui pares G04, seed 21, baixa/alta, custo e descarte. CI e revisão visual a conferir no PR; teste físico mobile pendente.
 - G07 somente após o merge de G04 com CI aprovada. Detalhes no roadmap gráfico.
+
+## G07 · Céu, oceano e Finale — 02/01/2027
+
+G04 integrada no PR #77 (10/10 checks; run 241). Branch `feat/g07-sky-ocean-finale` criada a partir de `92d41ce`. Luz nas bordas das nuvens, espuma da praia a distância, materiais da ponte e contraste das criaturas existentes da fita torcida. Sem novos obstáculos, alterações de controles, colisões ou revelação antecipada.
+- 259/259 testes locais, validação dos quatro rigs e build Pages aprovados. Smokes `dreams`/`finale` geram pares G07 baixa/alta, comparando a ponte e a fita nas distâncias 2706/2802 m, seed 13013; antes/depois sem diferença de draw calls/triângulos. CI oficial a conferir no PR; GPU física pendente.

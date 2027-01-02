@@ -82,3 +82,28 @@ test('the rotating deck attack closes physically, plants before impact and never
     }
   }
 });
+
+test('G07 bridge and ribbon threat variants are reversible and share original geometry and textures',()=>{
+  const cache=[];
+  class Color{constructor(hex){this.hex=hex;}setHex(h){this.hex=h;return this;}lerp(c,a){this.mix=[c.hex,a];return this;}}
+  const make=()=>({color:new Color(0x112233),emissive:new Color(0),roughness:.9,metalness:0,bumpMap:{},bumpScale:.01,
+    clone(){return {...this,color:new Color(this.color.hex),emissive:new Color(this.emissive.hex)};}});
+  const ctx=vm.createContext({THREE:{Color},protectTrackResources:m=>cache.push(m)});
+  vm.runInContext(code,ctx);
+  const source=make(),geom={},mesh={isMesh:true,name:'urban-surface-plank',material:source,geometry:geom};
+  const root={traverse(f){f(mesh);}};
+  ctx.finalG07Skin(root,'bridge');
+  const wet=mesh.material;
+  assert.notEqual(wet,source);assert.equal(wet.roughness,.62);assert.equal(wet.bumpMap,source.bumpMap);
+  assert.equal(mesh.geometry,geom);assert.equal(source.roughness,.9);
+  ctx.finalG07Skin(root,'bridge',false);assert.equal(mesh.material,source);
+  ctx.finalG07Skin(root,'bridge');assert.equal(mesh.material,wet);
+  const enemy={isMesh:true,material:source,geometry:geom};
+  const threat={traverse(f){f(enemy);}};
+  ctx.finalG07Skin(threat,'imp');const imp=enemy.material;
+  assert.notEqual(imp,wet);assert.equal(imp.emissiveIntensity,.44);
+  assert.equal(source.emissive.hex,0);assert.equal(enemy.geometry,geom);
+  ctx.finalG07Skin(threat,'imp',false);assert.equal(enemy.material,source);
+  ctx.finalG07Skin(threat,'imp');assert.equal(enemy.material,imp);
+  assert.equal(cache.length,2);
+});

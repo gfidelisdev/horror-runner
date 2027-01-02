@@ -741,7 +741,22 @@ const { chromium } = require('playwright');
         }
         return {label,before:before.picture,after:after.picture,changedPixels,colors:colors.size,roots,flight,beforeStats:before.stats,afterStats:after.stats};
       }
-      const pairs=[];
+      const pairs=[],g07=[];
+      function g07Pair(label,uniform){
+        const quality=adaptiveGraphics.effective,original=uniform.value;
+        const size=R.getSize(new THREE.Vector2()),aspect=cam.aspect;
+        try{
+          for(const profile of ['low','high']){
+            adaptiveGraphics.effective=profile;
+            const [w,h]=profile==='low'?[390,844]:[960,540];
+            R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+            uniform.value=0;const before=render();
+            uniform.value=1;const after=render();
+            g07.push({profile,...compare(label,before,after,1)});
+          }
+        }finally{uniform.value=original;adaptiveGraphics.effective=quality;
+          R.setSize(size.x,size.y,false);cam.aspect=aspect;cam.updateProjectionMatrix();}
+      }
       for(const c of cases){
         start(c.n,false,c.chapter);immortal=true;
         refreshEntityModels();updatePlayerAppearance('boy');
@@ -753,6 +768,7 @@ const { chromium } = require('playwright');
         const after=fixture(c,false);
         if(c.flight!==undefined){
           if(!flightSky?.visible || !flightVapor)throw Error('Flight art missing');
+          if(['clouds-paradise','clouds-intrusion'].includes(c.label))g07Pair(c.label,flightSky.material.uniforms.g07Rim);
           const angel=ownTrackRoot(mkCherub()),imp=ownTrackRoot(flightActor(new THREE.Group(),true));
           if(!angel.userData.haloMat || !angel.userData.darkWings || !imp.userData.wings)throw Error('Missing flight rig');
           releaseTrackRoot(angel);releaseTrackRoot(imp);
@@ -915,6 +931,7 @@ const { chromium } = require('playwright');
       const obsBefore=FF.obs.length;
       vista.root.visible=false;const fallBefore=render();vista.root.visible=true;const fallAfter=render();
       pairs.push(compare('freefall-memory',fallBefore,fallAfter,1));
+      g07Pair('fall-control',FF.oceanMat.uniforms.uG07Foam);
       const noNewHazards=FF.obs.length===obsBefore&&!FF.obs.some(o=>vista.entries.some(a=>o.mesh===a.mesh));
       enterUnderwater();const rig=FF.surfArms,hiddenUnderwater=!FF.fallGroup.visible&&!rig.root.visible;
       // Exercise the actual surfacing transition, then WASD stroke cadence.
@@ -934,15 +951,28 @@ const { chromium } = require('playwright');
       const lengths=rig.arms.every(a=>Math.abs(a.upper.position.distanceTo(a.fore.position)-.43)<1e-6&&Math.abs(a.fore.position.distanceTo(a.hand.position)-.42)<1e-6);
       rig.root.visible=false;const oppositeBefore=render();rig.root.visible=true;
       const opposite=render();pairs.push(compare('surface-swim-opposite',oppositeBefore,opposite,1));
-      delete keysDown.w;FF.subT=121;updateFreefall(.016);
+      delete keysDown.w;
+      // 65 m is safely outside the existing 42 m whirlpool trigger.
+      FF.uwX=FF.islandX;FF.uwZ=FF.islandZ+65;updateFreefall(0);
+      if(FF.subPhase!=='surface_swim')throw Error('G07 changed island approach');
+      g07Pair('island-surf',FF.oceanMat.uniforms.uG07Foam);
+      FF.subT=121;updateFreefall(.016);
       const hiddenVortex=FF.subPhase==='surface_vortex'&&!rig.root.visible;
       exitToMenu();const hiddenAfterExit=!FF.root.visible&&!FF.active&&!rig.root.visible;
       start(14,false,'act2_0_freefall');
       const reused=FF.dreamVista===vista&&vista.entries.length===entries&&vista.entries.every(a=>a.mesh.position.y===a.y);
       const armsReused=FF.surfArms===rig&&!rig.root.visible;
       exitToMenu();D.visible=true;immortal=false;syncUrbanSky();
-      return {fractures,judgment,pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,matchingShirt,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
+      return {g07,fractures,judgment,pairs,segments,invalid,near,minClearance,minFlight,minCloud,maxBatches,maxTriangles,ends,details,resources,swimArms:{surfaced,matchingShirt,visible,advancing,alternate,lengths,hiddenVortex,armsReused},freefall:{entries,visibleMemories,minRadius,noNewHazards,hiddenUnderwater,hiddenAfterExit,reused}};
     });
+    assert.equal(dreams.g07.length,8);
+    for(const p of dreams.g07){
+      assert.deepEqual(p.beforeStats,p.afterStats,p.label+' '+p.profile);
+      saveImage('g07-'+p.label+'-'+p.profile+'-before.png',p.before);
+      saveImage('g07-'+p.label+'-'+p.profile+'-after.png',p.after);
+      delete p.before;delete p.after;
+    }
+    console.log('G07 sky and water:',JSON.stringify(dreams.g07));
     for(const shot of dreams.fractures){
       saveImage('cracks-'+shot.label+'.png',shot.picture);
       assert.ok(new Set(shot.pixels).size>40 && shot.stats.calls<125 && shot.stats.triangles<50000,JSON.stringify(shot.stats));

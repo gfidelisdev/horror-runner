@@ -557,6 +557,42 @@ function updateBrokenRoad(seg,d,collapse=0){
 // Full suspended span: two plank decks, load-bearing cable curves, hangers,
 // towers and rock anchors. Each half pivots at its own anchorage as the
 // centre fails. All parts are attached to the streamed bridge segment.
+// G07: keep the streamed bridge/creature meshes and shared source materials
+// intact. Only a fixed set of cached variants is used; no new draw batches.
+const finalG07Variants=new WeakMap(),finalG07Originals=new WeakMap();
+const FINAL_G07_BRIDGE=Object.freeze({
+  plank:[.62,.03,.085],forestBark:[.88,.02,.095],
+  rustedMetal:[.67,.29,.09],stoneRough:[.86,.02,.065],saltStone:[.82,.02,.055]
+});
+function finalG07Variant(source,key){
+  let variants=finalG07Variants.get(source);
+  if(!variants){variants=new Map();finalG07Variants.set(source,variants);}
+  if(!variants.has(key)){
+    const mat=source.clone(),bridge=FINAL_G07_BRIDGE[key];
+    if(bridge){
+      mat.roughness=bridge[0];mat.metalness=bridge[1];
+      if(mat.bumpMap)mat.bumpScale=bridge[2];
+      if(key==='plank')mat.color.setHex(0xdcd5c6);
+    }else if(mat.emissive){
+      // Gentle fill only on authored ribbon threats, never the hidden Old One.
+      mat.emissive.setHex(key==='imp'?0x301c2a:0x2a3542);
+      mat.emissiveIntensity=.44;
+      mat.color.lerp(new THREE.Color(0xe5ced0),.10);
+    }
+    protectTrackResources(mat);variants.set(key,mat);
+  }
+  return variants.get(key);
+}
+function finalG07Skin(root,kind,enabled=true){
+  root.traverse(mesh=>{
+    if(!mesh.isMesh||!mesh.material)return;
+    const key=kind==='bridge'?mesh.name.replace('urban-surface-',''):kind;
+    if(kind==='bridge'&&!FINAL_G07_BRIDGE[key])return;
+    if(!finalG07Originals.has(mesh))finalG07Originals.set(mesh,mesh.material);
+    const orig=finalG07Originals.get(mesh);
+    mesh.material=enabled?(Array.isArray(orig)?orig.map(m=>finalG07Variant(m,key)):finalG07Variant(orig,key)):orig;
+  });
+}
 function buildFinalBridge(seg){
   const len=seg.len,road=finalPose(seg.trackStart),r=environmentRandom(46311);
   const root=new THREE.Group();root.name='finale-suspension-bridge';
@@ -583,6 +619,7 @@ function buildFinalBridge(seg){
     }
   }
   fixed.finish(root,'bridge-towers');
+  finalG07Skin(root,'bridge');
   for(const side of [0,1]){
     const end=side?len:0,dir=side?-1:1;
     const deck=new THREE.Group();deck.name='bridge-deck-half';deck.position.z=-end;root.add(deck);
@@ -603,7 +640,7 @@ function buildFinalBridge(seg){
       for(const lat of [-3.84,3.84])
         batch.shape(frame,'forestBark',lat,y+.95,z,.08,.082,mid/n+.023,0x9f8c6b);
     }
-    batch.finish(deck,'weathered-deck');halves.push(deck);
+    batch.finish(deck,'weathered-deck');finalG07Skin(deck,'bridge');halves.push(deck);
     // Dynamic, cylindrical cables share an instance buffer. The main
     // suspension line stays anchored to the tower; its hangers follow the
     // moving deck, so the broken ends actually fall away.
@@ -734,7 +771,7 @@ function buildFinalTwistHazard(seg,spec){
   if(spec.kind==='stalker'){
     const slot=new THREE.Group();g.add(slot);
     const body=cloneAsset('monster_stalker',1);
-    if(body)slot.add(body); // The face points down local +Z, towards the runner.
+    if(body){slot.add(body);finalG07Skin(body,'stalker');} // The face points down local +Z, towards the runner.
     else{
       // A proper silhouette rather than floating eyes when the model is
       // still loading. The authored encounter keeps the same bounds.
@@ -747,9 +784,11 @@ function buildFinalTwistHazard(seg,spec){
         draft.shape(frame,'lightPanel',side*.095,1.56,.30,.10,.045,.035,0xffac64);
       }
       draft.finish(slot,'stalker-body');
-      o.pendingEnemy=pendingEnemy(slot,['monster_stalker'],()=>{});
+      finalG07Skin(slot,'stalker');
+      o.pendingEnemy=pendingEnemy(slot,['monster_stalker'],model=>finalG07Skin(model,'stalker'));
     }
     const arms=[finalGrasp(g,frame,-1),finalGrasp(g,frame,1)];
+    for(const arm of arms)finalG07Skin(arm,'stalker');
     o.hd=.98;
     o.poseAttack=({lift,coil,gait,arc,strike})=>{
       slot.position.y=lift;
@@ -766,7 +805,7 @@ function buildFinalTwistHazard(seg,spec){
     };
   }else if(spec.kind==='imp'){
     const demon=flightActor(new THREE.Group(),true);
-    demon.scale.setScalar(2.2);g.add(demon);
+    demon.scale.setScalar(2.2);g.add(demon);finalG07Skin(demon,'imp');
     o.hw=.72;o.hd=.58;
     o.poseAttack=({lift,gait,arc,coil,strike})=>{
       demon.position.y=lift;
