@@ -149,3 +149,23 @@ Mesma seed 225; p95 = maior de três amostras aquecidas incluindo readback. Cont
 - Testes locais: 252/252, validação dos quatro GLB refinados, build. Suíte `node scripts/smoke-pages.cjs hospital-materials`, também no grupo madhouse-art, em navegador isolado. Seed 225: ala 120 m, tratamento 2400 m, torcida 1560 m, pátio 1440 m em FP/baixa 390×844 e TP/alta 960×540; conforto e detalhe da cama. Compara dados de traçado, obstáculos, anéis, contagem da geometria das galerias, progresso, iluminação/câmera no mesmo quadro. Testa carregamento tardio, cinco ciclos de descarte, isolamento nos três clássicos, G01, G02 e Cracks. Artefato `sprint12-dreamscapes-visuals-madhouse-art`, arquivos `g03-*-before/after.jpg` e `g03-cost.json`.
 - Revisão visual: nove pares da primeira implementação inspecionados (incluindo pátio em TP/alta); gesso e cerâmica distinguíveis, galerias preservadas. A revisão reforçou lascas/fissuras, desgaste irregular, manchas de umidade e pedras alternadas com paleta fria no pátio, evitando uma grade perfeitamente regular. Os números da versão final devem ser conferidos no artefato da CI. O Chromium local registrou ProgressEvent de carregamento preexistente; portanto não considerar o smoke global local verde. GPU móvel física pendente, inclusive cintilação em movimento e custo real. Merge condicionado ao último SHA verde, com resultado no PR.
 - Encaminhamento: G04 e depois G07 autorizadas exclusivamente pelo usuário na execução agendada para 02/01/2027 02h05 BRT; somente começar G04 após G03 integrada e G07 após G04 integrada com CI verde. Preservar G01–G03; G05, G06, G08 e Sprints 23–32 não fazem parte desta sequência.
+
+- [PR #73](https://github.com/gfidelisdev/horror-runner/pull/73), implementação `31341b04ee0ce1de20f96444ecb3bb7c52682a23`. [CI inicial](https://github.com/gfidelisdev/horror-runner/actions/runs/53227864890); a revisão documental dispara nova CI, conferir resultado do último SHA no PR.
+
+### Matriz local final G03 (SwiftShader)
+
+Seed 225, três amostras aquecidas alternadas com readback; p95 é o maior valor dessas três. A contagem de texturas é a do renderer aquecido que mantém ambas as variantes. A captura dedicada da cama foi acrescentada à suíte para a CI.
+
+| Trecho e distância | Câmera, resolução, qualidade | Chamadas antes/depois | Triângulos antes/depois | Texturas antes/depois | p50/p95 ms antes → depois | Evidência |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| ward · 133.9 m | fp, 390×844, low | 39/39 | 10956/10956 | 33/33 | 52.6/56.1 → 56.7/56.9 | `g03-ward-fp-low-before/after.jpg` |
+| ward · 136.3 m | tp, 960×540, high | 88/88 | 26832/26832 | 52/52 | 93.2/115.5 → 81.1/99.5 | `g03-ward-tp-high-before/after.jpg` |
+| treatment · 2414.3 m | fp, 390×844, low | 158/158 | 22534/22534 | 55/55 | 75.7/78.7 → 77.8/79.3 | `g03-treatment-fp-low-before/after.jpg` |
+| treatment · 2417.6 m | tp, 960×540, high | 179/179 | 37708/37708 | 56/56 | 119.0/127.8 → 121.6/138.8 | `g03-treatment-tp-high-before/after.jpg` |
+| twisted · 1574.2 m | fp, 390×844, low | 177/177 | 35724/35724 | 58/58 | 102.4/108.9 → 98.0/115.0 | `g03-twisted-fp-low-before/after.jpg` |
+| twisted · 1577.2 m | tp, 960×540, high | 191/191 | 49330/49330 | 58/58 | 136.1/138.3 → 134.2/134.3 | `g03-twisted-tp-high-before/after.jpg` |
+| courtyard · 1454.2 m | fp, 390×844, low | 82/82 | 47130/47130 | 67/67 | 38.9/50.0 → 39.5/71.0 | `g03-courtyard-fp-low-before/after.jpg` |
+| courtyard · 1457.1 m | tp, 960×540, high | 181/181 | 100316/100316 | 68/68 | 140.5/168.1 → 127.0/128.4 | `g03-courtyard-tp-high-before/after.jpg` |
+| comfort · 1574.2 m | fp, 390×844, low | 173/173 | 29772/29772 | 68/68 | 72.1/73.6 → 70.3/71.8 | `g03-comfort-fp-low-before/after.jpg` |
+
+- Os nove pares revisados foram gerados, com +0 chamadas nos enquadramentos locais; o close-up dedicado da cama na CI mede o custo da sombra visível. Foram inspecionados tratamento, torcida e pátio em TP/alta: manchas, quinas e juntas irregulares visíveis, piso mantém continuidade e paleta clínica/fria, galerias intactas. A medição de software apresentou p95 +42% no pátio FP/baixa (50,0→71,0 ms), mas na primeira revisão esse mesmo trecho mediu 63,8→49,8 ms; a versão final TP/alta do pátio caiu de 168,1→128,4 ms. Essa dispersão e a amostra curta não comprovam ganho nem equivalência de GPU móvel. Os mapas são fixos e sem novo sampler/passe; medir em aparelho físico antes de declarar desempenho equivalente. Cinco ciclos com roots/recursos descartáveis zerados, materiais 6/mapas 5 e 67 geometrias/66 texturas estáveis em menu, progresso inalterado. Carregamento tardio, isolamento e galerias aprovados na matriz local. Sete ProgressEvent fora da matriz impediram aprovação global local, por isso o último SHA depende da CI oficial.
