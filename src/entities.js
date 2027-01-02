@@ -755,7 +755,7 @@ function officerPart(parent,name,build) {
     function add(geometry,hex,x,y,z,w,h,d,roll=0,pitch=0) {
       geometry.scale(w,h,d).rotateZ(roll).rotateX(pitch).translate(x,y,z);
       const {position,normal}=geometry.attributes, idx=geometry.index;
-      const color=new THREE.Color(hex);
+      const color=new THREE.Color(hex).convertSRGBToLinear();
       for (let i=0;i<(idx?idx.count:position.count);i++) {
         const j=idx?idx.getX(i):i;
         points.push(position.getX(j),position.getY(j),position.getZ(j));
@@ -779,7 +779,7 @@ function officerPart(parent,name,build) {
 }
 
 function dressOfficerA(bones) {
-  const ink=0x141c26, wool=0x374b63, edge=0x667888, brass=0xc4a86b;
+  const ink=0x141c26, wool=0x273951, edge=0x4c637b, brass=0xc4a86b;
   officerPart(bones.Head?.bone,'cap',(box,round,oval)=>{
     round(ink,0,.186,-.008,.235,.052,.24);
     round(wool,0,.232,-.009,.268,.061,.263,0,-.13);
@@ -790,27 +790,27 @@ function dressOfficerA(bones) {
     for (const side of [-1,1]) {
       // Distinct arched brows, sideburns and a split, drooping moustache.
       oval(0x352824,side*.032,.126,.095,.049,.011,.013,side*.19);
-      box(0x433732,side*.085,.102,.034,.012,.071,.026,side*.06);
+      oval(0x433732,side*.078,.121,.037,.014,.054,.034,side*.06);
       oval(0x42332b,side*.018,.068,.118,.046,.015,.022,-side*.29);
     }
   });
   officerPart(bones.Spine2?.bone,'tunic',(box)=>{
     for (const s of [-1,1]) {
-      box(wool,s*.066,.093,.112,.052,.147,.024,-s*.48);
+      box(wool,s*.066,.093,.10,.052,.147,.047,-s*.48);
       box(edge,s*.064,.089,.127,.008,.124,.006,-s*.48);
-      box(wool,s*.175,.134,.002,.117,.035,.159,-s*.19);
-      box(ink,s*.174,.155,.005,.096,.012,.075,-s*.19);
-      box(brass,s*.146,.163,.007,.012,.009,.06,-s*.19);
-      box(wool,s*.099,-.014,.142,.098,.094,.028);
-      box(edge,s*.099,.018,.158,.102,.023,.009);
-      box(ink,s*.099,.013,.164,.012,.01,.004);
+      box(wool,s*.162,.112,.002,.113,.049,.159,-s*.19);
+      box(ink,s*.162,.14,.005,.096,.012,.075,-s*.19);
+      box(brass,s*.14,.147,.007,.012,.009,.06,-s*.19);
+      box(wool,s*.099,-.014,.124,.098,.094,.049);
+      box(edge,s*.099,.018,.149,.102,.023,.009);
+      box(ink,s*.099,.013,.155,.012,.01,.004);
     }
     box(brass,-.104,.063,.15,.04,.04,.01,.785);
     box(ink,.153,.045,.129,.062,.106,.057);
     for(let i=0;i<4;i++)box(edge,.153,.059-.012*i,.16,.044,.004,.005);
     box(ink,.169,.135,.13,.01,.09,.011);
-    box(wool,0,.03,-.137,.31,.068,.017);
-    box(edge,0,.047,-.147,.30,.009,.006);
+    box(wool,0,.03,-.113,.31,.068,.042);
+    box(edge,0,.047,-.135,.30,.009,.006);
   });
   officerPart(bones.Hips?.bone,'belt',(box,round)=>{
     round(ink,0,.032,-.004,.399,.075,.321);
@@ -831,7 +831,7 @@ function makeResponseStaff(role, variant=0, tailored=true) {
   const navy=variant?0x263445:0x1b2535;
   const colors=role==='police'?{jacket:navy,hood:navy,tee:0x35455a,jeans:0x1b2430,shoe:0x1a1b1b,belt:0x222322,leather:0x222322,cord:navy,skin:variant?0x987760:0xbc967b,hair:0x34332f,beard:0x423b34,freckle:variant?0x987760:0xbc967b}:
     {jacket:0xb4c3bc,hood:0xb4c3bc,tee:0xc9d0c5,jeans:0x8a9a93,shoe:0x363f3d,belt:0x65706a,leather:0x7b8884,cord:0xb4c3bc,skin:0xbfa891,hair:0x4b4940,beard:0xbfa891,freckle:0xbfa891};
-  if(officerA) Object.assign(colors,{jacket:0x536a86,tee:0x84919c,jeans:0x374658,
+  if(officerA) Object.assign(colors,{jacket:0x8caccf,tee:0x84919c,jeans:0x6b8197,
     skin:0xe2b79a,hair:0x242329,beard:0x876b58});
   model.traverse(o=>{
     if(!o.isMesh)return;
