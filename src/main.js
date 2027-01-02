@@ -85,6 +85,7 @@ function update(dt) {
   if (typeof updateTutorial === 'function') updateTutorial(dt);
   if (typeof updateForkStretch === 'function') updateForkStretch(dt);
   updateRunSound(dt);
+  if(paused||state!=='play'||!sirensRoad(curCfg()))clearSirensControls();
   if (paused || state === 'video_cutscene') {
     clearSchoolControls();
     syncHorrorCue(null);
@@ -293,6 +294,19 @@ function update(dt) {
 
   if (!frozen && curSeg && !cfg.freeRoam) {
     segS += mv;
+    if(play&&curSeg.police&&!curSeg.chosen&&segS>=curSeg.police.deadline){
+      const junction=curSeg,optional=junction.type==='sideexit';
+      const dir=junction.queuedTurn||(optional?0:getRiskierDir(junction));
+      clearSirensControls();
+      if(dir===junction.police.side&&!immortal){
+        die(null,'pursuer_caught');
+        return;
+      }
+      if(dir){
+        if(!optional)activateForkChoice(junction,dir,!junction.queuedTurn);
+        commitTurn(dir);
+      }else junction.chosen=true;
+    }
     if (curSeg.type === 'graph') {
       const th = $('turnHint'), ex = curSeg.exits || {};
       const hintZone = Math.max(4, curSeg.len - 18);
@@ -327,6 +341,9 @@ function update(dt) {
     } else if (curSeg.type === 'turn') {
       $('turnHint').classList.remove('on');
       if (segS >= 12 && !curSeg.chosen) commitTurn(curSeg.turnDir);
+    } else if (curSeg.police && !curSeg.chosen) {
+      // The Sirens prompt also works on the preceding segment.
+      $('turnHint').classList.remove('on');
     } else if (curSeg.type === 'fork' || curSeg.type === 'yfork') {
       const th = $('turnHint'), endS = curSeg.type === 'yfork' ? 13.5 : 15.5;
       if (play && segS >= 1.5 && segS < endS && !curSeg.chosen) {
@@ -480,6 +497,11 @@ function update(dt) {
         const previousS=o.s;
         ds=updateFinalAttack(o,ds);
         travel+=previousS-o.s; // Sweep relative travel, including the pounce.
+      }else if(o.contactS!==undefined){
+        const previous=o.s;
+        o.upd(o,dt,ds);
+        ds+=previous-o.s;
+        travel+=previous-o.s;
       }else if(o.frostTarget!==undefined)ds=updateFrostEnemy(o,ds,dt);
       else if (o.upd) o.upd(o, dt, ds);
       if (cfg.freeRoam) {
@@ -1144,8 +1166,13 @@ function update(dt) {
   }
   const schoolJunction=play && cfg.biome==='dream_frost' && schoolApproach();
   if(!schoolJunction)clearSchoolControls();
-  if(schoolJunction)schoolControls(schoolJunction);
-  else if (curSeg && (curSeg.type === 'fork' || curSeg.type === 'yfork') && play && segS >= 1.5 && segS < (curSeg.type === 'yfork' ? 13.5 : 15.5) && !curSeg.chosen) {
+  const policeJunction=play&&sirensRoad(cfg)&&sirensApproach(curSeg,segS,mv/Math.max(dt,1e-6));
+  if(!policeJunction)clearSirensControls();
+  if(policeJunction){
+    signalSirens(policeJunction);
+    sirensControls(policeJunction);
+  }else if(schoolJunction)schoolControls(schoolJunction);
+  else if (curSeg && !curSeg.police && (curSeg.type === 'fork' || curSeg.type === 'yfork') && play && segS >= 1.5 && segS < (curSeg.type === 'yfork' ? 13.5 : 15.5) && !curSeg.chosen) {
     const fz = $('forkTouchZones');
     if (fz) {
       fz.classList.add('on');
