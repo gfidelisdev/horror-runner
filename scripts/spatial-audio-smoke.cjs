@@ -2,12 +2,14 @@
 // energy, not exact PCM samples, across browsers and resamplers.
 const assert=require('node:assert/strict');
 
-module.exports=async function spatialAudio(page) {
-  // Keep pending native Web Audio work reachable until Chromium resolves
-  // the last OfflineAudioContext and the live buffers, even across GC.
+module.exports=async function spatialAudio(page,freshLive) {
+  // Offline DSP is independent of a live level or AudioContext. Keep the
+  // native work reachable while rendering, then release the entire browser
+  // before exercising the real game bridge.
   await page.evaluate(()=>{
     window.spatialReview=(async()=>{
-      const door=await AC.decodeAudioData(await (await fetch('assets/audio/door.mp3')).arrayBuffer());
+      const decodeCtx=new OfflineAudioContext(1,1,44100);
+      const door=await decodeCtx.decodeAudioData(await (await fetch('assets/audio/door.mp3')).arrayBuffer());
       async function render(channels,x,z,hush=0,volume=1) {
         const ctx=new OfflineAudioContext(channels,door.length,door.sampleRate);
         const mix=new RunSoundscape(ctx,ctx.destination);
@@ -32,6 +34,15 @@ module.exports=async function spatialAudio(page) {
       const [clear]=await render(1,0,-10),[blocked]=await render(1,10,0);
       const [quiet]=await render(1,-4,-4,.84),[mute]=await render(1,-4,-4,0,0);
 
+      return {left,right,mono,far,clear,blocked,quiet,mute};
+    })();
+  });
+  const offline=await page.evaluate(()=>window.spatialReview);
+  console.log('Spatial audio offline:',JSON.stringify(offline));
+  // Native OfflineAudioContexts and the software-rendered scene must not
+  // share a renderer process with the live decode/level-switch stress.
+  page=await freshLive();
+  const session=await page.evaluate(async()=>{
       // Check the live bridge, with a real chapter, listener, and late decode.
       start(7,false,'act2_1_jacob',{seed:19,offset:1250,debug:true});
       updateRunSound(.016);
@@ -44,11 +55,9 @@ module.exports=async function spatialAudio(page) {
       const pausedCounts=runSound.counts();
       resumeGame();exitToMenu();updateRunSound(.016);
       const menu=runSound.counts();
-      return {left,right,mono,far,clear,blocked,quiet,mute,live,pausedCounts,menu};
-    })();
+      return {live,pausedCounts,menu};
   });
-  const result=await page.evaluate(()=>window.spatialReview);
-  await page.evaluate(()=>{delete window.spatialReview;});
+  const result={...offline,...session};
   console.log('Spatial audio:',JSON.stringify(result));
   const {left,right,mono,far,clear,blocked,quiet,mute,live,pausedCounts,menu}=result;
   assert.ok(left[0]>left[1]*2 && right[1]>right[0]*2);
