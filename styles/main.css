@@ -947,6 +947,7 @@ body.large-text #dist {
 
 #forkTouchZones button {
   pointer-events: auto;
+  touch-action: manipulation;
   min-width: 72px;
   min-height: 54px;
   padding: 10px 16px;
@@ -1920,3 +1921,21 @@ body.reduce-motion #memoryCue, body.reduce-flashes #memoryCue { transition: none
   }
 }
 
+
+/* Optional junctions: visible side-specific commands without hijacking swipes. */
+#forkTouchZones.ordinary.optional button::after {
+  content: attr(data-route);
+  display: block;
+  font: 600 .82rem system-ui, sans-serif;
+}
+@media (pointer: coarse) {
+  #forkTouchZones.ordinary.optional {
+    top: auto;
+    bottom: max(100px, calc(env(safe-area-inset-bottom, 0px) + 86px));
+    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+  }
+  #forkTouchZones.ordinary.optional button {
+    min-width: 86px;
+    min-height: 60px;
+  }
+}
