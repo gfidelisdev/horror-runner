@@ -150,10 +150,10 @@ function storyLightning(remaining) {
 
 // Correct the chapter's reference exposure, never the instantaneous frame.
 // Thus a passing actor, lightning or director cue cannot pump the exposure.
-function campaignFill(reference,aspect) {
+function campaignFill(reference,aspect,forest=0) {
   const portrait=Math.min(1,Math.max(0,(1-aspect)*2));
   const balance=Math.max(-.045,Math.min(.095,(.69-reference)*.52));
-  return balance+portrait*.067;
+  return balance+portrait*.067+forest*(.075+.06*portrait);
 }
 
 function renderWithNightLight(draw,grade=true){
@@ -174,7 +174,10 @@ function renderWithNightLight(draw,grade=true){
     moonL.intensity=a[3]+(b[3]-a[3])*blend;
     const mix=a[2]+(b[2]-a[2])*blend;
     const aspect=typeof cam==='undefined'?1:cam.aspect;
-    const fill=grade?campaignFill(curCfg().hemi[2]*mix,aspect):0;
+    // The very dark tree canopy needs more bounce than an open street.
+    const treesA=from==='woods'||from==='marsh'?1:0;
+    const treesB=to==='woods'||to==='marsh'?1:0;
+    const fill=grade?campaignFill(curCfg().hemi[2]*mix,aspect,treesA+(treesB-treesA)*blend):0;
     hemi.intensity=ambient*(mix-.045*pressure)+Math.min(ambient,1)*fill;
     if(adaptiveGraphics.effective==='high'){
       const mist=rig.mist||(rig.mist=createNightMist());

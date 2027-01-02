@@ -82,4 +82,5 @@ test('campaign fill narrows exposure spread without reversing day and dusk',()=>
     assert.ok(lit(1,'ward')>.82*.69);
   }
   assert.ok(fill(.6,.46)>fill(.6,1));
+  assert.ok(fill(.6,.46,1)>fill(.6,.46));
 });

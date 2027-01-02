@@ -3,6 +3,7 @@
 const trackResourceRefs = new Map();
 const trackResourceRoots = new Map();
 const sharedTrackResources = new WeakSet();
+const privateRigMeshes = new WeakSet();
 
 function collectTrackResources(value, out = new Set()) {
   if (!value) return out;
@@ -43,7 +44,12 @@ function releaseTrackRoot(root) {
   const resources = trackResourceRoots.get(root);
   if (!resources) return; // Not owned: never guess ownership of a persistent object.
   trackResourceRoots.delete(root);
-  root.traverse(node => { if (node.isInstancedMesh && typeof node.dispose === "function") node.dispose(); });
+  root.traverse(node => {
+    if (node.isInstancedMesh && typeof node.dispose === "function") node.dispose();
+    // Bone textures are uploaded lazily by the renderer, after registration.
+    // Release only private rigs still attached to this retired track root.
+    if (privateRigMeshes.has(node)) node.skeleton.dispose();
+  });
   for (const resource of resources) {
     if (!trackResourceRefs.has(resource)) continue;
     const remaining = trackResourceRefs.get(resource) - 1;

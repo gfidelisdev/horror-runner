@@ -189,8 +189,18 @@ const { chromium } = require('playwright');
     // Use an independent browser for the offline/live spatial-audio fixture:
     // the baseline CI can lose its execution context after those stresses.
     await fresh(19);
+    // Drain the title frame before the gesture. Let both pack changes settle
+    // before handing the same AudioContext to the offline and live checks.
+    await page.evaluate(async()=>{
+      await assetFocusPromise;
+      await new Promise(done=>{
+        const raf=window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame=()=>0;
+        raf(()=>done());
+      });
+    });
     await page.locator('#go').evaluate(button => button.click());
-    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;exitToMenu();});
+    await page.evaluate(async()=>{await assetFocusPromise;exitToMenu();await assetFocusPromise;});
     const spatial=await require('./spatial-audio-smoke.cjs')(page);
     fs.writeFileSync(path.join(evidenceDir,'spatial-audio19.json'),JSON.stringify(spatial,null,2)+'\n');
     // Freefall and checkpoint stress tests have streamed many assets already.
