@@ -1100,6 +1100,8 @@ const { chromium } = require('playwright');
     // Retain all actual page errors from both sessions.
     }
     if(enabled('response-assets')){
+      await fresh(225);
+      await require('./officer-a-smoke.cjs')(page,saveImage,evidenceDir);
       await fresh();
       const results=await page.evaluate(async()=>{
         const keys=['mc_adult','vehicle_police','vehicle_sedan','vehicle_ambulance'];
