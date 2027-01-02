@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 (async () => {
   const suite=process.argv[2]||'all';
-  const suites=['startup','atmosphere','act-one','school-sirens','classics','madhouse-art','hospital-materials','calling-art','shutter','finale','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','asylum-assets','response-assets','town-assets'];
+  const suites=['startup','atmosphere','act-one','school-sirens','classics','madhouse-art','hospital-materials','calling-art','shutter','finale','urban','madhouse','wilderness','dreams','alley','actors','nhal-veyr','calling','pacing','asylum-assets','response-assets','town-assets'];
   assert.ok(suite==='all'||suites.includes(suite),'Unknown smoke suite: '+suite);
   const enabled=name=>suite==='all'||suite===name;
   const root = path.resolve(__dirname, '../dist');
@@ -1417,6 +1417,10 @@ const { chromium } = require('playwright');
       });
       for(const [name,data] of Object.entries(sirens))saveImage('sirens-'+name+'.jpg',data);
 
+    }
+    if(enabled('actors')||enabled('nhal-veyr')){
+      await fresh(225);
+      await require('./nhal-veyr-smoke.cjs')(page,saveImage,evidenceDir);
     }
     if(enabled('actors')){
     console.log('Smoke suite: actors');

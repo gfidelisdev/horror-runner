@@ -265,3 +265,16 @@ Branch `feat/g07-sky-ocean-finale`, base `92d41ce` (G04 integrada no PR #77 apó
 - `node scripts/smoke-pages.cjs dreams` e `finale`: pares G07 em baixa/alta (390×844/960×540), nuvens claras/tormenta, queda como controle, espuma a 65 m da ilha, ponte transitável e fita em 2706/2802 m (seed 13013). Capturas e métricas de chamadas/triângulos no artefato/log; as comparações mantêm a mesma cena e desligam apenas o material novo. 259 testes locais e build/rigs aprovados; revisão das imagens e aprovação de CI no PR, teste físico mobile pendente.
 
 - Revisão após CI 245: os 10 checks passaram e o custo das comparações foi idêntico; o enquadramento à altura dos olhos do nadador não apresentou alteração no thumbnail de 64×36. Reforço suave da espuma externa e vista diagnóstica elevada da plataforma rasa (sem alterar a câmera de gameplay), com teste visual obrigatório e queda como controle negativo. Nova CI necessária antes do merge.
+
+## G06 · C01 — revisão específica Nhal'Veyr · 02/01/2027
+
+Branch `feat/nhal-veyr-meshy-rig` a partir de `26af694`, após #82. Incorpora exclusivamente a malha Meshy fornecida pelo usuário e seu rig, preservando as revisões anteriores de personagens e do Finale. O catálogo Meshy contém origem, reprodução, clipes e limitações.
+
+| Indicador do corpo isolado no Three r128 | Original | Novo |
+| --- | ---: | ---: |
+| Triângulos | 5.764 | 3.000 |
+| Chamadas de desenho | 14 | 1 |
+| Articulações | 75 | 64 |
+| Arquivo GLB | 883.688 bytes | 1.542.172 bytes |
+
+O GLB cresce em bytes devido ao rig, clipes e decodificação para compatibilidade; isso não comprova FPS em GPU física. As três poses em runtime são distintas, sem amostras inválidas. Comparações `nhal-legacy.jpg`, `nhal-new-rest.jpg`, `nhal-idle.jpg`, `nhal-pursue.jpg`, `nhal-capture.jpg` e métricas `nhal-metrics.json` geradas por `node scripts/smoke-pages.cjs nhal-veyr`, também incluído no smoke actors. O teste isolado do modelo passou; o Chromium local reportou ProgressEvent no check global de carregamento, a CI oficial é referência para aprovação. Teste físico mobile pendente.

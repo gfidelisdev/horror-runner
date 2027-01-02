@@ -374,3 +374,8 @@ Branch `feat/g04-wet-woodland`, base `b4e73c0`. Folhagem com gradação de profu
 
 G04 integrada no PR #77 (10/10 checks; run 241). Branch `feat/g07-sky-ocean-finale` criada a partir de `92d41ce`. Luz nas bordas das nuvens, espuma da praia a distância, materiais da ponte e contraste das criaturas existentes da fita torcida. Sem novos obstáculos, alterações de controles, colisões ou revelação antecipada.
 - 259/259 testes locais, validação dos quatro rigs e build Pages aprovados. Smokes `dreams`/`finale` geram pares G07 baixa/alta, comparando a ponte e a fita nas distâncias 2706/2802 m, seed 13013; antes/depois sem diferença de draw calls/triângulos. CI oficial a conferir no PR; GPU física pendente.
+
+## C01 · Nhal'Veyr, substituição da malha e rig — 02/01/2027
+
+Branch `feat/nhal-veyr-meshy-rig`, base `26af694` (#82 integrada). Novo GLB Meshy do usuário preservado em assets/monsters; derivado riggado ativo com 64 ossos, seis clipes, quatro braços independentes, oito raízes inferiores e Portal isolado. Idle/Pursue/Capture são acionados pelo controlador existente. Fallback para GLB antigo, sem alterar regras de avanço do Finale, perseguição, controles ou colisões. A nova malha é mais estreita, altura calibrada aproximadamente à anterior. 3.000 triângulos e uma chamada de desenho no corpo; teste físico mobile pendente.
+- 270 testes unitários aprovados, inspeção GLB e build aprovados. Comparação do corpo no Three r128 confirmou 14 → 1 chamadas de desenho e 5.764 → 3.000 triângulos; Chromium local apresentou ProgressEvent global. Evidência `nhal-*` na CI core (actors). Consultar o PR para aprovação oficial. Não iniciar outra sprint nem integrar sem autorização.
