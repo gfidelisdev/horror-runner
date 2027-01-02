@@ -139,10 +139,23 @@ function buildDreamSlits(seg, biome) {
       }
       indices.push(i,i+1,i+2,i,i+2,i+3);
     }
-    // Tie the iron surround into the parapet, even against open sea.
-    for (const z of [-1.56,1.56]) {
-      quad([0,.01,z-.09],[0,.01,z+.09],[0,y-1.23,z+.09],[0,y-1.23,z-.09],stone);
-      quad([0,.01,z+.09],[.13,.01,z+.09],[.13,y-1.23,z+.09],[0,y-1.23,z+.09],0x191c22);
+    // The hospital recess is bolted back to the plaster. On the coast a
+    // battered stone parapet and projecting cornice carry the entire bay.
+    const back=biome==='dream_jacob'?-1.8:-.64;
+    const sill=y-1.23, top=y+1.23;
+    for (const sign of [-1,1]) {
+      const z=sign*1.66;
+      quad([back,sill,z],[0,sill,z],[0,top,z],[back,top,z],stone);
+      if (biome==='dream_shutter') {
+        quad([back,.01,z],[0,.01,z],[0,sill,z],[back,sill,z],0x303b42);
+      }
+    }
+    if (biome==='dream_shutter') {
+      quad([0,.01,-1.66],[0,.01,1.66],[0,sill,1.66],[0,sill,-1.66],0x38454b);
+      for (const h of [sill,top]) {
+        quad([.22,h,-1.79],[.22,h,1.79],[.22,h+.18,1.79],[.22,h+.18,-1.79],0x657478);
+        if (h===top) quad([back,h,-1.79],[back,h,1.79],[.22,h,1.79],[.22,h,-1.79],0x1c252a);
+      }
     }
     // Successive sills shrink and climb on one wall, descend on the other.
     for (let i=0;i<4;i++) {
@@ -167,7 +180,7 @@ function buildDreamSlits(seg, biome) {
       // Fade to zero at the ends. Gaps between shards break the reflected bars.
       for (const [a,b] of [[-.37,.12],[.19,.48],[.56,.72]]) {
         const edge=(u,w)=>[p+u,.036,end+u*.42+w];
-        quad(edge(a,-.09),edge(a,.13),edge(b,.07),edge(b,-.13),tint,a<0?.015:.18,a<0?.26:0);
+        quad(edge(a,-.09),edge(a,.13),edge(b,.07),edge(b,-.13),tint,a<0?.04:.27,a<0?.37:0);
       }
     }
   }
