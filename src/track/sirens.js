@@ -326,6 +326,7 @@ function sirensControls(seg){
   const optional=seg.type==='sideexit',q=seg.queuedTurn;
   const zones=$('forkTouchZones'),th=$('turnHint');
   zones.classList.add('on');
+  zones.setAttribute('aria-hidden','false');
   for(const dir of [1,-1]){
     const btn=$(dir===1?'forkTouchL':'forkTouchR');
     btn.classList.toggle('chosen',q===dir);
@@ -359,6 +360,7 @@ function clearSirensControls(){
   th.classList.remove('sirens-warning','sirens-choice','on');
   $('forkTouchL').style.visibility=$('forkTouchR').style.visibility='';
   $('forkTouchZones').classList.remove('on');
+  $('forkTouchZones').setAttribute('aria-hidden','true');
 }
 
 // Keep the authored encounter plane and its spacing. Start further down

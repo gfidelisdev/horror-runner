@@ -695,6 +695,7 @@ function syncHudVisibility() {
   const dbgOpen = $('debugOv') && $('debugOv').classList.contains('on');
   const show = state === 'play' && !paused && !menuOpen && !goOpen && !cutOpen && !dbgOpen;
   h.classList.toggle('on', show);
+  if(!show&&typeof clearOrdinaryBranchControls==='function')clearOrdinaryBranchControls();
   if(typeof syncRunnerSprintHud==='function')syncRunnerSprintHud(show);
   const immEl = $('immBadge');
   if (immEl) immEl.style.display = immortal ? '' : 'none';

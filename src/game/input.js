@@ -31,28 +31,100 @@ function commitTurn(dir) {
   return true;
 }
 
+// Resolve the same current/next junction for keyboard, gamepad and touch.
+function ordinaryBranchTarget(cfg, segment) {
+  if (!segment) return null;
+  if (cfg.graphMap) {
+    return segment.isIntersection && segment.exits ? segment
+      : segment.exits?.straight?.isIntersection ? segment.exits.straight : null;
+  }
+  const isBr = s => s && !s.chosen && ['fork','yfork','sideexit','plaza'].includes(s.type);
+  return isBr(segment) ? segment : isBr(segment.next) ? segment.next : null;
+}
+
+// Describe only selectable commands. The sign convention of graph exits
+// differs from procedural branches; preserve the existing inversion modifier.
+function ordinaryBranchTouchState(cfg, segment, position, inverted=false) {
+  if (cfg.freeRoam || cfg.flight || cfg.freefall || cfg.biome==='dream_frost') return null;
+  const target=ordinaryBranchTarget(cfg,segment);
+  if(!target || target.sirensChoice || target.police) return null; // Sirens has its own reveal window.
+  const graph=!!cfg.graphMap;
+  const optional=graph ? !!target.exits?.straight : ['sideexit','plaza'].includes(target.type);
+  if(target!==segment){
+    if(!(optional || graph) || segment.len-position>18) return null;
+  }else if(graph){
+    if(position<Math.max(4,segment.len-18) || position>=segment.len) return null;
+  }else if(optional){
+    if(position>=segment.len-2) return null;
+  }else if(position<1.5 || position>=(target.type==='yfork'?13.5:15.5))return null;
+  const command=d=>graph ? d*(inverted?-1:1) : -d*(inverted?-1:1);
+  const available=d=>{
+    const dir=command(d);
+    if(graph)return !!target.exits?.[dir<0?'left':'right'];
+    if(target.type==='sideexit')return dir===target.sideDir;
+    return true;
+  };
+  const left=available(-1),right=available(1);
+  if(!left&&!right)return null;
+  const q=target.queuedTurn||0;
+  return {left,right,selected:q===command(-1)?-1:q===command(1)?1:0,optional};
+}
+
+function clearOrdinaryBranchControls(){
+  const zones=$('forkTouchZones');
+  if(!zones?.classList.contains('ordinary'))return;
+  zones.classList.remove('on','ordinary','optional');
+  zones.setAttribute('aria-hidden','true');
+  for(const id of ['forkTouchL','forkTouchR']){
+    const btn=$(id);
+    btn.style.visibility='';
+    btn.disabled=false;
+    delete btn.dataset.route;
+    btn.removeAttribute('aria-pressed');
+    btn.removeAttribute('aria-label');
+    btn.classList.remove('chosen');
+  }
+}
+
+function syncOrdinaryBranchControls(cfg,segment,position){
+  const plan=ordinaryBranchTouchState(cfg,segment,position,getActiveMods().invertLR);
+  if(!plan){clearOrdinaryBranchControls();return false;}
+  const zones=$('forkTouchZones');
+  if(!zones)return false;
+  zones.classList.add('on','ordinary');
+  zones.classList.toggle('optional',plan.optional);
+  zones.setAttribute('aria-hidden','false');
+  const pt=typeof getLang==='function'?getLang()==='pt-BR':true;
+  for(const [dir,id,available] of [[-1,'forkTouchL',plan.left],[1,'forkTouchR',plan.right]]){
+    const btn=$(id),selected=plan.selected===dir;
+    const label=dir<0?(pt?'Esquerda':'Left'):(pt?'Direita':'Right');
+    btn.style.visibility=available?'':'hidden';
+    btn.disabled=!available;
+    btn.dataset.route=plan.optional?(pt?'Desvio':'Detour'):'';
+    btn.setAttribute('aria-label',label);
+    btn.setAttribute('aria-pressed',String(selected));
+    btn.classList.toggle('chosen',selected);
+  }
+  return true;
+}
+
 // Dedicated branch/junction selector (Q/E, Del/PgDn, or Gamepad LB/RB) — never conflicts with lane dodge!
 function chooseBranch(d) {
   // d = -1 for LEFT, +1 for RIGHT
-  if (state !== 'play' || !curSeg) return false;
+  if (state !== 'play' || !curSeg || paused) return false;
   const mods = getActiveMods();
   recordRunAction(d < 0 ? 'branch-left' : 'branch-right');
   const effD = mods.invertLR ? -d : d;
   if(typeof finalRun!=='undefined'&&finalRun)return selectFinalFork(-effD);
-  if(curCfg().biome==='dream_frost')return chooseSchoolRoute(effD);
-  if (curCfg().graphMap) {
-    const targetSeg = (curSeg.isIntersection && curSeg.exits) ? curSeg
-      : (curSeg.exits && curSeg.exits.straight && curSeg.exits.straight.isIntersection) ? curSeg.exits.straight
-      : null;
-    if (targetSeg && targetSeg.exits) {
-      const canTurn = effD === -1 ? !!targetSeg.exits.left : !!targetSeg.exits.right;
-      if (canTurn) { targetSeg.queuedTurn = effD; return true; }
-    }
+  const cfg=curCfg();
+  if(cfg.biome==='dream_frost')return chooseSchoolRoute(effD);
+  const targetSeg=ordinaryBranchTarget(cfg,curSeg);
+  if(!targetSeg)return false;
+  if(cfg.graphMap){
+    const canTurn=effD===-1?!!targetSeg.exits?.left:!!targetSeg.exits?.right;
+    if(canTurn){targetSeg.queuedTurn=effD;return true;}
     return false;
   }
-  const isBr = s => s && !s.chosen && (s.type === 'fork' || s.type === 'yfork' || s.type === 'sideexit' || s.type === 'plaza');
-  const targetSeg = isBr(curSeg) ? curSeg : isBr(curSeg.next) ? curSeg.next : null;
-  if (!targetSeg) return false;
   const branchDir = -effD; // branches['1'] = left, branches['-1'] = right
   if (targetSeg.type === 'sideexit' && branchDir !== targetSeg.sideDir) return false;
   if(targetSeg.sirensChoice){
@@ -285,10 +357,10 @@ if (_ovEl && typeof MutationObserver !== 'undefined') {
 
 $('vw').onclick = e => { setView(!FP); e.currentTarget.blur(); };
 if ($('forkTouchL')) {
-  $('forkTouchL').onclick = e => { e.stopPropagation(); chooseBranch(-1); e.currentTarget.blur(); };
+  $('forkTouchL').onclick = e => { e.stopPropagation(); if(touchCanPlay())chooseBranch(-1); e.currentTarget.blur(); };
 }
 if ($('forkTouchR')) {
-  $('forkTouchR').onclick = e => { e.stopPropagation(); chooseBranch(1); e.currentTarget.blur(); };
+  $('forkTouchR').onclick = e => { e.stopPropagation(); if(touchCanPlay())chooseBranch(1); e.currentTarget.blur(); };
 }
 try { if (localStorage.getItem('oldone-fp') === '1') setView(true); } catch (e) {}
 
