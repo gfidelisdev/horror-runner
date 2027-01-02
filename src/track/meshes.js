@@ -123,8 +123,9 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   }
 
   if(rawBiome==='city_to_woods'&&sirensRoad(curCfg())){
+    seg.lastSirensForkTrap=!!seg.parent?.lastSirensForkTrap;
     if(seg.special==='school_start'){schoolServiceLane(seg);applySchoolSirensArt(seg,actOne);return;}
-    if(seg.type==='sideexit'||seg.type==='fork')sirensBlockade(seg);
+    if(seg.type==='sideexit'||seg.type==='fork')sirensJunction(seg);
   }
 
   // Special setpieces: School Gate & Courtyard (Chapter 2 finale & Chapter 3 start)
@@ -603,7 +604,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     }
   }
 
-  if (seg.type === 'fork' || seg.type === 'yfork' || seg.type === 'sideexit' || seg.type === 'plaza') {
+  if (!seg.sirensChoice && (seg.type === 'fork' || seg.type === 'yfork' || seg.type === 'sideexit' || seg.type === 'plaza')) {
     const ms = seg.type === 'yfork' ? 10 : 11;
     const sm = seg.sample(ms), mk = new THREE.Mesh(new THREE.TorusGeometry(.55, .07, 6, 14), mSig);
     mk.position.copy(sm.pos).add(new THREE.Vector3(0, 2.8, 0)); mk.rotation.y = sm.yaw; g.add(mk);

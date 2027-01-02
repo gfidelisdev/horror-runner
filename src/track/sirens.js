@@ -138,45 +138,178 @@ function updateSirensOpening(dt){
   }
 }
 
-function sirensBlockade(seg){
-  const side=seg.type==='sideexit'?seg.sideDir:
-    environmentRandom(environmentSeed('police',runTrace?.seed??0,seg.trackStart))()<.5?1:-1;
-  const root=new THREE.Group(),sm=seg.sample(seg.type==='fork'?12:10);
-  root.name='sirens-roadblock';
-  root.position.copy(sm.pos).addScaledVector(sm.right,-side*4.65);
+// null means no police, 0 blocks straight ahead, +/-1 blocks that side.
+// A separate seed keeps route geometry and obstacle draws unchanged.
+function sirensTrap(seg,seed){
+  const roll=environmentRandom(environmentSeed('sirens-trap',seed,seg.trackStart))();
+  if(seg.type==='sideexit')return roll<.28?0:roll<.48?seg.sideDir:null;
+  const first=seg.parent?.special==='school_start'&&seg.parent.lanes===2;
+  if(!first&&(seg.lastSirensForkTrap||roll>=.42))return null;
+  return environmentRandom(environmentSeed('police',seed,seg.trackStart))()<.5?1:-1;
+}
+
+function sirensJunction(seg){
+  const deadline=seg.type==='fork'?15.5:seg.len*.58;
+  seg.sirensChoice={deadline,open:false};
+  const side=sirensTrap(seg,runTrace?.seed??0);
+  if(seg.type==='fork')seg.lastSirensForkTrap=side!==null;
+  if(side===null)return;
+  const forward=side===0;
+  const root=new THREE.Group(),sm=seg.sample(forward?5:seg.type==='fork'?12:10);
+  root.name=forward?'sirens-roadblock':'sirens-reflection';
+  root.position.copy(sm.pos).addScaledVector(sm.right,-side*4.3);
   root.rotation.y=sm.yaw;
-  const lamps=[];
-  for(const sign of [-1,1]){
-    const color=sign<0?0xff1b17:0x186aff;
-    const lamp=new THREE.Mesh(new THREE.BoxGeometry(.66,.27,.36),new THREE.MeshBasicMaterial({color}));
-    lamp.position.set(sign*.36,1.94,0);
-    const glow=new THREE.Sprite(new THREE.SpriteMaterial({color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-    glow.scale.set(3.3,2.25,1);
-    glow.position.copy(lamp.position);
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
-    const c=canvas.getContext('2d'),fade=c.createRadialGradient(32,32,0,32,32,32);
-    fade.addColorStop(0,'#fff');fade.addColorStop(.34,'#ffffff66');fade.addColorStop(1,'#ffffff00');
-    c.fillStyle=fade;c.fillRect(0,0,64,64);
-    glow.material.map=new THREE.CanvasTexture(canvas);
-    const pool=new THREE.Mesh(new THREE.PlaneGeometry(5,7),new THREE.MeshBasicMaterial({
-      map:glow.material.map,color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-    pool.rotation.x=-Math.PI/2;pool.position.set(sign*.36,.09,1.1);
-    root.add(lamp,glow,pool);lamps.push({lamp,glow,pool});
+  root.visible=false;
+  seg.group.add(root);
+  const cars=forward?makeSirensCars(root):[];
+  const lamps=forward?cars.flatMap(c=>c.lamps):sirensBeacons(root,false);
+  seg.police={side,root,lamps,cars,deadline};
+}
+
+function makeSirensCars(root){
+  return [-1,1].map(side=>{
+    const car=buildPoliceCruiser();
+    car.position.set(side*2.56,0,-14);
+    car.rotation.y=-side*1.36;
+    root.add(car);
+    return {side,car,lamps:sirensBeacons(car,true)};
+  });
+}
+
+function sirensBeacons(root,onRoof){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+  const c=canvas.getContext('2d'),fade=c.createRadialGradient(32,32,0,32,32,32);
+  fade.addColorStop(0,'#fff');fade.addColorStop(.34,'#ffffff77');fade.addColorStop(1,'#ffffff00');
+  c.fillStyle=fade;c.fillRect(0,0,64,64);
+  const map=new THREE.CanvasTexture(canvas);
+  return [-1,1].map(sign=>{
+    const props={map,color:sign<0?0xff1713:0x155aff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending};
+    const glow=new THREE.Sprite(new THREE.SpriteMaterial(props));
+    glow.scale.setScalar(onRoof?1.8:4.6);
+    glow.position.set(sign*(onRoof?.36:.54),onRoof?1.96:1.38,0);
+    const pool=new THREE.Mesh(new THREE.PlaneGeometry(6,8),new THREE.MeshBasicMaterial(props));
+    pool.rotation.x=-Math.PI/2;pool.position.set(sign*.5,.09,onRoof?0:1.15);
+    root.add(glow,pool);
+    return {glow,pool};
+  });
+}
+function flashSirens(lamps,age){
+  const steady=reduceFlashes||reduceMotion;
+  const red=Math.cos(age*Math.PI*4)>=0;
+  lamps.forEach(({glow,pool},i)=>{
+    const k=steady?.73:((i%2===0)===red?1:0);
+    glow.material.opacity=k;pool.material.opacity=.82*k;
+  });
+}
+
+// Local -Z follows the selected street. Both cars brake across the lane
+// before the officers approach. Keep the rear pair behind the running boy.
+function sirensCapturePose(age,forward=false){
+  const ease=(from,to)=>{
+    const k=Math.min(1,Math.max(0,(age-from)/(to-from)));
+    return k*k*(3-2*k);
+  };
+  const run=Math.min(1,age/1.82),brake=ease(.35,1.64);
+  const runner=forward?-6.6-1.4*ease(0,.42):3.7-11.7*run*(2-run);
+  return {runner,car:forward?-14:-23+9*brake,turn:forward?1.36:1.36*ease(.66,1.68),
+    front:ease(1.55,3.56),rear:ease(.54,3.32),hands:ease(2.64,3.57),
+    reach:ease(3.02,3.7),camera:ease(0,.52)};
+}
+
+let sirensCapture=null;
+function clearSirensCapture(){
+  if(!sirensCapture)return;
+  releaseTrackRoot(sirensCapture.root);
+  FP=sirensCapture.fp;
+  updatePlayerAppearance();
+  D.visible=curCfg().pursuer!=='none';
+  sirensCapture=null;
+}
+function beginSirensCapture(junction,dir){
+  const forward=dir===0;
+  if(forward)junction.chosen=true;
+  else{
+    junction.police.root.visible=false;
+    commitTurn(dir);
   }
-  const cruiser=buildPoliceCruiser();
-  cruiser.rotation.y=side*.12;
-  root.add(cruiser);
-  root.visible=false;seg.group.add(root);
-  seg.police={side,root,lamps,deadline:seg.type==='fork'?15.5:seg.len*.58};
+  const root=new THREE.Group(),origin=curSeg.sample(forward?5:0);
+  root.name='sirens-cordon';
+  root.position.copy(origin.pos);
+  root.rotation.y=origin.yaw;
+  // A straight blockade is already in view and belongs to the junction.
+  const cars=forward?junction.police.cars:makeSirensCars(root),officers=[];
+  for(const side of [-1,1]){
+    for(const rear of [false,true]){
+      const model=makeResponseStaff('police',side>0?1:0);
+      const actor=model||cops[0].fb.clone();
+      actor.visible=true;
+      if(!model)protectTrackResources(actor);
+      root.add(actor);
+      officers.push({actor,model,side,rear});
+    }
+  }
+  scene.add(ownTrackRoot(root));
+  root.updateMatrixWorld(true);
+  sirensCapture={root,cars,officers,forward,lightAge:t-junction.police.since,age:0,fp:FP,from:P.position.clone(),
+    camera:cam.position.clone(),rotation:cam.quaternion.clone()};
+  state='sirens_capture';
+  D.visible=false;
+  for(const o of [...obs,...sigs])if(o.m)o.m.visible=false;
+  FP=false;P.visible=true;updatePlayerAppearance();
+  syncHudVisibility();$('staminaHud').style.display='none';
+  for(const k in keysDown)keysDown[k]=false;
+  playPoliceSiren(3.8,.1,false);
+  updateSirensCapture(0);
+}
+function updateSirensCapture(dt){
+  const shot=sirensCapture,root=shot.root;
+  const age=shot.age+=dt,pose=sirensCapturePose(age,shot.forward);
+  const world=(x,y,z)=>root.localToWorld(new THREE.Vector3(x,y,z));
+  for(const {car,lamps,side} of shot.cars){
+    car.position.set(side*2.56,0,pose.car);
+    car.rotation.y=-side*pose.turn;
+    flashSirens(lamps,shot.lightAge+age);
+  }
+  for(const {actor,model,side,rear} of shot.officers){
+    const k=rear?pose.rear:pose.front;
+    const x=side*((rear?1.4:2.48)*(1-k)+.68*k);
+    const z=rear?3.1-10.48*k:-12.55+3.92*k;
+    const pace=dt?Math.hypot(actor.position.x-x,actor.position.z-z)/dt:0;
+    actor.position.set(x,0,z);
+    actor.rotation.y=Math.atan2(-x,(rear?-1:1)*Math.max(.6,Math.abs(z+8)));
+    actor.visible=rear||age>=1.48;
+    updateResponseStaff(model,dt,pace>.15,pace,pose.reach);
+    if(!model)for(const i of [3,4])actor.children[i].rotation.x=pace>.15?Math.sin(age*13+i*Math.PI)*.62:0;
+  }
+  const pace=shot.forward?Math.max(0,1-age/.42)*6.67:Math.max(0,1-age/1.82)*12.86;
+  phase+=pace*dt*.82;
+  P.position.copy(shot.from).lerp(world(0,0,pose.runner),pose.camera);
+  P.rotation.set(0,root.rotation.y,0);
+  animatePlayerFrame(dt,0,{state:'play',speed:pace,py:0,vy:0,pxVel:0,stumble:0,sprint:false});
+  const bones=activePlayerModel?.userData.rigBones;
+  if(bones&&pose.hands){
+    playerPoseAxes();
+    for(const side of ['Left','Right']){
+      const sign=side==='Left'?-1:1;
+      aimPlayerSegment(bones,side+'Arm',side+'ForeArm',65,false,pose.hands,sign*55);
+      aimPlayerSegment(bones,side+'ForeArm',side+'Hand',-10,true,pose.hands,-sign*14);
+    }
+  }
+  const follow=reduceMotion?1:pose.camera;
+  const view=reduceMotion?world(0,5,6):world(3.6*pose.rear,3.25+pose.rear*1.85,pose.runner+6.7-1.1*pose.rear);
+  cam.position.copy(shot.camera).lerp(view,follow);
+  cam.lookAt(world(0,1.16,reduceMotion?-7:pose.runner-3.4+pose.rear*3.4));
+  cam.quaternion.slerp(shot.rotation,1-follow);
+  if(age>=4.18)die(null,'pursuer_caught');
 }
 
 // A fast runner can be one or two pieces upstream when the last second starts.
 function sirensApproach(start,s,v){
   let remaining=-s;
   for(let seg=start;seg&&remaining<=v;seg=seg.next){
-    if(seg.police&&!seg.chosen){
-      const p=seg.police;
-      if(remaining+p.deadline<=v||p.root.visible)return seg;
+    const p=seg.sirensChoice||seg.police;
+    if(p&&!seg.chosen){
+      if(remaining+p.deadline<=v||p.open||p.root?.visible)return seg;
       return null;
     }
     remaining+=seg.len;
@@ -187,18 +320,13 @@ function sirensApproach(start,s,v){
 function signalSirens(seg){
   const p=seg.police;
   if(!p.root.visible){p.root.visible=true;p.since=t;}
-  const steady=reduceFlashes||reduceMotion;
-  const pulse=steady?0:Math.cos((t-p.since)*Math.PI*4);
-  p.lamps.forEach(({lamp,glow,pool},i)=>{
-    const k=steady?1:.54+(i?-.46:.46)*pulse;
-    lamp.material.color.setHex(i?0x186aff:0xff1b17).multiplyScalar(k);
-    glow.material.opacity=k;pool.material.opacity=.68*k;
-  });
+  flashSirens(p.lamps,t-p.since);
 }
 function sirensControls(seg){
   const optional=seg.type==='sideexit',q=seg.queuedTurn;
   const zones=$('forkTouchZones'),th=$('turnHint');
   zones.classList.add('on');
+  zones.setAttribute('aria-hidden','false');
   for(const dir of [1,-1]){
     const btn=$(dir===1?'forkTouchL':'forkTouchR');
     btn.classList.toggle('chosen',q===dir);
@@ -206,7 +334,20 @@ function sirensControls(seg){
   }
   const left=lastInputMode==='gp'?'LB':'Q',right=lastInputMode==='gp'?'RB':'E';
   const keys=lastInputMode==='touch'?'':('  ['+left+' / '+right+']');
+  if(!seg.police){
+    const hint=optional?(seg.sideDir>0?(q?'hintSideLeftOk':'hintSideLeft'):(q?'hintSideRightOk':'hintSideRight')):null;
+    th.textContent=hint?tUI(hint):tUI(q===1?'hintLeftOk':'hintLeft')+' | '+tUI(q===-1?'hintRightOk':'hintRight');
+    th.classList.add('on','sirens-choice');
+    return;
+  }
   const warning=(LANG==='pt-BR'?'Bloqueio policial':'Police roadblock');
+  if(seg.police.side===0){
+    const escape=seg.sideDir===1?'←':'→';
+    const key=lastInputMode==='touch'?'':' ['+(seg.sideDir===1?left:right)+']';
+    th.textContent='↑ '+warning+' · '+escape+key;
+    th.classList.add('on','sirens-warning');
+    return;
+  }
   const arrow=seg.police.side===1?'←':'→';
   const label=seg.police.side===1?arrow+' '+warning:warning+' '+arrow;
   const straight=LANG==='pt-BR'?'Em frente':'Straight';
@@ -215,10 +356,11 @@ function sirensControls(seg){
 }
 function clearSirensControls(){
   const th=$('turnHint');
-  if(!th.classList.contains('sirens-warning'))return;
-  th.classList.remove('sirens-warning','on');
+  if(!th.classList.contains('sirens-warning')&&!th.classList.contains('sirens-choice'))return;
+  th.classList.remove('sirens-warning','sirens-choice','on');
   $('forkTouchL').style.visibility=$('forkTouchR').style.visibility='';
   $('forkTouchZones').classList.remove('on');
+  $('forkTouchZones').setAttribute('aria-hidden','true');
 }
 
 // Keep the authored encounter plane and its spacing. Start further down

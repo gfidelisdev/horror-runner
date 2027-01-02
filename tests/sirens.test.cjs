@@ -65,3 +65,37 @@ test('automatic opening looks right, turns to the gate and crosses only after it
     assert.equal(previous.reach,0);
   }
 });
+
+test('the school T is signalled, later T traps are seeded and never consecutive',()=>{
+  const env=fs.readFileSync('src/track/environment.js','utf8');
+  const trap=vm.runInNewContext(env.slice(0,env.indexOf('\n}',env.indexOf('function environmentSeed'))+2)+'\n'+code+';sirensTrap');
+  const fork={type:'fork',trackStart:480};
+  const normal=new Set(),optional=new Set();
+  for(let seed=1;seed<=300;seed++){
+    assert.ok(Math.abs(trap({...fork,parent:{special:'school_start',lanes:2}},seed))===1);
+    assert.equal(trap({...fork,lastSirensForkTrap:true},seed),null);
+    const value=trap(fork,seed);
+    assert.equal(trap({...fork},seed),value);
+    normal.add(value);
+    optional.add(trap({...fork,type:'sideexit',sideDir:-1},seed));
+  }
+  assert.deepEqual(normal,new Set([1,-1,null]));
+  assert.deepEqual(optional,new Set([-1,0,null]));
+});
+
+test('cars converge only after turning, both pairs reach a stationary runner',()=>{
+  const pose=vm.runInNewContext(code+';sirensCapturePose');
+  for(const forward of [true,false]){
+    let prev=pose(0,forward);
+    for(let i=1;i<=250;i++){
+      const p=pose(i/60,forward);
+      assert.ok(p.runner>=-8.001&&p.runner<=prev.runner);
+      assert.ok(p.car>=prev.car && p.car<p.runner-5);
+      if(forward)assert.equal(p.car,-14);
+      prev=p;
+    }
+    assert.equal(prev.front,1);assert.equal(prev.rear,1);
+    assert.equal(prev.hands,1);assert.equal(prev.reach,1);
+    assert.equal(prev.car,-14);
+  }
+});

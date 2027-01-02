@@ -95,6 +95,8 @@ function update(dt) {
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     return;
   }
+  if(state==='sirens_capture'){updateSirensCapture(dt);return;}
+  if(state==='dead'&&sirensCapture){deathT+=dt;return;}
   if(state==='sirens_intro'){
     updateSirensOpening(dt);
     return;
@@ -299,14 +301,15 @@ function update(dt) {
 
   if (!frozen && curSeg && !cfg.freeRoam) {
     segS += mv;
-    if(play&&curSeg.police&&!curSeg.chosen&&segS>=curSeg.police.deadline){
+    if(play&&curSeg.sirensChoice&&!curSeg.chosen&&segS>=curSeg.sirensChoice.deadline){
       const junction=curSeg,optional=junction.type==='sideexit';
       const dir=junction.queuedTurn||(optional?0:getRiskierDir(junction));
       clearSirensControls();
-      if(dir===junction.police.side){
-        die(null,'pursuer_caught');
+      if(dir===junction.police?.side){
+        beginSirensCapture(junction,dir);
         return;
       }
+      if(junction.police&&junction.police.side!==0)junction.police.root.visible=false;
       if(dir){
         if(!optional)activateForkChoice(junction,dir,!junction.queuedTurn);
         commitTurn(dir);
@@ -346,7 +349,7 @@ function update(dt) {
     } else if (curSeg.type === 'turn') {
       $('turnHint').classList.remove('on');
       if (segS >= 12 && !curSeg.chosen) commitTurn(curSeg.turnDir);
-    } else if (curSeg.police && !curSeg.chosen) {
+    } else if (curSeg.sirensChoice && !curSeg.chosen) {
       // The Sirens prompt also works on the preceding segment.
       $('turnHint').classList.remove('on');
     } else if (curSeg.type === 'fork' || curSeg.type === 'yfork') {
@@ -1180,7 +1183,8 @@ function update(dt) {
   if(!policeJunction)clearSirensControls();
   if(policeJunction){
     clearOrdinaryBranchControls();
-    signalSirens(policeJunction);
+    policeJunction.sirensChoice.open=true;
+    if(policeJunction.police)signalSirens(policeJunction);
     sirensControls(policeJunction);
   }else if(schoolJunction){
     clearOrdinaryBranchControls();

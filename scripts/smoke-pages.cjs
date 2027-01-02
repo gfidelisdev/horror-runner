@@ -1217,7 +1217,7 @@ const { chromium } = require('playwright');
       await require('./officer-a-smoke.cjs')(page,saveImage,evidenceDir);
       await fresh();
       const results=await page.evaluate(async()=>{
-        const keys=['mc_adult','vehicle_police','vehicle_sedan','vehicle_ambulance'];
+        const keys=['mc_boy','mc_adult','vehicle_police','vehicle_sedan','vehicle_ambulance'];
         const loaded=await Promise.all(keys.map(k=>assetQueue.request(k,0,true)));
         const cruiser=buildPoliceCruiser();
         const car=emergencyVehicle('vehicle_sedan',new THREE.Group(),[1.85,1.65,3.2]);
@@ -1283,8 +1283,8 @@ const { chromium } = require('playwright');
       console.log('Response assets:',JSON.stringify(results));
       const sirens=await page.evaluate(()=>{
         const shots={};
-        const snap=id=>{renderMainFrame();shots[id]=R.domElement.toDataURL('image/jpeg',.9);};
-        for(const choice of ['blocked','escape','side','straight']){
+        const snap=id=>{R.info.reset();renderMainFrame();shots[id]=R.domElement.toDataURL('image/jpeg',.9);};
+        for(const choice of ['blocked','escape','side','straight','forward','divert','free']){
           start(6,false,'ch3_police_escape',{seed:225,debug:true});
           immortal=choice==='blocked'||choice==='escape';
           const first=curSeg,exit=first.schoolExit,second=first.next,fork=second?.next;
@@ -1313,38 +1313,86 @@ const { chromium } = require('playwright');
           if(choice==='blocked')snap('04-one-lane');
           until(()=>curSeg===second);
           if(choice==='blocked')snap('05-two-lanes');
-          if(choice==='side'||choice==='straight'){
+          if(choice!=='blocked'&&choice!=='escape'){
             // Exercise an optional branch later in the district using the real generator.
             const original=nextSegType;
             try{
               nextSegType=()=> 'sideexit';
-              start(6,false,'ch3_police_escape',{seed:225,debug:true,offset:480});
+              start(6,false,'ch3_police_escape',{seed:225,debug:true,offset:choice==='free'?576:['forward','divert'].includes(choice)?480:504});
             }finally{nextSegType=original;}
             const side=curSeg.next;
-            if(side.type!=='sideexit'||!side.police)throw Error('No side street');
-            until(()=>side.police.root.visible);
-            if(choice==='straight'){
+            const forward=choice==='forward'||choice==='divert';
+            if(side.type!=='sideexit'||!side.sirensChoice||side.police?.root.visible)throw Error('Side street revealed early');
+            until(()=>side.sirensChoice.open);
+            if(choice==='free'){
+              if(side.police||!chooseBranch(-side.sideDir))throw Error('Missing free choice');
               until(()=>side.chosen);
-              if(state!=='play')throw Error('Straight path lost');
+              if(curSeg!==side.branches[side.sideDir]||state!=='play')throw Error('Free street failed');
               continue;
             }
-            snap('side');
-            if(!chooseBranch(-side.police.side))throw Error('Side input');
-            until(()=>state==='dead');
+            const eta=(side.trackStart+side.sirensChoice.deadline-curSeg.trackStart-segS)/speed;
+            if(Math.abs(eta-1)>.05||!side.police.root.visible)throw Error('Side warning '+eta);
+            if(forward){
+              if(side.police.side!==0||side.police.cars.length!==2)throw Error('Forward blockade missing');
+              snap('forward');
+              if(choice==='divert'){
+                if(!chooseBranch(-side.sideDir))throw Error('Escape input');
+                until(()=>side.chosen);
+                if(curSeg!==side.branches[side.sideDir]||state!=='play')throw Error('Missed diversion');
+                continue;
+              }
+            }else{
+              if(side.police.side!==side.sideDir||side.police.cars.length)throw Error('Side warning contains car');
+              if(choice==='straight'){
+                until(()=>side.chosen);
+                if(state!=='play')throw Error('Straight path lost');
+                continue;
+              }
+              snap('side');
+              if(!chooseBranch(-side.police.side))throw Error('Side input');
+            }
+            until(()=>state==='sirens_capture');
           }else{
             until(()=>fork.police.root.visible);
             const eta=(fork.trackStart+fork.police.deadline-curSeg.trackStart-segS)/speed;
             if(Math.abs(eta-1)>.05)throw Error('Bad T warning '+eta);
+            if(fork.police.cars.length||fork.police.root.getObjectByName('vehicle_police'))throw Error('Parked car at T');
             snap('06-T');
+            const red=fork.police.lamps[0].glow.material.opacity;
+            for(let i=0;i<14;i++)update(1/60);
+            if(red===fork.police.lamps[0].glow.material.opacity)throw Error('No colour change');
+            snap('06-T-blue');
             const dir=choice==='escape'?-fork.police.side:fork.police.side;
             if(!chooseBranch(-dir))throw Error('T input');
             until(()=>state==='dead'||fork.chosen);
             if(choice==='escape'&&(state!=='play'||curSeg!==fork.branches[dir]))throw Error('Clear road failed');
           }
           if(choice!=='escape'){
+            const shot=sirensCapture;
+            if(state!=='sirens_capture'||shot.cars.length!==2||shot.officers.length!==4||
+              shot.officers.filter(o=>o.rear).length!==2||shot.forward!==(choice==='forward'))throw Error('Bad cordon '+choice);
+            const frozen=dist;
+            if(chooseBranch(1))throw Error('Input during arrest');
+            until(()=>shot.age>.78);
+            const approach=shot.cars[0].car.position.z;
+            snap(choice+'-arrival');
+            pauseGame();const pausedAt=shot.age;update(.05);
+            if(!paused||shot.age!==pausedAt)throw Error('Arrest not paused');
+            resumeGame();
+            until(()=>shot.age>1.85);
+            if((shot.cars[0].car.position.z===approach)!==shot.forward)throw Error('Wrong vehicle motion');
+            snap(choice+'-cordon');
+            until(()=>shot.age>3.74);
+            for(const {actor,rear} of shot.officers){
+              if(!actor.visible||rear!==(actor.position.z>-8)||Math.abs(actor.position.z+8)>1)
+                throw Error('Officer failed to reach runner');
+            }
+            snap(choice+'-capture');
+            until(()=>state==='dead');
+            if(dist!==frozen)throw Error('Run progressed during arrest');
             if(state!=='dead'||lastDeathCause!=='pursuer_caught'||dist>=GOAL)throw Error('Police blockade failed');
             retryRun();
-            if(state!=='play')throw Error('Retry replayed intro');
+            if(state!=='play'||sirensCapture||scene.getObjectByName('sirens-cordon'))throw Error('Arrest leaked on retry');
           }
         }
         exitToMenu();

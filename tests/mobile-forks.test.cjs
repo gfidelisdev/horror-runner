@@ -77,3 +77,17 @@ test('ordinary buttons reset visibility, disabled state and labels before specia
   assert.equal(ctx.chooseBranch(-1),false);
   assert.equal(fork.queuedTurn,undefined);
 });
+
+test('clear Sirens streets keep the same dedicated decision window as traps',()=>{
+  const {ctx,cfg}=fixture();
+  for(const type of ['fork','sideexit']){
+    const junction={type,sideDir:1,len:24,sirensChoice:{open:false}};
+    ctx.curSeg={type:'straight',len:24,next:junction};
+    assert.equal(ctx.ordinaryBranchTouchState(cfg,ctx.curSeg,22),null);
+    assert.equal(ctx.ordinaryBranchTouchState(cfg,junction,3),null);
+    assert.equal(ctx.chooseBranch(-1),false);
+    junction.sirensChoice.open=true;
+    assert.equal(ctx.chooseBranch(-1),true);
+    assert.equal(junction.queuedTurn,1);
+  }
+});
