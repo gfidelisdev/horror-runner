@@ -185,23 +185,22 @@ const { chromium } = require('playwright');
     });
     assert.deepEqual(sound,{voices:1,english:true,hands:1,water:true,remaining:0});
     console.log('Localized Web Audio playback and cleanup:',sound);
-    // Startup's freefall/checkpoint stress retains large streamed assets.
-    // Use an independent browser for the offline/live spatial-audio fixture:
-    // the baseline CI can lose its execution context after those stresses.
-    await fresh(19);
-    // Drain the title frame before the gesture. Let both pack changes settle
-    // before handing the same AudioContext to the offline and live checks.
-    await page.evaluate(async()=>{
-      await assetFocusPromise;
-      await new Promise(done=>{
-        const raf=window.requestAnimationFrame.bind(window);
-        window.requestAnimationFrame=()=>0;
-        raf(()=>done());
+    // Offline rendering and live gameplay audio each get an isolated
+    // Chromium process. Neither inherits the freefall/checkpoint stress
+    // nor native audio resources from the other fixture.
+    const freshSpatial=async()=>{
+      await fresh(19);
+      await page.evaluate(async()=>{
+        await assetFocusPromise;
+        await new Promise(done=>{
+          const raf=window.requestAnimationFrame.bind(window);
+          window.requestAnimationFrame=()=>0;
+          raf(()=>done());
+        });
       });
-    });
-    await page.locator('#go').evaluate(button => button.click());
-    await page.evaluate(async()=>{await assetFocusPromise;exitToMenu();await assetFocusPromise;});
-    const spatial=await require('./spatial-audio-smoke.cjs')(page);
+      return page;
+    };
+    const spatial=await require('./spatial-audio-smoke.cjs')(await freshSpatial(),freshSpatial);
     fs.writeFileSync(path.join(evidenceDir,'spatial-audio19.json'),JSON.stringify(spatial,null,2)+'\n');
     // Freefall and checkpoint stress tests have streamed many assets already.
     // Isolate the lane-runner fixture in a fresh software-renderer process.
