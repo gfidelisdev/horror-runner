@@ -411,7 +411,7 @@ function finalOldOne(x,y,z,yaw,dt){
 function finalVortex(camera){
   const w=finalRun?.scene?.junction?.finalWatcher;
   if(w?.body.visible)return projectedPortal(camera,{body:w.body,anchor:w.anchor,radius:1.9,model:true},
-    (reduceMotion||reduceFlashes)?.66:.96);
+    ((reduceMotion||reduceFlashes)?.66:.96)*finalSmooth(0,.64,finalRun.scene.age));
   if(!finalRun?.watching||!D.visible)return null;
   const portal=vortexModel?.userData.bones?.Portal;
   const anchor=portal||D;

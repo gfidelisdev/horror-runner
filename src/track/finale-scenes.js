@@ -26,7 +26,11 @@ function beginFinalScene(kind,hazard){
   state='final_scene';
   finalRun.scene={kind,hazard,age:0,from:P.position.clone(),fp:FP};
   // The road stays resident during this shot. Keep its actual Meshy actor.
-  if(kind==='mistake')finalRun.scene.junction=segs.find(s=>s.finalFork===hazard);
+  if(kind==='mistake'){
+    finalRun.scene.junction=segs.find(s=>s.finalFork===hazard);
+    finalRun.scene.entryCamera=cam.position.clone();
+    finalRun.scene.entryView=cam.quaternion.clone();
+  }
   if(kind==='pit')finalRun.scene.from=finalPoint(finalPose(dist),px,py);
   FP=false;
   updatePlayerAppearance();
@@ -108,21 +112,27 @@ function updateFinalScene(dt){
   }
   skyGroup.position.copy(cam.position);
 }
-function finalWrongWay({age:a,hazard:f,from,junction},dt){
+function finalWrongWay({age:a,hazard:f,from,junction,entryCamera,entryView},dt){
   const flee=finalSmooth(1.22,2.22,a),caught=finalSmooth(2,3.29,a);
   const s=12*finalSmooth(-.25,1.28,a)-6*flee;
   const road=finalForkPose(f,s,f.blocked);
   const start=finalPoint(road).lerp(from,1-finalSmooth(0,.8,a));
   updateFinalWatcher(junction,f.d,reduceMotion||reduceFlashes,dt,a);
   const {eye}=junction.finalWatcher;
-  // The protected capture pass projects the event horizon on this same bone.
-  eye.visible=false;
+  // Dissolve the depth-tested halo into the protected pass on the same bone.
+  eye.material.uniforms.gain.value=1-finalSmooth(0,.64,a);
+  eye.visible=a<.64;
   const center=eye.position;
   P.position.copy(start).lerp(center,caught);
   P.rotation.set(-.27*caught,road.yaw+Math.PI*finalSmooth(1,1.56,a),caught*1.7);
   P.scale.setScalar(1-.98*caught);
-  cam.position.copy(finalPoint(road,f.blocked*2.2,2.8+3*caught,-6.5-6*caught));
-  cam.lookAt(P.position.clone().add(new THREE.Vector3(0,1.85,0)).addScaledVector(fwdVec(road.yaw),3));
+  // Stay at the mouth when the runner turns back. Following his retreat
+  // would make the approaching body shrink on screen halfway through.
+  const mouth=finalPoint(f.origin,f.blocked*1.9,2.8+1.6*caught,-1.7);
+  cam.position.copy(entryCamera).lerp(mouth,finalSmooth(0,1.45,a));
+  const aim=P.position.clone().add(new THREE.Vector3(0,2.15,0)).addScaledVector(fwdVec(road.yaw),3);
+  cam.lookAt(aim.lerp(center,caught));
+  cam.quaternion.slerp(entryView,1-finalSmooth(0,.48,a));
   if(a>=3.32)die(null,'pursuer_caught');
 }
 function finalSink({age:a,from,hazard}){

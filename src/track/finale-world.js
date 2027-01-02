@@ -225,7 +225,7 @@ function makeFinalEye(radius,watcher=false){
         vec4 view=modelViewMatrix*vec4(position,1.);
         #ifdef WATCHER
           // Bias depth over the neck, retaining occlusion by the cutbank.
-          view.xyz*=.94;
+          view.xyz*=1.-min(.08,.58/max(1.,-view.z));
         #endif
         gl_Position=projectionMatrix*view;
       }`,

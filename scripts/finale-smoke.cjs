@@ -193,10 +193,12 @@ module.exports=async function finaleSmoke(page,saveImage){
     },24);
     if(!f.done||f.choice!==f.blocked||finalRun.scene.junction!==junction)
       throw Error('Timeout failed to commit');
+    let midRange;
     for(let i=0;i<=82;i++){
       const age=finalRun.scene.age,s=finalChargeDistance(0,age),pose=finalForkPose(f,s,f.blocked);
       const pos=watcher.body.position,fx=finalVortex(cam);
-      if(!watcher.body.visible||watcher.eye.visible||D.visible||!fx?.protectBody||
+      if(!watcher.body.visible||watcher.eye.visible!==(age<.64)||D.visible||!fx?.protectBody||
+          Math.abs(watcher.eye.material.uniforms.gain.value+fx.amt/((reduceMotion||reduceFlashes)?.66:.96)-1)>1e-6||
           fx.root!==watcher.body||!fx.anchor.equals(portal.getWorldPosition(new THREE.Vector3()))||
           watcher.body.getObjectByName('NhalVeyrMesh')!==mesh||watcher.anchor!==portal||
           Math.hypot(pos.x-pose.x,pos.z-pose.z)>.001||s>=last||last-s>1.5||
@@ -205,7 +207,14 @@ module.exports=async function finaleSmoke(page,saveImage){
           eye:watcher.eye.visible,chaser:D.visible,fx:fx?.protectBody,clip:watcher.actor.currentClip,
           error:Math.hypot(pos.x-pose.x,pos.z-pose.z),portal:fx?.anchor.distanceTo(watcher.eye.position)}));
       last=s;
-      if(i===0)frame('03-crossing');
+      if(i===0){
+        if(!cam.position.equals(finalRun.scene.entryCamera)||
+           cam.quaternion.angleTo(finalRun.scene.entryView)>.0001)throw Error('Camera cut on crossing');
+        frame('03-crossing');
+      }
+      if(i===8)frame('03-blend');
+      if(i===32)midRange=cam.position.distanceTo(pos);
+      if(i>=55&&cam.position.distanceTo(pos)>=midRange)throw Error('Camera backed away from Nhal');
       if(i===46)frame('03-turn');
       if(i===69)frame('03-pull');
       if(i===82)frame('03-portal');
