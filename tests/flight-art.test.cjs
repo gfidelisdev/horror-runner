@@ -45,3 +45,12 @@ test('Medication guides clear the collision zone, even on a center spawn',()=>{
     }
   }
 });
+
+test('hazard relief is dormant in daylight and ramps smoothly through red sky',()=>{
+  const gain=scope.flightContrast;
+  assert.equal(gain(.52,false),0);
+  assert.equal(gain(.52,true),0);
+  for(let i=1;i<=100;i++)assert.ok(gain(i/100,false)>=gain((i-1)/100,false));
+  assert.equal(gain(1,false),1);
+  assert.equal(gain(1,true),1.28);
+});

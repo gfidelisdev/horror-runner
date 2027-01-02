@@ -636,6 +636,8 @@ const { chromium } = require('playwright');
     if(enabled('shutter')){
       await fresh(12502);
       await require('./shutter-comparison.cjs')(page,evidenceDir,saveImage);
+      await fresh(808);
+      await require('./q08-contrast.cjs')(page,evidenceDir,saveImage);
     }
     if(enabled('finale')){
       await fresh(13013);
