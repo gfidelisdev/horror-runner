@@ -38,7 +38,7 @@ function ensureFlightArt(){
   if(flightSky)return;
   const uniforms={
     field:{value:flightNoise()}, storm:{value:0}, clock:{value:0},
-    dawn:{value:0}, visitor:{value:0}, mist:{value:new THREE.Color()}
+    g07Rim:{value:1}, dawn:{value:0}, visitor:{value:0}, mist:{value:new THREE.Color()}
   };
   const dome=new THREE.ShaderMaterial({
     uniforms,side:THREE.BackSide,depthWrite:false,toneMapped:false,
@@ -50,7 +50,7 @@ function ensureFlightArt(){
       }`,
     fragmentShader:`varying vec3 ray;
       uniform sampler2D field;
-      uniform float clock,storm,dawn,visitor;
+      uniform float clock,storm,dawn,visitor,g07Rim;
       uniform vec3 mist;
       void main(){
         vec3 d=normalize(ray);
@@ -66,6 +66,9 @@ function ensureFlightArt(){
         sky=mix(sky,fire,smoothstep(.14,.94,storm));
         float radius=distance(d,normalize(vec3(-.21,.29,-1.)));
         float glow=exp(-6.*radius)+.6*exp(-23.*radius);
+        // Silver lining in the existing density transition, facing dawn.
+        float cloudEdge=smoothstep(.10,.36,n)*(1.-smoothstep(.65,.94,n));
+        sky+=g07Rim*cloudEdge*glow*mix(vec3(.21,.14,.07),vec3(.11,.035,.022),storm);
         sky+=vec3(1.,.74,.39)*(glow*.57+1.-smoothstep(.057,.060,radius))*(1.-n*.68)*(1.-storm);
         // A bowed head and two vast folded wings, obscured by the storm.
         vec2 q=d.xy-vec2(.28,.27);
@@ -84,17 +87,18 @@ function ensureFlightArt(){
   flightVapor=new THREE.ShaderMaterial({
     uniforms,
     vertexShader:`varying vec3 world;
-      varying float light;
+      varying float light, rim;
       void main(){
         vec4 p=instanceMatrix*vec4(position,1.);
         world=p.xyz;
         vec3 N=normalize(mat3(instanceMatrix)*position);
         light=dot(N,normalize(vec3(-.36,.82,-.44)))*.5+.5;
+        rim=pow(max(0.,1.-abs(dot(N,normalize(cameraPosition-world)))),2.)*smoothstep(.34,.84,light);
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader:`varying vec3 world;
-      varying float light;
-      uniform float storm,clock,dawn;
+      varying float light, rim;
+      uniform float storm,clock,dawn,g07Rim;
       uniform vec3 mist;
       uniform sampler2D field;
       void main(){
@@ -107,6 +111,7 @@ function ensureFlightArt(){
         ash+=vec3(.45,.09,.03)*smoothstep(.53,.73,n)*(1.-l);
         vec3 col=mix(pearl,ash,storm);
         col+=vec3(.22,.14,.085)*smoothstep(.55,.76,n)*smoothstep(.41,.73,ridges);
+        col+=g07Rim*rim*mix(vec3(.20,.17,.11),vec3(.23,.06,.035),storm)*(.52+.48*n)*(1.-.55*dawn);
         float fog=length(cameraPosition-world)*(.015+.014*storm);
         gl_FragColor=vec4(mix(mist,mix(col,vec3(.88,.95,1.),dawn*.5),exp(-fog*fog)),1.);
       }`

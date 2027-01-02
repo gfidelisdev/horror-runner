@@ -4,7 +4,30 @@ module.exports=async function finaleSmoke(page,saveImage){
   const errors=[];
   page.on('console',msg=>{if(msg.type()==='error'&&/shader|WebGLProgram/i.test(msg.text()))errors.push(msg.text());});
   const frames=await page.evaluate(async()=>{
-    const frames={};
+    const frames={},g07=[];
+    function g07Pair(label,targets){
+      const quality=adaptiveGraphics.effective,size=R.getSize(new THREE.Vector2()),aspect=cam.aspect;
+      const cost=()=>({calls:R.info.render.calls,triangles:R.info.render.triangles});
+      try{
+        for(const profile of ['low','high']){
+          adaptiveGraphics.effective=profile;
+          const [w,h]=profile==='low'?[390,844]:[960,540];
+          R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+          for(const enabled of [false,true]){
+            for(const [root,kind] of targets)finalG07Skin(root,kind,enabled);
+            R.info.reset();R.render(scene,cam);
+            frames['g07-'+label+'-'+profile+'-'+(enabled?'after':'before')]=R.domElement.toDataURL('image/jpeg',.92);
+            if(enabled){const after=cost(),before=g07.at(-1).before;
+              if(after.calls!==before.calls||after.triangles!==before.triangles)throw Error('G07 added rendering batches');
+              g07.at(-1).after=after;
+            }else g07.push({label,profile,seed:runTrace.seed,distance:dist,before:cost()});
+          }
+        }
+      }finally{
+        for(const [root,kind] of targets)finalG07Skin(root,kind,true);
+        adaptiveGraphics.effective=quality;R.setSize(size.x,size.y,false);cam.aspect=aspect;cam.updateProjectionMatrix();
+      }
+    }
     for(const id of ['mc_hat','old_one_vortex','monster_stalker'])await assetQueue.request(id,0,true);
     refreshEntityModels();
     // Recreate an encounter via the same F9 controls available to players.
@@ -222,6 +245,7 @@ module.exports=async function finaleSmoke(page,saveImage){
     if(!bridge.finalBridge||bridge.len!==LAST_ROAD.beach-LAST_ROAD.bridge)
       throw Error('No walkable suspension bridge');
     frame('06b-bridge-crossing');
+    g07Pair('bridge',[[bridge.finalBridge.root,'bridge']]);
     until(()=>finalRun.scene?.kind==='descent');
     if(Math.abs(dist-LAST_ROAD.drop)>1.1||_checkpointDist)throw Error('Bridge broke before midpoint');
     pauseGame();const pausedAt=finalRun.scene.age;update(.04);
@@ -342,6 +366,11 @@ module.exports=async function finaleSmoke(page,saveImage){
           throw Error('Attack result '+[kind,evade,enemy.hit,inv]);
       }
     }
+    for(const d of [2706,2802]){
+      at(d);
+      const threats=obs.filter(o=>o.finalTwist&&['finale_stalker','finale_imp'].includes(o.kind));
+      g07Pair('twist-'+d,threats.map(o=>[o.m,o.kind==='finale_imp'?'imp':'stalker']));
+    }
     at(2770);frame('12a-twist-threat');
     const wasReduced=reduceMotion;
     reduceMotion=false;
@@ -405,9 +434,11 @@ module.exports=async function finaleSmoke(page,saveImage){
     playVideoCutscene=originalVideo;
     clearTrack();
     if(finalRun)throw Error('Leaked Finale');
-    return frames;
+    return {frames,g07};
   });
-  for(const [name,data] of Object.entries(frames))saveImage('last-'+name+'.jpg',data);
+  assert.equal(frames.g07.length,6);
+  console.log('G07 Finale:',JSON.stringify(frames.g07));
+  for(const [name,data] of Object.entries(frames.frames))saveImage('last-'+name+'.jpg',data);
   assert.deepEqual(errors,[]);
   console.log('Finale: bridge collapse, surface swim, grounded wave ride, beach checkpoint, deep apertures, banked camera (both views) and gate capture verified');
 };

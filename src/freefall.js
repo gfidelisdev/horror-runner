@@ -367,6 +367,7 @@ function createFallOceanMaterial(field){
       uStrokePlane: {value:new THREE.Vector3()},
       uWakes: {value:[new THREE.Vector3(0,0,-1),new THREE.Vector3(0,0,-1)]},
       uCoast: {value:new THREE.Vector3()},
+      uG07Foam: {value:0},
       uFlow: {value:0},
       uTime: { value: 0 },
       uVortex: { value: 0 },
@@ -448,7 +449,7 @@ function createFallOceanMaterial(field){
       uniform sampler2D uField;
       uniform vec3 uWakes[2];
       uniform vec3 uCoast;
-      uniform float uFlow;
+      uniform float uFlow,uG07Foam;
       float field(vec2 p){return texture2D(uField,p).r;}
 
       void main() {
@@ -504,6 +505,15 @@ function createFallOceanMaterial(field){
         float coast=length(world-uCoast.xy)+4.*(b-.5)+.8*sin(t*1.8);
         float shore=uCoast.z*(1.-smoothstep(1.,6.,abs(coast-35.)));
         float foam=max(shore*(.22+froth),breaker*(.16+froth));
+        // Irregular wash and broken retreating foam on the island's actual
+        // shallow shelf. Reuse existing noise; fade with the coastline and
+        // the vortex rather than extending foam into the deep ocean.
+        float wash=1.-smoothstep(.45,3.6,abs(coast-36.5+2.8*(a-.5)));
+        float retreat=1.-smoothstep(.6,5.8,abs(coast-44.+5.*(c-.5)));
+        float patches=smoothstep(.26,.70,.54*lace+.46*grain.x);
+        float coastal=uG07Foam*uCoast.z*(1.-uVortex)*(1.-smoothstep(85.,190.,dist));
+        foam+=coastal*(wash*(.32+.40*patches)+retreat*(.13+.65*patches));
+        waterCol+=coastal*retreat*vec3(.027,.092,.075)*(1.-patches);
         if(uVortex>.001 && rn<1.){
           vec2 unit=eddy/max(.001,r);
           float arms=unit.x*(unit.x*unit.x-3.*unit.y*unit.y);
@@ -1345,6 +1355,7 @@ function initFreefall() {
   if (FF.surfSpray) FF.surfSpray.visible = false;
   if (FF.oceanMat) {
     FF.oceanMat.uniforms.uCoast.value.z = 0;
+    FF.oceanMat.uniforms.uG07Foam.value=Number(!usesClassicArt()&&curCfg()?.id==='act2_0_freefall');
     FF.oceanMat.uniforms.uVortex.value = 0;
     FF.oceanMat.uniforms.uVortexCenter.value.set(0, 0);
     FF.oceanMat.uniforms.uVortexRad.value = 72.0;
