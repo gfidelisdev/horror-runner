@@ -2617,6 +2617,7 @@ function mkStaff(seg, s, tx, kind = 'doc') {
 // Chapter 1 Obstacles: Crates/Dumpsters, Alley Barriers, Hanging Pipes, Lunging Bullies
 function mkCrate(seg, s, x, low = false) {
   const g = new THREE.Group();
+  if(seg.group?.getObjectByName?.('urban-contact-shadows')?.userData.g01Material)g.userData.g01Crate=true;
   const m = cloneAsset('urban_trashcan', 1.0);
   if (m) {
     g.add(m);
@@ -3994,6 +3995,7 @@ function spawnOnSeg(seg) {
     }
     recordRunnerEncounter(seg,plan,spawned.filter(o=>!o._removed),segLanes);
   }else validateSegObstacles(seg,segLanes);
+  if(seg.group?.getObjectByName?.('urban-contact-shadows')?.userData.g01Material)appendAlleyCrateContacts(seg,obs);
   const ringProb = fProf ? fProf.ringChance : (earlyPhase ? .42 : .32);
   if (rnd() < ringProb) {
     const m = biome === 'dream_clouds' ? mkCherub() : new THREE.Mesh(gRing, mSig);

@@ -575,6 +575,8 @@ const { chromium } = require('playwright');
     if(enabled('act-one')){
       await fresh(5101);
       await require('./act-one-smoke.cjs').scenes(page,saveImage);
+      await fresh(225);
+      await require('./alley-materials-smoke.cjs')(page,saveImage,evidenceDir);
     }
     if(enabled('classics')){
       await fresh(5102);

@@ -215,6 +215,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   const composedStreet=(callingArt||actOne)&&biome==='street'&&!isWoodlandFringe(curCfg(),seg);
   const funnel=biome==='alley'&&isAlleyFinale(seg);
   const urban = !legacyUrban && biome === 'alley' && supportsUrbanEnvironment(curCfg());
+  const alleyWeather=urban&&alleyMaterialsEligible(curCfg(),seg,!usesClassicArt());
   const hospital = !legacyMadhouse && supportsMadhouseEnvironment(curCfg()) && ['ward','twisted','courtyard'].includes(biome);
   const fringe = !legacyTransition && isWoodlandFringe(curCfg(),seg) && ['street','woods'].includes(biome);
   const wilderness = !legacyWilderness && !fringe && supportsWildernessEnvironment(curCfg()) && ['woods','swamp','rural'].includes(biome);
@@ -284,14 +285,20 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   } else if (biome === 'alley' || biome === 'street') {
     // Chapter 1 & 2: Back-alleys / urban streets with textured asphalt & sidewalks
     const roadW = funnel ? (_,u)=>Math.max(2.6,2*alleyWallHalfWidth(seg,u)-2.3) : biome === 'alley' && lanes < 3 ? laneRoadW : (biome === 'street' ? 6.4 : 5.6);
-    if (urban) buildUrbanGround(seg,g,trunkSp,funnel,roadW,flW);
+    if (urban) {
+      buildUrbanGround(seg,g,trunkSp,funnel,roadW,flW);
+      if(alleyWeather)for(const mesh of g.children){
+        if(mesh.name==='urban-asphalt'||mesh.name==='urban-gutter')applyAlleyMaterial(mesh,'road');
+        if(mesh.name==='urban-sidewalk')applyAlleyMaterial(mesh,'walk');
+      }
+    }
     else { const tr = new THREE.Mesh(ribbonGeo(trunkSp, roadW, .02), mAsphalt); g.add(tr); }
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.14), mSide); g.add(sd);
     if (funnel) {
       buildAlleyFunnelFacades(seg,g,urban);
       if (urban) buildUrbanFunnelRoofline(seg,g);
     } else if (urban) {
-      buildUrbanStreet(seg,g,actOne);
+      buildUrbanStreet(seg,g,actOne,alleyWeather);
     } else {
       const isGraph = seg.type === 'graph' || (curCfg().graphMap && seg.type === 'haven');
       const openStart = isGraph && seg.isCorridorStart;
