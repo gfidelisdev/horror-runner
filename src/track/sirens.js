@@ -98,6 +98,7 @@ function updateSirensOpening(dt){
   const a=shot.elapsed,p=sirensOpeningPose(a,reduceMotion);
   const pace=dt>0?(p.s-sirensOpeningPose(prev,reduceMotion).s)/dt:0;
   shot.gate.rotation.y=p.opening*Math.PI/2;
+  g02SyncGateShadow(curSeg);
   scene.background.copy(bgBase);scene.fog.color.copy(bgBase);
   hemi.intensity=baseHemi;lampL.intensity=0;
   const entrance=curSeg.sample(3).pos;

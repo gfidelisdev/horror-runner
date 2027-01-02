@@ -123,7 +123,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   }
 
   if(rawBiome==='city_to_woods'&&sirensRoad(curCfg())){
-    if(seg.special==='school_start')return schoolServiceLane(seg);
+    if(seg.special==='school_start'){schoolServiceLane(seg);applySchoolSirensArt(seg,actOne);return;}
     if(seg.type==='sideexit'||seg.type==='fork')sirensBlockade(seg);
   }
 
@@ -208,6 +208,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     }
     if(actOne)buildActOneDetails(seg,g);
     if (seg.type === 'haven') buildHavenArch(seg, biome, rawBiome);
+    applySchoolSirensArt(seg,actOne);
     return;
   }
 
@@ -626,5 +627,6 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   if (seg.type === 'haven') {
     buildHavenArch(seg, biome, rawBiome, urban, wilderness, dream);
   }
+  applySchoolSirensArt(seg,actOne);
 }
 

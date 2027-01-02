@@ -315,3 +315,9 @@ A Sprint 22.5 foi integrada em [#67](https://github.com/gfidelisdev/horror-runne
 - O [roadmap gráfico](ROADMAP-GRAFICO.md#registro-g01--01012027--implementação-em-revisão) contém os detalhes técnicos, medições e limitações. Conferir o estado da CI do último commit no PR #70 antes de integrar. SwiftShader não representa FPS de celular; teste físico pendente. Não começar G02 ou Sprint 23 sem decisão do usuário.
 
 - CI: a falha de contexto Chromium do smoke de áudio espacial ocorria também na master base; o ajuste de infraestrutura isola o teste espacial em navegador novo, sem alterar a lógica de áudio ou quaisquer fases.
+
+## G02 · School e Sirens — 01/01/2027
+
+Base `a292223` (G01 #70 integrada, abertura Sirens #71 integrada), branch `feat/g02-school-sirens`. Apenas apresentação na campanha: pátio claro e pavimento deteriorado, ferrugem na grade e dobradiças, sombras projetadas conforme os barrotes; Sirens com bocas reais de desvio/T mais legíveis e fachada de fundo da avenida. Nenhuma alteração em controles, colisões, horário, duração da abertura, avisos, perseguição ou policiamento. Clássico, floresta/ponte, G01, Cracks e demais fases preservados.
+- Reproduzir em História/F9, seed 225, dificuldade normal, School 1904 m até portão/pátio e Sirens 0 m e 480 m. Testar captura, passagem livre e reta, conforto e as duas câmeras. `node scripts/smoke-pages.cjs school-sirens`; também executado na CI act-one. Artefatos `g02-*`. Testes locais 250/250, GLB e build aprovados. O resultado final da CI/merge fica no PR; GPU mobile física pendente. Detalhes no [roadmap gráfico](ROADMAP-GRAFICO.md#registro-g02--01012027--school-e-sirens).
+- Encaminhamento G03: partir da master **depois** do merge autorizado da G02. Hospital e pátio apenas; priorizar azulejos lascados, reflexos descontínuos, marcas de rodas e sombras sob macas, luz clínica normal versus torcida sem flashes novos. Preservar galerias Sprint 17 e performance mobile; não iniciar G04.

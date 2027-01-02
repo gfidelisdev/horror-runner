@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 (async () => {
   const suite=process.argv[2]||'all';
-  const suites=['startup','atmosphere','act-one','classics','madhouse-art','calling-art','shutter','finale','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','asylum-assets','response-assets','town-assets'];
+  const suites=['startup','atmosphere','act-one','school-sirens','classics','madhouse-art','calling-art','shutter','finale','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','asylum-assets','response-assets','town-assets'];
   assert.ok(suite==='all'||suites.includes(suite),'Unknown smoke suite: '+suite);
   const enabled=name=>suite==='all'||suite===name;
   const root = path.resolve(__dirname, '../dist');
@@ -583,6 +583,10 @@ const { chromium } = require('playwright');
       await require('./act-one-smoke.cjs').scenes(page,saveImage);
       await fresh(225);
       await require('./alley-materials-smoke.cjs')(page,saveImage,evidenceDir);
+    }
+    if(enabled('act-one')||enabled('school-sirens')){
+      await fresh(225);
+      await require('./school-sirens-smoke.cjs')(page,saveImage,evidenceDir);
     }
     if(enabled('classics')){
       await fresh(5102);
