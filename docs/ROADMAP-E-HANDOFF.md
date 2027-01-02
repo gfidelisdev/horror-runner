@@ -343,3 +343,9 @@ Base `8fc1e08` (G02 integrada #72), branch `feat/g03-hospital-materials`. Apenas
 - Próxima entrega autorizada: G04 e, depois de CI verde e merge confirmado, G07, conforme automação de 02/01 às 02h05 BRT. Não iniciar outras sprints.
 
 - [PR #73](https://github.com/gfidelisdev/horror-runner/pull/73), implementação `31341b0`. Nove pares locais revisados gerados, +0 chamadas nos enquadramentos medidos, descarte e carregamento tardio estáveis. A décima captura dedicada da cama está no smoke CI. Matriz e limitações de SwiftShader no roadmap gráfico. Conferir checks e merge no PR.
+
+## G04 · Woods, The Calling e pântano — 02/01/2027
+
+Branch `feat/g04-wet-woodland`, base `b4e73c0`. Folhagem com gradação de profundidade e umidade, rugosidade variável da água e até duas raízes decorativas por segmento, sem alterar gameplay, RNG, vento, conforto ou rotas. Sem novos materiais/instâncias de folhagem; raízes no lote de casca existente. Demais capítulos preservados.
+- `node --test tests/*.test.cjs`: 255/255; quatro rigs e build Pages aprovados localmente. Smoke `wilderness` inclui pares G04, seed 21, baixa/alta, custo e descarte. CI e revisão visual a conferir no PR; teste físico mobile pendente.
+- G07 somente após o merge de G04 com CI aprovada. Detalhes no roadmap gráfico.

@@ -110,3 +110,31 @@ test('organic trail edges widen dirt strips symmetrically and feather without ha
   assert.match(src,/diffuseColor\.a \*= wEdgeAlpha;/);
 });
 
+
+test('G04 artwork is scoped, bounded, and reuses the existing bark batch',()=>{
+  const ctx=vm.createContext({usesClassicArt:()=>false});
+  for(const file of ['wilderness-environment','wilderness-art'])
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/track',file+'.js'),'utf8'),ctx);
+  for(const id of ['woods','act3_1_calling','act3_2_swamp_escape','ch3_police_escape','act4_finale','act2_4_cracks']){
+    assert.equal(ctx.useWetWoodland({id}),['woods','act3_1_calling','act3_2_swamp_escape'].includes(id));
+    assert.equal(ctx.useWetWoodland({id,editorLevel:true}),false);
+  }
+  assert.equal(ctx.useWetWoodland(undefined),false);
+  ctx.usesClassicArt=()=>true;
+  assert.equal(ctx.useWetWoodland({id:'woods'}),false);
+  const roots=[];
+  ctx.wildBough=(batch,frame,points,color,sides)=>roots.push({batch,points,sides});
+  const batch={},frame={},art={seg:{len:12,type:'straight'},wetWoodland:true,marginRoots:0};
+  const slot={s:6,side:1,lat:7.5,band:0,habitat:'woods'};
+  ctx.wildMarginRoot(art,batch,frame,{...slot,lat:5},false);
+  ctx.wildMarginRoot(art,batch,frame,{...slot,habitat:'rural'},false);
+  ctx.wildMarginRoot(art,batch,frame,{...slot,band:1},false);
+  assert.equal(roots.length,0);
+  for(let i=0;i<5;i++)ctx.wildMarginRoot(art,batch,frame,slot,false);
+  assert.equal(roots.length,2);
+  assert.equal(art.marginRoots,2);
+  for(const root of roots){
+    assert.equal(root.batch,batch);assert.equal(root.sides,5);
+    assert.ok(root.points.every(p=>p[2]+p[3]<=3));
+  }
+});

@@ -56,7 +56,7 @@ test('the waterline stays at the inner edge on both banks through bends and tape
 });
 
 test('low quality omits fine foam and changing to Finale clears all shared biome controls',()=>{
-  const u={biome:{value:{set(...v){this.weights=v;}}},wind:{},fineWater:{}};
+  const u={biome:{value:{set(...v){this.weights=v;}}},wind:{},fineWater:{},wetWoodland:{value:1}};
   env.adaptiveGraphics={effective:'high'};
   const response=sample(escape,1800);
   env.wildSetResponse(u,response);
@@ -69,4 +69,5 @@ test('low quality omits fine foam and changing to Finale clears all shared biome
   env.wildSetResponse(u,null);
   assert.deepEqual(u.biome.value.weights,[0,0,0]);
   assert.equal(u.wind.value,0);
+  assert.equal(u.wetWoodland.value,0);
 });
