@@ -2,6 +2,14 @@
 
 > **Frente gráfica G01–G08** · Consulte o [roadmap gráfico e o prompt da G01](ROADMAP-GRAFICO.md). A Sprint 22.5 e Sirens foram integradas pelos PRs #67 e #68. G01 está proposta para The Bullies e mantém a numeração 23–32 independente. Os registros abaixo refletem cada revisão na época da entrega.
 
+## Sirens · Revisão da abertura e da captura
+
+Esta seção substitui o roteiro de abertura do #68. [PR #71](https://github.com/gfidelisdev/horror-runner/pull/71), base `61caf57`, branch [fix/sirens-side-gate-intro](https://github.com/gfidelisdev/horror-runner/tree/fix/sirens-side-gate-intro). O roadmap gráfico G01–G08 permanece independente.
+
+1. Iniciar Sirens a 0 m em História, Clássico ou F9 com seed 225. Durante aproximadamente 5 s, a câmera mostra a saída principal bloqueada, vira para o portão de serviço, acompanha a abertura e a passagem. Testar pausa, movimento reduzido, primeira e terceira pessoa. A simulação da corrida permanece em 0 m.
+2. Ao receber controle, correr 12 m em uma faixa e 24 m em duas até entrar no primeiro T. A viatura aparece em um lado no último segundo estimado. Escolher a direção livre com Q/E, toque ou LB/RB. Repetir no lado bloqueado, inclusive com imortalidade. A captura deve encerrar a tentativa sem concluir a fase. O reinício pula a abertura. Em uma saída lateral posterior, não escolher mantém a passagem em frente.
+3. Rodar os testes Node, a validação de modelos, o build de Pages e o smoke `response-assets`. Procurar as imagens `sirens-01-main` até `sirens-06-T` no grupo core da CI. Revisão visual em aparelho físico pendente. Verificar a situação do PR pelo nome da branch antes de integrar.
+
 ## Sprint 22.5 · Entrega extraordinária em revisão
 
 Base [`e1c5e88`](https://github.com/gfidelisdev/horror-runner/commit/e1c5e88e2446c9c04264cc9e1d2368c428fae60c), após as integrações [#63](https://github.com/gfidelisdev/horror-runner/pull/63) e [#64](https://github.com/gfidelisdev/horror-runner/pull/64). A [branch de revisão](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-22-5-oppressive-horror) é independente do trabalho nos policiais de Sirens. Sem merge. A próxima etapa regular continua sendo a [Sprint 23](ROADMAP-22-32.md). Os registros anteriores são históricos.
@@ -297,11 +305,3 @@ A Sprint 22.5 foi integrada em [#67](https://github.com/gfidelisdev/horror-runne
 * Na saída lateral, seguir sem comando mantém a corrida. Q/E, LB/RB ou a seta da saída selecionam a curva. Repetir o comando antes da decisão cancela a seleção lateral. No T, escolher o lado livre. Sem escolha, continua valendo a seleção automática da rota de risco, que pode coincidir com a patrulha. Virar para o bloqueio encerra a tentativa sem conceder o bônus da rota.
 * O policial avança até 9 m, acompanha a posição lateral e fixa a direção nos últimos 11 m. O contato comum mantém a retenção e o aumento de pânico existentes. O teste de colisão inclui o avanço do policial no quadro.
 * Verificar `node --test tests/*.test.cjs`, validação dos modelos, build de Pages e `node scripts/smoke-pages.cjs response-assets`. A execução local passou nos 245 testes, modelos e build. Chromium local indisponível. Conferir a CI do PR e as imagens `sirens-*.jpg` no grupo core. Revisão em aparelho físico pendente.
-
-## Sirens · Revisão da abertura e da captura
-
-Esta seção substitui o roteiro de abertura do #68. Base `61caf57`, branch [fix/sirens-side-gate-intro](https://github.com/gfidelisdev/horror-runner/tree/fix/sirens-side-gate-intro). O roadmap gráfico G01–G08 permanece independente.
-
-1. Iniciar Sirens a 0 m em História, Clássico ou F9 com seed 225. Durante aproximadamente 5 s, a câmera mostra a saída principal bloqueada, vira para o portão de serviço, acompanha a abertura e a passagem. Testar pausa, movimento reduzido, primeira e terceira pessoa. A simulação da corrida permanece em 0 m.
-2. Ao receber controle, correr 12 m em uma faixa e 24 m em duas até entrar no primeiro T. A viatura aparece em um lado no último segundo estimado. Escolher a direção livre com Q/E, toque ou LB/RB. Repetir no lado bloqueado, inclusive com imortalidade. A captura deve encerrar a tentativa sem concluir a fase. O reinício pula a abertura. Em uma saída lateral posterior, não escolher mantém a passagem em frente.
-3. Rodar os testes Node, a validação de modelos, o build de Pages e o smoke `response-assets`. Procurar as imagens `sirens-01-main` até `sirens-06-T` no grupo core da CI. Revisão visual em aparelho físico pendente. Verificar a situação do PR pelo nome da branch antes de integrar.

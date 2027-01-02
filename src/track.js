@@ -93,7 +93,7 @@ function spawnNextFrom(prev) {
   if (rawBiome === 'city_to_woods' && sirensRoad(curCfg()) && !trackStartOffset && nextSegDist<=48) {
     forced=nextSegDist===24?'straight':'fork';
     opts.lanes=2;
-    if(forced==='straight')opts.special='sirens_alley';
+    if(forced==='straight')opts.special='school_start';
   } else if (rawBiome === 'alley') {
     // The three stages must appear in order on every branch, even after
     // score bonuses or a late approach. Never generate a bare haven here.
@@ -199,7 +199,7 @@ function spawnNextFrom(prev) {
     }
   }
   if (tp === 'haven') havenSpawned = true;
-  if (s.special!=='sirens_alley' && nextSegDist - trackStartOffset > 40) spawnOnSeg(s);
+  if (nextSegDist - trackStartOffset > 40) spawnOnSeg(s);
   return s;
 }
 

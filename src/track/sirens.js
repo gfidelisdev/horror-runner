@@ -7,7 +7,7 @@ function sirensRoad(cfg){
 function schoolServiceLane(seg){
   const g=seg.group,b=new EnvironmentBatch(),frame=urbanFrameAt(seg.sample(0));
   const add=(key,x,y,s,w,h,d,color,rot)=>b.shape(frame,key,x,y,-s,w,h,d,color,rot);
-  const yard=seg.special==='school_start';
+  const yard=seg.lanes===1;
   g.add(new THREE.Mesh(ribbonGeo(seg.samples,86,-.14),mSide));
   g.add(new THREE.Mesh(ribbonGeo(seg.samples,yard?5:6.2,0),mSidewalk));
   g.add(new THREE.Mesh(ribbonGeo(seg.samples,yard?(_,u)=>2.45+1.75*Math.max(0,(u-.76)/.24):4.2,.023),mAsphalt));
