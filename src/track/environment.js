@@ -264,18 +264,21 @@ class EnvironmentBatch {
     }
     g.computeVertexNormals();this.wildCrown=g;return g;
   }
-  shape(frame,key,x,y,z,w,h,d,tint,{rx=0,ry=0,rz=0,foliage=false,cylinder=false,cone=false,crown=false,geometry=null}={}){
+  shape(frame,key,x,y,z,w,h,d,tint,{rx=0,ry=0,rz=0,foliage=false,cylinder=false,cone=false,crown=false,geometry=null,alleyFacade=0}={}){
     const geom=geometry||(crown?this.wildCrownGeometry():foliage?this.foliage:cone?this.cone:cylinder?this.cylinder:this.box), p=geom.attributes.position, n=geom.attributes.normal,uv=geom.attributes.uv;
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry+frame.yaw,rz,'YXZ'));
     const pos=urbanLocalPoint(frame,x,y,z);
     const m=URBAN_SURFACES[key], scale=m.size;
     let out=this.data.get(key);
     if(!out){out={pos:[],normal:[],uv:[],color:[],indices:[]};this.data.set(key,out);}
+    const weather=this.alleyWeather&&['brick','plaster','concrete'].includes(key);
+    if(weather&&!out.alleyFace)out.alleyFace=[];
     const off=out.pos.length/3,col=new THREE.Color(tint),v=new THREE.Vector3(),normal=new THREE.Vector3();
     for(let i=0;i<p.count;i++){
       v.set(p.getX(i)*w,p.getY(i)*h,p.getZ(i)*d).applyQuaternion(q).add(pos);
       normal.set(n.getX(i)/w,n.getY(i)/h,n.getZ(i)/d).normalize().applyQuaternion(q);
       out.pos.push(v.x,v.y,v.z);out.normal.push(normal.x,normal.y,normal.z);
+      if(weather)out.alleyFace.push(p.getX(i),v.y-frame.origin.y,h,alleyFacade&&n.getZ(i)>.5?alleyFacade:0);
       const faceX=Math.abs(n.getX(i))>.5, faceY=Math.abs(n.getY(i))>.5;
       out.uv.push((uv?uv.getX(i):0)*(key.endsWith('Sign')?1:(faceX?d:w)/scale),(uv?uv.getY(i):0)*(key.endsWith('Sign')?1:(faceY?d:h)/scale));
       // Slight baked occlusion beneath cornices/on undersides, no costly per-lamp shadows.
@@ -293,8 +296,9 @@ class EnvironmentBatch {
     for(const [key,out] of this.data){
       const g=new THREE.BufferGeometry();
       for(const [k,data,n] of [['position',out.pos,3],['normal',out.normal,3],['uv',out.uv,2],['color',out.color,3]])g.setAttribute(k,new THREE.Float32BufferAttribute(data,n));
+      if(out.alleyFace)g.setAttribute('alleyFace',new THREE.Float32BufferAttribute(out.alleyFace,4));
       g.setIndex(out.indices);g.computeBoundingSphere();
-      const mesh=new THREE.Mesh(g,palette[key]);mesh.name='urban-surface-'+key;root.add(mesh);
+      const mesh=new THREE.Mesh(g,palette[key]);mesh.name='urban-surface-'+key;if(out.alleyFace)applyAlleyMaterial(mesh,key);root.add(mesh);
       triangles+=out.indices.length/3;
     }
     root.userData.triangles=triangles;root.userData.batches=root.children.length;
@@ -347,7 +351,8 @@ function buildUrbanLot(batch,seg,lot,district,townArt=false) {
   }
   const brick=type==='rowhouse'||type==='workshop'||r()<.30;
   const facade=brick?'brick':'plaster',wallColor=brick?[0xa6785d,0x9c7368,0xa98670][Math.floor(r()*3)]:color;
-  add(facade,0,h*.5,-d*.5,w,h,d,wallColor);
+  const alleyFacade=type==='house'||type==='rowhouse'?1:type==='shop'?2:type==='office'?4:3;
+  add(facade,0,h*.5,-d*.5,w,h,d,wallColor,{alleyFacade});
   // Dark plinth, articulated facade/cornice and varied rooflines.
   add('concrete',0,.23,.035,w+.025,.46,.12,0x807569);
   add('concrete',0,h-.14,.025,w+.025,.19,.18,0x8a8477);
@@ -445,12 +450,14 @@ function buildUrbanStreetFurniture(batch,seg,layout){
     const sm=seg.sample(seg.len*(side===1?.77:.23)), frame=urbanFrameAt(sm);
     const x=side*4.26,add=(...args)=>batch.shape(frame,...args);
     add('metal',x,2.27,0,.13,4.53,.13,0x6e7878);
+    if(batch.alleyWeather)batch.alleyContacts.push({s:seg.len*(side===1?.77:.23),side,lat:4.26,width:.62,depth:.62});
     add('metal',x-side*.29,4.49,0,.74,.105,.12,0x6e7878);
     add('metal',x-side*.64,4.36,0,.41,.17,.32,0x626d6e);
     add('glass',x-side*.64,4.26,0,.30,.05,.23,0xc1bd9e);
     // Occasional utility cabinet or tree, not scenery scattered in the road.
     if(r()<.55){
       add('metal',side*4.72,.47,1.7,.55,.95,.45,0x667067);
+      if(batch.alleyWeather)batch.alleyContacts.push({s:Math.max(0,seg.len*(side===1?.77:.23)-1.7),side,lat:4.72,width:.90,depth:1.05});
       add('metal',side*4.72,.99,1.7,.61,.12,.51,0x8d9180);
     }
   }
@@ -482,11 +489,19 @@ function buildUrbanGround(seg,g,sp,funnel,roadW,walkW){
     g.add(urbanStrip(seg,sp,u=>side*(size(roadW,u)*.5-.09),.16,.029,'asphalt',0x494b48,'urban-gutter'));
   }
 }
-function buildUrbanStreet(seg,g,townArt=false){
+function buildUrbanStreet(seg,g,townArt=false,alleyWeather=false){
   const layout=planUrbanLots(seg,GOAL), batch=new EnvironmentBatch();
-  for(const lot of layout.lots)buildUrbanLot(batch,seg,lot,layout.district,townArt);
+  batch.alleyWeather=alleyWeather;batch.alleyContacts=[];
+  for(const lot of layout.lots){
+    buildUrbanLot(batch,seg,lot,layout.district,townArt);
+    if(alleyWeather&&lot.car)batch.alleyContacts.push({s:lot.s,side:lot.side,lat:4.98,width:4.05,depth:1.95});
+    if(alleyWeather&&['house','rowhouse','shop','office'].includes(lot.type)){
+      const x=lot.type==='shop'?lot.width*.32:lot.type==='office'?0:-lot.width*.29;
+      batch.alleyContacts.push({s:lot.s-lot.side*x,side:lot.side,lat:lot.setback-.42,width:1.5,depth:.90});
+    }
+  }
   buildUrbanStreetFurniture(batch,seg,layout);
-  buildUrbanContactShadows(seg,g,layout.lots.filter(l=>l.type!=='garden').map(l=>({s:l.s,side:l.side,lat:l.setback-.44,width:l.width+.35,depth:2.8})));
+  buildUrbanContactShadows(seg,g,layout.lots.filter(l=>l.type!=='garden').map(l=>({s:l.s,side:l.side,lat:l.setback-.44,width:l.width+.35,depth:2.8})),batch.alleyContacts,alleyWeather);
   const root=batch.finish(g);
   root.userData.district=layout.district;root.userData.lots=layout.lots;
   return root;
@@ -546,8 +561,8 @@ function buildUrbanDeadEnd(arch,seg){
 // batch per segment, not an extra light or a shadow map. It grounds façades
 // without obscuring the road or demanding new GPU shadow passes.
 let urbanContactMaterial=null;
-function buildUrbanContactShadows(seg,group,patches){
-  if(!patches.length)return;
+function buildUrbanContactShadows(seg,group,patches,extra=[],alleyWeather=false){
+  if(!patches.length&&!extra.length)return;
   if(!urbanContactMaterial){
     const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
     const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(32,32,2,32,32,32);
@@ -557,7 +572,7 @@ function buildUrbanContactShadows(seg,group,patches){
     protectTrackResources(urbanContactMaterial);
   }
   const pos=[],uv=[],idx=[];
-  for(const patch of patches){
+  for(const patch of [...patches,...extra]){
     const f=urbanFrame(seg,patch.s,patch.side,patch.lat),o=pos.length/3;
     for(const [x,z,u,v] of [[-1,-1,0,0],[-1,1,0,1],[1,-1,1,0],[1,1,1,1]]){
       const p=urbanLocalPoint(f,x*patch.width/2,.034,z*patch.depth/2);
@@ -567,7 +582,11 @@ function buildUrbanContactShadows(seg,group,patches){
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);
-  const mesh=new THREE.Mesh(geo,urbanContactMaterial);mesh.name='urban-contact-shadows';group.add(mesh);
+  const mesh=new THREE.Mesh(geo,urbanContactMaterial);mesh.name='urban-contact-shadows';
+  if(alleyWeather){
+    applyAlleyMaterial(mesh,'contact');mesh.userData.g01ShadowCount=patches.length*6;
+  }
+  group.add(mesh);
 }
 
 // One inexpensive camera-centred dome, a baked cloud-noise texture and

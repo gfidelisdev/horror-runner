@@ -297,3 +297,13 @@ A Sprint 22.5 foi integrada em [#67](https://github.com/gfidelisdev/horror-runne
 * Na saída lateral, seguir sem comando mantém a corrida. Q/E, LB/RB ou a seta da saída selecionam a curva. Repetir o comando antes da decisão cancela a seleção lateral. No T, escolher o lado livre. Sem escolha, continua valendo a seleção automática da rota de risco, que pode coincidir com a patrulha. Virar para o bloqueio encerra a tentativa sem conceder o bônus da rota.
 * O policial avança até 9 m, acompanha a posição lateral e fixa a direção nos últimos 11 m. O contato comum mantém a retenção e o aumento de pânico existentes. O teste de colisão inclui o avanço do policial no quadro.
 * Verificar `node --test tests/*.test.cjs`, validação dos modelos, build de Pages e `node scripts/smoke-pages.cjs response-assets`. A execução local passou nos 245 testes, modelos e build. Chromium local indisponível. Conferir a CI do PR e as imagens `sirens-*.jpg` no grupo core. Revisão em aparelho físico pendente.
+
+## G01 · The Bullies — umidade e desgaste · 01/01/2027
+
+[PR #70](https://github.com/gfidelisdev/horror-runner/pull/70), branch `feat/g01-alley-materials`, base `61caf57`, implementação `ec62635`; sem merge. Entrega exclusiva da Sprint gráfica G01. Histórico das Sprints 1–22.5, Sirens e plano 23–32 preservados.
+
+- Em História, F9, seed 225, dificuldade normal, testar início, 288 e 720 m nas duas câmeras, baixa/alta e com opções de conforto. Nas retas comuns de The Bullies, verificar juntas de remendos, sarjetas úmidas que respondem à luz, escorridos sob detalhes das fachadas, limo basal e contato dos objetos. Não há novos obstáculos ou alterações da pista. O estreitamento final, Clássico, School, Sirens e Cracks não usam os materiais G01.
+- Reproduzir os oito pares e os três controles com `node scripts/smoke-pages.cjs act-one`; imagens `g01-*-before/after.jpg`, três quadros de movimento e `g01-cost.json` vão para o artefato da suíte act-one. Verificar também `alley`, `classics`, `urban` e `response-assets` na CI. Testes locais: 247/247, validação GLB e build aprovados.
+- O [roadmap gráfico](ROADMAP-GRAFICO.md#registro-g01--01012027--implementação-em-revisão) contém os detalhes técnicos, medições e limitações. Conferir o estado da CI do último commit no PR #70 antes de integrar. SwiftShader não representa FPS de celular; teste físico pendente. Não começar G02 ou Sprint 23 sem decisão do usuário.
+
+- CI: a falha de contexto Chromium do smoke de áudio espacial ocorria também na master base; o ajuste de infraestrutura isola o teste espacial em navegador novo, sem alterar a lógica de áudio ou quaisquer fases.
