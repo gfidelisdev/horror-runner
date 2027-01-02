@@ -189,8 +189,18 @@ const { chromium } = require('playwright');
     // Use an independent browser for the offline/live spatial-audio fixture:
     // the baseline CI can lose its execution context after those stresses.
     await fresh(19);
+    // Drain the title frame before the gesture. Let both pack changes settle
+    // before handing the same AudioContext to the offline and live checks.
+    await page.evaluate(async()=>{
+      await assetFocusPromise;
+      await new Promise(done=>{
+        const raf=window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame=()=>0;
+        raf(()=>done());
+      });
+    });
     await page.locator('#go').evaluate(button => button.click());
-    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;exitToMenu();});
+    await page.evaluate(async()=>{await assetFocusPromise;exitToMenu();await assetFocusPromise;});
     const spatial=await require('./spatial-audio-smoke.cjs')(page);
     fs.writeFileSync(path.join(evidenceDir,'spatial-audio19.json'),JSON.stringify(spatial,null,2)+'\n');
     // Freefall and checkpoint stress tests have streamed many assets already.
@@ -570,6 +580,12 @@ const { chromium } = require('playwright');
     for(const r of wilderness.resources){
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
+    // Isolate the second visual matrix from the preceding geometry stress.
+    await fresh();
+    await page.evaluate(async()=>{
+      window.requestAnimationFrame=()=>0;
+      for(const f of ['hat','boy','adult'])await assetQueue.request('mc_'+f,0,true);
+    });
     await require("./wilderness-art-smoke.cjs")(page,saveImage,evidenceDir);
     await fresh(15,true);
     await require("./swamp-spider-smoke.cjs")(page,saveImage);
@@ -577,6 +593,9 @@ const { chromium } = require('playwright');
     if(enabled('atmosphere')){
       await fresh(6119);
       await require('./atmosphere-smoke.cjs')(page,saveImage);
+      const boot=Date.now();
+      await fresh(225,true);
+      await require('./campaign-review.cjs')(page,saveImage,evidenceDir,Date.now()-boot);
     }
     if(enabled('act-one')){
       await fresh(5101);

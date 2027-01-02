@@ -133,3 +133,26 @@ test('manual graphics preferences override adaptation; pause and background cann
   assert.equal(run('adaptiveGraphics.effective'),'low');
   assert.deepEqual(changes,[1]);
 });
+
+test('retirement releases lazy bone textures on private rigs only, including late upgrades',()=>{
+  const ctx=vm.createContext({});
+  vm.runInContext(read('src/game/resources.js')+'\n'+read('src/assets.js'),ctx);
+  const run=code=>vm.runInContext(code,ctx);
+  run(`
+    let releases=0;
+    const scene={}, THREE={SkeletonUtils:{}};
+    const node=()=>({isSkinnedMesh:true,skeleton:{dispose(){releases++;}}});
+    const shared=node();
+    const meshRoot=mesh=>({userData:{},traverse(fn){fn(mesh);}});
+    ASSETS.demo={clone:()=>meshRoot(shared)};
+    const roots=[cloneAsset('demo')];
+    const group={traverse(fn){roots.forEach(root=>root.traverse(fn))}};
+    ownTrackRoot(group);
+    THREE.SkeletonUtils.clone=()=>meshRoot(node());
+    roots.push(cloneAsset('demo'));
+    const survivor=cloneAsset('demo');
+    releaseTrackRoot(group);
+    releaseTrackRoot(group);
+  `);
+  assert.equal(run('releases'),1);
+});

@@ -55,3 +55,32 @@ test('low quality reuses the lights and restores them on early returns and rende
   ctx.highContrast=false;ctx.curCfg=()=>api.LVC[10];
   assert.equal(paint(snapshot),base);
 });
+
+test('campaign storm pulses have one crest at 30, 60 and 120 Hz',()=>{
+  const strike=vm.runInNewContext(code+';storyLightning');
+  for(const hz of [30,60,120]){
+    const values=Array.from({length:.4*hz+1},(_,i)=>strike(.4-i/hz));
+    const peak=values.indexOf(Math.max(...values));
+    assert.ok(peak>0 && peak<values.length-1 && values[peak]>.6);
+    assert.equal(values[0]+values.at(-1),0);
+    for(let i=1;i<values.length;i++){
+      assert.ok(i<=peak?values[i]>=values[i-1]:values[i]<=values[i-1]);
+      assert.ok(Math.abs(values[i]-values[i-1])<.30);
+    }
+  }
+});
+
+test('campaign fill narrows exposure spread without reversing day and dusk',()=>{
+  const fill=vm.runInNewContext(code+';campaignFill');
+  for(const aspect of [.46,.75,1,1.78]){
+    const lit=(level,key)=>{
+      const base=api.LVC[level].hemi[2], factor=api.NIGHT_LIGHT[key][2];
+      return base*(factor+fill(base*factor,aspect));
+    };
+    assert.ok(lit(5,'street')>lit(6,'city'));
+    assert.ok(lit(5,'street')-lit(2,'twisted')<.95*.88-.68*.76);
+    assert.ok(lit(1,'ward')>.82*.69);
+  }
+  assert.ok(fill(.6,.46)>fill(.6,1));
+  assert.ok(fill(.6,.46,1)>fill(.6,.46));
+});

@@ -112,7 +112,12 @@ test('bootstrap preloadScripts injects preload links and preserves sequential sc
     console
   });
   vm.runInContext(read('src/bootstrap.js'), ctx);
-  await new Promise(resolve => setTimeout(resolve, 25));
+  // Drain the two mocked script load events in order, independent of CPU load.
+  assert.deepEqual(loadOrder, ['src/a.js']);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(initCalled, false);
+  assert.deepEqual(loadOrder, ['src/a.js','src/b.js']);
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(
     preloadLinks.map(el => ({ tag: el.tagName, rel: el.rel, as: el.as, href: el.href })),
     [

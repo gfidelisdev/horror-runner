@@ -6,8 +6,15 @@ const MIXERS = [];
 function cloneAsset(key, scaleMult = 1, animName = null, actorOptions = null) {
   const a = ASSETS[key];
   if (!a) return null;
-  const c = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone) ? THREE.SkeletonUtils.clone(a) : a.clone();
-  c.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+  const independent = !!THREE.SkeletonUtils?.clone;
+  const c = independent ? THREE.SkeletonUtils.clone(a) : a.clone();
+  c.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    o.frustumCulled = false;
+    // A plain clone can still use the catalog skeleton. Only SkeletonUtils
+    // allocates private skeletons for each skinned mesh.
+    if (independent && o.skeleton) privateRigMeshes.add(o);
+  });
   c.userData.assetKey = key;
   if (scaleMult !== 1) c.scale.multiplyScalar(scaleMult);
   const anims = ASSET_ANIMS[key];
