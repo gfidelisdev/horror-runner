@@ -162,8 +162,104 @@ function sirensJunction(seg){
   root.visible=false;
   seg.group.add(root);
   const cars=forward?makeSirensCars(root):[];
+  if(forward)for(const entry of cars){
+    entry.door=sirensDoor(entry.car,entry.side);
+    entry.officer=sirensOfficer(root,entry.side,false);
+    entry.officer.actor.visible=false;
+  }
   const lamps=forward?cars.flatMap(c=>c.lamps):sirensBeacons(root,false);
   seg.police={side,root,lamps,cars,deadline};
+}
+
+// The side street centres at s=10. Both the approach and the arrest use
+// a frame at s=5, so local z=-15 puts the cordon 10 m past the crossing.
+const SIRENS_STOP=15;
+function sirensRamp(k){
+  k=Math.max(0,Math.min(1,k));
+  return k*k*(3-2*k);
+}
+function sirensConvoyPose(left,lead,side){
+  // Distance rather than elapsed time keeps the stop aligned with the
+  // junction even if Jacob sprints, stumbles or pauses on the approach.
+  const k=Math.max(0,Math.min(1,1-left/lead));
+  const drive=Math.min(1,k/(side<0?.72:.77));
+  const turn=sirensRamp((drive-.61)/.39);
+  return {depth:(side<0?36:40)*(1-drive)**1.55,
+    turn:turn*1.36,lane:1.85+.71*turn+.64*Math.sin(turn*Math.PI),
+    door:sirensRamp((k-.77)/.135),exit:sirensRamp((k-.83)/.17)};
+}
+
+function sirensOfficer(root,side,rear){
+  const model=makeResponseStaff('police',side>0?1:0);
+  const actor=model||cops[0].fb.clone();
+  if(!model)protectTrackResources(actor);
+  root.add(actor);
+  return {actor,model,side,rear};
+}
+
+// A hinged panel and window on the side facing the runner. The vehicle
+// asset is a single rigid shell, so the door also masks the exit step.
+function sirensDoor(car,side){
+  const hinge=new THREE.Group();
+  hinge.position.set(side*1.04,0,.82);
+  for(const [y,h,color] of [[.77,.72,0xd7d8d5],[1.35,.44,0x212b34],[.92,.12,0x182331]]){
+    const panel=new THREE.Mesh(new THREE.BoxGeometry(h===.12?.084:.07,h,1.17),
+      new THREE.MeshStandardMaterial({color,roughness:.56}));
+    panel.position.set(0,y,-.585);
+    hinge.add(panel);
+  }
+  car.add(hinge);
+  hinge.visible=false;
+  return hinge;
+}
+
+function moveSirensConvoy(seg,left,dt){
+  const p=seg.police;
+  if(!p.root.visible){
+    p.lead=Math.max(1,left);
+    p.root.visible=true;
+    p.since=t;
+    p.root.updateWorldMatrix(true,false);
+  }
+  for(const entry of p.cars){
+    const {side,car,door,officer}=entry;
+    const pose=sirensConvoyPose(left,p.lead,side);
+    // Follow the actual continuation instead of driving through buildings
+    // when the road bends beyond the interception point.
+    if(pose.depth>0&&seg.next){
+      let road=seg.next,d=pose.depth;
+      while(d>road.len&&road.next){d-=road.len;road=road.next;}
+      const sm=road.sample(d);
+      car.position.copy(p.root.worldToLocal(sm.pos.addScaledVector(sm.right,side*pose.lane)));
+      car.rotation.y=sm.yaw-seg.startYaw-side*pose.turn;
+    }else{
+      car.position.set(side*pose.lane,0,-SIRENS_STOP-pose.depth);
+      car.rotation.y=-side*pose.turn;
+    }
+    door.visible=pose.door>0;
+    door.rotation.y=-side*pose.door*1.12;
+    const {actor,model}=officer;
+    actor.visible=pose.exit>0;
+    if(actor.visible){
+      actor.position.set(side*(2.84-.36*pose.exit),-.42*(1-pose.exit),-SIRENS_STOP+.81+1.19*pose.exit);
+      actor.rotation.y=-side*(.12+.34*pose.exit);
+      updateResponseStaff(model,dt,true,2.8);
+    }
+  }
+  flashSirens(p.lamps,t-p.since);
+}
+
+function approachSirensConvoy(start,s,dt){
+  let distance=-s;
+  for(let seg=start;seg&&distance<52;seg=seg.next){
+    if(seg.sirensChoice&&!seg.chosen){
+      const left=distance+seg.sirensChoice.deadline;
+      if(seg.police?.side===0&&left<=52)moveSirensConvoy(seg,left,dt);
+      break;
+    }
+    if(seg.type==='turn'||seg.type==='fork')break;
+    distance+=seg.len;
+  }
 }
 
 function makeSirensCars(root){
@@ -211,8 +307,8 @@ function sirensCapturePose(age,forward=false){
   };
   const run=Math.min(1,age/1.82),brake=ease(.35,1.64);
   const runner=forward?-6.6-1.4*ease(0,.42):3.7-11.7*run*(2-run);
-  return {runner,car:forward?-14:-23+9*brake,turn:forward?1.36:1.36*ease(.66,1.68),
-    front:ease(1.55,3.56),rear:ease(.54,3.32),hands:ease(2.64,3.57),
+  return {runner,car:forward?-SIRENS_STOP:-23+9*brake,turn:forward?1.36:1.36*ease(.66,1.68),
+    front:forward?ease(0,3.06):ease(1.55,3.56),rear:ease(.54,3.32),hands:ease(2.64,3.57),
     reach:ease(3.02,3.7),camera:ease(0,.52)};
 }
 
@@ -227,7 +323,10 @@ function clearSirensCapture(){
 }
 function beginSirensCapture(junction,dir){
   const forward=dir===0;
-  if(forward)junction.chosen=true;
+  if(forward){
+    moveSirensConvoy(junction,0,0);
+    junction.chosen=true;
+  }
   else{
     junction.police.root.visible=false;
     commitTurn(dir);
@@ -238,15 +337,9 @@ function beginSirensCapture(junction,dir){
   root.rotation.y=origin.yaw;
   // A straight blockade is already in view and belongs to the junction.
   const cars=forward?junction.police.cars:makeSirensCars(root),officers=[];
-  for(const side of [-1,1]){
-    for(const rear of [false,true]){
-      const model=makeResponseStaff('police',side>0?1:0);
-      const actor=model||cops[0].fb.clone();
-      actor.visible=true;
-      if(!model)protectTrackResources(actor);
-      root.add(actor);
-      officers.push({actor,model,side,rear});
-    }
+  for(const entry of cars){
+    officers.push(forward?entry.officer:sirensOfficer(root,entry.side,false));
+    officers.push(sirensOfficer(root,entry.side,true));
   }
   scene.add(ownTrackRoot(root));
   root.updateMatrixWorld(true);
@@ -273,11 +366,12 @@ function updateSirensCapture(dt){
   for(const {actor,model,side,rear} of shot.officers){
     const k=rear?pose.rear:pose.front;
     const x=side*((rear?1.4:2.48)*(1-k)+.68*k);
-    const z=rear?3.1-10.48*k:-12.55+3.92*k;
+    const frontStart=shot.forward?-SIRENS_STOP+2:-12.55;
+    const z=rear?3.1-10.48*k:frontStart+(-8.63-frontStart)*k;
     const pace=dt?Math.hypot(actor.position.x-x,actor.position.z-z)/dt:0;
     actor.position.set(x,0,z);
     actor.rotation.y=Math.atan2(-x,(rear?-1:1)*Math.max(.6,Math.abs(z+8)));
-    actor.visible=rear||age>=1.48;
+    actor.visible=rear||shot.forward||age>=1.48;
     updateResponseStaff(model,dt,pace>.15,pace,pose.reach);
     if(!model)for(const i of [3,4])actor.children[i].rotation.x=pace>.15?Math.sin(age*13+i*Math.PI)*.62:0;
   }

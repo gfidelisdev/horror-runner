@@ -91,11 +91,30 @@ test('cars converge only after turning, both pairs reach a stationary runner',()
       const p=pose(i/60,forward);
       assert.ok(p.runner>=-8.001&&p.runner<=prev.runner);
       assert.ok(p.car>=prev.car && p.car<p.runner-5);
-      if(forward)assert.equal(p.car,-14);
+      if(forward)assert.equal(p.car,-15);
       prev=p;
     }
     assert.equal(prev.front,1);assert.equal(prev.rear,1);
     assert.equal(prev.hands,1);assert.equal(prev.reach,1);
-    assert.equal(prev.car,-14);
+    assert.equal(prev.car,forward?-15:-14);
+  }
+});
+
+test('front blockade approaches from depth, brakes and only then releases both officers',()=>{
+  const pose=vm.runInNewContext(code+';sirensConvoyPose');
+  for(const lead of [18,35,52])for(const side of [-1,1]){
+    let last=pose(lead,lead,side);
+    assert.ok(last.depth>=36);
+    assert.equal(last.turn,0);
+    for(let i=1;i<=200;i++){
+      const p=pose(lead*(1-i/200),lead,side);
+      assert.ok(p.depth<=last.depth&&p.turn>=last.turn);
+      if(p.door>0)assert.equal(p.depth,0);
+      if(p.exit>0)assert.ok(p.door>.35);
+      last=p;
+    }
+    assert.equal(last.door,1);
+    assert.equal(last.exit,1);
+    assert.equal(last.turn,1.36);
   }
 });
