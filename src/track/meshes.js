@@ -246,6 +246,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
       buildShutterCoast(seg,g,sp,trunkSp,dreamSites(seg,biome,GOAL));
     } else buildDreamEnvironment(seg,g,sp,trunkSp,biome);
     if (biome === 'dream_jacob') buildImpossibleArchitecture(seg,biome);
+    if (biome === 'dream_jacob' || (biome === 'dream_shutter' && !shutterBaseline)) buildDreamSlits(seg,biome);
   } else if (biome === 'woods') {
     const tr = new THREE.Mesh(ribbonGeo(trunkSp, 5.2, .025), mTrail); g.add(tr);
     const sd = new THREE.Mesh(ribbonGeo(sp, 86, -.15), mSide); g.add(sd);
