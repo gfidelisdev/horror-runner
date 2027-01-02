@@ -317,6 +317,7 @@ function populateEncounterTools(pt) {
     }
     debugPrepLevel(params.level, params.offset, params.seed, params.chapter);
     state = 'play';
+    if(curSeg?.schoolExit)beginSirensOpening();
     syncHudVisibility();
   }
   $('debugStart').onclick = () => {

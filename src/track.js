@@ -90,10 +90,10 @@ function spawnNextFrom(prev) {
   // Scripted thematic approach & transition zones for Chapters 1, 2, 3
   let forced = null;
   const opts = { parent: prev, trackStart: prev.trackStart + prev.len, sinceJunc: (prev.sinceJunc || 0) + 1 };
-  if (rawBiome === 'city_to_woods' && sirensRoad(curCfg()) && !trackStartOffset && nextSegDist<=140) {
-    // Two clear approaches at the school. The rest of the district is procedural.
-    forced=nextSegDist===72?'sideexit':nextSegDist===140?'fork':'straight';
-    if(forced==='sideexit')opts.sideDir=rnd('route')<.5?1:-1;
+  if (rawBiome === 'city_to_woods' && sirensRoad(curCfg()) && !trackStartOffset && nextSegDist<=48) {
+    forced=nextSegDist===24?'straight':'fork';
+    opts.lanes=2;
+    if(forced==='straight')opts.special='sirens_alley';
   } else if (rawBiome === 'alley') {
     // The three stages must appear in order on every branch, even after
     // score bonuses or a late approach. Never generate a bare haven here.
@@ -199,7 +199,7 @@ function spawnNextFrom(prev) {
     }
   }
   if (tp === 'haven') havenSpawned = true;
-  if (nextSegDist - trackStartOffset > 40) spawnOnSeg(s);
+  if (s.special!=='sirens_alley' && nextSegDist - trackStartOffset > 40) spawnOnSeg(s);
   return s;
 }
 
@@ -324,7 +324,7 @@ function initTrack(startDist = 0) {
   nextSegDist = trackStartOffset;
   const startOpts = { len: TL, sinceJunc: 2, trackStart: trackStartOffset };
   if (!trackStartOffset && curCfg().biome === 'city_to_woods') startOpts.special = 'school_start';
-  if(startOpts.special && sirensRoad(curCfg()))startOpts.len=48;
+  if(startOpts.special && sirensRoad(curCfg()))startOpts.lanes=1;
   curSeg = makeSeg('straight', new THREE.Vector3(0, 0, 12), 0, startOpts);
   nextSegDist = trackStartOffset + curSeg.len; segS = 12; curYaw = 0; camYaw = 0;
   ensureTrackAhead();

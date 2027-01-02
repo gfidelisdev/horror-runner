@@ -2,49 +2,139 @@
 function sirensRoad(cfg){
   return cfg.id==='ch3_police_escape'&&!cfg.freeRoam&&!cfg.graphMap&&!cfg.editorLevel&&!cfg.customMapUrl;
 }
+// The playable start is 12 m into the first mesh. Everything before it
+// belongs to the courtyard and is traversed only by the opening shot.
 function schoolServiceLane(seg){
   const g=seg.group,b=new EnvironmentBatch(),frame=urbanFrameAt(seg.sample(0));
   const add=(key,x,y,s,w,h,d,color,rot)=>b.shape(frame,key,x,y,-s,w,h,d,color,rot);
+  const yard=seg.special==='school_start';
   g.add(new THREE.Mesh(ribbonGeo(seg.samples,86,-.14),mSide));
-  g.add(new THREE.Mesh(ribbonGeo(seg.samples,8,0),mSidewalk));
-  g.add(new THREE.Mesh(ribbonGeo(seg.samples,6.2,.023),mAsphalt));
-  // Classroom wing along the left, service wall opposite. The walls end
-  // short of the avenue so its sidewalks are visible through the opening.
-  add('brick',-8.1,4.9,21,8,9.8,42,0x995445);
-  add('concrete',-8.1,9.9,21,8.5,.32,42.4,0xb8a48c);
+  g.add(new THREE.Mesh(ribbonGeo(seg.samples,yard?5:6.2,0),mSidewalk));
+  g.add(new THREE.Mesh(ribbonGeo(seg.samples,yard?(_,u)=>2.45+1.75*Math.max(0,(u-.76)/.24):4.2,.023),mAsphalt));
+  const wall=yard?2.18:3.12;
+  const start=yard?7:0,end=seg.len;
+  // Recessed classroom windows and stained masonry on the service side.
+  add('brick',-wall-3.8,4.9,end/2,7.6,9.8,end,0x995445);
+  add('concrete',-wall-3.8,9.9,end/2,8,.32,end,0xb8a48c);
   for(let floor=0;floor<3;floor++){
     const y=1.96+floor*3.12;
-    add('concrete',-4.05,y-1.12,21,.27,.21,42,0xad9986);
-    for(let i=0;i<10;i++){
-      const s=2.1+i*4.14;
-      add('metal',-4.03,y,s,.16,2.04,2.85,0x392f2c);
-      for(const side of [-1,1])add('glass',-3.93,y,s+side*.68,.05,1.82,1.23,(i+floor)%4?0x263841:0x976039);
-      add('metal',-3.88,y+.43,s,.06,.08,2.7,0x453b34);
+    add('concrete',-wall,y-1.12,end/2,.2,.21,end,0xad9986);
+    for(let s=2;s<end-1;s+=4){
+      add('metal',-wall+.04,y,s,.16,2.04,2.85,0x392f2c);
+      for(const side of [-1,1])add('glass',-wall+.14,y,s+side*.68,.05,1.82,1.23,(s/2+floor)%3?0x263841:0x976039);
+      add('metal',-wall+.18,y+.43,s,.06,.08,2.7,0x453b34);
     }
   }
-  add('brick',4.24,1.36,22,.55,2.72,44,0x775347);
-  add('concrete',4.24,2.76,22,.72,.17,44,0xa79480);
-  for(let i=0;i<11;i++){
-    add('concrete',3.94,1.43,i*4.3,.35,2.86,.43,0x887d69);
-    add('rustedMetal',-3.78,4.8,i*4.1,.12,9.6,.12,0x74513a,{cylinder:true});
+  add('brick',wall+.22,1.36,(start+end)/2,.44,2.72,end-start,0x775347);
+  add('concrete',wall+.22,2.76,(start+end)/2,.6,.17,end-start,0xa79480);
+  for(let s=start+1;s<end;s+=4){
+    add('concrete',wall,1.43,s,.28,2.86,.43,0x887d69);
+    add('rustedMetal',-wall+.19,4.8,s,.12,9.6,.12,0x74513a,{cylinder:true});
+  }
+  if(!yard){b.finish(g,'sirens-two-lane-alley');return;}
+  // Broad front entrance faces the street to the right of the service gate.
+  add('paving',5,-.04,3,12,.08,8,0x988d80);
+  add('asphalt',13,-.05,3,9,.08,42,0x544d51);
+  add('brick',18,4,3,2,8,40,0x754334);
+  for(let s=-12;s<=18;s+=3){
+    add('glass',16.96,4.8,s,.12,2.2,1.7,0x334451);
+    add('concrete',16.85,3.62,s,.32,.18,2,0x998477);
   }
   for(const side of [-1,1]){
-    const x=side*3.48;
-    add('brick',x,1.95,19,.56,3.9,.64,0x884132);
-    add('concrete',x,3.97,19,.68,.2,.76,0xb3a285);
-    add('lightPanel',x,3.53,18.65,.28,.38,.12,0xffb45f);
-    for(let i=0;i<=16;i++){
-      const s=19.4+i*.19;
-      add('rustedMetal',x,1.73,s,.077,3.22,.077,i%3?0x864125:0xc86f35);
-      add('rustedMetal',x,3.45,s,.135,.26,.135,0xad5c32,{cone:true});
-    }
-    for(const y of [.28,1.12,3.04])add('rustedMetal',x,y,20.92,.15,.14,3.28,0xb9693e);
-    add('rustedMetal',x,1.64,20.92,.11,.12,4.1,0x984524,{rx:side*.7});
-    for(const y of [.42,2.85])add('metal',x,y,19.34,.26,.32,.26,0x42322e,{cylinder:true});
-    for(let i=0;i<5;i++)add('paving',side*3.32,.046,25+i*4,.39,.05,3.95,0x827d70);
+    const s=3+side*3.45;
+    add('brick',7.5,2,s,1,4,.92,0x844336);
+    add('concrete',7.5,4.08,s,1.24,.22,1.18,0xb4a58c);
+    add('lightPanel',6.97,3.36,s,.1,.52,.3,0xffae54);
+    add('brick',4.6,1.45,3+side*4,6.4,2.9,.4,0x844336);
+    const car=buildPoliceCruiser();
+    car.position.copy(seg.sample(3).pos);
+    car.position.x+=11.5;car.position.z+=side*2.5;
+    car.rotation.y=-Math.PI/2+side*.27;
+    g.add(car);
+    add('brick',side*1.78,1.46,6.3,1.52,2.92,.38,0x774338);
+    add('concrete',side*1.78,2.97,6.3,1.65,.16,.52,0xbab198);
+    add('rustedMetal',side*1.02,1.28,6.3,.13,2.56,.16,0xa24c29);
   }
-  for(let i=0;i<12;i++)add('metal',0,.039,23+i*.085,6.2,.015,.045,0x342f2d);
+  add('metal',7.5,4.18,3,.42,.4,7.4,0x382d28);
+  for(let i=0;i<10;i++)add('metal',0,.037,10+i*.085,3.8,.014,.045,0x342f2d);
   b.finish(g,'sirens-school-service-gate');
+  const leaf=new EnvironmentBatch(),local={origin:new THREE.Vector3(),yaw:0};
+  const iron=(x,y,w,h,rot={})=>leaf.shape(local,'rustedMetal',x,y,0,w,h,.085,0xac582c,rot);
+  for(let i=0;i<13;i++){
+    const x=.055+i*.151;
+    iron(x,1.13,.058,2.12);
+    iron(x,2.26,.12,.2,{cone:true});
+  }
+  for(const y of [.15,.92,2.1])iron(.96,y,1.92,.105);
+  iron(.96,1.12,2.52,.09,{rz:.76});
+  leaf.shape(local,'metal',1.68,1.13,.09,.34,.16,.15,0x3d332c);
+  const gate=leaf.finish(g,'sirens-hinged-gate');
+  gate.position.copy(seg.sample(6.3).pos);gate.position.x-=.96;
+  gate.rotation.y=Math.PI/2;
+  seg.schoolExit={gate,elapsed:0};
+}
+
+function sirensOpeningPose(age,comfort){
+  const ease=(a,b)=>{const k=Math.min(1,Math.max(0,(age-a)/(b-a)));return k*k*(3-2*k);};
+  const turn=comfort?Number(age>=1.6):ease(1.12,2.18);
+  const reach=ease(2.65,3.04)*(1-ease(3.21,3.68));
+  const opening=ease(3.02,3.92);
+  const run=Math.max(0,Math.min(1,(age-3.48)/1.56));
+  return {yaw:(turn-1)*Math.PI/2,reach,opening,
+    s:3+2.78*ease(1.94,3.04)+6.22*run*run,run};
+}
+function beginSirensOpening(){
+  if(!curSeg?.schoolExit){state='play';return;}
+  state='sirens_intro';
+  curSeg.schoolExit.elapsed=0;
+  clearSirensControls();
+  syncHudVisibility();
+  updateSirensOpening(0);
+}
+function updateSirensOpening(dt){
+  const shot=curSeg.schoolExit;
+  const prev=shot.elapsed;
+  shot.elapsed=Math.min(5.04,prev+dt);
+  const a=shot.elapsed,p=sirensOpeningPose(a,reduceMotion);
+  const pace=dt>0?(p.s-sirensOpeningPose(prev,reduceMotion).s)/dt:0;
+  shot.gate.rotation.y=p.opening*Math.PI/2;
+  scene.background.copy(bgBase);scene.fog.color.copy(bgBase);
+  hemi.intensity=baseHemi;lampL.intensity=0;
+  const entrance=curSeg.sample(3).pos;
+  D.position.copy(entrance);D.position.x+=8.8;D.rotation.set(0,Math.PI/2,0);
+  const pulse=reduceFlashes||reduceMotion?0:Math.cos(a*4*Math.PI);
+  sirenRed.position.set(-1.4,2.3,2);sirenBlue.position.set(1.4,2.3,2);
+  sirenRed.intensity=2.6+2.1*pulse;sirenBlue.intensity=2.6-2.1*pulse;
+  for(const c of cops){
+    c.g.position.set(c.cx*.69,0,0);c.g.rotation.set(0,0,0);
+    c.legL.rotation.x=c.legR.rotation.x=0;
+    if(c.model)c.model.rotation.y=Math.PI;
+    updateResponseStaff(c.model,dt,false,0);
+  }
+  const foot=curSeg.sample(p.s).pos,forward=fwdVec(p.yaw);
+  P.position.copy(foot);P.rotation.set(0,p.yaw,0);P.visible=!FP;
+  phase+=pace*dt*.82;
+  animatePlayerFrame(dt,0,{state:'play',speed:pace,sprint:false});
+  const bones=activePlayerModel?.userData.rigBones;
+  if(!FP&&p.reach>0){
+    if(bones){
+      playerPoseAxes();
+      aimPlayerSegment(bones,'RightArm','RightForeArm',72,false,p.reach,8);
+      aimPlayerSegment(bones,'RightForeArm','RightHand',88,false,p.reach,4);
+    }else pArms[1].rotation.x=p.reach*1.4;
+  }
+  const pull=p.run*p.run;
+  cam.position.copy(foot).addScaledVector(forward,FP?.2:-(1.7+4.5*pull));
+  if(!FP)cam.position.addScaledVector(rightVec(p.yaw),.48*(1-pull));
+  cam.position.y=FP?1.58:1.98+1.32*pull;
+  const focus=foot.clone().addScaledVector(forward,FP?13:5+4*pull);
+  focus.y=FP?1.3:1.4;cam.lookAt(focus);
+  if(a>=5.04){
+    camB=1;state='play';P.visible=true;
+    for(const k in keysDown)keysDown[k]=false;
+    updatePursuer(curSeg.sample(segS),0);
+    syncHudVisibility();
+  }
 }
 
 function sirensBlockade(seg){

@@ -94,6 +94,10 @@ function update(dt) {
     if (typeof updatePursuerAudio === 'function') updatePursuerAudio(0, false);
     return;
   }
+  if(state==='sirens_intro'){
+    updateSirensOpening(dt);
+    return;
+  }
   if(state==='final_scene'){
     if (typeof syncMemoryCue === 'function') syncMemoryCue(null);
     updateFinalScene(dt);
@@ -298,7 +302,7 @@ function update(dt) {
       const junction=curSeg,optional=junction.type==='sideexit';
       const dir=junction.queuedTurn||(optional?0:getRiskierDir(junction));
       clearSirensControls();
-      if(dir===junction.police.side&&!immortal){
+      if(dir===junction.police.side){
         die(null,'pursuer_caught');
         return;
       }
