@@ -82,6 +82,9 @@ function levelAssetPlan(cfg = {}, catalog = ASSET_DEFS) {
   if (cfg.freefall || cfg.endingOnWin || cfg.biome === 'act4_finale' || /^(ward|twisted|courtyard|dream_)/.test(cfg.biome || '')) {
     add(essential, groups.hospital);
   }
+  if (!cfg.freeRoam && ['woods','swamp','rural','city_to_woods','act3_calling','act3_swamp_rural','act4_finale','ward','twisted','courtyard'].includes(cfg.biome)) {
+    add(essential, ['monster_ghoul']);
+  }
   if (cfg.endingOnWin) add(essential, ['mc_straitjacket','mc_boy']);
   // Art pack is separate from the clinical actor pack: never load it for
   // Cracks, freefall, classic maps, or unassociated dream chapters.
@@ -332,10 +335,10 @@ function assetLoadingStats() {
 // temporary body, never the obstacle, hitbox, tentacles or current attack.
 // The root retains ownership of its original geometry until normal pruning.
 // Cloned GLB geometry and materials belong to the protected asset cache.
-function pendingEnemy(group, keys, attach, clip=null) {
+function pendingEnemy(group, keys, attach, clip=null, actorOptions=null) {
   const body=group.children.slice();
   return {keys, upgrade(key){
-    const model=cloneAsset(key,1,clip);
+    const model=cloneAsset(key,1,clip,actorOptions);
     if(!model)return false;
     for(const child of body)group.remove(child);
     group.add(model);

@@ -72,7 +72,7 @@ const { chromium } = require('playwright');
     assert.equal(readiness.ready, 'true', readiness.detail + '\n' + errors.join('\n'));
     assert.equal(await page.locator('#customWrap').count(), 0);
     const startup = await page.evaluate(() => assetLoadingStats());
-    assert.equal(startup.catalog, 108);
+    assert.equal(startup.catalog, 109);
     assert.ok(startup.queued + startup.loading + startup.ready + startup.failed <= 11, JSON.stringify(startup));
     assert.ok(startup.peakActive <= 3);
     assert.equal(await page.evaluate(() =>

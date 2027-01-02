@@ -7,7 +7,7 @@
 
   const rec = [];
   const WRAP = {
-    mkBully: 'bully', mkMonster: 'monster', mkCar: 'car', mkCrate: 'crate', mkFenceBar: 'barrier',
+    mkBully: 'bully', mkMonster: 'monster', mkGhoul: 'ghoul', mkCar: 'car', mkCrate: 'crate', mkFenceBar: 'barrier',
     mkClothesline: 'clothesline', mkSpider: 'spider', mkSnake: 'snake', mkRoot: 'root',
     mkStone: 'stone', mkArch: 'arch', mkDreamArch: 'dream_arch', mkCloud: 'cloud', mkStaff: 'staff'
   };

@@ -275,7 +275,7 @@ const handleSphereMat = new THREE.MeshStandardMaterial({ color: 0x38d8ff, emissi
 const handleLineMat = new THREE.LineBasicMaterial({ color: 0x38d8ff });
 
 const ENEMY_COLORS = {
-  bully: 0xff9838, monster: 0xd636ff, doc: 0xe6e0c8, tentdoc: 0x8a1f2d,
+  bully: 0xff9838, monster: 0xd636ff, ghoul: 0x8ad65a, doc: 0xe6e0c8, tentdoc: 0x8a1f2d,
   nurse: 0xff6688, infirmier: 0x4aa8b8, car: 0x6c7c8c, crate: 0x4b7458,
   barrier: 0xe8b840, clothesline: 0xd8d0c0, spider: 0x7a5c44, snake: 0x5c8a38,
   root: 0x6a4e32, stone: 0x8a9298, arch: 0x70685c
@@ -284,6 +284,7 @@ const ENEMY_COLORS = {
 const ENEMY_ASSET_MAP = {
   bully: 'delinquent_teen',
   monster: 'monster_stalker',
+  ghoul: 'monster_ghoul',
   doc: 'mad_doctor',
   tentdoc: 'mad_doctor_heavy',
   nurse: 'monster_nurse',
@@ -1566,12 +1567,12 @@ function buildBuiltinTemplate(cfg) {
     : isUrban
       ? ['car', 'barrier', 'clothesline', 'crate', 'bully']
       : isWard
-        ? ['stone', 'root', 'arch', 'doc', 'tentdoc', 'nurse', 'infirmier']
+        ? ['stone', 'root', 'arch', 'ghoul', 'doc', 'tentdoc', 'nurse', 'infirmier']
         : isYard
-          ? ['stone', 'arch', 'doc', 'tentdoc', 'nurse', 'infirmier']
+          ? ['stone', 'arch', 'ghoul', 'doc', 'tentdoc', 'nurse', 'infirmier']
           : isSwamp || isRural
-            ? ['root', 'stone', 'arch', 'monster', 'spider', 'snake']
-            : ['root', 'stone', 'arch', 'monster', 'spider'];
+            ? ['root', 'stone', 'arch', 'monster', 'ghoul', 'spider', 'snake']
+            : ['root', 'stone', 'arch', 'monster', 'ghoul', 'spider'];
 
   const populateEdge = (a, bNode) => {
     const dx = bNode.x - a.x, dz = bNode.z - a.z, len = Math.hypot(dx, dz);
@@ -2181,9 +2182,10 @@ function generateProceduralLevel(spec) {
       const b = stage.biome;
       let pool = b === 'alley' ? ['crate', 'barrier', 'clothesline', 'bully']
         : b === 'street' ? ['car', 'barrier', 'clothesline', 'crate', 'bully']
-        : isWard ? ['root', 'stone', 'arch', 'doc', 'tentdoc', 'nurse', 'infirmier']
-        : (b === 'courtyard' || b === 'dream_shutter') ? ['root', 'stone', 'arch', 'doc', 'nurse']
-        : ['root', 'stone', 'arch', 'monster', 'spider', 'snake'];
+        : isWard ? ['root', 'stone', 'arch', 'ghoul', 'doc', 'tentdoc', 'nurse', 'infirmier']
+        : b === 'courtyard' ? ['root', 'stone', 'arch', 'ghoul', 'doc', 'nurse']
+        : b === 'dream_shutter' ? ['root', 'stone', 'arch', 'doc', 'nurse']
+        : ['root', 'stone', 'arch', 'monster', 'ghoul', 'spider', 'snake'];
       if (lanes === 1 && typeof TALL_1LANE_OBSTACLES !== 'undefined') {
         const fair = pool.filter(k => !TALL_1LANE_OBSTACLES.has(k));
         pool = fair.length ? fair : ['crate', 'barrier', 'clothesline', 'root', 'arch'];
