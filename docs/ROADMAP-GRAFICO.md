@@ -4,6 +4,20 @@
 
 Base verificada em 01/01/2027, [master 2a95c77](https://github.com/gfidelisdev/horror-runner/commit/2a95c77edc2f935ef477f30c11fe413ce8ed2cc8). A [22.5](https://github.com/gfidelisdev/horror-runner/pull/67) já introduziu iluminação por ambiente, névoa baixa, feixes e vultos. [Sirens](https://github.com/gfidelisdev/horror-runner/pull/68) já inclui portão, viela, giroflex e interceptação. Use a master atual como referência de cada comparação.
 
+## G06 · H08, policial A de Sirens · 02/01/2027 · [PR #75](https://github.com/gfidelisdev/horror-runner/pull/75)
+
+ChatGPT · `feat/g06-pursuer-study` · base `806f083769176f1c7f3f3ea0afa22698dd7f8680` · implementação `36b66072b703d1599e02ec3b97dc24a5a31c1990`. [CI e estado de integração](https://github.com/gfidelisdev/horror-runner/pull/75/checks) em revisão neste registro. Conferir o último SHA no PR após a atualização documental.
+
+G05 integrada na master por [#74](https://github.com/gfidelisdev/horror-runner/pull/74), teste `b442bd1`, merge `806f083`. [16 pares e custo](https://github.com/gfidelisdev/horror-runner/actions/runs/53251914120/artifacts/18446424987). Oito pares finais revistos em TP/alta e FP/baixa. Em retrato as laterais são menos visíveis.
+
+**Origem e escala** — O H08 do catálogo Meshy recebe uma variante procedural no jogo. Mantém `assets/pessoas/main_char_refined.glb` (gerador horror-runner-turnaround-builder, 1.624.960 bytes, 15.960 triângulos) sem alterar arquivos ou redistribuir um GLB. Y para cima, frente +Z, origem central no solo. Normalização adulta de 2,41 m com teto horizontal de 1,37 m e multiplicador policial de 1,03. Conserva Idle/Walk/Run e correção dos apoios. Nenhum pacote externo. A licença de redistribuição do original não foi identificada. Confirmar direitos e aprovação antes de exportar ou substituir pelo futuro H08 Meshy.
+
+**Leitura e custo** — Quepe com distintivo fictício, sobrancelhas e bigode, tecido azul-marinho com relevo, ombreiras, bolsos, rádio e cinto. Três malhas compartilhadas nos ossos Head, Spine2 e Hips substituem oito peças. São 1.480 triângulos de acessórios e 159.840 bytes de atributos compartilhados. Nenhuma textura extra. Policial B, funcionário, protagonista, contato, perseguição e captura permanecem independentes. Manter o agressor da 26 e o protagonista da 30 em suas próprias frentes.
+
+**Reprodução** — `node scripts/smoke-pages.cjs response-assets` no grupo core. Comparar `g06-loading.jpg`, original e H08, vista frontal, lateral, costas, rosto e contatos a 13 m/s. `g06-cost.json` registra escala, posições dos pés, bytes, chamadas, triângulos e texturas por vista e p50/p95 de três amostras com leitura JPEG. A prova de movimento compara cinco ossos por 60 quadros. Fotos de estúdio e silhueta real de carregamento do perseguidor. 254 testes locais, quatro rigs e build. Trail e Chromium locais indisponíveis. Medição em dispositivo físico pendente.
+
+Na primeira revisão, [vistas de estúdio](https://github.com/gfidelisdev/horror-runner/actions/runs/53252548497/artifacts/18447461162) mostraram uniforme escuro e acessórios claros demais. Ajustei a conversão de cor dos acessórios, a aproximação das ombreiras e dos bolsos ao tronco e o relevo das costeletas. Conferir a medição final no PR. A revisão inicial teve falha em Sirens. A asserção original inclui agora os dados do trecho para diagnóstico.
+
 ## G05 · Jacob e Shutter · 02/01/2027 · [PR #74](https://github.com/gfidelisdev/horror-runner/pull/74)
 
 ChatGPT · `feat/g05-dream-slits` · base `673dda31e149698adb1101e2dc3d98caccadfd82` · implementação `63341749ff968a92e53f7450279533a011d5b881`. [CI e estado de integração](https://github.com/gfidelisdev/horror-runner/pull/74/checks) em revisão neste registro. Conferir o último SHA no PR após a atualização documental.

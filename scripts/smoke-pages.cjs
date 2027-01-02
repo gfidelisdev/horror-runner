@@ -1100,6 +1100,8 @@ const { chromium } = require('playwright');
     // Retain all actual page errors from both sessions.
     }
     if(enabled('response-assets')){
+      await fresh(225);
+      await require('./officer-a-smoke.cjs')(page,saveImage,evidenceDir);
       await fresh();
       const results=await page.evaluate(async()=>{
         const keys=['mc_adult','vehicle_police','vehicle_sedan','vehicle_ambulance'];
@@ -1174,7 +1176,7 @@ const { chromium } = require('playwright');
           immortal=choice==='blocked'||choice==='escape';
           const first=curSeg,exit=first.schoolExit,second=first.next,fork=second?.next;
           if(!exit||state!=='sirens_intro'||first.lanes!==1||second.lanes!==2||fork.type!=='fork'||!fork.police||fork.police.root.visible)
-            throw Error('Bad Sirens layout');
+            throw Error('Bad Sirens layout '+JSON.stringify({choice,exit:!!exit,state,lanes:[first.lanes,second?.lanes],type:fork?.type,police:!!fork?.police,visible:fork?.police?.root.visible}));
           const until=fn=>{
             for(let n=0;n<900;n++){if(fn())return;update(1/60);}
             throw Error('Sirens timeout '+[choice,dist,state,curSeg.type]);

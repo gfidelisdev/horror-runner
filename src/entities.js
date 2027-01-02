@@ -744,7 +744,86 @@ let gateOrderlyModel=null;
 // Adapt the project's own refined, skinned humanoid rather than publishing
 // third-party characters whose storefront license prohibits redistribution.
 const responseUniformMaterials=new Map(), responseUniformDetails=new Map();
-function makeResponseStaff(role, variant=0) {
+// H08. Rigid tailoring follows the original bones. Bake all pieces on each
+// bone into a single coloured mesh, shared by every instance and retry.
+const officerKit=new Map();
+function officerPart(parent,name,build) {
+  if (!parent) return;
+  let part=officerKit.get(name);
+  if (!part) {
+    const points=[], normals=[], colors=[];
+    function add(geometry,hex,x,y,z,w,h,d,roll=0,pitch=0) {
+      geometry.scale(w,h,d).rotateZ(roll).rotateX(pitch).translate(x,y,z);
+      const {position,normal}=geometry.attributes, idx=geometry.index;
+      const color=new THREE.Color(hex).convertSRGBToLinear();
+      for (let i=0;i<(idx?idx.count:position.count);i++) {
+        const j=idx?idx.getX(i):i;
+        points.push(position.getX(j),position.getY(j),position.getZ(j));
+        normals.push(normal.getX(j),normal.getY(j),normal.getZ(j));
+        colors.push(color.r,color.g,color.b);
+      }
+      geometry.dispose();
+    }
+    build((...args)=>add(new THREE.BoxGeometry(),...args),
+      (...args)=>add(new THREE.CylinderGeometry(.5,.5,1,16),...args),
+      (...args)=>add(new THREE.SphereGeometry(.5,12,6),...args));
+    const geometry=new THREE.BufferGeometry();
+    for (const [key,data] of [['position',points],['normal',normals],['color',colors]])
+      geometry.setAttribute(key,new THREE.Float32BufferAttribute(data,3));
+    part=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.77}));
+    part.name='officer-a-'+name;
+    protectTrackResources(part);
+    officerKit.set(name,part);
+  }
+  parent.add(part.clone());
+}
+
+function dressOfficerA(bones) {
+  const ink=0x141c26, wool=0x273951, edge=0x4c637b, brass=0xc4a86b;
+  officerPart(bones.Head?.bone,'cap',(box,round,oval)=>{
+    round(ink,0,.186,-.008,.235,.052,.24);
+    round(wool,0,.232,-.009,.268,.061,.263,0,-.13);
+    round(edge,0,.208,-.008,.247,.007,.248);
+    oval(ink,0,.167,.105,.232,.022,.168,0,.14);
+    box(brass,0,.222,.126,.034,.034,.009,Math.PI/4);
+    box(ink,0,.222,.132,.014,.014,.005,Math.PI/4);
+    for (const side of [-1,1]) {
+      // Distinct arched brows, sideburns and a split, drooping moustache.
+      oval(0x352824,side*.032,.126,.095,.049,.011,.013,side*.19);
+      oval(0x433732,side*.078,.121,.037,.014,.054,.034,side*.06);
+      oval(0x42332b,side*.018,.068,.118,.046,.015,.022,-side*.29);
+    }
+  });
+  officerPart(bones.Spine2?.bone,'tunic',(box)=>{
+    for (const s of [-1,1]) {
+      box(wool,s*.066,.093,.10,.052,.147,.047,-s*.48);
+      box(edge,s*.064,.089,.127,.008,.124,.006,-s*.48);
+      box(wool,s*.162,.112,.002,.113,.049,.159,-s*.19);
+      box(ink,s*.162,.14,.005,.096,.012,.075,-s*.19);
+      box(brass,s*.14,.147,.007,.012,.009,.06,-s*.19);
+      box(wool,s*.099,-.014,.124,.098,.094,.049);
+      box(edge,s*.099,.018,.149,.102,.023,.009);
+      box(ink,s*.099,.013,.155,.012,.01,.004);
+    }
+    box(brass,-.104,.063,.15,.04,.04,.01,.785);
+    box(ink,.153,.045,.129,.062,.106,.057);
+    for(let i=0;i<4;i++)box(edge,.153,.059-.012*i,.16,.044,.004,.005);
+    box(ink,.169,.135,.13,.01,.09,.011);
+    box(wool,0,.03,-.113,.31,.068,.042);
+    box(edge,0,.047,-.135,.30,.009,.006);
+  });
+  officerPart(bones.Hips?.bone,'belt',(box,round)=>{
+    round(ink,0,.032,-.004,.399,.075,.321);
+    box(brass,0,.033,.158,.063,.042,.014);
+    for(const s of [-1,1]){
+      box(ink,s*.186,.004,.047,.068,.118,.10);
+      box(wool,s*.19,.035,.051,.072,.037,.108);
+    }
+  });
+}
+
+function makeResponseStaff(role, variant=0, tailored=true) {
+  const officerA=tailored && role==='police' && variant===0;
   const model=cloneAsset('mc_adult',role==='police'?1.03:1.01,'Idle',{role:'player'});
   if(!model)return null;
   model.name=role==='police'?'rigged-police-officer':'rigged-gate-orderly';
@@ -752,20 +831,30 @@ function makeResponseStaff(role, variant=0) {
   const navy=variant?0x263445:0x1b2535;
   const colors=role==='police'?{jacket:navy,hood:navy,tee:0x35455a,jeans:0x1b2430,shoe:0x1a1b1b,belt:0x222322,leather:0x222322,cord:navy,skin:variant?0x987760:0xbc967b,hair:0x34332f,beard:0x423b34,freckle:variant?0x987760:0xbc967b}:
     {jacket:0xb4c3bc,hood:0xb4c3bc,tee:0xc9d0c5,jeans:0x8a9a93,shoe:0x363f3d,belt:0x65706a,leather:0x7b8884,cord:0xb4c3bc,skin:0xbfa891,hair:0x4b4940,beard:0xbfa891,freckle:0xbfa891};
+  if(officerA) Object.assign(colors,{jacket:0x8caccf,tee:0x84919c,jeans:0x6b8197,
+    skin:0xe2b79a,hair:0x242329,beard:0x876b58});
   model.traverse(o=>{
     if(!o.isMesh)return;
     const recolor=m=>{
       if(!(m.name in colors))return m;
-      const key=role+variant+m.name;
+      const key=(officerA?'officerA':role+variant)+m.name;
       if(responseUniformMaterials.has(key))return responseUniformMaterials.get(key);
       const copy=m.clone();copy.color.setHex(colors[m.name]);
       if(['hood','cord','beard','freckle'].includes(m.name)&&role==='orderly')copy.visible=false;
       if(['hood','cord'].includes(m.name)&&role==='police')copy.visible=false;
+      if(officerA && ['jacket','jeans'].includes(m.name)){
+        copy.roughness=.94;
+        if(copy.normalMap)copy.normalScale.multiplyScalar(1.45);
+      }
       responseUniformMaterials.set(key,copy);protectTrackResources(copy);return copy;
     };
     o.material=Array.isArray(o.material)?o.material.map(recolor):recolor(o.material);
   });
   const bones=model.userData.rigBones;
+  if(officerA && bones.Head && bones.Spine2 && bones.Hips){
+    dressOfficerA(bones);
+    return model;
+  }
   const head=bones.Head?.bone, chest=bones.Spine2?.bone;
   const detail=(parent,geometry,color,x,y,z)=>{
     const key=role+variant+':'+x+':'+y+':'+z;
