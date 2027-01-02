@@ -20,6 +20,10 @@ ChatGPT · `feat/g05-dream-slits` · base `673dda31e149698adb1101e2dc3d98caccadf
 
 Poços de luz laterais e reflexos fragmentados nas retas dos dois sonhos. Consulte a matriz G05 do roadmap gráfico e os arquivos g05-* em dreams. 253 testes, rigs e build locais aprovados. Sem Chromium local ou telefone físico. Aguardar CI do último SHA e confirmar merge antes de G06. G04 e G07 ficam com o outro chat.
 
+## Q08 · Contraste das ameaças · [PR #86](https://github.com/gfidelisdev/horror-runner/pull/86)
+
+Prioridade alterada pelo usuário. Branch `fix/q08-frost-flight-contrast` sobre `cb4edff`, implementação inicial `d6e23c4`. A Q01 permanece pausada em `feat/q01-build-identity`. Sem alteração de Pavor, colisão ou topologia. Paleta dos corredores, travessas das macas e reflexo frio nos obstáculos do voo. [Protocolo e métricas](ROADMAP-QUALIDADE.md) no grupo shutter. 272 testes, modelos e build locais aprovados. Conferir [CI do último SHA](https://github.com/gfidelisdev/horror-runner/pull/86/checks) e estado do PR antes de retomar. Pendentes publicação e teste físico. Próxima tarefa sugerida após esta revisão — retomar Q01.
+
 ## Qualidade da campanha · revisão de 02/01/2027
 
 [Roadmap Q01–Q10 e prompt inicial](ROADMAP-QUALIDADE.md) sobre `26af694`. Planejamento apenas. Começar por Q01 para identificar a versão publicada antes de reproduzir os relatos. Depois, validar Ctrl+I, tempo real e qualidade adaptativa. Coordenar com as Sprints 23–32 e a frente de personagens. Atualizar ambos os documentos a cada entrega.

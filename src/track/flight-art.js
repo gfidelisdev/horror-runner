@@ -124,11 +124,12 @@ function flightContrast(storm,boost){
 const flightRelief={value:0};
 
 function syncFlightArt(h,distance,time){
-  flightRelief.value=flightArtEnabled()?flightContrast(h,highContrast):0;
   if(!flightArtEnabled()){
+    flightRelief.value=0;
     if(flightSky)flightSky.visible=false;
     return;
   }
+  flightRelief.value=flightContrast(h,highContrast);
   ensureFlightArt();
   flightSky.visible=true;
   const u=flightSky.material.uniforms,p=flightSkyState(distance);
