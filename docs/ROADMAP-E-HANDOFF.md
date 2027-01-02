@@ -20,6 +20,12 @@ ChatGPT · `feat/g05-dream-slits` · base `673dda31e149698adb1101e2dc3d98caccadf
 
 Poços de luz laterais e reflexos fragmentados nas retas dos dois sonhos. Consulte a matriz G05 do roadmap gráfico e os arquivos g05-* em dreams. 253 testes, rigs e build locais aprovados. Sem Chromium local ou telefone físico. Aguardar CI do último SHA e confirmar merge antes de G06. G04 e G07 ficam com o outro chat.
 
+## Sirens · Aproximação do bloqueio frontal
+
+Após a integração do #80, branch `fix/sirens-incoming-cruisers` sobre `6888185`. Apenas o bloqueio da reta muda. As viaturas percorrem a continuação da via, freiam atravessadas 10 m após o centro da bifurcação e abrem as portas voltadas para Jacob. Dois agentes desembarcam e avançam até o cruzamento. Se o jogador seguir reto, os mesmos agentes completam a captura com a dupla de trás. O tempo para escolher a lateral continua em cerca de um segundo.
+
+Em `response-assets`, verificar a seed 225 no offset 480 m com saída lateral. Comparar as imagens `sirens-forward-distant`, `sirens-forward`, `sirens-forward-doors`, `sirens-forward-exit`, `sirens-forward-arrival` e `sirens-forward-capture` no artefato core. A porta animada é uma peça adicional sobre a carroceria rígida. Aparelho físico pendente.
+
 ## Sirens · Rotas livres e emboscadas variáveis
 
 [PR #80](https://github.com/gfidelisdev/horror-runner/pull/80) · branch `fix/sirens-variable-ambushes` · base `abed96f` · implementação inicial `67f3bd4`. Consulte os [checks finais](https://github.com/gfidelisdev/horror-runner/pull/80/checks) e o estado de integração no PR. Este registro atualiza as regras dos PRs #68 e #71.

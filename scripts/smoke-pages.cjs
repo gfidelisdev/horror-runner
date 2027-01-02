@@ -1323,6 +1323,12 @@ const { chromium } = require('playwright');
             const side=curSeg.next;
             const forward=choice==='forward'||choice==='divert';
             if(side.type!=='sideexit'||!side.sirensChoice||side.police?.root.visible)throw Error('Side street revealed early');
+            if(forward){
+              until(()=>side.police.root.visible);
+              if(side.sirensChoice.open||side.police.cars.some(c=>c.car.position.z>-40||c.door.visible||c.officer.actor.visible))
+                throw Error('Convoy did not approach from a distance');
+              snap('forward-distant');
+            }
             until(()=>side.sirensChoice.open);
             if(choice==='free'){
               if(side.police||!chooseBranch(-side.sideDir))throw Error('Missing free choice');
@@ -1334,7 +1340,16 @@ const { chromium } = require('playwright');
             if(Math.abs(eta-1)>.05||!side.police.root.visible)throw Error('Side warning '+eta);
             if(forward){
               if(side.police.side!==0||side.police.cars.length!==2)throw Error('Forward blockade missing');
+              if(side.police.cars.some(c=>c.car.position.z<=-40))throw Error('Convoy failed to advance');
               snap('forward');
+              if(choice==='forward'){
+                until(()=>side.police.cars.every(c=>c.door.visible));
+                if(side.police.cars.some(c=>Math.abs(c.car.position.z+15)>.001))throw Error('Wrong stop position');
+                snap('forward-doors');
+                until(()=>side.police.cars.every(c=>c.officer.actor.visible));
+                if(state!=='play')throw Error('Late disembarkation');
+                snap('forward-exit');
+              }
               if(choice==='divert'){
                 if(!chooseBranch(-side.sideDir))throw Error('Escape input');
                 until(()=>side.chosen);
@@ -1371,6 +1386,8 @@ const { chromium } = require('playwright');
             const shot=sirensCapture;
             if(state!=='sirens_capture'||shot.cars.length!==2||shot.officers.length!==4||
               shot.officers.filter(o=>o.rear).length!==2||shot.forward!==(choice==='forward'))throw Error('Bad cordon '+choice);
+            if(shot.forward&&shot.cars.some(c=>!shot.officers.includes(c.officer)||!c.officer.actor.visible))
+              throw Error('Front officers replaced during capture');
             const frozen=dist;
             if(chooseBranch(1))throw Error('Input during arrest');
             until(()=>shot.age>.78);

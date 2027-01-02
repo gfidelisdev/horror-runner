@@ -1179,12 +1179,14 @@ function update(dt) {
   }
   const schoolJunction=play && cfg.biome==='dream_frost' && schoolApproach();
   if(!schoolJunction)clearSchoolControls();
-  const policeJunction=play&&sirensRoad(cfg)&&sirensApproach(curSeg,segS,mv/Math.max(dt,1e-6));
+  const inSirens=play&&sirensRoad(cfg);
+  if(inSirens)approachSirensConvoy(curSeg,segS,dt);
+  const policeJunction=inSirens&&sirensApproach(curSeg,segS,mv/Math.max(dt,1e-6));
   if(!policeJunction)clearSirensControls();
   if(policeJunction){
     clearOrdinaryBranchControls();
     policeJunction.sirensChoice.open=true;
-    if(policeJunction.police)signalSirens(policeJunction);
+    if(policeJunction.police&&policeJunction.police.side!==0)signalSirens(policeJunction);
     sirensControls(policeJunction);
   }else if(schoolJunction){
     clearOrdinaryBranchControls();
