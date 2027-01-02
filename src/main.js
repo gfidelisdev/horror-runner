@@ -87,6 +87,7 @@ function update(dt) {
   updateRunSound(dt);
   if(paused||state!=='play'||!sirensRoad(curCfg()))clearSirensControls();
   if (paused || state === 'video_cutscene') {
+    clearOrdinaryBranchControls();
     clearSchoolControls();
     syncHorrorCue(null);
     if (typeof syncMemoryCue === 'function') syncMemoryCue(null);
@@ -393,7 +394,10 @@ function update(dt) {
       const th = $('turnHint');
       if (play && segS >= 1.5 && segS < curSeg.len - 2 && !curSeg.chosen) {
         const q = curSeg.queuedTurn || 0;
-        if (curSeg.type === 'plaza') {
+        if (lastInputMode==='touch') {
+          const pt=getLang()==='pt-BR';
+          th.textContent=q?(pt?'Desvio selecionado':'Detour selected'):(pt?'Toque na seta para desviar ou siga em frente':'Tap an arrow to turn or continue straight');
+        } else if (curSeg.type === 'plaza') {
           const lLbl = q === 1 ? tUI('hintLeftOk') : tUI('hintLeft');
           const sLbl = !q ? tUI('hintStraightOk') : tUI('hintStraight');
           const rLbl = q === -1 ? tUI('hintRightOk') : tUI('hintRight');
@@ -1175,19 +1179,17 @@ function update(dt) {
   const policeJunction=play&&sirensRoad(cfg)&&sirensApproach(curSeg,segS,mv/Math.max(dt,1e-6));
   if(!policeJunction)clearSirensControls();
   if(policeJunction){
+    clearOrdinaryBranchControls();
     signalSirens(policeJunction);
     sirensControls(policeJunction);
-  }else if(schoolJunction)schoolControls(schoolJunction);
-  else if (curSeg && !curSeg.police && (curSeg.type === 'fork' || curSeg.type === 'yfork') && play && segS >= 1.5 && segS < (curSeg.type === 'yfork' ? 13.5 : 15.5) && !curSeg.chosen) {
-    const fz = $('forkTouchZones');
-    if (fz) {
-      fz.classList.add('on');
-      const q = curSeg.queuedTurn || 0;
-      if ($('forkTouchL')) $('forkTouchL').classList.toggle('chosen', q === 1);
-      if ($('forkTouchR')) $('forkTouchR').classList.toggle('chosen', q === -1);
-    }
-  } else if ($('forkTouchZones')) {
-    $('forkTouchZones').classList.remove('on');
+  }else if(schoolJunction){
+    clearOrdinaryBranchControls();
+    schoolControls(schoolJunction);
+  }else if(play&&!finalRun&&syncOrdinaryBranchControls(cfg,curSeg,segS)){
+    // The shared controls cover optional side exits, plazas and graph intersections.
+  }else{
+    clearOrdinaryBranchControls();
+    $('forkTouchZones')?.classList.remove('on');
   }
 
   if(play&&cfg.id==='ch2_to_school'&&!usesClassicArt())recoverSchoolView();

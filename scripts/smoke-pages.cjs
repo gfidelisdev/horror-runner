@@ -1130,6 +1130,58 @@ const { chromium } = require('playwright');
       assert.ok(segment.batches>=4&&segment.batches<=9);
     }
     assert.ok(alley.late.fog>alley.early.fog&&alley.late.hemi<alley.early.hemi*.75&&alley.late.bg!==alley.early.bg,JSON.stringify(alley));
+    // Real touch input (not a direct chooseBranch call) on the optional
+    // side street and plaza, in portrait and short landscape viewports.
+    const originalViewport=page.viewportSize();
+    for(const fixture of [
+      {type:'sideexit',chapter:'ward',size:{width:390,height:844}},
+      {type:'plaza',chapter:'courtyard',size:{width:844,height:390}}
+    ]){
+      await page.setViewportSize(fixture.size);
+      const target=await page.evaluate(fixture=>{
+        const original=nextSegType;
+        try{
+          nextSegType=()=>fixture.type;
+          start(LVC.findIndex(c=>c.id===fixture.chapter),false,fixture.chapter,{debug:true,seed:225,offset:240});
+        }finally{nextSegType=original;}
+        immortal=true;setInputMode('touch');
+        const junction=curSeg.next;
+        if(junction?.type!==fixture.type)throw Error('Missing optional fixture '+junction?.type);
+        window.__optionalJunction=junction;
+        const dir=fixture.type==='sideexit'?junction.sideDir:-1;
+        window.__optionalBranch=junction.branches[dir];
+        update(.016);
+        if(!$('forkTouchZones').classList.contains('on'))throw Error('No touch route on approach');
+        if(fixture.type==='sideexit'&&!$(dir===1?'forkTouchR':'forkTouchL').disabled)throw Error('Invalid side enabled');
+        pauseGame();
+        if($('forkTouchZones').classList.contains('on'))throw Error('Touch route visible in pause');
+        resumeGame();update(.016);
+        return {id:dir===1?'forkTouchL':'forkTouchR',dir,lane,vy,actions:runTrace.actions.length};
+      },fixture);
+      const button=page.locator('#'+target.id);
+      const bounds=await button.boundingBox();
+      assert.ok(bounds&&bounds.width>=72&&bounds.height>=54);
+      assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=fixture.size.width&&bounds.y+bounds.height<=fixture.size.height);
+      await page.touchscreen.tap(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+      const outcome=await page.evaluate(target=>{
+        const junction=window.__optionalJunction,branch=window.__optionalBranch;
+        const action=runTrace.actions.slice(target.actions).map(x=>x.action);
+        const queued=junction.queuedTurn===target.dir;
+        const isolated=lane===target.lane&&vy===target.vy&&!touchGesture;
+        let entered=false;
+        for(let i=0;i<240;i++){
+          if(curSeg===branch){entered=true;break;}
+          update(.025);
+        }
+        exitToMenu();immortal=false;
+        delete window.__optionalJunction;delete window.__optionalBranch;
+        return {queued,isolated,entered,action};
+      },target);
+      assert.ok(outcome.queued&&outcome.isolated&&outcome.entered,JSON.stringify(outcome));
+      assert.deepEqual(outcome.action,[target.dir===1?'branch-left':'branch-right']);
+      console.log('Optional mobile fork:',fixture.type,JSON.stringify(outcome));
+    }
+    await page.setViewportSize(originalViewport);
     // Hold the camera at the same physical spot. Advance only the director,
     // then let the real frame loop apply lighting and comfort preferences.
     const director=await page.evaluate(()=>{
