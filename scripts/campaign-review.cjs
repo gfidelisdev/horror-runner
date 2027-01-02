@@ -117,6 +117,8 @@ module.exports=async(page,saveImage,dir,bootMs)=>{
         transitions.push({lv,...sample()});
       }
     }
+    const firstCycle=transitions[7].textures,secondCycle=transitions[15].textures;
+    if(secondCycle>firstCycle)throw Error('Growing texture count '+JSON.stringify(transitions));
     start(12,false,'act3_2_swamp_escape',{debug:true,seed:225,offset:312});
     await assetFocusPromise;
     immortal=true;

@@ -1,6 +1,12 @@
 # Horror Runner · Guia de continuidade das Sprints 13 a 22
 
-> **Frente gráfica G01–G08** · Consulte o [roadmap gráfico e o prompt da G01](ROADMAP-GRAFICO.md). A Sprint 22.5 e Sirens foram integradas pelos PRs #67 e #68. G01 está proposta para The Bullies e mantém a numeração 23–32 independente. Os registros abaixo refletem cada revisão na época da entrega.
+> **Frente gráfica G01–G08** · Consulte o [roadmap gráfico e o prompt da G01](ROADMAP-GRAFICO.md). A Sprint 22.5 e Sirens foram integradas pelos PRs #67 e #68. G01–G03, G05 e G06 estão na master. Consulte o PR da G08 para o último resultado. As Sprints 23–32 mantêm numeração independente. Os registros abaixo refletem cada revisão na época da entrega.
+
+## G08 · Exposição e revisão da campanha · 02/01/2027 · [PR #76](https://github.com/gfidelisdev/horror-runner/pull/76)
+
+ChatGPT · `feat/g08-campaign-review` · base `b4e73c0a6c4e26f98baf9ae5557ea98c9f79ac51` · implementação `fe69e45393a8345c174b1027639c2e3461ad4299`. [CI e estado de integração](https://github.com/gfidelisdev/horror-runner/pull/76/checks) em revisão neste registro. Conferir o último SHA no PR após a atualização documental.
+
+G05 e G06 integradas pelos PRs #74 e #75. A G08 equilibra a luz em telas estreitas e suaviza a tempestade. Reprodução e limitações no roadmap gráfico. Os dois painéis G08 e o JSON com dados da Sprint 22 ficam no grupo atmosphere. Conferir merge no PR e validar em telefone físico. G04 e G07 continuam sob coordenação do outro chat. Sem iniciar 23–32. A medição de fe69e45 estabilizou em 384 texturas ao longo de 16 trocas com a liberação de esqueletos privados. 257 testes locais e dois painéis revisados.
 
 ## G06 · H08, policial A de Sirens · 02/01/2027 · [PR #75](https://github.com/gfidelisdev/horror-runner/pull/75)
 

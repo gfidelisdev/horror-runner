@@ -1,8 +1,65 @@
 # Horror Runner · Roadmap gráfico G01–G08
 
-**Próxima entrega proposta — G01, o beco de The Bullies.** Nenhuma sprint gráfica começou com a criação deste documento. O [plano 23–32](ROADMAP-22-32.md) segue independente. Consulte também o [guia de continuidade](ROADMAP-E-HANDOFF.md) e o [catálogo Meshy](MESHY-CHARACTER-CATALOG.md).
+**Situação de 02/01/2027** — G01, G02, G03, G05 e G06 integradas. Consulte o PR da G08 abaixo para o resultado da revisão final. G04 e G07 são frentes paralelas. [Plano 23–32](ROADMAP-22-32.md) · [Continuidade](ROADMAP-E-HANDOFF.md) · [Catálogo Meshy](MESHY-CHARACTER-CATALOG.md).
 
 Base verificada em 01/01/2027, [master 2a95c77](https://github.com/gfidelisdev/horror-runner/commit/2a95c77edc2f935ef477f30c11fe413ce8ed2cc8). A [22.5](https://github.com/gfidelisdev/horror-runner/pull/67) já introduziu iluminação por ambiente, névoa baixa, feixes e vultos. [Sirens](https://github.com/gfidelisdev/horror-runner/pull/68) já inclui portão, viela, giroflex e interceptação. Use a master atual como referência de cada comparação.
+
+## G08 · Exposição e revisão da campanha · 02/01/2027 · [PR #76](https://github.com/gfidelisdev/horror-runner/pull/76)
+
+ChatGPT · `feat/g08-campaign-review` · base `b4e73c0a6c4e26f98baf9ae5557ea98c9f79ac51` · implementação `fe69e45393a8345c174b1027639c2e3461ad4299`. [CI e estado de integração](https://github.com/gfidelisdev/horror-runner/pull/76/checks) em revisão neste registro. Conferir o último SHA no PR após a atualização documental.
+
+G06 integrada por [#75](https://github.com/gfidelisdev/horror-runner/pull/75), teste `6e061c3`, merge `b4e73c0`. [Estudo do policial A](https://github.com/gfidelisdev/horror-runner/actions/runs/53252916737/artifacts/18446224877). Na frente, 20 → 15 chamadas e 16.480 → 17.440 triângulos. O contador global de texturas passou de 26 para 38 durante o aquecimento. Os acessórios não têm mapas próprios. A CI final passou em Sirens e no áudio. Não foi possível isolar a causa das falhas intermitentes nas execuções anteriores.
+
+**Intervenção** — No desenho de História, a referência de luz ambiente de cada paleta determina uma correção limitada. A proporção estreita ganha preenchimento gradual para separar roupa, paredes e objetos nas sombras. A correção independe da imagem do quadro anterior. A iluminação volta ao valor original mesmo em exceção. As tempestades das fases com paleta compartilhada recebem um único pulso de 400 ms, mantendo o relógio dos eventos e a redução de flashes. Nenhuma mudança de sinal de polícia, física, geração ou passes. Renderizadores próprios, Cracks e trabalho da G07 preservados. O manifesto atualiza as versões dos scripts de G05, G06 e G08 para invalidar o cache.
+
+**Reprodução** — `node scripts/smoke-pages.cjs atmosphere`, grupo atmosphere. Seed 225. `g08-low.jpg` (390×844), `g08-high.jpg` (960×540), pares com A à esquerda e B à direita. A e B usam o mesmo instante, câmera e assets. A desliga apenas a compensação de exposição. Os relâmpagos são testados separadamente a 30/60/120 Hz. A campanha usa Frost no menu e inclui 15 capítulos. Shutter e Woods entram como duas referências adicionais. `g08-review.json` contém uma linha por comparação, valores de luminância em sRGB, extremos escuros e claros, chamadas, triângulos, texturas, p50/p95 de três amostras com leitura, arranque com abertura de navegador, HUD, recursos e sessão longa.
+
+**Limites** — Build, quatro rigs e 257 testes locais. Sem CLI ou índice do Trail e sem Chromium local. CI em Chromium/SwiftShader. O retorno do segundo plano simula visibilitychange e usa o listener do jogo. A medição de 300 passos cobre atualização, com renderização amostral. Não equivale a FPS em aparelho real. Verificar em Android e iOS, incluindo brilho baixo, abas suspensas pelo sistema, aquecimento, cintilação residual em movimento e combinações de alertas do HUD.
+
+**Resultados inspecionados** — [Folhas e JSON de fe69e45](https://github.com/gfidelisdev/horror-runner/actions/runs/53254629697/artifacts/18447694614). Conferi os dois painéis. A mata ainda é o trecho mais escuro. Em retrato no pântano, a fração abaixo de 12/255 caiu de 4,69% para 3,35% com 128 chamadas antes e depois. A claridade de School permanece acima de Sirens. O HUD passou nas sete proporções para os elementos ativos, com alvos de pelo menos 44 px. A sessão do pântano chegou a 511,94 m e atingiu 13 segmentos, com pausa e retomada. Nenhum render target de vórtice retido ao sair.
+
+Na [matriz anterior](https://github.com/gfidelisdev/horror-runner/actions/runs/53254151360/artifacts/18448122580), as texturas subiram de 937 para 1.120 após repetir os oito capítulos. O descarte agora libera as texturas dos esqueletos privados clonados que ainda pertencem ao trecho removido, inclusive após carregamento tardio. Na repetição ficaram em 384 ao longo das 16 trocas. O teste reprova crescimento entre ciclos. O total absoluto inclui os capítulos aquecidos nas duas folhas e não é comparável ao total da Sprint 22.
+
+O primeiro teste de captura perdeu o contexto do Chromium. A versão por capítulo concluiu a matriz. Para as falhas intermitentes fora da matriz, o teste de áudio mantém referências aos contextos nativos, o de ambientes usa navegador novo após o estresse e o de inicialização acompanha cada evento simulado de script em ordem. Todas as asserções foram preservadas. Conferir a execução final no PR.
+
+
+| Capítulo · seed 225 | Modo | Luma A → B | Chamadas A/B | Triângulos A/B | Texturas A/B | p50 e p95 em ms A → B |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| ch1_alley · 288 m | low | 105.7 → 106.8 | 268/268 | 149014/149014 | 167/167 | 254.3 / 290.9 → 225.3 / 231.9 |
+| ch2_to_school · 288 m | low | 135.8 → 136.6 | 131/131 | 38734/38734 | 180/180 | 184.1 / 197.5 → 154.4 / 160.4 |
+| ch3_police_escape · 480 m | low | 82.3 → 84.0 | 143/143 | 64266/64266 | 223/223 | 199.0 / 230.4 → 173.4 / 176.0 |
+| act2_0_freefall · 0 m | low | 133.7 → 133.7 | 49/49 | 40422/40422 | 240/240 | 118.6 / 210.7 → 110.4 / 127.5 |
+| act2_1_jacob · 1250 m | low | 67.0 → 68.8 | 378/378 | 87228/87228 | 274/274 | 263.5 / 315.5 → 238.9 / 257.6 |
+| act2_2_frost · 0 m | low | 114.9 → 114.9 | 87/87 | 60170/60170 | 276/276 | 102.6 / 114.1 → 52.3 / 55.5 |
+| act2_3_clouds · 0 m | low | 155.2 → 155.2 | 197/197 | 164937/164937 | 252/252 | 230.8 / 315.8 → 182.2 / 193.9 |
+| act2_4_cracks · 0 m | low | 151.8 → 151.8 | 209/209 | 40485/40485 | 256/256 | 205.8 / 218.9 → 158.3 / 172.3 |
+| act3_1_calling · 1980 m | low | 39.2 → 41.1 | 132/132 | 72980/72980 | 293/293 | 262.0 / 336.7 → 228.0 / 235.4 |
+| act3_2_swamp_escape · 312 m | low | 32.2 → 33.5 | 128/128 | 51378/51378 | 337/337 | 84.1 / 98.1 → 77.0 / 77.1 |
+| act4_1_ward · 120 m | low | 125.8 → 128.1 | 149/149 | 37372/37372 | 360/360 | 128.2 / 165.6 → 121.4 / 121.8 |
+| act4_2_twisted · 1560 m | low | 82.6 → 84.3 | 190/190 | 49316/49316 | 361/361 | 164.3 / 241.3 → 159.5 / 165.0 |
+| act4_3_courtyard · 1440 m | low | 65.5 → 68.3 | 116/116 | 63630/63630 | 384/384 | 105.8 / 106.3 → 84.5 / 98.6 |
+| act4_4_shore · 0 m | low | 98.5 → 98.5 | 274/274 | 125864/125864 | 416/416 | 100.6 / 118.4 → 101.0 / 105.1 |
+| act4_finale · 0 m | low | 89.2 → 89.2 | 161/161 | 64849/64849 | 373/373 | 79.3 / 98.9 → 68.6 / 70.9 |
+| act2_2_shutter · 1250 m | low | 93.4 → 94.6 | 318/318 | 63021/63021 | 428/428 | 236.4 / 252.9 → 192.8 / 197.5 |
+| woods · 456 m | low | 41.3 → 44.6 | 135/135 | 63960/63960 | 379/379 | 138.5 / 144.4 → 84.9 / 88.1 |
+| ch1_alley · 288 m | high | 107.6 → 105.7 | 258/258 | 150986/150986 | 378/378 | 344.4 / 431.8 → 336.1 / 337.8 |
+| ch2_to_school · 288 m | high | 129.3 → 127.3 | 135/135 | 39862/39862 | 378/378 | 331.6 / 359.6 → 267.6 / 280.3 |
+| ch3_police_escape · 480 m | high | 79.7 → 79.0 | 147/147 | 70136/70136 | 378/378 | 428.6 / 449.3 → 344.1 / 346.0 |
+| act2_0_freefall · 0 m | high | 134.1 → 134.1 | 56/56 | 40436/40436 | 378/378 | 219.6 / 255.1 → 157.4 / 161.5 |
+| act2_1_jacob · 1250 m | high | 76.0 → 77.0 | 379/379 | 87242/87242 | 410/410 | 318.1 / 359.3 → 293.9 / 301.8 |
+| act2_2_frost · 0 m | high | 108.5 → 108.5 | 96/96 | 63302/63302 | 411/411 | 207.5 / 249.5 → 144.7 / 146.2 |
+| act2_3_clouds · 0 m | high | 166.7 → 166.7 | 200/200 | 165560/165560 | 378/378 | 280.8 / 282.2 → 223.8 / 225.3 |
+| act2_4_cracks · 0 m | high | 135.8 → 135.8 | 209/209 | 40485/40485 | 378/378 | 300.9 / 308.0 → 247.0 / 252.2 |
+| act3_1_calling · 1980 m | high | 38.2 → 38.5 | 193/193 | 99392/99392 | 381/381 | 462.3 / 511.3 → 432.8 / 438.0 |
+| act3_2_swamp_escape · 312 m | high | 36.1 → 36.6 | 185/185 | 67194/67194 | 383/383 | 267.7 / 315.2 → 248.1 / 257.4 |
+| act4_1_ward · 120 m | high | 121.8 → 123.0 | 151/151 | 37396/37396 | 381/381 | 227.6 / 232.9 → 167.0 / 167.2 |
+| act4_2_twisted · 1560 m | high | 75.4 → 76.3 | 191/191 | 49330/49330 | 381/381 | 269.0 / 277.5 → 221.7 / 226.6 |
+| act4_3_courtyard · 1440 m | high | 68.0 → 69.3 | 163/163 | 84434/84434 | 402/402 | 322.7 / 331.0 → 236.2 / 236.9 |
+| act4_4_shore · 0 m | high | 81.1 → 81.1 | 275/275 | 125888/125888 | 427/427 | 357.0 / 368.0 → 276.3 / 281.0 |
+| act4_finale · 0 m | high | 75.4 → 75.4 | 161/161 | 64849/64849 | 383/383 | 257.2 / 281.1 → 198.8 / 201.3 |
+| act2_2_shutter · 1250 m | high | 89.9 → 90.2 | 320/320 | 63059/63059 | 438/438 | 388.6 / 408.0 → 316.2 / 320.1 |
+| woods · 456 m | high | 41.2 → 42.4 | 180/180 | 87550/87550 | 383/383 | 297.5 / 330.6 → 237.8 / 241.0 |
+
 
 ## G06 · H08, policial A de Sirens · 02/01/2027 · [PR #75](https://github.com/gfidelisdev/horror-runner/pull/75)
 
@@ -66,7 +123,7 @@ O primeiro plano precisa mostrar o piso e o gesto do inimigo. No plano intermedi
 | G07 · Céu, oceano e Finale | Luz nas bordas das nuvens, espuma junto à ilha, materiais da ponte e contraste das criaturas na fita torcida. | Comparar voo, queda, água e fita em baixa e alta. Testar Finale com seed 13013 em 2.706 e 2.802 m. Preservar mergulho, praia, sigilo do Old One e colisões. Coordenar com 28 e 29. |
 | G08 · Revisão da campanha | Uniformizar exposição entre capítulos, remover cintilação e corrigir detalhes que desapareçam no celular. | Montar folha comparativa por capítulo. Repetir a matriz da Sprint 22, incluindo sessão longa e retorno do segundo plano. Separar correções comprovadas de pendências em telefone. |
 
-G02 a G08 são propostas. Após o piloto, priorizar o que teve melhor resultado visual mensurável. Para G07, separar os ambientes em PRs menores caso envolvam renderizadores independentes.
+Os registros de entrega indicam quais propostas já foram implementadas. Para G07, separar os ambientes em PRs menores caso envolvam renderizadores independentes.
 
 ## Coordenação e validação
 

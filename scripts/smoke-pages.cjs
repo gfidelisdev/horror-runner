@@ -580,6 +580,12 @@ const { chromium } = require('playwright');
     for(const r of wilderness.resources){
       assert.equal(r.after.roots,r.baseline.roots,JSON.stringify(r));assert.equal(r.after.disposableResources,r.baseline.disposableResources,JSON.stringify(r));
     }
+    // Isolate the second visual matrix from the preceding geometry stress.
+    await fresh();
+    await page.evaluate(async()=>{
+      window.requestAnimationFrame=()=>0;
+      for(const f of ['hat','boy','adult'])await assetQueue.request('mc_'+f,0,true);
+    });
     await require("./wilderness-art-smoke.cjs")(page,saveImage,evidenceDir);
     await fresh(15,true);
     await require("./swamp-spider-smoke.cjs")(page,saveImage);
