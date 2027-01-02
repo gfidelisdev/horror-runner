@@ -65,6 +65,7 @@ function endFinalScene(){
   const shot=finalRun.scene;
   if(!shot)return;
   FP=shot.fp;
+  if(shot.junction)shot.junction.finalWatcher.body.visible=false;
   if(curCfg().id==='act4_finale')D.visible=true;
   updatePlayerAppearance();
   P.rotation.set(0,0,0,'XYZ');

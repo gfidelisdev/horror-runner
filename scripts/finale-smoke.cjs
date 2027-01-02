@@ -179,7 +179,18 @@ module.exports=async function finaleSmoke(page,saveImage){
     if(last<=24||last>=27)throw Error('Old One did not leave time to choose');
     frame('02-decision');
     // No input commits at the crossing, without switching to the D pursuer.
-    until(()=>finalRun.scene?.kind==='mistake',24);
+    let firstSample=true;
+    until(()=>{
+      if(finalRun.scene?.kind==='mistake')return true;
+      const s=finalChargeDistance(f.d-dist),pose=finalForkPose(f,s,f.blocked);
+      const pos=watcher.body.position;
+      if((s>=last&&!firstSample)||last-s>1.5||Math.hypot(pos.x-pose.x,pos.z-pose.z)>.001||
+          watcher.body.getObjectByName('NhalVeyrMesh')!==mesh||watcher.anchor!==portal)
+        throw Error('Discontinuity before crossing at '+dist);
+      firstSample=false;
+      last=s;
+      return false;
+    },24);
     if(!f.done||f.choice!==f.blocked||finalRun.scene.junction!==junction)
       throw Error('Timeout failed to commit');
     for(let i=0;i<=82;i++){
@@ -190,7 +201,9 @@ module.exports=async function finaleSmoke(page,saveImage){
           watcher.body.getObjectByName('NhalVeyrMesh')!==mesh||watcher.anchor!==portal||
           Math.hypot(pos.x-pose.x,pos.z-pose.z)>.001||s>=last||last-s>1.5||
           watcher.actor.currentClip!==(age>=.35?'Capture':'Pursue'))
-        throw Error('Capture discontinuity at '+age);
+        throw Error('Capture discontinuity '+JSON.stringify({age,s,last,body:watcher.body.visible,
+          eye:watcher.eye.visible,chaser:D.visible,fx:fx?.protectBody,clip:watcher.actor.currentClip,
+          error:Math.hypot(pos.x-pose.x,pos.z-pose.z),portal:fx?.anchor.distanceTo(watcher.eye.position)}));
       last=s;
       if(i===0)frame('03-crossing');
       if(i===46)frame('03-turn');
