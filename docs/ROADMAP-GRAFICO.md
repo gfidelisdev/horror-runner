@@ -4,6 +4,14 @@
 
 Base verificada em 01/01/2027, [master 2a95c77](https://github.com/gfidelisdev/horror-runner/commit/2a95c77edc2f935ef477f30c11fe413ce8ed2cc8). A [22.5](https://github.com/gfidelisdev/horror-runner/pull/67) já introduziu iluminação por ambiente, névoa baixa, feixes e vultos. [Sirens](https://github.com/gfidelisdev/horror-runner/pull/68) já inclui portão, viela, giroflex e interceptação. Use a master atual como referência de cada comparação.
 
+## G05 · Jacob e Shutter · 02/01/2027 · [PR #74](https://github.com/gfidelisdev/horror-runner/pull/74)
+
+ChatGPT · `feat/g05-dream-slits` · base `673dda31e149698adb1101e2dc3d98caccadfd82` · implementação `63341749ff968a92e53f7450279533a011d5b881`. [CI e estado de integração](https://github.com/gfidelisdev/horror-runner/pull/74/checks) em revisão neste registro. Conferir o último SHA no PR após a atualização documental.
+
+As retas comuns de História recebem duas caixas laterais de perspectiva forçada. As molduras convergem para horizontes opostos, com lâminas âmbar no hospital e verde-mar no litoral. Feixes atravessam três fendas e deixam reflexos quebrados junto às bordas. Um buffer de 136 triângulos por reta elegível, uma chamada por conjunto visível, material compartilhado e nenhuma textura ou luz nova. Sem alterações no piso, câmera, obstáculos, Cracks ou sorteios de jogo. Reduzir movimento ou flashes oculta o conjunto, inclusive em pausa.
+
+Reproduzir com `node scripts/smoke-pages.cjs dreams`. História, seed 62, partida em 1.250 m, quadros 19 e 39 da mesma reta. FP e TP em 390×844/baixa e 960×540/alta. Artefato dreams, pares `g05-*-before/after.jpg` e uma linha por comparação em `g05-cost.json` com distâncias, obstáculo, chamadas, triângulos, texturas e p50/p95 de três amostras aquecidas com leitura. Verificar no PR quais imagens foram inspecionadas. Testa troca de conforto e descarte no retry. 253 testes locais, quatro rigs e build aprovados. Trail sem CLI/índice, leitura direta. Chromium local indisponível, aguardar CI e conferir cintilação em aparelho físico. G04/G07 pertencem ao trabalho paralelo.
+
 ## Direção artística
 
 O jogador deve perceber a ameaça mesmo numa rua vazia. No Ato I, partir de lugares reconhecíveis e deixar sinais de abandono que façam sentido no espaço. Nos sonhos, alterar escala e perspectiva nas áreas onde o jogador não pisa. No hospital, repetir elementos familiares com pequenas diferenças. No Finale, preservar o silêncio visual antes de cada revelação.

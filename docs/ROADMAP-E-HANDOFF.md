@@ -2,6 +2,12 @@
 
 > **Frente gráfica G01–G08** · Consulte o [roadmap gráfico e o prompt da G01](ROADMAP-GRAFICO.md). A Sprint 22.5 e Sirens foram integradas pelos PRs #67 e #68. G01 está proposta para The Bullies e mantém a numeração 23–32 independente. Os registros abaixo refletem cada revisão na época da entrega.
 
+## G05 · Jacob e Shutter · 02/01/2027 · [PR #74](https://github.com/gfidelisdev/horror-runner/pull/74)
+
+ChatGPT · `feat/g05-dream-slits` · base `673dda31e149698adb1101e2dc3d98caccadfd82` · implementação `63341749ff968a92e53f7450279533a011d5b881`. [CI e estado de integração](https://github.com/gfidelisdev/horror-runner/pull/74/checks) em revisão neste registro. Conferir o último SHA no PR após a atualização documental.
+
+Poços de luz laterais e reflexos fragmentados nas retas dos dois sonhos. Consulte a matriz G05 do roadmap gráfico e os arquivos g05-* em dreams. 253 testes, rigs e build locais aprovados. Sem Chromium local ou telefone físico. Aguardar CI do último SHA e confirmar merge antes de G06. G04 e G07 ficam com o outro chat.
+
 ## Sirens · Revisão da abertura e da captura
 
 Esta seção substitui o roteiro de abertura do #68. [PR #71](https://github.com/gfidelisdev/horror-runner/pull/71), base `61caf57`, branch [fix/sirens-side-gate-intro](https://github.com/gfidelisdev/horror-runner/tree/fix/sirens-side-gate-intro). O roadmap gráfico G01–G08 permanece independente.
