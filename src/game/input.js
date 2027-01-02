@@ -55,6 +55,13 @@ function chooseBranch(d) {
   if (!targetSeg) return false;
   const branchDir = -effD; // branches['1'] = left, branches['-1'] = right
   if (targetSeg.type === 'sideexit' && branchDir !== targetSeg.sideDir) return false;
+  if(targetSeg.police){
+    if(paused||!targetSeg.police.root.visible)return false;
+    if(targetSeg.type==='sideexit'&&targetSeg.queuedTurn===branchDir){
+      targetSeg.queuedTurn=0;
+      return true;
+    }
+  }
   targetSeg.queuedTurn = branchDir;
   return true;
 }

@@ -3540,17 +3540,22 @@ function mkPatrolCop(seg, s, x) {
   const upgrade=()=>{if(model)return true;model=makeResponseStaff('police',x>0?1:0);
     if(!model)return false;model.rotation.y=0;g.add(model);fallback.visible=false;return true;};
   upgrade();
+  const pursuit=sirensRoad(curCfg());
+  const runway=pursuit?Math.min(9,Math.max(0,seg.len-s-1)):0;
   const dirInit = x >= 0 ? -1 : 1;
   const ph = rnd() * 6.28;
   const spd = 2.25 + rnd() * 1.1;
-  addObs(g, seg, s, x, {
+  addObs(g, seg, s+runway, x, {
+    contactS:pursuit?s:undefined,runway,
     pendingEnemy:model?null:{keys:['mc_adult'],upgrade},
     kind: 'patrol_cop', hw: .55, hd: .55, yb: 0, yt: 2.15, dir: dirInit, ph, spd, locked: false, targetX: x,
     upd(o, dt, ds) {
       let moveX = 0;
       const previousX=o.m.position.x, previousZ=o.m.position.z, previousYaw=o.m.rotation.y;
       let lunging = false;
-      if (ds > 5.8 && ds < 24) {
+      if(pursuit&&ds-(o.s-s)<=38){
+        lunging=sirensIntercept(o,dt,ds,px);
+      }else if (ds > 5.8 && ds < 24) {
         // Actively closes in on the player's lane and steps forward to cut them off
         if (!o.locked) o.targetX = Math.max(-3.3, Math.min(3.3, px));
         const diff = o.targetX - o.x;

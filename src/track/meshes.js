@@ -122,6 +122,11 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     return;
   }
 
+  if(rawBiome==='city_to_woods'&&sirensRoad(curCfg())){
+    if(seg.special==='school_start')return schoolServiceLane(seg);
+    if(seg.type==='sideexit'||seg.type==='fork')sirensBlockade(seg);
+  }
+
   // Special setpieces: School Gate & Courtyard (Chapter 2 finale & Chapter 3 start)
   if (seg.special === 'school_gate' || seg.special === 'school_courtyard' || seg.special === 'school_start' || seg.special === 'school_entrance') {
     const brickMat = typeof mBrickWall !== 'undefined' ? mBrickWall : mBrick;

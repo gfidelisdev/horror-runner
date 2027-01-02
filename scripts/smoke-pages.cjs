@@ -1148,6 +1148,45 @@ const { chromium } = require('playwright');
       assert.ok(results.officers.every(c=>c.rigged&&!c.fallback)&&results.orderly,JSON.stringify(results));
       assert.ok(results.gait.every(g=>g.contacts>60&&g.worstSlide<.025&&g.worstHeight<.025&&g.highestSwing>.16),JSON.stringify(results.gait));
       console.log('Response assets:',JSON.stringify(results));
+      const sirens=await page.evaluate(()=>{
+        const shots={};
+        const snap=id=>{renderMainFrame();shots[id]=R.domElement.toDataURL('image/jpeg',.9);};
+        for(const choice of ['side','blocked','escape']){
+          start(6,false,'ch3_police_escape',{seed:225,debug:true});
+          immortal=true;camB=1;
+          if(!curSeg.group.getObjectByName('sirens-school-service-gate'))throw Error('Missing gate');
+          const side=segs.find(s=>s.type==='sideexit'&&s.police);
+          const fork=segs.find(s=>s.type==='fork'&&s.police);
+          if(!side||!fork||side.police.root.visible||fork.police.root.visible)throw Error('Bad Sirens approach');
+          const until=fn=>{
+            for(let n=0;n<900;n++){if(fn())return;update(1/60);}
+            throw Error('Sirens timeout '+[choice,dist,state,curSeg.type]);
+          };
+          update(.016);
+          if(choice==='side')snap('gate');
+          until(()=>side.police.root.visible);
+          if(choice==='side'){
+            snap('side');
+            if(!chooseBranch(-side.police.side))throw Error('Side input');
+            immortal=false;
+            until(()=>state==='dead');
+          }else{
+            until(()=>fork.police.root.visible);
+            if(!side.chosen)throw Error('Straight path lost');
+            snap('T');
+            const dir=choice==='escape'?-fork.police.side:fork.police.side;
+            if(!chooseBranch(-dir))throw Error('T input');
+            immortal=false;
+            until(()=>state==='dead'||fork.chosen);
+            if(choice==='escape'&&(state!=='play'||curSeg!==fork.branches[dir]))throw Error('Clear road failed');
+          }
+          if(choice!=='escape'&&(state!=='dead'||lastDeathCause!=='pursuer_caught'))throw Error('Police blockade failed');
+        }
+        exitToMenu();
+        return shots;
+      });
+      for(const [name,data] of Object.entries(sirens))saveImage('sirens-'+name+'.jpg',data);
+
     }
     if(enabled('actors')){
     console.log('Smoke suite: actors');
