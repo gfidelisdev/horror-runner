@@ -1,5 +1,7 @@
 # Horror Runner · Guia de continuidade das Sprints 13 a 22
 
+> **Frente gráfica G01–G08** · Consulte o [roadmap gráfico e o prompt da G01](ROADMAP-GRAFICO.md). A Sprint 22.5 e Sirens foram integradas pelos PRs #67 e #68. G01 está proposta para The Bullies e mantém a numeração 23–32 independente. Os registros abaixo refletem cada revisão na época da entrega.
+
 ## Sprint 22.5 · Entrega extraordinária em revisão
 
 Base [`e1c5e88`](https://github.com/gfidelisdev/horror-runner/commit/e1c5e88e2446c9c04264cc9e1d2368c428fae60c), após as integrações [#63](https://github.com/gfidelisdev/horror-runner/pull/63) e [#64](https://github.com/gfidelisdev/horror-runner/pull/64). A [branch de revisão](https://github.com/gfidelisdev/horror-runner/tree/feat/sprint-22-5-oppressive-horror) é independente do trabalho nos policiais de Sirens. Sem merge. A próxima etapa regular continua sendo a [Sprint 23](ROADMAP-22-32.md). Os registros anteriores são históricos.
