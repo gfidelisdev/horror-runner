@@ -4035,18 +4035,19 @@ function spawnOnSeg(seg) {
       else if (r < .27) mkStone(seg, s, LANES[ls[0]]);
       else if (r < .34) mkArch(seg, s);
       else if (r < .48) mkMonster(seg, s, LANES[ls[0]]);
-      else if (r < .64) mkGhoul(seg, s, LANES[ls[0]]);
+      else if (r < .62) mkGhoul(seg, s, LANES[ls[0]]);
       else if (r < .78) mkStaff(seg, s, LANES[ls[0]], rnd() < .62 ? 'tentdoc' : 'nurse');
       else if (r < .90) mkSpider(seg, s, LANES[ls[0]]);
       else mkSnake(seg, s, LANES[ls[0]]);
-    } else if (r < .15) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
-    else if (r < .28) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkFallenLog(seg, s, LANES[ls[i]]); }
-    else if (r < .40) mkStone(seg, s, LANES[ls[0]]);
-    else if (r < .52) mkArch(seg, s);
-    else if (r < .64) mkMonster(seg, s, LANES[ls[0]]);
-    else if (r < .77) mkGhoul(seg, s, LANES[ls[0]]);
-    else if (r < .89) mkSpider(seg, s, LANES[ls[0]]);
-    else mkSnake(seg, s, LANES[ls[0]]);
+    } else if (r < .16) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .30) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkFallenLog(seg, s, LANES[ls[i]]); }
+    else if (r < .44) mkStone(seg, s, LANES[ls[0]]);
+    else if (r < .58) mkArch(seg, s);
+    else if (r < .66) mkMonster(seg, s, LANES[ls[0]]);
+    else if (r < .74) mkGhoul(seg, s, LANES[ls[0]]);
+    else if (r < .87) mkSpider(seg, s, LANES[ls[0]]);
+    else if (r < .94) mkSnake(seg, s, LANES[ls[0]]);
+    else mkGhoul(seg, s, LANES[ls[0]]);
   } else if (biome === 'dream_jacob') {
     if (r < .20) mkStone(seg, s, LANES[ls[0]]);
     else if (r < .40) mkArch(seg, s);
@@ -4135,9 +4136,9 @@ function spawnOnSeg(seg) {
     else if (r < .84) mkStone(seg, s, LANES[ls[0]]);
     else mkStaff(seg, s, LANES[ls[0]], frac > .5 ? 'tentdoc' : 'doc');
   } else if (biome === 'ward' || biome === 'twisted') {
-    if (r < .18) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
-    else if (r < .34) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
-    else if (r < .52 && !earlyPhase) {
+    if (r < .20) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
+    else if (r < .38) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .58 && !earlyPhase) {
       // Hellraiser-style rusted torture hooks: wide-arc swinging pendulums OR stationary hanging lane hooks
       if (rnd() < .58) {
         mkChainHook(seg, s, 0, true);
@@ -4147,17 +4148,17 @@ function spawnOnSeg(seg) {
         for (let i = 0; i < n; i++) mkChainHook(seg, s, LANES[ls[i]], false);
       }
     }
-    else if (r < .60) mkArch(seg, s);
-    else if (biome === 'twisted' && r < .72) mkSpider(seg, s, LANES[ls[0]]);
-    else if (biome === 'twisted' ? r < .86 : r < .78) mkGhoul(seg, s, LANES[ls[0]]);
+    else if (r < .68) mkArch(seg, s);
+    else if (biome === 'twisted' && r < .82) mkSpider(seg, s, LANES[ls[0]]);
+    else if (biome === 'twisted' ? r < .91 : r < .82) mkGhoul(seg, s, LANES[ls[0]]);
     else {
       const kind = biome === 'twisted' ? (rnd() < .4 ? 'tentdoc' : rnd() < .7 ? 'nurse' : 'infirmier') : (rnd() < .45 ? 'doc' : 'infirmier');
       mkStaff(seg, s, LANES[ls[0]], kind);
     }
   } else if (biome === 'courtyard') {
-    if (r < .18) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
-    else if (r < .32) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
-    else if (r < .44) mkArch(seg, s);
+    if (r < .20) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
+    else if (r < .36) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .48) mkArch(seg, s);
     else if (r < .58) mkMonster(seg, s, LANES[ls[0]]);
     else if (r < .74) mkGhoul(seg, s, LANES[ls[0]]);
     else {
@@ -4175,15 +4176,15 @@ function spawnOnSeg(seg) {
     } else if (rawBiome === 'city_to_woods' && r < .18) {
       mkPatrolCop(seg, s, LANES[ls[0]]);
     } else if (isFinale) {
-      let k = r < .09 ? 'stone' : r < .17 ? 'root' : r < .25 ? 'log' : r < .33 ? 'limb'
-        : r < .43 ? 'spider' : r < .53 ? 'snake' : r < .67 ? 'staff' : r < .83 ? 'monster' : 'ghoul';
+      let k = r < .10 ? 'stone' : r < .19 ? 'root' : r < .28 ? 'log' : r < .36 ? 'limb'
+        : r < .47 ? 'spider' : r < .58 ? 'snake' : r < .72 ? 'staff' : r < .86 ? 'monster' : 'ghoul';
       const cnt = (k === 'monster' || k === 'ghoul' || k === 'staff' || k === 'snake') ? 1 : (earlyPhase ? 1 : Math.min(maxMulti, k === 'stone' ? 2 : (1 + Math.floor(rnd() * 2))));
       if (k === 'limb') mkArch(seg, s);
       else if (k === 'staff') mkStaff(seg, s, LANES[ls[0]], rnd() < .6 ? 'tentdoc' : 'nurse');
       else for (let i = 0; i < cnt; i++) ({ stone: mkStone, root: mkRoot, log: mkFallenLog, spider: mkSpider, snake: mkSnake, monster: mkMonster, ghoul: mkGhoul })[k](seg, s, LANES[ls[i]]);
     } else {
       const w = weird();
-      let k = r < .16 ? 'stone' : r < .29 ? 'root' : r < .42 ? 'log' : r < .53 ? 'limb' : r < .65 ? 'spider' : r < .75 ? 'snake' : r < .87 ? 'monster' : 'ghoul';
+      let k = r < .18 ? 'stone' : r < .33 ? 'root' : r < .48 ? 'log' : r < .60 ? 'limb' : r < .74 ? 'spider' : r < .82 ? 'snake' : r < .91 ? 'monster' : 'ghoul';
       if (k === 'spider' && d < 180) k = 'log';
       if ((k === 'snake' || k === 'monster' || k === 'ghoul') && d < 280) k = 'root';
       const cnt = (k === 'monster' || k === 'ghoul') ? 1 : (earlyPhase ? 1 : Math.min(maxMulti, k === 'stone' ? 2 : (1 + Math.floor(rnd() * 2))));
