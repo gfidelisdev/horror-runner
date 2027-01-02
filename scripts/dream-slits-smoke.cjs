@@ -29,6 +29,7 @@ module.exports=async(page,saveImage,dir)=>{
           for (const w of wells()) w.visible=active;
           const samples=[];
           for (let i=0;i<4;i++) {
+            R.info.reset();
             const t=performance.now();
             R.render(scene,cam);
             ctx.drawImage(R.domElement,0,0,1,1); ctx.getImageData(0,0,1,1);
@@ -46,7 +47,7 @@ module.exports=async(page,saveImage,dir)=>{
           const key=['g05',name,fp?'fp':'tp',mobile?'low':'high',frames].join('-');
           const before=measure(false,key+'-before'),after=measure(true,key+'-after');
           if (runPosition()!==d || after.calls<=before.calls || after.calls-before.calls>wells().length ||
-              images[key+'-before']===images[key+'-after']) throw Error('Invalid comparison '+key);
+              images[key+'-before']===images[key+'-after']) throw Error('Invalid comparison '+key+JSON.stringify({before,after,count:wells().length}));
           rows.push({key,d,obstacle:obs[0]?.s,before,after});
         }
         pauseGame();
