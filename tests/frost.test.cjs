@@ -160,3 +160,13 @@ test('forced attacks do not skip a jump in the physical obstacle rotation',()=>{
   for(const kind of ['jump','duck','passage','split','hurdle','lintel'])
     assert.equal(actions.filter(a=>a===kind).length,3,kind);
 });
+
+test('corridor reflections stay below the windows and above the dark rail',()=>{
+  const palette=vm.runInNewContext(fs.readFileSync('src/track/frost.js','utf8')+';frostHallPalette');
+  const y=c=>.2126*(c>>16)+.7152*((c>>8)&255)+.0722*(c&255);
+  for(const [school,back] of [[false,false],[false,true],[true,false]]){
+    const p=palette(school,back);
+    assert.ok(y(p.pool)<y(p.window)&&y(p.window)<205);
+    assert.ok(y(p.floor)>y(p.rail)+70);
+  }
+});

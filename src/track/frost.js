@@ -164,11 +164,23 @@ function frostPortal(seg, batch, s, kind) {
   const text = school ? (pt?'ESCOLA':'SCHOOL') : cell?'4 B':(pt?'ALA  4':'WARD  4');
   frostLabel(seg.group,frame,text,cell?4.04:4.28,.66,cell?1.85:4.1,cell?.74:1.03);
 }
+// Keep unlit window reflections below the linen and brass on the track.
+// Tint the baked batches, never the shared garden or shore materials.
+function frostHallPalette(school,back){
+  return {
+    floor:school?0x96816c:back?0x647773:0x778984,
+    wall:school?0xc6ac89:back?0x9baba5:0xb5bdb0,
+    window:school?0xcdb489:back?0x839fa1:0xaac7c6,
+    pool:school?0xaf9877:back?0x748d91:0x91aaa7,
+    diffuser:0xc0c9b5, rail:0x321d19, strap:0xb26537
+  };
+}
 function frostHall(seg,batch,add,school,back) {
+  const palette=frostHallPalette(school,back);
   const d=seg.trackStart, tile=d/24;
   const trim=school?0x73372d:back?0x477370:0x448378;
   const ivory=back?0xc4ccc3:0xe1ddca, brass=0xba985f;
-  add('terrazzo',0,-.1,0,9,.2,24,school?0xb5a790:0xadb7ad);
+  add('terrazzo',0,-.1,0,9,.2,24,palette.floor);
   add('plaster',0,5,0,9,.22,24,ivory);
   // Small bays of waiting seats interrupt the regular rhythm of the ward.
   if(!school && tile%3!==0) {
@@ -181,7 +193,7 @@ function frostHall(seg,batch,add,school,back) {
   }
   for(const side of [-1,1]){
     const x=side*4.44;
-    add('plaster',x,2.45,0,.19,4.98,24,school?0xe6cda6:ivory);
+    add('plaster',x,2.45,0,.19,4.98,24,palette.wall);
     add('tile',x-side*.12,.78,0,.12,1.56,24,trim);
     for(const y of [.13,1.59,4.63]) add('timber',x-side*.2,y,0,.17,.14,24,trim);
     if(!school){
@@ -193,13 +205,13 @@ function frostHall(seg,batch,add,school,back) {
       const windowBay=side===(back?-1:1) && (i!==2 || tile%2===0);
       if(windowBay){
         add('timber',x-side*.21,2.67,z,.18,2.97,4.64,trim);
-        add('lightPanel',x-side*.32,2.67,z,.055,2.69,4.29,school?0xebcfa4:back?0x99bcc0:0xc7dfda);
+        add('lightPanel',x-side*.32,2.67,z,.055,2.69,4.29,palette.window);
         for(const dz of [-1.08,0,1.08]) add('timber',x-side*.39,2.7,z+dz,.07,2.75,.07,ivory);
         add('timber',x-side*.4,3.26,z,.075,.083,4.38,ivory);
         add('plaster',x-side*.42,1.24,z,.48,.12,4.76,ivory);
         // Window mullions interrupt the pools of afternoon light.
         for(let j=0;j<4;j++) add('lightPanel',side*1.38,.019,z+.65-j*.96,5,.007,.81,
-          school?0xd6b88e:back?0x829fa1:0xb9c9bd,{ry:-side*.22});
+          palette.pool,{ry:-side*.22});
         if(!school) add('metal',x-side*.47,.92,z,.09,.09,5.68,brass);
       } else if(school && i%3!==0){
         for(let j=-2;j<=2;j++){
@@ -222,7 +234,7 @@ function frostHall(seg,batch,add,school,back) {
   for(const z of [-9,-3,3,9]) {
     add('timber',0,4.69,z+3,8.84,.41,.26,trim);
     add('metal',0,4.68,z,1.2,.25,2.8,0x455658);
-    add('lightPanel',0,4.515,z,1.05,.09,2.62,0xe1e6ce);
+    add('lightPanel',0,4.515,z,1.05,.09,2.62,palette.diffuser);
   }
   if(tile%3===0 && d!==FROST.loop-24){
     add('metal',0,4.54,0,.08,.8,.08,brass);
@@ -597,6 +609,7 @@ function frostObstacle(seg,s,x,action){
     case 'stretchers':
     case 'bed': {
       const beds=full?2:1,w=width/beds;
+      const palette=frostHallPalette(false,frostSector(seg.trackStart)==='return');
       for(let i=0;i<beds;i++){
         const dx=(i-(beds-1)/2)*w;
         for(const k of [-1,1]){
@@ -606,6 +619,11 @@ function frostObstacle(seg,s,x,action){
           add('metal',dx+k*w*.21,.64,0,.13,.36,.91,0x653e30);
         }
         add('metal',dx,.52,0,w-.04,.13,.94,iron);
+        // Contrast along the actual leading edge, within the mattress bounds.
+        if(palette.rail){
+          add('metal',dx,.59,.444,w-.05,.21,.08,palette.rail);
+          for(const k of [-1,1])add('metal',dx+k*w*.31,.69,.44,.19,.28,.085,palette.strap);
+        }
         add('plaster',dx,.67,0,w-.09,.2,.83,0xbdc8b7);
         add('plaster',dx-w*.36,.8,0,w*.19,.13,.71,0xe1dcc5,{rz:-.08});
       }

@@ -2,18 +2,18 @@
 
 Revisão de 02/01/2027 sobre [master 26af694](https://github.com/gfidelisdev/horror-runner/commit/26af6949bfaf5b23b9e15610308a0a5b09107bca). A versão jogada pelo avaliador ainda é desconhecida. Os relatos abaixo orientam a reprodução. As metas numéricas são propostas para validação, sem medições novas de hardware nesta revisão.
 
-**Próxima entrega — Q01.** Este documento é de planejamento. Nenhuma Q foi implementada. A série Q preserva a numeração de [23–32](ROADMAP-22-32.md), [G01–G08](ROADMAP-GRAFICO.md) e do catálogo de personagens. Vincular resultados equivalentes às sprints existentes e evitar duas implementações do mesmo item.
+**Prioridade atual — Q08.** A Q01 foi pausada após a abertura da branch. A série Q preserva a numeração de [23–32](ROADMAP-22-32.md), [G01–G08](ROADMAP-GRAFICO.md) e do catálogo de personagens. Vincular resultados equivalentes às sprints existentes e evitar duas implementações do mesmo item.
 
 | Ordem | Entrega | Prioridade | Estado |
 |---|---|---|---|
-| Q01 | Identificar a versão efetivamente publicada | P0 | Pronta para iniciar |
+| Q01 | Identificar a versão efetivamente publicada | P0 | Pausada |
 | Q02 | Tornar Ctrl+I confiável na campanha inteira | P0 | Planejada |
 | Q03 | Corrigir a velocidade da simulação em FPS baixo | P0 | Planejada |
 | Q04 | Tornar a qualidade automática eficaz e acessível | P0 | Planejada |
 | Q05 | Padronizar títulos, distâncias, HUD e escolhas | P1 | Planejada |
 | Q06 | Validar progresso e destino de Continuar | P1 | Planejada |
 | Q07 | Dar margem de aprendizado no voo | P1 | Planejada |
-| Q08 | Recuperar contraste no corredor e no inferno | P1 | Planejada |
+| Q08 | Recuperar contraste no corredor e no inferno | P1 | [PR #86](https://github.com/gfidelisdev/horror-runner/pull/86) em revisão |
 | Q09 | Eliminar vazios involuntários nas pistas | P2 | Planejada |
 | Q10 | Repetir a rodada no Pages e fechar regressões | P2 | Planejada |
 
@@ -81,6 +81,12 @@ O [loop](../src/main.js) corta o delta em 50 ms. A 4 FPS constantes, 250 ms reai
 
 - Comparar corredor e jardim com a mesma exposição. Localizar a contribuição de luzes, superfícies, névoa e pós-processamento. Corrigir o branco que apaga obstáculos sem escurecer o jardim. No inferno, separar nuvem e ameaça por silhueta, luminosidade e recorte, inclusive em escala de cinza.
 - **Aceite.** Pares antes/depois nos mesmos pontos em Alta e Baixa, primeira e terceira pessoa, contraste alto e flashes reduzidos. Medir pixels saturados na área da pista e contraste local da ameaça contra o fundo. Registrar a primeira distância em que a ação correta é identificável. Verificar a leitura durante a tempestade e preservar desempenho.
+
+### Evidências da Q08
+
+Executar `node scripts/smoke-pages.cjs shutter` após o build. No artefato shutter, comparar os pares `q08-ward-*` e `q08-hell-*` da seed 808 a 30, 20 e 12 m. Alta usa preferências normais e Baixa combina alto contraste e flashes reduzidos. As duas câmeras incluem pares em cinza a 20 m. A referência recria as cores anteriores do corredor sem a travessa da maca e desativa o reflexo no voo.
+
+Em `q08.json`, a área central de 288 × 135 pixels registra luminância de 0 a 255. `clipped` conta pixels ≥250, `bright` conta pixels ≥165 e `contrast` mede a diferença média absoluta de luminância nos pixels que mudam pelo menos 4 níveis ao ocultar o obstáculo. O relato de branco correspondeu a uma área clara extensa, sem saturação literal no recorte do corredor. A 30 m já se distinguem a barreira baixa e a parede suspensa. A 20 m as grades e o vão ficam mais claros. São amostras visuais em Chromium, sem ensaio de reação humana ou medição em GPU física.
 
 ## Q09 · Ritmo das faixas em Vidro Fosco e na final
 

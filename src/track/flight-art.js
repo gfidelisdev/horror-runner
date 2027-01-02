@@ -118,11 +118,18 @@ function ensureFlightArt(){
   });
   protectTrackResources([flightSky,flightVapor,uniforms.field.value]);
 }
+function flightContrast(storm,boost){
+  return dreamSmooth(.52,.92,storm)*(boost?1.28:1);
+}
+const flightRelief={value:0};
+
 function syncFlightArt(h,distance,time){
   if(!flightArtEnabled()){
+    flightRelief.value=0;
     if(flightSky)flightSky.visible=false;
     return;
   }
+  flightRelief.value=flightContrast(h,highContrast);
   ensureFlightArt();
   flightSky.visible=true;
   const u=flightSky.material.uniforms,p=flightSkyState(distance);
@@ -248,6 +255,22 @@ function buildFlightLandmark(seg,g){
 }
 
 // Bake rigid parts once per pose joint, sharing the buffers between actors.
+// Shared by the moving obstacle batches only. A cool reflected edge and
+// pale metalwork remain readable against the red cloud bank in grayscale.
+// Apply before fog so distant hazards still recede into the storm.
+function flightHazardShader(shader){
+  shader.uniforms.relief=flightRelief;
+  shader.vertexShader='varying float edgeLight;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+    #include <project_vertex>
+    float grazing=1.-abs(dot(normalize(transformedNormal),normalize(mvPosition.xyz)));
+    edgeLight=grazing*grazing;
+  `);
+  shader.fragmentShader='uniform float relief; varying float edgeLight;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
+    float metal=smoothstep(.09,.72,dot(diffuseColor.rgb,vec3(.3,.59,.11)));
+    gl_FragColor.rgb+=relief*(vec3(.22,.32,.36)*metal+vec3(.12,.18,.20)*edgeLight);
+    #include <fog_fragment>
+  `);
+}
 const flightParts=new Map();
 function flightPart(key,build){
   if(!flightParts.has(key)){
@@ -258,6 +281,7 @@ function flightPart(key,build){
       geo.setAttribute(name,new THREE.Float32BufferAttribute(values,3));
     geo.setIndex(data.indices);
     const mat=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x151017});
+    if(!['feathers','robe','porcelain'].includes(key))mat.onBeforeCompile=flightHazardShader;
     const mesh=new THREE.Mesh(geo,mat);
     protectTrackResources(mesh);flightParts.set(key,mesh);
   }
