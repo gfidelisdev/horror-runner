@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 (async () => {
   const suite=process.argv[2]||'all';
-  const suites=['startup','atmosphere','act-one','school-sirens','classics','madhouse-art','calling-art','shutter','finale','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','asylum-assets','response-assets','town-assets'];
+  const suites=['startup','atmosphere','act-one','school-sirens','classics','madhouse-art','hospital-materials','calling-art','shutter','finale','urban','madhouse','wilderness','dreams','alley','actors','calling','pacing','asylum-assets','response-assets','town-assets'];
   assert.ok(suite==='all'||suites.includes(suite),'Unknown smoke suite: '+suite);
   const enabled=name=>suite==='all'||suite===name;
   const root = path.resolve(__dirname, '../dist');
@@ -605,6 +605,10 @@ const { chromium } = require('playwright');
         await fresh(4400+n);
         await require('./madhouse-comparison.cjs')(page,evidenceDir,saveImage,n);
       }
+    }
+    if(enabled('madhouse-art')||enabled('hospital-materials')){
+      await fresh(225);
+      await require('./hospital-materials-smoke.cjs')(page,saveImage,evidenceDir);
     }
     if(enabled('calling-art')){
       await fresh(3211);

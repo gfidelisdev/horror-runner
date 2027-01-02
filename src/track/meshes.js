@@ -628,5 +628,6 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     buildHavenArch(seg, biome, rawBiome, urban, wilderness, dream);
   }
   applySchoolSirensArt(seg,actOne);
+  applyG03HospitalArt(seg,biome,hospital&&!madhouseBaseline);
 }
 
