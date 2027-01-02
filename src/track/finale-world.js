@@ -103,31 +103,67 @@ function buildFinalWatcher(seg){
   eye.name='finale-watcher-portal';
   body.visible=eye.visible=false;
   seg.group.add(body,eye);
-  seg.finalWatcher={body,anchor,portal,eye};
+  // The asset has only an idle clip. Drive its supporting tentacles in
+  // alternating groups and counter-swing the arms without touching the chase rig.
+  const limbs=[],materials=new Map();
+  function privateSurface(m){
+    if(!materials.has(m))materials.set(m,m.clone());
+    return materials.get(m);
+  }
+  body.traverse(o=>{
+    if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(privateSurface):privateSurface(o.material);
+    if(!o.isBone)return;
+    const root=/^Root(\d+)_([01])$/.exec(o.name);
+    const arm=/^Arm([UL])([LR])_0$/.exec(o.name);
+    if(root||arm){
+      const phase=root?Number(root[1])*Math.PI-Number(root[2])*.56:
+        (arm[1]==='U'?0:Math.PI)+(arm[2]==='L'?0:Math.PI);
+      limbs.push({bone:o,rest:o.rotation.clone(),phase,arm:!!arm});
+    }
+  });
+  seg.finalWatcher={body,anchor,portal,eye,limbs,materials};
+}
+
+// The two arms are already modelled for 72 m. Start deep on the occupied
+// one, brake over the last stretch and plant before the capture handoff.
+function finalChargeDistance(lead){
+  const u=Math.max(0,Math.min(1,(FINAL_INPUT_METERS-lead)/(FINAL_INPUT_METERS-3)));
+  return FINAL_WATCH_POSITION+32*(1-u)*(1-u*u);
 }
 function updateFinalWatcher(seg,d,comfort){
   const f=seg.finalFork,watcher=seg.finalWatcher;
-  // Do not even read the encounter before the controls open.
-  if(d<f.d-FINAL_INPUT_METERS||f.ordinary)return;
-  const {body,anchor,portal,eye}=watcher;
-  if(!body.visible){
-    const pose=finalForkPose(f,FINAL_WATCH_POSITION,f.blocked);
-    body.position.copy(finalPoint(pose));
-    watcher.yaw=pose.yaw;
-    body.visible=eye.visible=true;
+  const lead=f.d-d;
+  if(lead>FINAL_INPUT_METERS||f.ordinary)return;
+  const {body,anchor,portal,eye,limbs,materials}=watcher;
+  const s=finalChargeDistance(lead),pose=finalForkPose(f,s,f.blocked);
+  const arrival=finalSmooth(0,2.8,FINAL_INPUT_METERS-lead);
+  const drive=comfort?0:finalSmooth(3,8,lead);
+  const phase=(50-s)*Math.PI/6;
+  body.visible=eye.visible=true;
+  for(const [source,local] of materials){
+    local.transparent=source.transparent||arrival<1;
+    local.opacity=source.opacity*arrival;
+    local.depthWrite=source.depthWrite&&arrival===1;
   }
-  // Lean into the lane or straighten up, then settle back into the capture
-  // pose at commitment. Anchored feet and distance-based motion survive pause.
+  const point=finalPoint(pose);
+  point.y+=.31*drive*Math.sin(phase)**2;
+  body.position.copy(point);
+  for(const {bone,rest,phase:offset,arm} of limbs){
+    const step=phase+offset;
+    bone.rotation.copy(rest);
+    bone.rotation.x+=drive*(arm?.42:.29)*Math.sin(step);
+    bone.rotation.z+=drive*(arm?.17:.22)*Math.cos(step);
+  }
   const u=finalSmooth(f.d-FINAL_INPUT_METERS,f.d,d);
   const weight=comfort?0:4*u*(1-u);
   const lean=f.gesture==='lean';
-  body.rotation.set((lean ? .085 : -.055)*weight,watcher.yaw,0,'YXZ');
-  eye.scale.setScalar(1+(lean ? .08 : .18)*weight);
+  body.rotation.set(.14*drive+(lean?.085:-.055)*weight,pose.yaw,.045*drive*Math.sin(phase),'YXZ');
+  eye.scale.setScalar(1+(lean?.08:.18)*weight);
   if(portal)portal.scale.setScalar(.0001);
   anchor.getWorldPosition(eye.position);
   eye.quaternion.copy(cam.quaternion);
   const range=cam.position.distanceTo(eye.position);
-  eye.material.uniforms.gain.value=1-finalSmooth(28,72,range);
+  eye.material.uniforms.gain.value=arrival*(1-finalSmooth(28,72,range));
 }
 // A continuous rock face on the inside of the bend cuts the sightline.
 // Build it on every approach, including empty ones. Its near edge stays

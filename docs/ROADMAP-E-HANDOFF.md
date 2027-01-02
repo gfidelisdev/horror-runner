@@ -20,6 +20,12 @@ ChatGPT · `feat/g05-dream-slits` · base `673dda31e149698adb1101e2dc3d98caccadf
 
 Poços de luz laterais e reflexos fragmentados nas retas dos dois sonhos. Consulte a matriz G05 do roadmap gráfico e os arquivos g05-* em dreams. 253 testes, rigs e build locais aprovados. Sem Chromium local ou telefone físico. Aguardar CI do último SHA e confirmar merge antes de G06. G04 e G07 ficam com o outro chat.
 
+## Finale · Arrancada do Antigo e vídeos finais
+
+Branch `fix/finale-old-one-charge`, base `f31cbbf`. A janela de 18 m não mudou. Na via ocupada, o Antigo avança dos 50 m aos 18 m do ramal e freia antes da decisão. O movimento segue a distância percorrida e a curva do ramal. O modo de conforto preserva o deslocamento e suprime o balanço. Conferir `last-02-charge-*` e `last-02-fork` na suíte finale.
+
+Ao alcançar o manicômio, reproduzir apenas `ending-manicomio.mp4`. Somente a absorção enfileira `absorbed.mp4` e `ending-message.mp4`. O teste de navegador verifica as filas, sem reproduzir os arquivos de vídeo.
+
 ## Sirens · Aproximação do bloqueio frontal
 
 Após a integração do #80, branch `fix/sirens-incoming-cruisers` sobre `6888185`. Apenas o bloqueio da reta muda. As viaturas percorrem a continuação da via, freiam atravessadas 10 m após o centro da bifurcação e abrem as portas voltadas para Jacob. Dois agentes desembarcam e avançam até o cruzamento. Se o jogador seguir reto, os mesmos agentes completam a captura com a dupla de trás. O tempo para escolher a lateral continua em cerca de um segundo.

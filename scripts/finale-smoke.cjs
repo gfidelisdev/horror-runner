@@ -58,7 +58,13 @@ module.exports=async function finaleSmoke(page,saveImage){
     setView(false);
     const originalVideo=playVideoCutscene;
     let video;
-    playVideoCutscene=paths=>{video=paths[0];state='video_cutscene';};
+    playVideoCutscene=paths=>{
+      video=paths[0];
+      const expected=video.endsWith('/absorbed.mp4')?
+        ['assets/videos/absorbed.mp4','assets/videos/ending-message.mp4']:['assets/videos/ending-manicomio.mp4'];
+      if(JSON.stringify(paths)!==JSON.stringify(expected))throw Error('Wrong ending queue '+paths);
+      state='video_cutscene';
+    };
     function at(d){
       video=null;reset(d,{seed:13013});state='play';immortal=false;camB=1;update(.016);
     }
@@ -119,9 +125,15 @@ module.exports=async function finaleSmoke(page,saveImage){
         until(()=>dist>=367);
         if(watcher.body.visible===empty||watcher.eye.visible===empty||
            !$('forkTouchZones').classList.contains('on')||cues!==1)throw Error('Incorrect reveal');
-        if(!empty&&!watcher.body.position.equals(finalPoint(finalForkPose(f,FINAL_WATCH_POSITION,side))))
-          throw Error('Wrong occupied arm');
         if(!empty){
+          const checkCharge=()=>{
+            const s=finalChargeDistance(f.d-dist),p=finalForkPose(f,s,side);
+            const pos=watcher.body.position;
+            if(Math.hypot(pos.x-p.x,pos.z-p.z)>.001||!watcher.limbs.length)throw Error('Wrong charge path or missing rig');
+            return s;
+          };
+          if(checkCharge()<44)throw Error('Old One started too near');
+          frame(side===1?'02-charge-start-left':'02-charge-start-right');
           junction.group.updateMatrixWorld(true);
           const bank=junction.group.getObjectByName('finale-cutbank');
           const ray=new THREE.Raycaster();
@@ -131,6 +143,8 @@ module.exports=async function finaleSmoke(page,saveImage){
             return ray.intersectObject(bank,true).length>0;
           });
           if(hidden)throw Error('Cutbank obscures reveal');
+          until(()=>dist>=372);
+          if(checkCharge()>=40)throw Error('Old One did not advance');
           frame(side===1?'02-left':'02-right');
         }
         cues=0;
@@ -144,6 +158,10 @@ module.exports=async function finaleSmoke(page,saveImage){
       throw Error('Old One changed the approach camera or atmosphere');
     until(()=>dist>=373);
     frame('02-fork');
+    until(()=>dist>=381);
+    if(!watcher.body.position.equals(finalPoint(finalForkPose(f,FINAL_WATCH_POSITION,f.blocked))))
+      throw Error('Old One missed capture mark');
+    frame('02-charge-stop');
     // No input is fatal. The cinematic must begin on the crossing frame.
     until(()=>finalRun.scene?.kind==='mistake',24);
     if(!f.done||f.choice!==f.blocked||watcher.body.visible||watcher.eye.visible)

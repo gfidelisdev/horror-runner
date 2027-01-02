@@ -1019,8 +1019,7 @@ function playVideoCutscene(srcOrList, onDone) {
 
 function playWinEndingVideo(winLv) {
   const cfg = LVC[winLv] || curCfg();
-  // Preserve original video order: madhouse -> ending message/absorption -> single Eternal Suffering end card
-  playVideoCutscene(['assets/videos/ending-manicomio.mp4', 'assets/videos/ending-message.mp4'], () => {
+  playVideoCutscene(['assets/videos/ending-manicomio.mp4'], () => {
     state = 'win';
     if (typeof resetEndingScene === 'function') resetEndingScene();
     bedGroup.visible = false;
