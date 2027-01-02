@@ -185,6 +185,12 @@ const { chromium } = require('playwright');
     });
     assert.deepEqual(sound,{voices:1,english:true,hands:1,water:true,remaining:0});
     console.log('Localized Web Audio playback and cleanup:',sound);
+    // Startup's freefall/checkpoint stress retains large streamed assets.
+    // Use an independent browser for the offline/live spatial-audio fixture:
+    // the baseline CI can lose its execution context after those stresses.
+    await fresh(19);
+    await page.locator('#go').evaluate(button => button.click());
+    await page.evaluate(()=>{window.requestAnimationFrame=()=>0;exitToMenu();});
     const spatial=await require('./spatial-audio-smoke.cjs')(page);
     fs.writeFileSync(path.join(evidenceDir,'spatial-audio19.json'),JSON.stringify(spatial,null,2)+'\n');
     // Freefall and checkpoint stress tests have streamed many assets already.
