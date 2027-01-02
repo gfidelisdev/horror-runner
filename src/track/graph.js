@@ -64,6 +64,7 @@ function ensureGraphObs(seg) {
 function spawnEditorEnemy(seg, s, lat, kind) {
   if (kind === 'bully') mkBully(seg, s, lat);
   else if (kind === 'monster') mkMonster(seg, s, lat);
+  else if (kind === 'ghoul') mkGhoul(seg, s, lat);
   else if (kind === 'doc' || kind === 'tentdoc' || kind === 'nurse' || kind === 'infirmier') mkStaff(seg, s, lat, kind);
   else if (kind === 'car') mkCar(seg, s, lat);
   else if (kind === 'crate') mkCrate(seg, s, lat);

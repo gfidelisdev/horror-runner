@@ -13,7 +13,7 @@ const LANES = [-2.4, 0, 2.4];
 const LANE_LAYOUTS = { 1: [0], 2: [-1.2, 1.2], 3: [-2.4, 0, 2.4] };
 const LANE_ROAD_WIDTH = { 1: 2.6, 2: 4.2, 3: 5.8 };
 const LANE_WALK_WIDTH = { 1: 4.2, 2: 6.2, 3: 8.0 };
-const TALL_1LANE_OBSTACLES = new Set(['stone', 'car', 'bully', 'monster', 'doc', 'tentdoc', 'nurse', 'infirmier']);
+const TALL_1LANE_OBSTACLES = new Set(['stone', 'car', 'bully', 'monster', 'ghoul', 'doc', 'tentdoc', 'nurse', 'infirmier']);
 const ROAD_TEXTURE_DEFS = {
   asphalt: { label: 'Asphalt Road', url: 'assets/urban/textures/road2.png', rot: Math.PI / 2, ru: 3, rv: 1 },
   sidewalk: { label: 'Sidewalk Concrete', url: 'assets/urban/textures/sidewalk.jpg', rot: 0, ru: 2, rv: 4 },
@@ -84,6 +84,7 @@ const ASSET_DEFS = {
   delinquent_teen: ['assets/pessoas/delinquent_teen_chain_rigged.glb', 2.41, 1.43],
   bully_malachai: ['assets/pessoas/bully_malachai.glb', 2.58, 1.93],
   monster_stalker: ['assets/monsters/monstro_lowpoly.glb', 2.70, 1.98],
+  monster_ghoul: ['assets/monsters/ghoul-animado_512.glb', 1.75, 2.05],
   old_one_vortex: ['assets/monsters/nhal_veyr_meshy_rigged.glb', 9.66, 11.5, 'assets/monsters/monstro_vortex_rigged.glb'],
   tentacle_head: ['assets/monsters/tentacle_head_rigged.glb', 2.4, 2.2],
   bld_brick: ['assets/urban/flat_square_brick.glb', 9.5, 7.5],

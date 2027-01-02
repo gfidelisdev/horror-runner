@@ -122,10 +122,40 @@ function inPlacePlayerClip(clip, root) {
   return copy;
 }
 
+function inPlaceRootClip(clip, root) {
+  const targets = new Set(['root','Root','Armature','armature','hips','Hips']);
+  root.traverse(node => {
+    const k = animationName(node.name);
+    if (k === 'root' || k === 'hips' || canonicalHumanoidBone(node.name) === 'Hips') {
+      if (node.name) targets.add(node.name);
+      if (node.uuid) targets.add(node.uuid);
+    }
+  });
+  const copy = clip.clone();
+  for (const track of copy.tracks) {
+    if (!track.name.endsWith('.position') || !track.times.length) continue;
+    const target = track.name.slice(0,-'.position'.length);
+    if (!targets.has(target) && animationName(target) !== 'root' && canonicalHumanoidBone(target) !== 'Hips') continue;
+    const stride = track.values.length / track.times.length;
+    if (stride !== 3 && stride !== 9) continue;
+    const valueOffset = stride === 9 ? 3 : 0;
+    for (const axis of [0,2]) {
+      const fixed = track.values[valueOffset + axis];
+      for (let i=0;i<track.times.length;i++) {
+        const off = i*stride;
+        track.values[off+valueOffset+axis] = fixed;
+        if (stride === 9) { track.values[off+axis] = 0; track.values[off+6+axis] = 0; }
+      }
+    }
+  }
+  return copy;
+}
+
 class ActorAnimationController {
-  constructor(root, clips = [], {role='player', clipMap={}} = {}) {
+  constructor(root, clips = [], {role='player', clipMap={}, inPlaceXZ=false} = {}) {
     this.root = root;
     this.role = role;
+    this.inPlaceXZ = !!inPlaceXZ;
     this.pose = new ActorPoseLayer(root);
     this.mixer = new THREE.AnimationMixer(root);
     this.clips = resolveActorClips(clips, clipMap);
@@ -158,7 +188,8 @@ class ActorAnimationController {
   getAction(clip) {
     if (!clip) return null;
     if (!this.actions.has(clip)) {
-      const prepared = this.role === 'player' ? inPlacePlayerClip(clip,this.root) : clip;
+      const prepared = this.role === 'player' ? inPlacePlayerClip(clip,this.root)
+        : this.inPlaceXZ ? inPlaceRootClip(clip,this.root) : clip;
       this.actions.set(clip,this.mixer.clipAction(prepared));
     }
     return this.actions.get(clip);
@@ -205,13 +236,17 @@ class ActorAnimationController {
           this.transition = {from:new Map(this.weights),elapsed:0,duration:Math.max(.01,options.fade ?? .14)};
         }
         if (plan.hold) action.time = Math.min(.08,plan.clip.duration*.15);
+        else if (Number.isFinite(options.startTime) && options.startTime > 0 && previous !== action) {
+          action.time = Math.min(plan.clip.duration,options.startTime);
+        }
       }
     }
     if (action) {
       const oneShot = plan.native && this.clips[state] === plan.clip && ACTOR_ONESHOTS.has(state);
       const locomotion = (['walk','run','sprint'].includes(state) || (['duck','land','stumble'].includes(state) && plan.clip !== this.clips[state] && speed >= .45));
       const cadenceMult = state === 'stumble' && plan.clip !== this.clips.stumble ? .84 : 1;
-      action.setEffectiveTimeScale(plan.hold ? 0 : locomotion
+      const customScale = Number.isFinite(options.timeScale) ? Math.max(0,options.timeScale) : null;
+      action.setEffectiveTimeScale(plan.hold ? 0 : customScale !== null ? customScale : locomotion
         ? Math.max(.45,Math.min(2.4,speed / (state === 'walk' || (['duck','land','stumble'].includes(state) && speed < 5.5) ? 5 : 8.5) * cadenceMult))
         : oneShot && state === 'jump' ? Math.max(.25,Math.min(3,plan.clip.duration/.68)) : 1);
       if (this.transition) {

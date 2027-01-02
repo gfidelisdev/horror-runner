@@ -3154,6 +3154,118 @@ function mkMonster(seg, s, tx) {
   });
 }
 
+function ghoulActorOptions(attackSkill = 'feipu') {
+  const isSlash = attackSkill === 'skill2';
+  return {
+    role: 'enemy',
+    inPlaceXZ: true,
+    clipMap: {
+      run: ['leopard_run_fight_forward'],
+      pursue: ['leopard_run_fight_forward'],
+      capture: isSlash
+        ? ['leopard_skill2', 'leopard_skill_feipu']
+        : ['leopard_skill_feipu', 'leopard_skill2']
+    }
+  };
+}
+
+// Feral quadruped/crouched ghoul (ghoul-animado_512.glb) with chase run and lunge/slash attack clips
+function mkGhoul(seg, s, tx) {
+  const rnd = runRandom.enemies;
+  const cfg = typeof curCfg === 'function' ? curCfg() : {};
+  const isFinale = cfg.biome === 'act4_finale';
+  const resolved = typeof resolveBiome === 'function' ? resolveBiome(cfg.biome, seg.trackStart ?? nextSegDist) : (cfg.biome || '');
+  const indoor = resolved === 'ward' || resolved === 'twisted';
+  const skill = rnd() < .62 ? 'feipu' : 'skill2';
+  const opts = ghoulActorOptions(skill);
+  const g = new THREE.Group();
+  let ghoulModel = cloneAsset('monster_ghoul', 1.0, null, opts);
+  const primeGhoulModel = model => {
+    const ctrl = model && model.userData && model.userData.actorAnimation;
+    if (ctrl) ctrl.update(0, 'pursue', 0, { fade: .01, timeScale: .85 });
+  };
+  if (ghoulModel) {
+    g.add(ghoulModel);
+    primeGhoulModel(ghoulModel);
+  } else {
+    encounterShadow(g, 'monster');
+    eyes(g, 2, .45, 1.05, 1.25);
+  }
+  const startX = (rnd() < .5 ? -1 : 1) * (indoor ? 3.2 : 3.8);
+  const attackDist = skill === 'skill2' ? (isFinale ? 26 : 21) : (isFinale ? 23 : 18);
+  const chargeDist = isFinale ? 38 : 30;
+  addObs(g, seg, s, startX, {
+    kind: 'ghoul',
+    attackSkill: skill,
+    phase: 'stalk',
+    yaw: Math.sign(tx - startX) * .38,
+    pendingEnemy: ghoulModel ? null : pendingEnemy(g, ['monster_ghoul'], model => {
+      ghoulModel = model;
+      primeGhoulModel(model);
+    }, null, opts),
+    hw: .66, hd: .60, yb: 0, yt: 1.95,
+    upd(o, dt, ds) {
+      const reduced = typeof reduceMotion !== 'undefined' && reduceMotion;
+      const curSpd = typeof speed !== 'undefined' ? speed : 14;
+      if (o.frostTarget === undefined && !o.go && ds < chargeDist) {
+        o.go = 1;
+        o.phase = 'charge';
+        const curLX = typeof getCurrentLaneX === 'function' ? getCurrentLaneX() : LANES[lane];
+        o.tx = runRandom.reactions() < (isFinale ? .88 : .68) ? curLX : tx;
+        const lead = Math.max(isFinale ? .24 : .32, (ds - (isFinale ? 9 : 8)) / Math.max(curSpd, 10));
+        o.vx = (o.tx - o.x) / lead;
+      }
+      if (o.go && !o.attacking) {
+        const rem = o.tx - o.x;
+        if (Math.abs(rem) > .02 && Math.sign(rem) === Math.sign(o.vx)) {
+          const step = o.vx * dt;
+          o.x = Math.abs(step) >= Math.abs(rem) ? o.tx : o.x + step;
+        } else {
+          o.x = o.tx;
+          o.vx = 0;
+        }
+        if (isFinale && ds > 8 && o.s > 2) o.s = Math.max(2, o.s - 5.2 * dt);
+        if (ds < attackDist && ds > 2.5) {
+          o.attacking = 1;
+          o.phase = 'attack';
+        }
+      } else if (o.attacking) {
+        const rem = o.tx - o.x;
+        if (Math.abs(rem) > .02) {
+          o.x += Math.sign(rem) * Math.min(Math.abs(rem), 14 * dt);
+        }
+        if (ds < -1.5) o.phase = 'recover';
+      }
+      placeOnSeg(o.m, o.seg, o.s, o.x);
+      let targetYaw = 0;
+      if (!o.go) targetYaw = Math.sign(tx - o.x) * .38;
+      else if (!o.attacking && Math.abs(o.tx - o.x) > .12) {
+        targetYaw = Math.max(-.55, Math.min(.55, Math.atan2(o.vx, Math.max(10, curSpd * .6))));
+      }
+      const damp = typeof actorDampFactor === 'function' ? actorDampFactor(12, dt) : Math.min(1, dt * 12);
+      o.yaw = o.yaw + (targetYaw - o.yaw) * (reduced ? damp * .6 : damp);
+      if (ghoulModel) {
+        ghoulModel.rotation.y = o.yaw;
+        const ctrl = ghoulModel.userData && ghoulModel.userData.actorAnimation;
+        if (ctrl) {
+          if (o.attacking) {
+            ctrl.update(dt, 'capture', curSpd, {
+              fade: .08,
+              startTime: skill === 'skill2' ? .72 : 0,
+              timeScale: (reduced ? .75 : 1) * (skill === 'skill2' ? 1.35 : 1.15)
+            });
+          } else {
+            ctrl.update(dt, 'pursue', curSpd, {
+              fade: .12,
+              timeScale: (reduced ? .7 : 1) * (o.go ? (isFinale ? 1.55 : 1.35) : .85)
+            });
+          }
+        }
+      }
+    }
+  });
+}
+
 function mkCar(seg, s, x) {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.85, .85, 3.2), mStone); body.position.y = .62;
@@ -3922,16 +4034,18 @@ function spawnOnSeg(seg) {
       else if (r < .19) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkFallenLog(seg, s, LANES[ls[i]]); }
       else if (r < .27) mkStone(seg, s, LANES[ls[0]]);
       else if (r < .34) mkArch(seg, s);
-      else if (r < .62) mkMonster(seg, s, LANES[ls[0]]);
+      else if (r < .48) mkMonster(seg, s, LANES[ls[0]]);
+      else if (r < .64) mkGhoul(seg, s, LANES[ls[0]]);
       else if (r < .78) mkStaff(seg, s, LANES[ls[0]], rnd() < .62 ? 'tentdoc' : 'nurse');
       else if (r < .90) mkSpider(seg, s, LANES[ls[0]]);
       else mkSnake(seg, s, LANES[ls[0]]);
-    } else if (r < .16) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
-    else if (r < .30) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkFallenLog(seg, s, LANES[ls[i]]); }
-    else if (r < .44) mkStone(seg, s, LANES[ls[0]]);
-    else if (r < .58) mkArch(seg, s);
-    else if (r < .74) mkMonster(seg, s, LANES[ls[0]]);
-    else if (r < .87) mkSpider(seg, s, LANES[ls[0]]);
+    } else if (r < .15) { const n = rnd() < .45 ? 2 : 1; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .28) { const n = rnd() < .4 ? 2 : 1; for (let i = 0; i < n; i++) mkFallenLog(seg, s, LANES[ls[i]]); }
+    else if (r < .40) mkStone(seg, s, LANES[ls[0]]);
+    else if (r < .52) mkArch(seg, s);
+    else if (r < .64) mkMonster(seg, s, LANES[ls[0]]);
+    else if (r < .77) mkGhoul(seg, s, LANES[ls[0]]);
+    else if (r < .89) mkSpider(seg, s, LANES[ls[0]]);
     else mkSnake(seg, s, LANES[ls[0]]);
   } else if (biome === 'dream_jacob') {
     if (r < .20) mkStone(seg, s, LANES[ls[0]]);
@@ -4021,9 +4135,9 @@ function spawnOnSeg(seg) {
     else if (r < .84) mkStone(seg, s, LANES[ls[0]]);
     else mkStaff(seg, s, LANES[ls[0]], frac > .5 ? 'tentdoc' : 'doc');
   } else if (biome === 'ward' || biome === 'twisted') {
-    if (r < .20) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
-    else if (r < .38) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
-    else if (r < .58 && !earlyPhase) {
+    if (r < .18) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
+    else if (r < .34) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .52 && !earlyPhase) {
       // Hellraiser-style rusted torture hooks: wide-arc swinging pendulums OR stationary hanging lane hooks
       if (rnd() < .58) {
         mkChainHook(seg, s, 0, true);
@@ -4033,19 +4147,21 @@ function spawnOnSeg(seg) {
         for (let i = 0; i < n; i++) mkChainHook(seg, s, LANES[ls[i]], false);
       }
     }
-    else if (r < .68) mkArch(seg, s);
-    else if (biome === 'twisted' && r < .82) mkSpider(seg, s, LANES[ls[0]]);
+    else if (r < .60) mkArch(seg, s);
+    else if (biome === 'twisted' && r < .72) mkSpider(seg, s, LANES[ls[0]]);
+    else if (biome === 'twisted' ? r < .86 : r < .78) mkGhoul(seg, s, LANES[ls[0]]);
     else {
       const kind = biome === 'twisted' ? (rnd() < .4 ? 'tentdoc' : rnd() < .7 ? 'nurse' : 'infirmier') : (rnd() < .45 ? 'doc' : 'infirmier');
       mkStaff(seg, s, LANES[ls[0]], kind);
     }
   } else if (biome === 'courtyard') {
-    if (r < .20) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
-    else if (r < .36) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
-    else if (r < .48) mkArch(seg, s);
-    else if (r < .68) mkMonster(seg, s, LANES[ls[0]]);
+    if (r < .18) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkStone(seg, s, LANES[ls[i]]); }
+    else if (r < .32) { const n = earlyPhase ? 1 : maxMulti; for (let i = 0; i < n; i++) mkRoot(seg, s, LANES[ls[i]]); }
+    else if (r < .44) mkArch(seg, s);
+    else if (r < .58) mkMonster(seg, s, LANES[ls[0]]);
+    else if (r < .74) mkGhoul(seg, s, LANES[ls[0]]);
     else {
-      const kind = r < .80 ? 'tentdoc' : r < .90 ? 'nurse' : 'infirmier';
+      const kind = r < .84 ? 'tentdoc' : r < .92 ? 'nurse' : 'infirmier';
       mkStaff(seg, s, LANES[ls[0]], kind);
     }
   } else {
@@ -4059,20 +4175,20 @@ function spawnOnSeg(seg) {
     } else if (rawBiome === 'city_to_woods' && r < .18) {
       mkPatrolCop(seg, s, LANES[ls[0]]);
     } else if (isFinale) {
-      let k = r < .10 ? 'stone' : r < .19 ? 'root' : r < .28 ? 'log' : r < .36 ? 'limb'
-        : r < .47 ? 'spider' : r < .58 ? 'snake' : r < .72 ? 'staff' : 'monster';
-      const cnt = (k === 'monster' || k === 'staff' || k === 'snake') ? 1 : (earlyPhase ? 1 : Math.min(maxMulti, k === 'stone' ? 2 : (1 + Math.floor(rnd() * 2))));
+      let k = r < .09 ? 'stone' : r < .17 ? 'root' : r < .25 ? 'log' : r < .33 ? 'limb'
+        : r < .43 ? 'spider' : r < .53 ? 'snake' : r < .67 ? 'staff' : r < .83 ? 'monster' : 'ghoul';
+      const cnt = (k === 'monster' || k === 'ghoul' || k === 'staff' || k === 'snake') ? 1 : (earlyPhase ? 1 : Math.min(maxMulti, k === 'stone' ? 2 : (1 + Math.floor(rnd() * 2))));
       if (k === 'limb') mkArch(seg, s);
       else if (k === 'staff') mkStaff(seg, s, LANES[ls[0]], rnd() < .6 ? 'tentdoc' : 'nurse');
-      else for (let i = 0; i < cnt; i++) ({ stone: mkStone, root: mkRoot, log: mkFallenLog, spider: mkSpider, snake: mkSnake, monster: mkMonster })[k](seg, s, LANES[ls[i]]);
+      else for (let i = 0; i < cnt; i++) ({ stone: mkStone, root: mkRoot, log: mkFallenLog, spider: mkSpider, snake: mkSnake, monster: mkMonster, ghoul: mkGhoul })[k](seg, s, LANES[ls[i]]);
     } else {
       const w = weird();
-      let k = r < .18 ? 'stone' : r < .33 ? 'root' : r < .48 ? 'log' : r < .60 ? 'limb' : r < .74 ? 'spider' : r < .86 ? 'snake' : 'monster';
+      let k = r < .16 ? 'stone' : r < .29 ? 'root' : r < .42 ? 'log' : r < .53 ? 'limb' : r < .65 ? 'spider' : r < .75 ? 'snake' : r < .87 ? 'monster' : 'ghoul';
       if (k === 'spider' && d < 180) k = 'log';
-      if ((k === 'snake' || k === 'monster') && d < 280) k = 'root';
-      const cnt = k === 'monster' ? 1 : (earlyPhase ? 1 : Math.min(maxMulti, k === 'stone' ? 2 : (1 + Math.floor(rnd() * 2))));
+      if ((k === 'snake' || k === 'monster' || k === 'ghoul') && d < 280) k = 'root';
+      const cnt = (k === 'monster' || k === 'ghoul') ? 1 : (earlyPhase ? 1 : Math.min(maxMulti, k === 'stone' ? 2 : (1 + Math.floor(rnd() * 2))));
       if (k === 'limb') mkArch(seg, s);
-      else for (let i = 0; i < cnt; i++) ({ stone: mkStone, root: mkRoot, log: mkFallenLog, spider: mkSpider, snake: mkSnake, monster: mkMonster })[k](seg, s, LANES[ls[i]]);
+      else for (let i = 0; i < cnt; i++) ({ stone: mkStone, root: mkRoot, log: mkFallenLog, spider: mkSpider, snake: mkSnake, monster: mkMonster, ghoul: mkGhoul })[k](seg, s, LANES[ls[i]]);
     }
   }
   if(procedural){
