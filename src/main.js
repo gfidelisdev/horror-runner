@@ -1392,7 +1392,15 @@ function ensureVortexPost() {
           vec3 col = baseCol + rimCol * rimMask * (0.42 + filament * 1.1) * (uProtectBody > 0.5 ? 1.0 : 1.0 - monCol.a * 0.45);
           col = mix(col, voidCol, clamp(coreMask * (0.88 + 0.12 * swirlTex), 0.0, 0.98));
 
-          if (uProtectBody > 0.5) col = mix(col, monCol.rgb, monCol.a);
+          if (uProtectBody > 0.5) {
+            col = mix(col, monCol.rgb, monCol.a);
+            // The event horizon is the only foreground part of the portal.
+            // Use the projected aperture, not the animated distortion strength:
+            // its opaque center conceals the open neck even in comfort mode.
+            // Outside this narrow mask the actor is still sampled unwarped.
+            float horizon = 1.0 - smoothstep(uCoreRad * 0.36, uCoreRad * 0.51, r);
+            col = mix(col, vec3(0.0), horizon);
+          }
           gl_FragColor = vec4(col, 1.0);
         }
       `,

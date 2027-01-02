@@ -185,23 +185,22 @@ const { chromium } = require('playwright');
     });
     assert.deepEqual(sound,{voices:1,english:true,hands:1,water:true,remaining:0});
     console.log('Localized Web Audio playback and cleanup:',sound);
-    // Startup's freefall/checkpoint stress retains large streamed assets.
-    // Use an independent browser for the offline/live spatial-audio fixture:
-    // the baseline CI can lose its execution context after those stresses.
-    await fresh(19);
-    // Drain the title frame before the gesture. Let both pack changes settle
-    // before handing the same AudioContext to the offline and live checks.
-    await page.evaluate(async()=>{
-      await assetFocusPromise;
-      await new Promise(done=>{
-        const raf=window.requestAnimationFrame.bind(window);
-        window.requestAnimationFrame=()=>0;
-        raf(()=>done());
+    // Offline rendering and live gameplay audio each get an isolated
+    // Chromium process. Neither inherits the freefall/checkpoint stress
+    // nor native audio resources from the other fixture.
+    const freshSpatial=async()=>{
+      await fresh(19);
+      await page.evaluate(async()=>{
+        await assetFocusPromise;
+        await new Promise(done=>{
+          const raf=window.requestAnimationFrame.bind(window);
+          window.requestAnimationFrame=()=>0;
+          raf(()=>done());
+        });
       });
-    });
-    await page.locator('#go').evaluate(button => button.click());
-    await page.evaluate(async()=>{await assetFocusPromise;exitToMenu();await assetFocusPromise;});
-    const spatial=await require('./spatial-audio-smoke.cjs')(page);
+      return page;
+    };
+    const spatial=await require('./spatial-audio-smoke.cjs')(await freshSpatial(),freshSpatial);
     fs.writeFileSync(path.join(evidenceDir,'spatial-audio19.json'),JSON.stringify(spatial,null,2)+'\n');
     // Freefall and checkpoint stress tests have streamed many assets already.
     // Isolate the lane-runner fixture in a fresh software-renderer process.
@@ -1734,10 +1733,24 @@ const { chromium } = require('playwright');
       R.readRenderTargetPixels(_monsterRT,0,0,w,h,body);
       R.readRenderTargetPixels(_vortexRT,0,0,w,h,world);
       let bodyPixels=0,protectedPixels=0,bodyInVortex=0,protectedInVortex=0,changedWorld=0,unchangedOutside=0,outside=0;
+      let corePixels=0,blackCorePixels=0,coreBodyPixels=0,hiddenNeckPixels=0;
+      const coreInner=fx.core*.36,coreOuter=fx.core*.51;
       const delta=(a,b,i)=>Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
       const radius=.06+(fx.outer+fx.dread*.03-.06)*fx.amt;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const i=(y*w+x)*4,r=Math.hypot(((x+.5)/w-fx.x)*cam.aspect,(y+.5)/h-fx.y);
+        if(r<coreInner-.002){
+          corePixels++;
+          const black=Math.max(final[i],final[i+1],final[i+2])<=3;
+          if(black)blackCorePixels++;
+          if(body[i+3]===255){
+            coreBodyPixels++;
+            if(black&&Math.max(body[i],body[i+1],body[i+2])>12)hiddenNeckPixels++;
+          }
+        }
+        // The event horizon intentionally occludes the neck; protection
+        // must remain pixel-identical everywhere outside its feathered edge.
+        if(r<coreOuter+.002)continue;
         if(body[i+3]===255){
           bodyPixels++;if(delta(final,body,i)<=3)protectedPixels++;
           if(r<radius*.9){bodyInVortex++;if(delta(final,body,i)<=3)protectedInVortex++;}
@@ -1753,6 +1766,7 @@ const { chromium } = require('playwright');
       const metrics={model,hasPortal,portalScale:target.portal?.scale.toArray(),amt:fx.amt,
         x:fx.x,y:fx.y,anchorX:(anchor.x+1)/2,anchorY:(anchor.y+1)/2,core:fx.core,outer:fx.outer,
         width:w,height:h,bodyPixels,protectedPixels,bodyInVortex,protectedInVortex,changedWorld,unchangedOutside,outside,
+        corePixels,blackCorePixels,coreBodyPixels,hiddenNeckPixels,
         restored:cam.layers.mask===beforeMask&&target.body.visible&&!P.visible,
         protectUniform:_vortexPostMat.uniforms.uProtectBody.value,
         independent:vortexFx.amt===0};
@@ -1771,6 +1785,8 @@ const { chromium } = require('playwright');
     assert.ok(c.amt>.9&&c.protectUniform===1&&c.independent&&c.restored&&c.inactive&&c.cleared,JSON.stringify(c));
     assert.ok(c.bodyPixels>1000&&c.bodyInVortex>100&&c.changedWorld>100,JSON.stringify(c));
     assert.ok(c.protectedPixels/c.bodyPixels>.98&&c.protectedInVortex/c.bodyInVortex>.98,JSON.stringify(c));
+    assert.ok(c.corePixels>100&&c.blackCorePixels/c.corePixels>.99,JSON.stringify(c));
+    assert.ok(c.coreBodyPixels>100&&c.hiddenNeckPixels>100,JSON.stringify(c));
     if(c.outside>100)assert.ok(c.unchangedOutside/c.outside>.98,JSON.stringify(c));
     // Real runtime obstacle factories across every on-foot story chapter,
     // all three presets and three distance bands. No mocked collision boxes.
