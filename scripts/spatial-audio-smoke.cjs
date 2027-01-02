@@ -42,11 +42,19 @@ module.exports=async function spatialAudio(page,freshLive) {
   // Native OfflineAudioContexts and the software-rendered scene must not
   // share a renderer process with the live decode/level-switch stress.
   page=await freshLive();
-  const session=await page.evaluate(async()=>{
+  await page.evaluate(()=>{
       // Check the live bridge, with a real chapter, listener, and late decode.
       start(7,false,'act2_1_jacob',{seed:19,offset:1250,debug:true});
       updateRunSound(.016);
-      await Promise.all([...runSound.buffers.values()].map(slot=>slot.ready));
+      window.reviewSlots=[...runSound.buffers.values()];
+  });
+  // RAF is suspended for this fixture. Let the browser finish native decodes
+  // between synchronous evaluations, without keeping a DevTools call pending.
+  await page.waitForFunction(()=>window.reviewSlots.length>0 &&
+    window.reviewSlots.every(slot=>slot.buffer||slot.failed),null,{polling:50,timeout:60000});
+  const session=await page.evaluate(()=>{
+      if(window.reviewSlots.some(slot=>slot.failed))throw Error('Spatial audio decode failed');
+      delete window.reviewSlots;
       runSound.eventIndex=1; // door
       runSound.untilEvent=0;
       updateRunSound(.016);
