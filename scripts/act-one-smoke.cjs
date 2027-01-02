@@ -12,6 +12,12 @@ exports.menu=async function(page){
       localStorage.setItem('oldone-best'+n,String(100+n));syncMenuRecords();
       if(!button.dataset.best?.includes(String(100+n)))throw Error('Record mismatch '+id);
       button.click();
+      if(n===6){
+        if(state!=='sirens_intro'||!curSeg.schoolExit||!usesClassicArt())throw Error('Missing classic Sirens opening');
+        for(let frame=0;frame<330&&state==='sirens_intro';frame++)update(1/60);
+        if(dist!==0||curSeg.lanes!==1||curSeg.schoolExit.gate.rotation.y<1.56)
+          throw Error('Classic Sirens control before gate');
+      }
       if(state!=='play'||LV!==n||!usesClassicArt())throw Error('Classic start '+id);
       const root=curSeg.group;
       if(root.getObjectByName('act1-details')||root.getObjectByName('calling-details')||
