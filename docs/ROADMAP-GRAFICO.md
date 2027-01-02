@@ -117,3 +117,26 @@ Capturas antes/depois do mesmo estado; 3 amostras alternadas e aquecidas, p95 = 
 - Recursos: cinco texturas 256² compartilhadas (1,67 MiB teóricos com mipmaps), substituindo albedo/bump nos materiais existentes. Sem textura externa ou passe de tela cheia. Geometrias adicionais agrupadas e descartadas com o segmento; a chave de comparação é interna à suíte. Revisar GPU móvel real antes de afirmar equivalência de FPS.
 - Validação: `node --test tests/*.test.cjs` (250/250), GLBs refinados contra originais e build de Pages aprovados localmente. `node scripts/smoke-pages.cjs school-sirens` reproduz a matriz G02, incorporada ao grupo act-one da CI, em navegador isolado após G01. Seed 225, dificuldade normal; antes/depois congelados em câmera/estado de jogo idênticos. Testa as duas câmeras, duas resoluções, portão e pátio, abertura, corredor, aviso e passagem pelo T, captura e escolha reta em desvio, conforto, isolamento, igualdade de traçado/obstáculos/anéis, progresso e cinco ciclos de descarte. Artefatos `g02-*-before/after.jpg` e `g02-cost.json` em `sprint12-dreamscapes-visuals-act-one`. A CI do último SHA e a decisão de merge serão registradas no PR.
 - Próxima decisão: **G03 — Hospital e pátio**, somente após G02 integrada e CI aprovada. Partir da master atualizada; preservar G01/G02 e #71. Implementar azulejos lascados, reflexos descontínuos, marcas de rodas e sombras sob macas; diferenciar ala normal/torcida com iluminação clínica coerente, preservar galerias Sprint 17, colisões, conforto, narrativa e mobile. Comparar ala normal, torcida e pátio em ambas as câmeras; verificar baseline e desempenho/recursos. Não incluir Cracks nem G04.
+
+- [PR #72](https://github.com/gfidelisdev/horror-runner/pull/72), implementação `38e8f8110a0a883ca20bf789b25069a2dda09116`. A integração está condicionada aos checks verdes do último SHA, conforme autorização do proprietário.
+
+### Matriz local G02 (SwiftShader)
+
+Mesma seed 225; p95 = maior de três amostras aquecidas incluindo readback. Contagem de texturas do renderer aquecido, que retém as duas variantes. Não representa FPS mobile.
+
+| Trecho e distância | Câmera, resolução, qualidade | Chamadas | Triângulos | Texturas | p50/p95 ms antes → depois | Evidência |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| school-gate · 1931.6 m | fp, 390×844, low | 351/352 | 31384/31464 | 66/66 | 152.8/164.4 → 129.0/133.1 | `g02-school-gate-fp-low-before/after.jpg` |
+| school-courtyard · 1956.7 m | fp, 390×844, low | 238/239 | 23144/23224 | 66/66 | 115.5/127.2 → 103.7/107.7 | `g02-school-courtyard-fp-low-before/after.jpg` |
+| school-gate · 1931.6 m | tp, 960×540, high | 410/411 | 45768/45848 | 86/86 | 207.0/219.3 → 188.0/200.4 | `g02-school-gate-tp-high-before/after.jpg` |
+| school-courtyard · 1956.7 m | tp, 960×540, high | 310/311 | 39926/40006 | 86/86 | 184.8/188.9 → 160.8/162.2 | `g02-school-courtyard-tp-high-before/after.jpg` |
+| sirens-gate-closed · 12.0 m | tp, 960×540, high | 97/102 | 20835/21389 | 89/89 | 242.0/257.5 → 242.0/260.6 | `g02-sirens-gate-closed-tp-high-before/after.jpg` |
+| sirens-gate-opening · 12.0 m | tp, 960×540, high | 97/102 | 20835/21389 | 89/89 | 283.3/283.6 → 289.2/294.2 | `g02-sirens-gate-opening-tp-high-before/after.jpg` |
+| sirens-one-lane · 12.0 m | tp, 960×540, high | 97/101 | 20835/21269 | 89/89 | 203.0/213.3 → 205.7/206.2 | `g02-sirens-one-lane-tp-high-before/after.jpg` |
+| sirens-two-lanes · 26.6 m | fp, 390×844, low | 67/71 | 6940/7374 | 89/89 | 113.9/119.1 → 104.8/105.4 | `g02-sirens-two-lanes-fp-low-before/after.jpg` |
+| sirens-T-warning · 47.8 m | fp, 390×844, low | 63/67 | 4052/4486 | 92/92 | 67.1/74.5 → 76.9/78.3 | `g02-sirens-T-warning-fp-low-before/after.jpg` |
+| sirens-sideexit · 500.0 m | tp, 960×540, high | 289/292 | 76639/76675 | 94/94 | 249.3/263.2 → 256.5/257.0 | `g02-sirens-sideexit-tp-high-before/after.jpg` |
+| sirens-comfort · 12.0 m | fp, 390×844, low | 76/80 | 8440/8874 | 92/92 | 124.5/130.9 → 120.1/121.2 | `g02-sirens-comfort-fp-low-before/after.jpg` |
+
+- Capturas do pátio, grade abrindo e T inspecionadas lado a lado: juntas da pavimentação, textura de ferrugem/fachada e fechamento visual do T distinguíveis. A iluminação alaranjada existente é preservada. Vegetação/modelagem de arquitetura existentes não foram substituídas; iluminação geral e assets Meshy continuam fora do escopo.
+- A matriz local gerou os 11 pares, com +1–5 chamadas, p95 máximo relativo +5,1% (aviso do T), cinco menus com roots e recursos descartáveis zerados, 77 geometrias e 90 texturas estáveis, progresso inalterado. T livre, captura em saída lateral e escolha reta confirmados; as assertivas adicionais de T bloqueado e conforto da última revisão serão avaliadas pela CI. O Chromium local apresentou sete ProgressEvent fora da matriz no carregamento; portanto a execução global local não é considerada verde. A CI oficial é a referência, e o resultado final ficará no PR.
