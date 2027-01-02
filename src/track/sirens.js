@@ -296,7 +296,7 @@ function updateSirensCapture(dt){
     }
   }
   const follow=reduceMotion?1:pose.camera;
-  const view=reduceMotion?world(0,5,6):world(0,3.25+pose.rear*1.85,pose.runner+6.7);
+  const view=reduceMotion?world(0,5,6):world(3.6*pose.rear,3.25+pose.rear*1.85,pose.runner+6.7-1.1*pose.rear);
   cam.position.copy(shot.camera).lerp(view,follow);
   cam.lookAt(world(0,1.16,reduceMotion?-7:pose.runner-3.4+pose.rear*3.4));
   cam.quaternion.slerp(shot.rotation,1-follow);

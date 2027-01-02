@@ -604,7 +604,7 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
     }
   }
 
-  if (seg.type === 'fork' || seg.type === 'yfork' || seg.type === 'sideexit' || seg.type === 'plaza') {
+  if (!seg.sirensChoice && (seg.type === 'fork' || seg.type === 'yfork' || seg.type === 'sideexit' || seg.type === 'plaza')) {
     const ms = seg.type === 'yfork' ? 10 : 11;
     const sm = seg.sample(ms), mk = new THREE.Mesh(new THREE.TorusGeometry(.55, .07, 6, 14), mSig);
     mk.position.copy(sm.pos).add(new THREE.Vector3(0, 2.8, 0)); mk.rotation.y = sm.yaw; g.add(mk);
