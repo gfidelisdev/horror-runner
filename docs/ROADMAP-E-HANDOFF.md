@@ -2,6 +2,12 @@
 
 > **Frente gráfica G01–G08** · Consulte o [roadmap gráfico e o prompt da G01](ROADMAP-GRAFICO.md). A Sprint 22.5 e Sirens foram integradas pelos PRs #67 e #68. G01 está proposta para The Bullies e mantém a numeração 23–32 independente. Os registros abaixo refletem cada revisão na época da entrega.
 
+## G06 · H08, policial A de Sirens · 02/01/2027 · [PR #75](https://github.com/gfidelisdev/horror-runner/pull/75)
+
+ChatGPT · `feat/g06-pursuer-study` · base `806f083769176f1c7f3f3ea0afa22698dd7f8680` · implementação `36b66072b703d1599e02ec3b97dc24a5a31c1990`. [CI e estado de integração](https://github.com/gfidelisdev/horror-runner/pull/75/checks) em revisão neste registro. Conferir o último SHA no PR após a atualização documental.
+
+G05 integrada pelo #74 em `806f083`. H08 usa o mesmo rig, com rosto, uniforme e equipamento próprios. Ver a ficha de custo e origem no roadmap e o artefato core. A licença para exportar o GLB segue pendente. 254 testes locais, rigs e build aprovados. Conferir CI e merge de G06 antes de G08. G07 permanece reservada ao outro chat.
+
 ## G05 · Jacob e Shutter · 02/01/2027 · [PR #74](https://github.com/gfidelisdev/horror-runner/pull/74)
 
 ChatGPT · `feat/g05-dream-slits` · base `673dda31e149698adb1101e2dc3d98caccadfd82` · implementação `63341749ff968a92e53f7450279533a011d5b881`. [CI e estado de integração](https://github.com/gfidelisdev/horror-runner/pull/74/checks) em revisão neste registro. Conferir o último SHA no PR após a atualização documental.
