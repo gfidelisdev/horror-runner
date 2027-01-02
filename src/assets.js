@@ -202,23 +202,25 @@ function readCatalogAsset(key) {
   if (ASSETS[key]) return Promise.resolve(true);
   const loader = getAssetLoader(), def = ASSET_DEFS[key];
   if (!loader || !def) return Promise.resolve(false);
-  const [url, targetH, maxW] = def;
+  const [url, targetH, maxW, fallbackUrl] = def;
   return new Promise(resolve => {
     let settled = false;
-    let timeout = null;
+    let timeout = null, attempt = 0;
     const finish = ok => {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
       resolve(ok);
     };
-    const fail = error => {
-      if (settled) return;
+    const fail = (error, id) => {
+      if (settled || id !== attempt) return;
+      clearTimeout(timeout);
       console.warn('[OldOneHunts][asset]', key, error);
-      finish(false);
+      if (fallbackUrl && attempt === 1) request(fallbackUrl, false);
+      else finish(false);
     };
-    const ready = gltf => {
-      if (settled) {
+    const ready = (gltf, id) => {
+      if (settled || id !== attempt) {
         if (gltf && gltf.scene && typeof discardUnattachedTrackRoot === 'function') discardUnattachedTrackRoot(gltf.scene);
         return;
       }
@@ -244,17 +246,24 @@ function readCatalogAsset(key) {
           if (typeof FF !== 'undefined' && FF.active && typeof attachFFModels === 'function') attachFFModels();
         }
         finish(true);
-      } catch (error) { fail(error); }
+      } catch (error) { fail(error, id); }
     };
-    // A stalled request must not permanently block the entire bounded queue.
-    timeout = setTimeout(() => fail(new Error('Asset load timeout')), 30000);
-    try {
-      if (typeof window !== 'undefined' && window.GLB_B64 && window.GLB_B64[key] && !url.endsWith('_refined.glb')) {
-        const bin = atob(window.GLB_B64[key]);
-        const buf = Uint8Array.from(bin, c => c.charCodeAt(0));
-        loader.parse(buf.buffer, '', ready, fail);
-      } else loader.load(url, ready, undefined, fail);
-    } catch (error) { fail(error); }
+    // Each bounded request has a deadline; an old callback cannot replace
+    // a successfully loaded fallback or consume the queue slot twice.
+    function request(path, allowEmbedded) {
+      const id = ++attempt;
+      const success = gltf => ready(gltf, id), error = e => fail(e, id);
+      timeout = setTimeout(() => error(new Error('Asset load timeout')), 30000);
+      try {
+        if (allowEmbedded && typeof window !== 'undefined' && window.GLB_B64 && window.GLB_B64[key] && !path.endsWith('_refined.glb')) {
+          const bin = atob(window.GLB_B64[key]);
+          const buf = Uint8Array.from(bin, c => c.charCodeAt(0));
+          loader.parse(buf.buffer, '', success, error);
+        } else loader.load(path, success, undefined, error);
+      } catch (e) { error(e); }
+    }
+    // The new Old One must not be shadowed by a legacy embedded asset.
+    request(url, !fallbackUrl);
   });
 }
 
