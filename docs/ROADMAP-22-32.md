@@ -144,3 +144,7 @@ Acrescentar uma seção datada neste documento e manter as anteriores. Incluir s
 ### Pedido pronto para iniciar a próxima etapa
 
 > Implemente exclusivamente a Sprint 22 de docs/ROADMAP-22-32.md em branch independente da master atualizada. Meça primeiro, corrija os gargalos demonstrados e preserve a jogabilidade. Registre no documento as comparações, os testes e as limitações de hardware sem apagar entregas anteriores. Abra PR, acompanhe a CI e não faça merge.
+
+## 01/01/2027 · Revisão de Sirens
+
+A Sprint 22.5 foi integrada no PR #67. A [entrega independente de Sirens](https://github.com/gfidelisdev/horror-runner/pull/68) em `feat/sirens-school-escape` parte de `e007a67`. Confira o [roteiro de teste do portão, bloqueios e patrulhas](ROADMAP-E-HANDOFF.md#sirens--saída-lateral-e-cerco-policial--01012027). A próxima sprint regular continua sendo a 23.

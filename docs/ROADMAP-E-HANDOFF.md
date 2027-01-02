@@ -285,3 +285,13 @@ node scripts/smoke-pages.cjs finale
 - Não houve execução direta em aparelhos físicos Android/iOS neste ambiente remoto; validação de ergonomia real de polegar, comportamento da barra de endereços móvel (`visualViewport`), aquecimento e throttling térmico em dispositivos físicos segue pendente para teste manual após o merge.
 
 
+
+## Sirens · Saída lateral e cerco policial · 01/01/2027
+
+A Sprint 22.5 foi integrada em [#67](https://github.com/gfidelisdev/horror-runner/pull/67). A revisão de Sirens parte de `e007a67` e inclui a orientação e as passadas de [#65](https://github.com/gfidelisdev/horror-runner/pull/65) e [#66](https://github.com/gfidelisdev/horror-runner/pull/66). [PR #68](https://github.com/gfidelisdev/horror-runner/pull/68), commit de implementação `7ede751`, em revisão. A Sprint 23 segue independente.
+
+* Em História ou Clássico, iniciar Sirens do zero. A escola fica à esquerda. O corredor passa pelo portão lateral oxidado, entre muros, e chega à avenida. A abertura tem uma saída opcional e um T antes da geração livre. Exploração livre, editor, vídeos e Y da mata preservam suas regras.
+* No F9, seed 225, testar a 0 m sem imortalidade. A viatura com luzes vermelha e azul surge quando falta cerca de um segundo, pela distância física até a decisão dividida pela velocidade atual. Mudanças de velocidade após o aviso alteram a duração. As luzes ficam estáveis com redução de flashes ou movimento. Repetir com sprint, nas duas câmeras e no celular.
+* Na saída lateral, seguir sem comando mantém a corrida. Q/E, LB/RB ou a seta da saída selecionam a curva. Repetir o comando antes da decisão cancela a seleção lateral. No T, escolher o lado livre. Sem escolha, continua valendo a seleção automática da rota de risco, que pode coincidir com a patrulha. Virar para o bloqueio encerra a tentativa sem conceder o bônus da rota.
+* O policial avança até 9 m, acompanha a posição lateral e fixa a direção nos últimos 11 m. O contato comum mantém a retenção e o aumento de pânico existentes. O teste de colisão inclui o avanço do policial no quadro.
+* Verificar `node --test tests/*.test.cjs`, validação dos modelos, build de Pages e `node scripts/smoke-pages.cjs response-assets`. A execução local passou nos 245 testes, modelos e build. Chromium local indisponível. Conferir a CI do PR e as imagens `sirens-*.jpg` no grupo core. Revisão em aparelho físico pendente.
