@@ -123,8 +123,9 @@ function buildSegMesh(seg, { legacyUrban = false, legacyMadhouse = false, legacy
   }
 
   if(rawBiome==='city_to_woods'&&sirensRoad(curCfg())){
+    seg.lastSirensForkTrap=!!seg.parent?.lastSirensForkTrap;
     if(seg.special==='school_start'){schoolServiceLane(seg);applySchoolSirensArt(seg,actOne);return;}
-    if(seg.type==='sideexit'||seg.type==='fork')sirensBlockade(seg);
+    if(seg.type==='sideexit'||seg.type==='fork')sirensJunction(seg);
   }
 
   // Special setpieces: School Gate & Courtyard (Chapter 2 finale & Chapter 3 start)

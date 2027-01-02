@@ -111,8 +111,8 @@ module.exports=async function(page,saveImage,dir){
       // generator, forcing only the existing procedural segment kind.
       for(const choice of ['capture','straight']){
         const gen=nextSegType;
-        try{nextSegType=()=> 'sideexit';begin(6,'ch3_police_escape',480);}finally{nextSegType=gen;}
-        const side=curSeg.next;if(side.type!=='sideexit'||!side.police)throw Error('G02 optional branch');
+        try{nextSegType=()=> 'sideexit';begin(6,'ch3_police_escape',504);}finally{nextSegType=gen;}
+        const side=curSeg.next;if(side.type!=='sideexit'||side.police?.side!==side.sideDir||side.police.cars.length)throw Error('G02 optional branch');
         size(choice==='straight','high');
         until(()=>side.police.root.visible,'side warning');
         if(choice==='capture'){await pair('sirens-sideexit',false,'high');if(!chooseBranch(-side.police.side))throw Error('side input');until(()=>state==='dead','side capture');if(lastDeathCause!=='pursuer_caught')throw Error('wrong capture');}

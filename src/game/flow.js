@@ -167,6 +167,7 @@ function clearRunCheckpoint() {
 }
 
 function reset(startDist = 0, options = {}) {
+  if(typeof clearSirensCapture==='function')clearSirensCapture();
   beginRunSession();
   debugRun = !!options.debug;
   const checkpoint = startDist > 0 && startDist === checkpointSnapshot?.distance;
@@ -790,7 +791,7 @@ function showGameOverScreen({ title, causeText = '', sub = '', distM = null, goa
 }
 
 function pauseGame() {
-  if ((state !== 'play' && state !== 'final_scene' && state !== 'sirens_intro') || paused) return;
+  if ((state !== 'play' && state !== 'final_scene' && state !== 'sirens_intro' && state !== 'sirens_capture') || paused) return;
   paused = true;
   if(typeof runnerSprint!=='undefined')runnerSprint.cancel();
   if (typeof clearTouchGesture === 'function') clearTouchGesture();
@@ -822,7 +823,7 @@ function resumeGame() {
 
 function togglePause() {
   if (paused) resumeGame();
-  else if (state === 'play' || state === 'final_scene' || state === 'sirens_intro') pauseGame();
+  else if (state === 'play' || state === 'final_scene' || state === 'sirens_intro' || state === 'sirens_capture') pauseGame();
 }
 
 function exitToMenu() {

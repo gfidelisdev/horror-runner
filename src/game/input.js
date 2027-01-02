@@ -55,8 +55,8 @@ function chooseBranch(d) {
   if (!targetSeg) return false;
   const branchDir = -effD; // branches['1'] = left, branches['-1'] = right
   if (targetSeg.type === 'sideexit' && branchDir !== targetSeg.sideDir) return false;
-  if(targetSeg.police){
-    if(paused||!targetSeg.police.root.visible)return false;
+  if(targetSeg.sirensChoice){
+    if(paused||!targetSeg.sirensChoice.open)return false;
     if(targetSeg.type==='sideexit'&&targetSeg.queuedTurn===branchDir){
       targetSeg.queuedTurn=0;
       return true;
@@ -78,7 +78,7 @@ const jump = () => { if (state === 'play' && py < .01) { recordRunAction('jump')
 const duck = () => { if (state !== 'play') return; recordRunAction('duck'); if (py > .01) vy = -16; else slide = .8; };
 
 function setView(v) {
-  if(state==='final_scene'||state==='sirens_intro')return;
+  if(state==='final_scene'||state==='sirens_intro'||state==='sirens_capture')return;
   if (FP !== v) recordRunAction(v ? 'first-person' : 'third-person');
   FP = v;
   updatePlayerAppearance(activePlayerForm);
@@ -317,7 +317,7 @@ addEventListener('keydown', e => {
       $('csMenuBtn').click();
       return;
     }
-    if (state === 'play' || state === 'final_scene' || state === 'sirens_intro' || paused) {
+    if (state === 'play' || state === 'final_scene' || state === 'sirens_intro' || state === 'sirens_capture' || paused) {
       e.preventDefault();
       togglePause();
     }
@@ -426,7 +426,7 @@ function pollGamepad() {
     setInputMode('gp');
   }
 
-  if (edge('start', startBtn) && (state === 'play' || state === 'final_scene' || state === 'sirens_intro' || paused)) {
+  if (edge('start', startBtn) && (state === 'play' || state === 'final_scene' || state === 'sirens_intro' || state === 'sirens_capture' || paused)) {
     togglePause();
     return;
   }
@@ -606,7 +606,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     for (const k in keysDown) keysDown[k] = false;
     clearTouchGesture();
     if (typeof runnerSprint !== 'undefined') runnerSprint.cancel();
-    if ((state === 'play' || state === 'final_scene' || state === 'sirens_intro') && !paused && typeof pauseGame === 'function') {
+    if ((state === 'play' || state === 'final_scene' || state === 'sirens_intro' || state === 'sirens_capture') && !paused && typeof pauseGame === 'function') {
       pauseGame();
     }
   });
