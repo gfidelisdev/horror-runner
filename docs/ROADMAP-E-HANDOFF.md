@@ -323,3 +323,11 @@ Base `a292223` (G01 #70 integrada, abertura Sirens #71 integrada), branch `feat/
 - Encaminhamento G03: partir da master **depois** do merge autorizado da G02. Hospital e pátio apenas; priorizar azulejos lascados, reflexos descontínuos, marcas de rodas e sombras sob macas, luz clínica normal versus torcida sem flashes novos. Preservar galerias Sprint 17 e performance mobile; não iniciar G04.
 
 - [PR #72](https://github.com/gfidelisdev/horror-runner/pull/72), implementação `38e8f81`. Matriz de 11 pares gerada; +1–5 chamadas de desenho. T livre, captura e reta na bifurcação confirmados, descarte estável em cinco ciclos. A execução global local apresentou ProgressEvent de carregamento, por isso o merge depende do último check oficial verde. A matriz completa e as limitações estão no roadmap gráfico.
+
+## G03 · Hospital e pátio — 01/01/2027
+
+Base `8fc1e08` (G02 integrada #72), branch `feat/g03-hospital-materials`. Apenas arte nos capítulos História ala/ala torcida/pátio: azulejos lascados, escorridos, fissuras, marcas de rodas e reflexos descontínuos, sombras sob camas/móveis carregados e pátio com pedras alternadas/limo. Galerias Sprint 17, obstáculos, movimentação, colisões, luzes globais, cenas e saves preservados. Clássico, Cracks e demais fases não alterados.
+- História/F9, normal, seed 225: ala 120 m, tratamento 2400 m, torcida 1560 m, pátio 1440 m, FP/baixa e TP/alta, conforto e detalhe da cama. `node scripts/smoke-pages.cjs hospital-materials` (também na CI madhouse-art); artefatos `g03-*`. 252/252 unitários, GLB e build locais aprovados. Chromium local com ProgressEvent de carregamento; aprovação oficial e decisão de merge registradas no PR. GPU mobile física pendente.
+- Próxima entrega autorizada: G04 e, depois de CI verde e merge confirmado, G07, conforme automação de 02/01 às 02h05 BRT. Não iniciar outras sprints.
+
+- [PR #73](https://github.com/gfidelisdev/horror-runner/pull/73), implementação `31341b0`. Nove pares locais revisados gerados, +0 chamadas nos enquadramentos medidos, descarte e carregamento tardio estáveis. A décima captura dedicada da cama está no smoke CI. Matriz e limitações de SwiftShader no roadmap gráfico. Conferir checks e merge no PR.

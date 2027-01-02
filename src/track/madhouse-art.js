@@ -334,6 +334,7 @@ function installAsylumDressing(slot){
   // attachment point. Geometry normalization still uses its original floor.
   if(inverted)model.rotation.z=Math.PI;
   model.name='asylum-model-'+kind;slot.add(model);slot.userData.installed=true;
+  if(slot.userData.g03Contact)g03AttachContact(slot);
   return true;
 }
 function buildAsylumDressing(seg,g,layout,biome,batch){
