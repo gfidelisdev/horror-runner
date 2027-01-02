@@ -25,7 +25,7 @@ test('reveal at exactly 18 m, with reversible distance-based gestures and comfor
     const body={visible:false,position:{copy:p=>body.point=p},rotation:{set:x=>body.pitch=x}};
     const eye={visible:false,scale:{setScalar:s=>eye.size=s},quaternion:{copy(){}},
       material:{uniforms:{gain:{}}}};
-    const seg={finalWatcher:{body,eye,anchor:{getWorldPosition(){}}},
+    const seg={finalWatcher:{body,eye,materials:new Map(),limbs:[],anchor:{getWorldPosition(){}}},
       finalFork:{d:384,origin:{x:0,z:0,yaw:0},blocked:side,gesture}};
     update(seg,365.999,false);
     assert.equal(body.point,undefined);
@@ -42,7 +42,10 @@ test('reveal at exactly 18 m, with reversible distance-based gestures and comfor
     update(seg,375,false);
     assert.equal(eye.size,size);
     update(seg,384,false);
-    assert.equal(body.point,point);
+    assert.ok(Math.abs(body.point.x)<Math.abs(point.x));
+    assert.ok(Math.abs(body.point.z)<Math.abs(point.z));
+    assert.equal(body.point.y,0);
+    assert.equal(body.pitch,0);
     assert.equal(eye.size,1);
   }
 });
@@ -106,4 +109,31 @@ test('G07 bridge and ribbon threat variants are reversible and share original ge
   ctx.finalG07Skin(threat,'imp',false);assert.equal(enemy.material,source);
   ctx.finalG07Skin(threat,'imp');assert.equal(enemy.material,imp);
   assert.equal(cache.length,2);
+});
+
+test('charge follows the occupied arm and brakes before the cinematic at any frame rate',()=>{
+  const distance=vm.runInNewContext(code+';finalChargeDistance');
+  for(const fps of [20,30,60,120])for(const speed of [12,24,35]){
+    let last=distance(18);
+    assert.equal(last,50);
+    for(let i=1;i<=Math.ceil(18*fps/speed);i++){
+      const lead=18-i*speed/fps,now=distance(lead);
+      assert.ok(now<=last&&now>=18&&last-now<=3*speed/fps);
+      if(lead<=3)assert.equal(now,18);
+      last=now;
+    }
+  }
+});
+
+test('only absorption queues ending-message after its own video',()=>{
+  const flow=fs.readFileSync('src/game/flow.js','utf8');
+  const clips=[];
+  for(const name of ['playWinEndingVideo','playAbsorbedEndingVideo']){
+    const start=flow.indexOf('function '+name+'(');
+    const run=vm.runInNewContext(flow.slice(start,flow.indexOf('\n}',start)+2)+';'+name,
+      {LVC:[{}],playVideoCutscene:paths=>clips.push([...paths])});
+    run(0);
+  }
+  assert.deepEqual(clips,[['assets/videos/ending-manicomio.mp4'],
+    ['assets/videos/absorbed.mp4','assets/videos/ending-message.mp4']]);
 });
